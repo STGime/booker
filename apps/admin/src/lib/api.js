@@ -1,0 +1,33 @@
+export class ApiError extends Error {
+  constructor(status, body) {
+    super(body?.message || `HTTP ${status}`);
+    this.status = status;
+    this.code = body?.error || 'error';
+    this.details = body?.details || {};
+  }
+}
+
+export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bind(globalThis)) {
+  const root = base.replace(/\/$/, '');
+  const a = `${root}/v1/admin`;
+  const v = `${a}/venues/${encodeURIComponent(venue)}`;
+  async function req(method, url, body) {
+    const res = await fetchImpl(url, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (res.status === 204) return null;
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, data);
+    return data;
+  }
+  return {
+    day: (date) => req('GET', `${v}/day?date=${encodeURIComponent(date)}`),
+    book: (body) => req('POST', `${v}/bookings`, body),
+    block: (body) => req('POST', `${v}/blocks`, body),
+    removeBlock: (id) => req('DELETE', `${v}/blocks/${encodeURIComponent(id)}`),
+    cancel: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/cancel`),
+    confirm: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/confirm`),
+  };
+}

@@ -1,0 +1,51 @@
+import { describe, it, expect } from 'vitest';
+import { minuteOf, isoAt, range, rows, bars, weekday } from '../src/lib/timeline.js';
+
+const tz = 'Europe/Berlin';
+const venue = {
+  resourceTypes: [{ id: 'lane', name: { en: 'Lane' } }, { id: 'table', name: { en: 'Table' } }],
+  resources: [
+    { id: 'lane-2', typeId: 'lane', sort: 2 }, { id: 'table-1', typeId: 'table', sort: 1 }, { id: 'lane-1', typeId: 'lane', sort: 1 },
+  ],
+  hours: { 6: [{ from: 660, to: 1440 }] },
+  exceptions: { '2026-12-24': [] },
+};
+
+describe('timeline', () => {
+  it('converts instants to venue wall-clock minutes', () => {
+    expect(minuteOf('2026-12-05T15:00:00Z', tz, '2026-12-05')).toBe(16 * 60);
+    expect(minuteOf('2026-12-05T23:30:00Z', tz, '2026-12-05')).toBe(1440 + 30);
+  });
+  it('round-trips wall-clock minutes, also on DST days', () => {
+    expect(isoAt('2026-12-05', 16 * 60, tz)).toBe('2026-12-05T15:00:00.000Z');
+    expect(isoAt('2026-07-04', 16 * 60, tz)).toBe('2026-07-04T14:00:00.000Z');
+    expect(minuteOf(isoAt('2026-10-25', 18 * 60, tz), tz, '2026-10-25')).toBe(18 * 60);
+    expect(minuteOf(isoAt('2026-03-29', 11 * 60, tz), tz, '2026-03-29')).toBe(11 * 60);
+  });
+  it('uses opening hours and exceptions for the visible range', () => {
+    expect(weekday('2026-12-05')).toBe(6);
+    expect(range(venue, '2026-12-05')).toEqual({ from: 660, to: 1440, closed: false });
+    expect(range(venue, '2026-12-24').closed).toBe(true);
+  });
+  it('groups rows by type and sort order', () => {
+    expect(rows(venue).map((r) => r.id)).toEqual(['lane-1', 'lane-2', 'table-1']);
+  });
+  it('positions booking and block bars and drops other-date bookings', () => {
+    const day = {
+      date: '2026-12-05',
+      bookings: [{ id: 'b1', name: 'Stefan', guests: 9, status: 'confirmed' }],
+      blocks: [{ id: 'k1', reason: 'Christmas party' }],
+      allocations: [
+        { id: 'a1', booking_id: 'b1', resource_id: 'lane-1', start_at: '2026-12-05T15:00:00Z', end_at: '2026-12-05T17:00:00Z', units: 1 },
+        { id: 'a2', block_id: 'k1', resource_id: 'lane-2', start_at: '2026-12-05T16:00:00Z', end_at: '2026-12-05T17:00:00Z', units: 1 },
+        { id: 'a3', booking_id: 'zz', resource_id: 'lane-2', start_at: '2026-12-06T10:00:00Z', end_at: '2026-12-06T11:00:00Z', units: 1 },
+      ],
+    };
+    const b = bars(day, tz, { from: 600, to: 1440 });
+    expect(b).toHaveLength(2);
+    expect(b[0]).toMatchObject({ kind: 'booking', resourceId: 'lane-1' });
+    expect(b[0].left).toBeCloseTo(((960 - 600) / 840) * 100);
+    expect(b[0].width).toBeCloseTo((120 / 840) * 100);
+    expect(b[1]).toMatchObject({ kind: 'block', block: { reason: 'Christmas party' } });
+  });
+});
