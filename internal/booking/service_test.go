@@ -1,0 +1,394 @@
+package booking_test
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/fixture"
+	"github.com/STGime/booker/internal/store"
+)
+
+var berlin, _ = time.LoadLocation("Europe/Berlin")
+
+const sat = "2026-12-05"
+
+func at(hh, mm int) time.Time { return time.Date(2026, 12, 5, hh, mm, 0, 0, berlin) }
+
+type clock struct{ t atomic.Int64 }
+
+func (c *clock) now() time.Time      { return time.Unix(0, c.t.Load()) }
+func (c *clock) set(t time.Time)     { c.t.Store(t.UnixNano()) }
+func (c *clock) add(d time.Duration) { c.t.Add(int64(d)) }
+
+func setup(t *testing.T, mut ...func(*engine.Venue)) (*booking.Service, *store.Memory, *clock) {
+	t.Helper()
+	mem := store.NewMemory()
+	s := booking.New(mem)
+	c := &clock{}
+	c.set(time.Date(2026, 12, 4, 10, 0, 0, 0, berlin))
+	s.Now = c.now
+	v := fixture.Schwarzlicht()
+	for _, m := range mut {
+		m(&v)
+	}
+	if err := s.SetVenue(context.Background(), v); err != nil {
+		t.Fatal(err)
+	}
+	return s, mem, c
+}
+
+func lanesOnly(n int) func(*engine.Venue) {
+	return func(v *engine.Venue) {
+		var rs []engine.Resource
+		kept := 0
+		for _, r := range v.Resources {
+			if r.TypeID == "lane" {
+				if kept == n {
+					continue
+				}
+				kept++
+			}
+			rs = append(rs, r)
+		}
+		v.Resources = rs
+		for i := range v.Offers {
+			if v.Offers[i].MaxGuests > 6*n {
+				v.Offers[i].MaxGuests = 6 * n
+			}
+		}
+	}
+}
+
+func req(offer string, guests int, dur engine.Minutes, start time.Time) booking.Request {
+	return booking.Request{OfferID: offer, Guests: guests, Date: sat, Duration: dur, Start: start,
+		Name: "Stefan", Email: "stefan@example.com", Lang: "de", Channel: engine.Online}
+}
+
+var ctx = context.Background()
+
+// UC: book a party package in one booking — the real birthday case.
+func TestBirthdayIsOneBookingWithAllResources(t *testing.T) {
+	s, mem, c := setup(t)
+	b, err := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Status != store.PendingPayment || b.Deposit != 5000 || b.HoldExpires == nil {
+		t.Fatalf("deposit offer must be held pending payment: %+v", b)
+	}
+	if !b.HoldExpires.Equal(c.now().Add(15 * time.Minute)) {
+		t.Fatalf("hold %v", b.HoldExpires)
+	}
+	as, _ := mem.Allocations(ctx, "schwarzlicht-insel", at(0, 0), at(23, 0))
+	if len(as) != 3 {
+		t.Fatalf("want table + 2 lanes = 3 allocations, got %d", len(as))
+	}
+	for _, a := range as {
+		if a.BookingID != b.ID {
+			t.Fatal("allocation not linked to the single booking")
+		}
+	}
+	if b.ManageToken == "" || len(b.ManageToken) < 32 {
+		t.Fatal("manage token missing")
+	}
+}
+
+func TestFullyBookedLanesAreNotOffered(t *testing.T) {
+	s, _, _ := setup(t, lanesOnly(2))
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 12, 120, at(16, 0))); err != nil {
+		t.Fatal(err)
+	}
+	opts, err := s.Availability(ctx, "schwarzlicht-insel", engine.Query{OfferID: "bowling", Guests: 4, Date: sat, Duration: 60, Channel: engine.Online})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range opts {
+		if h := o.Start.Hour(); h == 16 || h == 17 {
+			t.Fatalf("%d:00 offered although both lanes are booked", h)
+		}
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 4, 60, at(17, 0))); !errors.Is(err, booking.ErrUnavailable) {
+		t.Fatalf("want unavailable, got %v", err)
+	}
+}
+
+// UC: two concurrent guests can never both get the same lane.
+func TestConcurrentBookingsNeverDoubleBook(t *testing.T) {
+	s, mem, _ := setup(t, lanesOnly(1))
+	var wg sync.WaitGroup
+	var ok atomic.Int32
+	for i := 0; i < 25; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0))); err == nil {
+				ok.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if ok.Load() != 1 {
+		t.Fatalf("%d bookings succeeded for one lane", ok.Load())
+	}
+	as, _ := mem.Allocations(ctx, "schwarzlicht-insel", at(0, 0), at(23, 0))
+	if len(as) != 1 {
+		t.Fatalf("%d allocations stored", len(as))
+	}
+}
+
+// Another process (other API instance) writes a conflicting allocation between
+// our check and our write. Verify-after-write must detect it and roll back.
+func TestVerifyAfterWriteRollsBackOnCrossProcessRace(t *testing.T) {
+	s, mem, c := setup(t, lanesOnly(1))
+	mem.BeforeInsertAllocations = func() {
+		mem.BeforeInsertAllocations = nil
+		_ = mem.InsertAllocations(ctx, []store.Allocation{{
+			ID: "other", VenueID: "schwarzlicht-insel", BookingID: "other-booking", ResourceID: "lane-1",
+			Start: at(16, 0), End: at(17, 0), Units: 1, CreatedAt: c.now().Add(-time.Second),
+		}})
+	}
+	b, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0)))
+	if !errors.Is(err, booking.ErrUnavailable) {
+		t.Fatalf("want ErrUnavailable, got %v", err)
+	}
+	as, _ := mem.Allocations(ctx, "schwarzlicht-insel", at(0, 0), at(23, 0))
+	if len(as) != 1 || as[0].ID != "other" {
+		t.Fatalf("our allocations must be rolled back, got %+v", as)
+	}
+	_ = b
+}
+
+// The earlier writer keeps its booking even if the later one is visible.
+func TestVerifyKeepsEarlierWriter(t *testing.T) {
+	s, mem, c := setup(t, lanesOnly(1))
+	mem.BeforeInsertAllocations = func() {
+		mem.BeforeInsertAllocations = nil
+		_ = mem.InsertAllocations(ctx, []store.Allocation{{
+			ID: "later", VenueID: "schwarzlicht-insel", BookingID: "later-booking", ResourceID: "lane-1",
+			Start: at(16, 0), End: at(17, 0), Units: 1, CreatedAt: c.now().Add(time.Second),
+		}})
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0))); err != nil {
+		t.Fatalf("earlier writer must win: %v", err)
+	}
+}
+
+// UC: hold slots during checkout; expired holds are released.
+func TestExpiredHoldFreesSlot(t *testing.T) {
+	s, _, c := setup(t, lanesOnly(2))
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0))); !errors.Is(err, booking.ErrUnavailable) {
+		t.Fatalf("held lanes must block: %v", err)
+	}
+	c.add(16 * time.Minute)
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0))); err != nil {
+		t.Fatalf("hold expired, slot must be free: %v", err)
+	}
+}
+
+// UC: deposit paid → booking confirmed only on paid webhook, allocations permanent.
+func TestPaymentConfirmsAndMakesPermanent(t *testing.T) {
+	s, _, c := setup(t, lanesOnly(2))
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0)))
+	c.add(5 * time.Minute)
+	b, err := s.ConfirmPayment(ctx, b.ID, "tr_123")
+	if err != nil || b.Status != store.Confirmed || b.HoldExpires != nil || b.PaymentID != "tr_123" {
+		t.Fatalf("confirm: %+v %v", b, err)
+	}
+	c.add(time.Hour)
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0))); !errors.Is(err, booking.ErrUnavailable) {
+		t.Fatal("paid booking must keep its lanes after the hold time")
+	}
+	// idempotent webhook
+	if _, err := s.ConfirmPayment(ctx, b.ID, "tr_123"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLatePaymentAfterSlotTakenFails(t *testing.T) {
+	s, _, c := setup(t, lanesOnly(2))
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0)))
+	c.add(20 * time.Minute)
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 12, 120, at(16, 0))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ConfirmPayment(ctx, b.ID, "tr_late"); !errors.Is(err, booking.ErrUnavailable) {
+		t.Fatalf("late payment for a taken slot must fail (refund), got %v", err)
+	}
+}
+
+func TestLatePaymentWhenStillFreeSucceeds(t *testing.T) {
+	s, _, c := setup(t)
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0)))
+	c.add(20 * time.Minute)
+	if b, err := s.ConfirmPayment(ctx, b.ID, "tr_late"); err != nil || b.Status != store.Confirmed {
+		t.Fatalf("%+v %v", b, err)
+	}
+}
+
+// UC: quick staff entry — same engine, no email needed, no online deposit.
+func TestStaffBooking(t *testing.T) {
+	s, _, _ := setup(t)
+	r := req("kids-party", 9, 120, at(16, 0))
+	r.Channel, r.Email = engine.Staff, ""
+	b, err := s.Book(ctx, "schwarzlicht-insel", r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Status != store.Confirmed || b.Deposit != 0 {
+		t.Fatalf("%+v", b)
+	}
+}
+
+func TestOnlineBookingNeedsValidEmail(t *testing.T) {
+	s, _, _ := setup(t)
+	r := req("bowling", 2, 60, at(16, 0))
+	r.Email = "not-an-email"
+	if _, err := s.Book(ctx, "schwarzlicht-insel", r); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("got %v", err)
+	}
+	r = req("bowling", 2, 60, at(16, 0))
+	r.Name = " "
+	if _, err := s.Book(ctx, "schwarzlicht-insel", r); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestRequestOnlyOffer(t *testing.T) {
+	s, _, _ := setup(t, func(v *engine.Venue) {
+		for i := range v.Offers {
+			if v.Offers[i].ID == "bowling" {
+				v.Offers[i].RequestOnly = true
+			}
+		}
+	})
+	b, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0)))
+	if err != nil || b.Status != store.Requested {
+		t.Fatalf("%+v %v", b, err)
+	}
+	if b, err = s.ConfirmRequest(ctx, b.ID); err != nil || b.Status != store.Confirmed {
+		t.Fatalf("%+v %v", b, err)
+	}
+}
+
+// UC: block resources; conflicts shown before saving; block affects availability.
+func TestBlockConflictsAndAvailability(t *testing.T) {
+	s, _, _ := setup(t, lanesOnly(2))
+	bk, _ := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(17, 0)))
+	_, conflicts, err := s.AddBlock(ctx, "schwarzlicht-insel", booking.BlockRequest{
+		ResourceIDs: []string{"lane-1", "lane-2"}, Start: at(17, 0), End: at(18, 0), Reason: "Christmas party"})
+	if !errors.Is(err, booking.ErrBlockOverlap) || len(conflicts) != 1 || conflicts[0].BookingID != bk.ID {
+		t.Fatalf("want overlap with %s, got %v %+v", bk.ID, err, conflicts)
+	}
+	bl, _, err := s.AddBlock(ctx, "schwarzlicht-insel", booking.BlockRequest{
+		ResourceIDs: []string{"lane-2"}, Start: at(18, 0), End: at(19, 0), Reason: "Christmas party"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 12, 60, at(18, 0))); !errors.Is(err, booking.ErrUnavailable) {
+		t.Fatal("2 lanes at 18:00 must fail while lane 2 is blocked")
+	}
+	if err := s.RemoveBlock(ctx, "schwarzlicht-insel", bl.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 12, 60, at(18, 0))); err != nil {
+		t.Fatalf("block removed: %v", err)
+	}
+}
+
+func TestBlockOnPoolTakesFullCapacity(t *testing.T) {
+	s, _, _ := setup(t)
+	if _, _, err := s.AddBlock(ctx, "schwarzlicht-insel", booking.BlockRequest{
+		ResourceIDs: []string{"minigolf"}, Start: at(16, 0), End: at(17, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("minigolf", 1, 45, at(16, 15))); !errors.Is(err, booking.ErrUnavailable) {
+		t.Fatal("blocked course must not take bookings")
+	}
+}
+
+func TestCancelFreesResources(t *testing.T) {
+	s, _, _ := setup(t, lanesOnly(1))
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0)))
+	if _, err := s.Cancel(ctx, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0))); err != nil {
+		t.Fatalf("cancelled slot must be free: %v", err)
+	}
+}
+
+func TestManageTokenRequired(t *testing.T) {
+	s, _, _ := setup(t)
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0)))
+	if _, err := s.GetByToken(ctx, b.ID, "wrong"); !errors.Is(err, booking.ErrForbidden) {
+		t.Fatal("wrong token accepted")
+	}
+	if _, err := s.GetByToken(ctx, b.ID, ""); !errors.Is(err, booking.ErrForbidden) {
+		t.Fatal("empty token accepted")
+	}
+	if got, err := s.GetByToken(ctx, b.ID, b.ManageToken); err != nil || got.ID != b.ID {
+		t.Fatal(err)
+	}
+}
+
+func TestDayViewHidesExpiredHoldsAndTokens(t *testing.T) {
+	s, _, c := setup(t)
+	held, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0)))
+	r := req("bowling", 2, 60, at(12, 0))
+	confirmed, _ := s.Book(ctx, "schwarzlicht-insel", r)
+	c.add(30 * time.Minute)
+	d, err := s.DayView(ctx, "schwarzlicht-insel", sat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Bookings) != 1 || d.Bookings[0].ID != confirmed.ID {
+		t.Fatalf("want only the confirmed booking, got %+v", d.Bookings)
+	}
+	if d.Bookings[0].ManageToken != "" {
+		t.Fatal("manage token leaked to admin view")
+	}
+	for _, a := range d.Allocations {
+		if a.BookingID == held.ID {
+			t.Fatal("expired hold allocation in day view")
+		}
+	}
+}
+
+func TestSuggestAcrossService(t *testing.T) {
+	s, _, _ := setup(t, lanesOnly(2))
+	_, _, _ = s.AddBlock(ctx, "schwarzlicht-insel", booking.BlockRequest{ResourceIDs: []string{"lane-2"}, Start: at(17, 0), End: at(18, 0)})
+	alts, err := s.Suggest(ctx, "schwarzlicht-insel", engine.Query{OfferID: "kids-party", Guests: 9, Date: sat, Duration: 120, Channel: engine.Online}, at(16, 0), 3)
+	if err != nil || len(alts) != 3 {
+		t.Fatalf("%v %v", alts, err)
+	}
+	if alts[0].Start.Hour() != 15 {
+		t.Fatalf("nearest alternative should be 15:00, got %s", alts[0].Start)
+	}
+}
+
+// Regression: blocks must remove slots from availability, not only make the
+// booking fail at write time.
+func TestBlockRemovesSlotFromAvailability(t *testing.T) {
+	s, _, _ := setup(t, lanesOnly(1))
+	if _, _, err := s.AddBlock(ctx, "schwarzlicht-insel", booking.BlockRequest{ResourceIDs: []string{"lane-1"}, Start: at(16, 0), End: at(17, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	opts, err := s.Availability(ctx, "schwarzlicht-insel", engine.Query{OfferID: "bowling", Guests: 2, Date: sat, Duration: 60, Channel: engine.Online})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range opts {
+		if o.Start.Equal(at(16, 0)) {
+			t.Fatal("blocked 16:00 offered")
+		}
+	}
+}

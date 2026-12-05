@@ -112,7 +112,7 @@ func (s *Service) occupancy(ctx context.Context, venueID string, from, to time.T
 	now := s.Now()
 	var out []engine.Allocation
 	for _, a := range as {
-		if a.Active(now) && a.BookingID != excludeOwner {
+		if a.Active(now) && (excludeOwner == "" || a.BookingID != excludeOwner) {
 			out = append(out, a.Engine())
 		}
 	}

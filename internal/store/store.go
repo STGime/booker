@@ -28,27 +28,27 @@ const (
 
 // Booking is one guest intent: one confirmation, one payment.
 type Booking struct {
-	ID          string          `json:"id"`
-	VenueID     string          `json:"venue_id"`
-	OfferID     string          `json:"offer_id"`
-	Status      Status          `json:"status"`
-	Channel     engine.Channel  `json:"channel"`
-	Guests      int             `json:"guests"`
-	Date        string          `json:"date"`
-	Duration    engine.Minutes  `json:"duration"`
-	Start       time.Time       `json:"start_at"`
-	End         time.Time       `json:"end_at"`
-	Name        string          `json:"name"`
-	Email       string          `json:"email"`
-	Phone       string          `json:"phone"`
-	Notes       string          `json:"notes"`
-	Lang        string          `json:"lang"`
-	Price       int64           `json:"price"`
-	Deposit     int64           `json:"deposit"`
-	HoldExpires *time.Time      `json:"hold_expires_at"`
-	ManageToken string          `json:"manage_token"`
-	PaymentID   string          `json:"payment_id"`
-	CreatedAt   time.Time       `json:"created_at"`
+	ID          string         `json:"id"`
+	VenueID     string         `json:"venue_id"`
+	OfferID     string         `json:"offer_id"`
+	Status      Status         `json:"status"`
+	Channel     engine.Channel `json:"channel"`
+	Guests      int            `json:"guests"`
+	Date        string         `json:"date"`
+	Duration    engine.Minutes `json:"duration"`
+	Start       time.Time      `json:"start_at"`
+	End         time.Time      `json:"end_at"`
+	Name        string         `json:"name"`
+	Email       string         `json:"email"`
+	Phone       string         `json:"phone"`
+	Notes       string         `json:"notes"`
+	Lang        string         `json:"lang"`
+	Price       int64          `json:"price"`
+	Deposit     int64          `json:"deposit"`
+	HoldExpires *time.Time     `json:"hold_expires_at"`
+	ManageToken string         `json:"manage_token"`
+	PaymentID   string         `json:"payment_id"`
+	CreatedAt   time.Time      `json:"created_at"`
 }
 
 // Block is a non-guest occupation (private event, maintenance).

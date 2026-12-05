@@ -48,3 +48,13 @@ Pilot venue fixture: Schwarzlicht-Insel (Berlin).
 ## Commands
 
 - `make check` — vet, tests, brand check
+
+## Running locally
+
+```
+STORE=memory SEED_FIXTURE=1 ADMIN_TOKEN=dev SIMULATE_PAYMENTS=1 go run ./services/api/cmd/api
+# against Eurobase (test project only):
+STORE=eurobase EUROBASE_PROJECT=newtek EUROBASE_API_KEY=eb_sk_… SEED_FIXTURE=1 ADMIN_TOKEN=dev go run ./services/api/cmd/api
+# store contract tests against Eurobase (throwaway tables, dropped after):
+EUROBASE_TEST_PROJECT=newtek EUROBASE_API_KEY=eb_sk_… go test ./internal/store/
+```

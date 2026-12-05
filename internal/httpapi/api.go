@@ -1,0 +1,495 @@
+// Package httpapi exposes the booking service over HTTP: public endpoints for
+// the widget and guest manage links, and token-protected admin endpoints.
+package httpapi
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/store"
+	"github.com/STGime/booker/packages/brand"
+)
+
+// Config for the API server.
+type Config struct {
+	AdminToken     string
+	AllowedOrigins []string // "*" allows any origin (widget on any site)
+	// SimulatePayments enables POST /v1/bookings/{id}/pay for development
+	// until the Mollie integration lands.
+	SimulatePayments bool
+	// BookingsPerMinute per client IP (0 = 20).
+	BookingsPerMinute int
+}
+
+// API is the HTTP handler.
+type API struct {
+	svc *booking.Service
+	cfg Config
+	mux *http.ServeMux
+	lim *limiter
+}
+
+// New builds the handler.
+func New(svc *booking.Service, cfg Config) *API {
+	if cfg.BookingsPerMinute == 0 {
+		cfg.BookingsPerMinute = 20
+	}
+	a := &API{svc: svc, cfg: cfg, mux: http.NewServeMux(), lim: newLimiter(cfg.BookingsPerMinute, time.Minute)}
+	m := a.mux
+	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]string{"status": "ok", "product": brand.Get().Name})
+	})
+	m.HandleFunc("GET /v1/venues/{venue}", a.venue)
+	m.HandleFunc("GET /v1/venues/{venue}/availability", a.availability)
+	m.HandleFunc("GET /v1/venues/{venue}/suggest", a.suggest)
+	m.HandleFunc("POST /v1/venues/{venue}/bookings", a.limited(a.createBooking))
+	m.HandleFunc("GET /v1/bookings/{id}", a.getBooking)
+	m.HandleFunc("POST /v1/bookings/{id}/cancel", a.cancelBooking)
+	m.HandleFunc("POST /v1/bookings/{id}/pay", a.simulatePay)
+
+	m.HandleFunc("GET /v1/admin/venues/{venue}/day", a.admin(a.day))
+	m.HandleFunc("PUT /v1/admin/venues/{venue}/config", a.admin(a.putConfig))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/bookings", a.admin(a.staffBooking))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/blocks", a.admin(a.addBlock))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/blocks/{id}", a.admin(a.removeBlock))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.admin(a.adminCancel))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/confirm", a.admin(a.adminConfirm))
+	return a
+}
+
+func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	a.cors(w, r)
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	a.mux.ServeHTTP(w, r)
+}
+
+func (a *API) cors(w http.ResponseWriter, r *http.Request) {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return
+	}
+	for _, o := range a.cfg.AllowedOrigins {
+		if o == "*" || strings.EqualFold(o, origin) {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Vary", "Origin")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			w.Header().Set("Access-Control-Max-Age", "600")
+			return
+		}
+	}
+}
+
+// ---- errors ----
+
+type apiError struct {
+	Code    string `json:"error"`
+	Message string `json:"message"`
+	Details any    `json:"details,omitempty"`
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func fail(w http.ResponseWriter, err error) {
+	status, code := http.StatusInternalServerError, "internal"
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		status, code = 404, "not_found"
+	case errors.Is(err, engine.ErrUnknownOffer):
+		status, code = 404, "unknown_offer"
+	case errors.Is(err, engine.ErrUnavailable):
+		status, code = 409, "unavailable"
+	case errors.Is(err, booking.ErrBlockOverlap):
+		status, code = 409, "block_overlap"
+	case errors.Is(err, engine.ErrGuests):
+		status, code = 400, "invalid_guests"
+	case errors.Is(err, engine.ErrDuration):
+		status, code = 400, "invalid_duration"
+	case errors.Is(err, engine.ErrDate):
+		status, code = 400, "invalid_date"
+	case errors.Is(err, booking.ErrInvalid):
+		status, code = 400, "invalid_request"
+	case errors.Is(err, booking.ErrForbidden):
+		status, code = 403, "forbidden"
+	case errors.Is(err, booking.ErrWrongState):
+		status, code = 409, "wrong_state"
+	}
+	msg := err.Error()
+	if status == 500 {
+		slog.Error("request failed", "err", err)
+		msg = "internal error"
+	}
+	writeJSON(w, status, apiError{Code: code, Message: msg})
+}
+
+func bad(w http.ResponseWriter, msg string) {
+	writeJSON(w, 400, apiError{Code: "invalid_request", Message: msg})
+}
+
+// ---- middleware ----
+
+func (a *API) admin(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if a.cfg.AdminToken == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(a.cfg.AdminToken)) != 1 {
+			writeJSON(w, 401, apiError{Code: "unauthorized", Message: "admin token required"})
+			return
+		}
+		h(w, r)
+	}
+}
+
+func (a *API) limited(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ip, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			ip = r.RemoteAddr
+		}
+		if !a.lim.allow(ip) {
+			writeJSON(w, 429, apiError{Code: "rate_limited", Message: "too many requests"})
+			return
+		}
+		h(w, r)
+	}
+}
+
+type limiter struct {
+	mu     sync.Mutex
+	n      int
+	window time.Duration
+	hits   map[string][]time.Time
+}
+
+func newLimiter(n int, window time.Duration) *limiter {
+	return &limiter{n: n, window: window, hits: map[string][]time.Time{}}
+}
+
+func (l *limiter) allow(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	h := l.hits[key][:0]
+	for _, t := range l.hits[key] {
+		if now.Sub(t) < l.window {
+			h = append(h, t)
+		}
+	}
+	if len(h) >= l.n {
+		l.hits[key] = h
+		return false
+	}
+	l.hits[key] = append(h, now)
+	return true
+}
+
+// ---- public ----
+
+// PublicVenue is what the widget needs to render.
+type PublicVenue struct {
+	ID          string                `json:"id"`
+	Name        string                `json:"name"`
+	TimeZone    string                `json:"timeZone"`
+	DefaultLang string                `json:"defaultLang"`
+	Offers      []engine.Offer        `json:"offers"`
+	Types       []engine.ResourceType `json:"resourceTypes"`
+}
+
+func (a *API) venue(w http.ResponseWriter, r *http.Request) {
+	e, err := a.svc.Engine(r.Context(), r.PathValue("venue"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	v := e.Venue()
+	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, Offers: v.Offers, Types: v.ResourceTypes})
+}
+
+func parseQuery(r *http.Request) (engine.Query, error) {
+	qs := r.URL.Query()
+	guests, err1 := strconv.Atoi(qs.Get("guests"))
+	dur, err2 := strconv.Atoi(qs.Get("duration"))
+	if err1 != nil || err2 != nil {
+		return engine.Query{}, errors.New("guests and duration must be numbers")
+	}
+	return engine.Query{OfferID: qs.Get("offer"), Guests: guests, Date: qs.Get("date"), Duration: engine.Minutes(dur), Channel: engine.Online}, nil
+}
+
+// Slot is one bookable start for the widget (allocations stay internal).
+type Slot struct {
+	Start   time.Time `json:"start"`
+	End     time.Time `json:"end"`
+	Price   int64     `json:"price"`
+	Deposit int64     `json:"deposit"`
+}
+
+func slots(opts []engine.Option) []Slot {
+	out := make([]Slot, 0, len(opts))
+	for _, o := range opts {
+		out = append(out, Slot{o.Start, o.End, o.Price, o.Deposit})
+	}
+	return out
+}
+
+func (a *API) availability(w http.ResponseWriter, r *http.Request) {
+	q, err := parseQuery(r)
+	if err != nil {
+		bad(w, err.Error())
+		return
+	}
+	opts, err := a.svc.Availability(r.Context(), r.PathValue("venue"), q)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"slots": slots(opts)})
+}
+
+func (a *API) suggest(w http.ResponseWriter, r *http.Request) {
+	q, err := parseQuery(r)
+	if err != nil {
+		bad(w, err.Error())
+		return
+	}
+	start, err := time.Parse(time.RFC3339, r.URL.Query().Get("start"))
+	if err != nil {
+		bad(w, "start must be RFC 3339")
+		return
+	}
+	opts, err := a.svc.Suggest(r.Context(), r.PathValue("venue"), q, start, 5)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"slots": slots(opts)})
+}
+
+// GuestBooking is the guest's view of a booking.
+type GuestBooking struct {
+	ID          string         `json:"id"`
+	VenueID     string         `json:"venueId"`
+	OfferID     string         `json:"offerId"`
+	Status      store.Status   `json:"status"`
+	Guests      int            `json:"guests"`
+	Start       time.Time      `json:"start"`
+	End         time.Time      `json:"end"`
+	Duration    engine.Minutes `json:"duration"`
+	Name        string         `json:"name"`
+	Email       string         `json:"email"`
+	Lang        string         `json:"lang"`
+	Price       int64          `json:"price"`
+	Deposit     int64          `json:"deposit"`
+	HoldExpires *time.Time     `json:"holdExpires,omitempty"`
+	ManageToken string         `json:"manageToken,omitempty"`
+}
+
+func guestView(b store.Booking, withToken bool) GuestBooking {
+	g := GuestBooking{ID: b.ID, VenueID: b.VenueID, OfferID: b.OfferID, Status: b.Status, Guests: b.Guests,
+		Start: b.Start, End: b.End, Duration: b.Duration, Name: b.Name, Email: b.Email, Lang: b.Lang,
+		Price: b.Price, Deposit: b.Deposit, HoldExpires: b.HoldExpires}
+	if withToken {
+		g.ManageToken = b.ManageToken
+	}
+	return g
+}
+
+func decode(r *http.Request, v any) error {
+	d := json.NewDecoder(r.Body)
+	d.DisallowUnknownFields()
+	return d.Decode(v)
+}
+
+func (a *API) createBooking(w http.ResponseWriter, r *http.Request) {
+	var req booking.Request
+	if err := decode(r, &req); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	req.Channel = engine.Online
+	b, err := a.svc.Book(r.Context(), r.PathValue("venue"), req)
+	if errors.Is(err, engine.ErrUnavailable) {
+		// Offer alternatives right away so the widget can show them.
+		alts, _ := a.svc.Suggest(r.Context(), r.PathValue("venue"),
+			engine.Query{OfferID: req.OfferID, Guests: req.Guests, Date: req.Date, Duration: req.Duration, Channel: engine.Online}, req.Start, 5)
+		writeJSON(w, 409, apiError{Code: "unavailable", Message: "slot no longer available", Details: map[string]any{"alternatives": slots(alts)}})
+		return
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 201, guestView(b, true))
+}
+
+func (a *API) guestBooking(r *http.Request) (store.Booking, error) {
+	return a.svc.GetByToken(r.Context(), r.PathValue("id"), r.URL.Query().Get("token"))
+}
+
+func (a *API) getBooking(w http.ResponseWriter, r *http.Request) {
+	b, err := a.guestBooking(r)
+	if errors.Is(err, store.ErrNotFound) {
+		err = booking.ErrForbidden // don't reveal which ids exist
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, guestView(b, false))
+}
+
+func (a *API) cancelBooking(w http.ResponseWriter, r *http.Request) {
+	b, err := a.guestBooking(r)
+	if errors.Is(err, store.ErrNotFound) {
+		err = booking.ErrForbidden
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if !b.Start.After(a.svc.Now()) {
+		fail(w, booking.ErrWrongState)
+		return
+	}
+	b, err = a.svc.Cancel(r.Context(), b.ID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, guestView(b, false))
+}
+
+func (a *API) simulatePay(w http.ResponseWriter, r *http.Request) {
+	if !a.cfg.SimulatePayments {
+		writeJSON(w, 404, apiError{Code: "not_found", Message: "payments are handled by the payment provider"})
+		return
+	}
+	b, err := a.guestBooking(r)
+	if errors.Is(err, store.ErrNotFound) {
+		err = booking.ErrForbidden
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	b, err = a.svc.ConfirmPayment(r.Context(), b.ID, "simulated")
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, guestView(b, false))
+}
+
+// ---- admin ----
+
+func (a *API) day(w http.ResponseWriter, r *http.Request) {
+	d, err := a.svc.DayView(r.Context(), r.PathValue("venue"), r.URL.Query().Get("date"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, d)
+}
+
+func (a *API) putConfig(w http.ResponseWriter, r *http.Request) {
+	var v engine.Venue
+	if err := decode(r, &v); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	if v.ID != r.PathValue("venue") {
+		bad(w, "venue id in body must match the URL")
+		return
+	}
+	if err := a.svc.SetVenue(r.Context(), v); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+func (a *API) staffBooking(w http.ResponseWriter, r *http.Request) {
+	var req booking.Request
+	if err := decode(r, &req); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	req.Channel = engine.Staff
+	b, err := a.svc.Book(r.Context(), r.PathValue("venue"), req)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 201, b)
+}
+
+func (a *API) addBlock(w http.ResponseWriter, r *http.Request) {
+	var req booking.BlockRequest
+	if err := decode(r, &req); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	bl, conflicts, err := a.svc.AddBlock(r.Context(), r.PathValue("venue"), req)
+	if errors.Is(err, booking.ErrBlockOverlap) {
+		writeJSON(w, 409, apiError{Code: "block_overlap", Message: err.Error(), Details: map[string]any{"conflicts": conflicts}})
+		return
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 201, map[string]any{"block": bl, "conflicts": conflicts})
+}
+
+func (a *API) removeBlock(w http.ResponseWriter, r *http.Request) {
+	if err := a.svc.RemoveBlock(r.Context(), r.PathValue("venue"), r.PathValue("id")); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) adminCancel(w http.ResponseWriter, r *http.Request) {
+	b, err := a.svc.Cancel(r.Context(), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, b)
+}
+
+func (a *API) adminConfirm(w http.ResponseWriter, r *http.Request) {
+	b, err := a.svc.ConfirmRequest(r.Context(), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, b)
+}
+
+// Seed stores a venue if it does not exist yet.
+func Seed(ctx context.Context, svc *booking.Service, v engine.Venue) error {
+	if _, err := svc.Store.GetVenue(ctx, v.ID); err == nil {
+		return nil
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	return svc.SetVenue(ctx, v)
+}
