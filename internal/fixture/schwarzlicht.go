@@ -1,0 +1,111 @@
+// Package fixture holds venue configurations used in tests, demos and seeding.
+package fixture
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/STGime/booker/internal/engine"
+)
+
+func h(hh int) engine.Minutes { return engine.Minutes(hh * 60) }
+
+// Schwarzlicht returns a configuration modelled on Schwarzlicht-Insel's public
+// offers (Berlin): bowling lanes on full hours, minigolf and laser per person
+// in 15-minute slots, party tables, and their packages. Counts, opening hours
+// and some prices are assumptions for the pilot demo.
+func Schwarzlicht() engine.Venue {
+	v := engine.Venue{
+		ID:          "schwarzlicht-insel",
+		Name:        "Schwarzlicht-Insel",
+		TimeZone:    "Europe/Berlin",
+		DefaultLang: "de",
+		ResourceTypes: []engine.ResourceType{
+			{ID: "lane", Name: engine.I18n{"en": "Bowling lane", "de": "Bowlingbahn"}, Rule: engine.SlotRule{StartEvery: 60, Unit: 60}},
+			{ID: "table", Name: engine.I18n{"en": "Party table", "de": "Partytisch"}, Rule: engine.SlotRule{StartEvery: 60, Unit: 60}},
+			{ID: "minigolf", Name: engine.I18n{"en": "Blacklight minigolf", "de": "Schwarzlicht-Minigolf"}, Rule: engine.SlotRule{StartEvery: 15, Unit: 15}, Pool: true},
+			{ID: "laser", Name: engine.I18n{"en": "Laser mission", "de": "Laser-Mission"}, Rule: engine.SlotRule{StartEvery: 15, Unit: 15}, Pool: true},
+		},
+		Hours: map[time.Weekday][]engine.Window{
+			time.Monday:    {{From: h(14), To: h(22)}},
+			time.Tuesday:   {{From: h(14), To: h(22)}},
+			time.Wednesday: {{From: h(14), To: h(22)}},
+			time.Thursday:  {{From: h(14), To: h(22)}},
+			time.Friday:    {{From: h(14), To: h(24)}},
+			time.Saturday:  {{From: h(11), To: h(24)}},
+			time.Sunday:    {{From: h(11), To: h(22)}},
+		},
+		Exceptions: map[string][]engine.Window{
+			"2026-12-24": {},
+			"2026-12-31": {{From: h(11), To: h(18)}},
+		},
+	}
+	for i := 1; i <= 6; i++ {
+		v.Resources = append(v.Resources, engine.Resource{ID: fmt.Sprintf("lane-%d", i), TypeID: "lane", Name: fmt.Sprintf("%d", i), Capacity: 1, Sort: i})
+	}
+	for i := 1; i <= 8; i++ {
+		v.Resources = append(v.Resources, engine.Resource{ID: fmt.Sprintf("table-%d", i), TypeID: "table", Name: fmt.Sprintf("T%d", i), Capacity: 1, Sort: i})
+	}
+	v.Resources = append(v.Resources,
+		engine.Resource{ID: "minigolf", TypeID: "minigolf", Name: "Minigolf", Capacity: 40},
+		engine.Resource{ID: "laser", TypeID: "laser", Name: "Laser", Capacity: 12},
+	)
+	lanes := engine.Quantity{PerGuests: 6, Max: 6}
+	v.Offers = []engine.Offer{
+		{
+			ID:           "bowling",
+			Name:         engine.I18n{"en": "Dark Olympic Bowling", "de": "Dark Olympic Bowling"},
+			Requirements: []engine.Requirement{{TypeID: "lane", Count: lanes}},
+			Durations:    []engine.Minutes{60, 120, 180}, MinGuests: 1, MaxGuests: 36,
+			Price: engine.Price{PerPerson: 750, PerHour: true},
+		},
+		{
+			ID:   "kids-party",
+			Name: engine.I18n{"en": "Kids' party: table + bowling", "de": "Kindergeburtstag: Tisch + Bowling"},
+			Requirements: []engine.Requirement{
+				{TypeID: "table", Count: engine.Quantity{Fixed: 1}},
+				{TypeID: "lane", Count: lanes},
+			},
+			Durations: []engine.Minutes{60, 120, 180}, MinGuests: 4, MaxGuests: 24,
+			Price: engine.Price{PerPerson: 1250, PerHour: true, Deposit: 5000},
+		},
+		{
+			ID:   "olympic-trio",
+			Name: engine.I18n{"en": "Dark Olympic: bowling, minigolf, laser, drink", "de": "Dark Olympic: Bowling, Minigolf, Laser, Getränk"},
+			Requirements: []engine.Requirement{
+				{TypeID: "lane", Count: lanes, Duration: 60},
+				{TypeID: "minigolf", Offset: 60, Duration: 45},
+				{TypeID: "laser", Offset: 105, Duration: 15},
+			},
+			Durations: []engine.Minutes{120}, MinGuests: 2, MaxGuests: 12,
+			Price: engine.Price{PerPerson: 2690},
+		},
+		{
+			ID:   "olympic-party",
+			Name: engine.I18n{"en": "OlympicParty: table, bowling, minigolf, laser, drink", "de": "OlympicParty: Tisch, Bowling, Minigolf, Laser, Getränk"},
+			Requirements: []engine.Requirement{
+				{TypeID: "table", Count: engine.Quantity{Fixed: 1}, Duration: 180},
+				{TypeID: "lane", Count: lanes, Duration: 60},
+				{TypeID: "minigolf", Offset: 60, Duration: 45},
+				{TypeID: "laser", Offset: 105, Duration: 15},
+			},
+			Durations: []engine.Minutes{180}, MinGuests: 6, MaxGuests: 12,
+			Price: engine.Price{PerPerson: 3190, Deposit: 5000},
+		},
+		{
+			ID:           "bowling-table",
+			Name:         engine.I18n{"en": "Table at the lanes (no lane)", "de": "Tischreservierung für Bowling (ohne Bahn)"},
+			Requirements: []engine.Requirement{{TypeID: "table", Count: engine.Quantity{Fixed: 1}}},
+			Durations:    []engine.Minutes{60, 120, 180}, MinGuests: 2, MaxGuests: 10,
+			Price: engine.Price{PerPerson: 1250},
+		},
+		{
+			ID:           "minigolf",
+			Name:         engine.I18n{"en": "Blacklight minigolf", "de": "Schwarzlicht-Minigolf"},
+			Requirements: []engine.Requirement{{TypeID: "minigolf"}},
+			Durations:    []engine.Minutes{45}, MinGuests: 1, MaxGuests: 20,
+			Price: engine.Price{PerPerson: 900},
+		},
+	}
+	return v
+}
