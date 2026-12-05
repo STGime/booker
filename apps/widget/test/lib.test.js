@@ -1,0 +1,50 @@
+import { describe, it, expect, vi } from 'vitest';
+import { pickLang, t } from '../src/lib/i18n.js';
+import { money, time, today, durationKey } from '../src/lib/format.js';
+import { client, ApiError } from '../src/lib/api.js';
+
+describe('i18n', () => {
+  it('defaults to English, honours venue default and attribute', () => {
+    expect(pickLang('', '')).toBe('en');
+    expect(pickLang('', 'de')).toBe('de');
+    expect(pickLang('en', 'de')).toBe('en');
+    expect(pickLang('de-AT', '')).toBe('de');
+    expect(pickLang('fr', '')).toBe('en');
+  });
+  it('interpolates and falls back to English', () => {
+    expect(t('de', 'confirmedText', { email: 'a@b.de' })).toBe('Wir haben eine Bestätigung an a@b.de geschickt.');
+    expect(t('xx', 'book')).toBe('Book');
+  });
+});
+
+describe('format', () => {
+  it('formats euro per language', () => {
+    expect(money(3190, 'de').replace(/\s/g, ' ')).toBe('31,90 €');
+    expect(money(3190, 'en')).toBe('€31.90');
+  });
+  it('shows times in the venue time zone, 24h', () => {
+    expect(time('2026-12-05T15:00:00Z', 'Europe/Berlin', 'en')).toBe('16:00');
+    expect(time('2026-12-05T15:00:00Z', 'Europe/Berlin', 'de')).toBe('16:00');
+  });
+  it('computes today in the venue time zone', () => {
+    // 23:30 UTC on 5 Dec is already 6 Dec in Berlin
+    expect(today('Europe/Berlin', new Date('2026-12-05T23:30:00Z'))).toBe('2026-12-06');
+  });
+  it('labels durations', () => {
+    expect(durationKey(120)).toEqual(['hours', { n: 2 }]);
+    expect(durationKey(45)).toEqual(['minutes', { n: 45 }]);
+  });
+});
+
+describe('api client', () => {
+  it('builds URLs and surfaces API errors with details', async () => {
+    const f = vi.fn(async (url) => ({
+      ok: false, status: 409,
+      json: async () => ({ error: 'unavailable', message: 'taken', details: { alternatives: [{ start: 'x' }] } }),
+    }));
+    const c = client('https://api.example/', 'v 1', f);
+    await expect(c.book({})).rejects.toMatchObject({ status: 409, code: 'unavailable', details: { alternatives: [{ start: 'x' }] } });
+    expect(f.mock.calls[0][0]).toBe('https://api.example/v1/venues/v%201/bookings');
+    expect(new ApiError(500, null).code).toBe('error');
+  });
+});
