@@ -1,0 +1,104 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { mount, flushSync, tick } from 'svelte';
+import Widget from '../src/Widget.svelte';
+import en from '../src/i18n/en.json';
+
+const venue = {
+  id: 'v', name: 'Test Venue', timeZone: 'Europe/Berlin', defaultLang: 'en',
+  offers: [
+    { id: 'kids-party', name: { en: "Kids' party", de: 'Kindergeburtstag' }, durations: [60, 120], minGuests: 4, maxGuests: 24,
+      price: { perPerson: 1250, deposit: 5000 }, requirements: [] },
+  ],
+};
+const slot = (h) => ({ start: `2026-12-05T${h}:00:00+01:00`, end: `2026-12-05T${h + 2}:00:00+01:00`, price: 22500, deposit: 5000 });
+
+function api(over = {}) {
+  const calls = [];
+  const f = vi.fn(async (url, init = {}) => {
+    calls.push([url, init]);
+    const path = new URL(url).pathname;
+    let body;
+    if (path === '/v1/venues/v') body = venue;
+    else if (path.endsWith('/availability')) body = { slots: over.slots ?? [slot(15), slot(16)] };
+    else if (path.endsWith('/suggest')) body = { slots: [slot(18)] };
+    else if (path.endsWith('/bookings')) {
+      if (over.bookConflict) return { ok: false, status: 409, json: async () => ({ error: 'unavailable', details: { alternatives: [slot(18)] } }) };
+      const b = JSON.parse(init.body);
+      body = { id: 'b1', manageToken: 'tok', status: 'pending_payment', holdExpires: new Date(Date.now() + 10 * 60000).toISOString(), email: b.email, guests: b.guests, start: b.start, end: slot(16).end, deposit: 5000 };
+    } else if (path.endsWith('/pay')) body = { id: 'b1', status: 'confirmed', email: 'g@example.com', guests: 9, start: slot(16).start, end: slot(16).end };
+    return { ok: true, status: 200, json: async () => body };
+  });
+  return { f, calls };
+}
+
+async function settle() {
+  for (let i = 0; i < 6; i++) { await tick(); await new Promise((r) => setTimeout(r, 0)); }
+  flushSync();
+}
+
+const btn = (root, text) => [...root.querySelectorAll('button')].find((b) => b.textContent.trim() === text);
+
+beforeEach(() => { document.body.innerHTML = ''; });
+
+describe('widget', () => {
+  it('books the birthday in one go and pays the deposit', async () => {
+    const { f, calls } = api();
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: f } });
+    await settle();
+    expect(target.textContent).toContain(en.title);
+    // only times from the API are shown
+    expect([...target.querySelectorAll('.slot')].map((b) => b.textContent)).toEqual(['15:00', '16:00']);
+    // 9 guests: stepper from 4 → 9
+    for (let i = 0; i < 5; i++) target.querySelector(`button[aria-label="${en.more}"]`).click();
+    btn(target, '2 h').click();
+    await settle();
+    const lastAvail = calls.filter(([u]) => u.includes('/availability')).at(-1)[0];
+    expect(lastAvail).toContain('guests=9');
+    expect(lastAvail).toContain('duration=120');
+    btn(target, '16:00').click();
+    await settle();
+    target.querySelector('input[autocomplete="name"]').value = 'Stefan';
+    target.querySelector('input[autocomplete="name"]').dispatchEvent(new Event('input'));
+    target.querySelector('input[type="email"]').value = 'g@example.com';
+    target.querySelector('input[type="email"]').dispatchEvent(new Event('input'));
+    target.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+    const bookCall = calls.find(([u]) => u.endsWith('/bookings'));
+    const sent = JSON.parse(bookCall[1].body);
+    expect(sent).toMatchObject({ offer: 'kids-party', guests: 9, duration: 120, start: '2026-12-05T16:00:00+01:00', name: 'Stefan', email: 'g@example.com', lang: 'en' });
+    expect(target.textContent).toContain(en.pendingTitle);
+    expect(target.textContent).toContain('held for 10 minutes');
+    btn(target, en.payNow).click();
+    await settle();
+    expect(target.textContent).toContain(en.confirmedTitle);
+  });
+
+  it('shows alternatives when the day is full', async () => {
+    const { f } = api({ slots: [] });
+    mount(Widget, { target: document.body, props: { api: 'https://api.example', venue: 'v', fetch: f } });
+    await settle();
+    expect(document.body.textContent).toContain(en.noSlots);
+    expect(document.body.textContent).toContain(en.alternatives);
+  });
+
+  it('uses German when asked', async () => {
+    const { f } = api();
+    mount(Widget, { target: document.body, props: { api: 'https://api.example', venue: 'v', lang: 'de', fetch: f } });
+    await settle();
+    expect(document.body.textContent).toContain('Jetzt buchen');
+    expect(document.body.textContent).toContain('Kindergeburtstag');
+  });
+
+  it('validates contact details before calling the API', async () => {
+    const { f, calls } = api();
+    mount(Widget, { target: document.body, props: { api: 'https://api.example', venue: 'v', fetch: f } });
+    await settle();
+    btn(document.body, '15:00').click();
+    await settle();
+    document.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+    expect(document.body.textContent).toContain(en.required);
+    expect(calls.some(([u]) => u.endsWith('/bookings'))).toBe(false);
+  });
+});

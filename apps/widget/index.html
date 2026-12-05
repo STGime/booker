@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Widget demo</title>
+    <style>
+      body { margin: 0; padding: 32px 16px; background: #0b0b10; font-family: system-ui, sans-serif; }
+      .grid { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); max-width: 1400px; margin: 0 auto; }
+      .brand { --w-primary: #ffd23f; --w-on-primary: #121117; --w-radius: 4px; --w-font: 'Trebuchet MS', sans-serif; }
+    </style>
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <!-- The tag name comes from packages/brand/brand.json (widgetTag). -->
+    <div class="grid" id="demo"></div>
+    <script type="module">
+      import brand from '../../packages/brand/brand.json';
+      const api = new URLSearchParams(location.search).get('api') || 'http://localhost:8080';
+      const demo = document.getElementById('demo');
+      for (const attrs of [
+        { lang: 'en', theme: 'light', offer: 'kids-party' },
+        { lang: 'de', theme: 'dark', offer: 'kids-party', class: 'brand' },
+      ]) {
+        const el = document.createElement(brand.widgetTag);
+        el.setAttribute('api', api);
+        el.setAttribute('venue', 'schwarzlicht-insel');
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+        demo.append(el);
+      }
+    </script>
+  </body>
+</html>
