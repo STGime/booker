@@ -164,8 +164,10 @@ func TestVerifyAfterWriteRollsBackOnCrossProcessRace(t *testing.T) {
 	_ = b
 }
 
-// The earlier writer keeps its booking even if the later one is visible.
-func TestVerifyKeepsEarlierWriter(t *testing.T) {
+// If two writers in different processes see each other, the one verifying
+// backs off regardless of timestamps (the other one does the same in its own
+// verify). Safety over availability: never two winners.
+func TestVerifyBacksOffOnAnyConflict(t *testing.T) {
 	s, mem, c := setup(t, lanesOnly(1))
 	mem.BeforeInsertAllocations = func() {
 		mem.BeforeInsertAllocations = nil
@@ -174,8 +176,8 @@ func TestVerifyKeepsEarlierWriter(t *testing.T) {
 			Start: at(16, 0), End: at(17, 0), Units: 1, CreatedAt: c.now().Add(time.Second),
 		}})
 	}
-	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0))); err != nil {
-		t.Fatalf("earlier writer must win: %v", err)
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0))); !errors.Is(err, booking.ErrUnavailable) {
+		t.Fatalf("must back off when a conflicting row is visible: %v", err)
 	}
 }
 
@@ -390,5 +392,84 @@ func TestBlockRemovesSlotFromAvailability(t *testing.T) {
 		if o.Start.Equal(at(16, 0)) {
 			t.Fatal("blocked 16:00 offered")
 		}
+	}
+}
+
+// Review finding: a late payment must not resurrect a lane that was sold
+// after the hold expired, even if other lanes are free.
+func TestLatePaymentReallocatesInsteadOfResurrecting(t *testing.T) {
+	s, mem, c := setup(t)
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0))) // table-1, lane-1, lane-2
+	c.add(20 * time.Minute)
+	other, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 4, 120, at(16, 0))) // takes lane-1
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ConfirmPayment(ctx, b.ID, "tr_late"); err != nil {
+		t.Fatalf("lanes 2+3 are free, late payment should succeed: %v", err)
+	}
+	as, _ := mem.Allocations(ctx, "schwarzlicht-insel", at(0, 0), at(23, 0))
+	perLane := map[string]int{}
+	for _, a := range as {
+		if a.Active(c.now()) {
+			perLane[a.ResourceID]++
+		}
+		if a.BookingID == b.ID && a.ExpiresAt != nil {
+			t.Fatal("paid booking still has expiring allocations")
+		}
+	}
+	for r, n := range perLane {
+		if n > 1 {
+			t.Fatalf("%s double-booked (%d) — other booking %s", r, n, other.ID)
+		}
+	}
+}
+
+// Review finding: cancel then a (late) payment webhook must not confirm a
+// booking without resources.
+func TestPaymentAfterCancelIsRejected(t *testing.T) {
+	s, _, _ := setup(t)
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0)))
+	if _, err := s.Cancel(ctx, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ConfirmPayment(ctx, b.ID, "tr_1"); !errors.Is(err, booking.ErrWrongState) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// Review finding: deleting a "block" by a booking id must not free the booking.
+func TestRemoveBlockOnlyDeletesBlocks(t *testing.T) {
+	s, mem, _ := setup(t)
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0)))
+	if err := s.RemoveBlock(ctx, "schwarzlicht-insel", b.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("got %v", err)
+	}
+	as, _ := mem.Allocations(ctx, "schwarzlicht-insel", at(0, 0), at(23, 0))
+	if len(as) != 1 {
+		t.Fatal("booking allocations deleted through the block endpoint")
+	}
+	bl, _, _ := s.AddBlock(ctx, "schwarzlicht-insel", booking.BlockRequest{ResourceIDs: []string{"lane-5"}, Start: at(12, 0), End: at(13, 0)})
+	if err := s.RemoveBlock(ctx, "other-venue", bl.ID); err == nil {
+		t.Fatal("block removed through another venue")
+	}
+}
+
+// Review finding: a cancelled request context must not leave rows behind.
+func TestRollbackSurvivesCancelledContext(t *testing.T) {
+	s, mem, c := setup(t, lanesOnly(1))
+	cctx, cancel := context.WithCancel(ctx)
+	mem.BeforeInsertAllocations = func() {
+		mem.BeforeInsertAllocations = nil
+		_ = mem.InsertAllocations(ctx, []store.Allocation{{ID: "x", VenueID: "schwarzlicht-insel", BookingID: "other", ResourceID: "lane-1",
+			Start: at(16, 0), End: at(17, 0), Units: 1, CreatedAt: c.now()}})
+		cancel()
+	}
+	if _, err := s.Book(cctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0))); err == nil {
+		t.Fatal("expected failure")
+	}
+	as, _ := mem.Allocations(ctx, "schwarzlicht-insel", at(0, 0), at(23, 0))
+	if len(as) != 1 {
+		t.Fatalf("rollback incomplete: %d allocations", len(as))
 	}
 }

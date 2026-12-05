@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -89,7 +90,10 @@ func TestStoreContract(t *testing.T) {
 				t.Fatalf("bookings range: %v %d", err, len(bs))
 			}
 			if bs, _ := s.Bookings(ctx, v.ID, at(17), at(23)); len(bs) != 0 {
-				t.Fatal("range filters by start")
+				t.Fatal("range filters by start (lower bound)")
+			}
+			if bs, _ := s.Bookings(ctx, v.ID, at(0), at(16)); len(bs) != 0 {
+				t.Fatal("range filters by start (upper bound, exclusive)")
 			}
 
 			// Allocations: overlap query, expiry clearing, delete by owner.
@@ -114,14 +118,21 @@ func TestStoreContract(t *testing.T) {
 					t.Fatal("expiry not cleared")
 				}
 			}
-			if err := s.DeleteAllocations(ctx, "b1"); err != nil {
+			// Deleting by a booking id must never touch block allocations and vice versa.
+			if err := s.DeleteBlockAllocations(ctx, "b1"); err != nil {
+				t.Fatal(err)
+			}
+			if got3, _ = s.Allocations(ctx, v.ID, at(0), at(23)); len(got3) != 3 {
+				t.Fatalf("block delete by booking id removed rows: %d", len(got3))
+			}
+			if err := s.DeleteBookingAllocations(ctx, "b1"); err != nil {
 				t.Fatal(err)
 			}
 			got3, _ = s.Allocations(ctx, v.ID, at(0), at(23))
 			if len(got3) != 1 || got3[0].ID != "a3" {
 				t.Fatalf("delete by booking: %+v", got3)
 			}
-			if err := s.DeleteAllocations(ctx, "bl1"); err != nil {
+			if err := s.DeleteBlockAllocations(ctx, "bl1"); err != nil {
 				t.Fatal(err)
 			}
 			if got3, _ = s.Allocations(ctx, v.ID, at(0), at(23)); len(got3) != 0 {
@@ -137,11 +148,48 @@ func TestStoreContract(t *testing.T) {
 			if err != nil || len(bls) != 1 || len(bls[0].ResourceIDs) != 2 || bls[0].Reason != "Christmas party" {
 				t.Fatalf("blocks: %v %+v", err, bls)
 			}
+			if gb, err := s.GetBlock(ctx, "bl1"); err != nil || gb.VenueID != v.ID {
+				t.Fatalf("get block: %v", err)
+			}
+			if _, err := s.GetBlock(ctx, "nope"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatal("missing block")
+			}
 			if err := s.DeleteBlock(ctx, "bl1"); err != nil {
 				t.Fatal(err)
 			}
 			if err := s.DeleteBlock(ctx, "bl1"); !errors.Is(err, store.ErrNotFound) {
 				t.Fatalf("second delete: %v", err)
+			}
+		})
+	}
+}
+
+// Paging must return every row even when there are more than one page and
+// many rows share the same start time.
+func TestStorePagingStable(t *testing.T) {
+	for name, s := range stores(t) {
+		if name == "memory" {
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			var as []store.Allocation
+			for i := 0; i < 520; i++ {
+				as = append(as, store.Allocation{ID: fmt.Sprintf("p%04d", i), VenueID: "page", ResourceID: "lane-1", Start: at(16), End: at(17), Units: 1, CreatedAt: at(10)})
+			}
+			if err := s.InsertAllocations(ctx, as); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.Allocations(ctx, "page", at(0), at(23))
+			if err != nil {
+				t.Fatal(err)
+			}
+			seen := map[string]bool{}
+			for _, a := range got {
+				seen[a.ID] = true
+			}
+			if len(seen) != 520 {
+				t.Fatalf("paging returned %d distinct rows, want 520", len(seen))
 			}
 		})
 	}

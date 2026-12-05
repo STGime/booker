@@ -182,3 +182,41 @@ func TestRejectsUnknownFieldsAndCORS(t *testing.T) {
 		t.Fatal("CORS header missing")
 	}
 }
+
+func TestStatusMappingAndIDValidation(t *testing.T) {
+	ts, _ := server(t)
+	var e map[string]any
+	if code := call(t, "GET", ts.URL+"/v1/venues/schwarzlicht-insel%2Cx/availability?offer=bowling&guests=2&date=2026-12-05&duration=60", "", nil, &e); code != 404 {
+		t.Fatalf("odd venue id: %d", code)
+	}
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/nope/confirm", "secret", nil, &e); code != 404 {
+		t.Fatalf("unknown booking: %d", code)
+	}
+	body := map[string]any{"offer": "bowling", "guests": 2, "date": "2026-12-05", "duration": 60,
+		"start": time.Date(2026, 12, 5, 16, 0, 0, 0, berlin), "name": "A", "email": "a@example.com"}
+	var b httpapi.GuestBooking
+	call(t, "POST", ts.URL+v+"/bookings", "", body, &b)
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/confirm", "secret", nil, &e); code != 409 || e["error"] != "wrong_state" {
+		t.Fatalf("confirm a non-request booking: %d %v", code, e)
+	}
+	// manage token via header
+	req, _ := http.NewRequest("GET", ts.URL+"/v1/bookings/"+b.ID, nil)
+	req.Header.Set("X-Manage-Token", b.ManageToken)
+	res, _ := http.DefaultClient.Do(req)
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Fatalf("header token: %d", res.StatusCode)
+	}
+	// unencoded + in start
+	if code := call(t, "GET", ts.URL+v+"/suggest?offer=bowling&guests=2&date=2026-12-05&duration=60&start=2026-12-05T16:00:00+01:00", "", nil, nil); code != 200 {
+		t.Fatalf("unencoded plus: %d", code)
+	}
+	// admin token without Bearer prefix rejected
+	req, _ = http.NewRequest("GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-05", nil)
+	req.Header.Set("Authorization", "secret")
+	res, _ = http.DefaultClient.Do(req)
+	res.Body.Close()
+	if res.StatusCode != 401 {
+		t.Fatalf("token without Bearer: %d", res.StatusCode)
+	}
+}

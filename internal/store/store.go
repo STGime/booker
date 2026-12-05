@@ -94,8 +94,10 @@ type Store interface {
 	// Allocations overlapping [from, to) for a venue, including expired holds.
 	Allocations(ctx context.Context, venueID string, from, to time.Time) ([]Allocation, error)
 	InsertAllocations(ctx context.Context, as []Allocation) error
-	// DeleteAllocations removes all allocations of a booking or block id.
-	DeleteAllocations(ctx context.Context, ownerID string) error
+	// DeleteBookingAllocations removes all allocations of a booking.
+	DeleteBookingAllocations(ctx context.Context, bookingID string) error
+	// DeleteBlockAllocations removes all allocations of a block.
+	DeleteBlockAllocations(ctx context.Context, blockID string) error
 	// ClearExpiry makes a booking's held allocations permanent.
 	ClearExpiry(ctx context.Context, bookingID string) error
 
@@ -106,6 +108,7 @@ type Store interface {
 	Bookings(ctx context.Context, venueID string, from, to time.Time) ([]Booking, error)
 
 	InsertBlock(ctx context.Context, b Block) error
+	GetBlock(ctx context.Context, id string) (Block, error)
 	DeleteBlock(ctx context.Context, id string) error
 	Blocks(ctx context.Context, venueID string, from, to time.Time) ([]Block, error)
 }

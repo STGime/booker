@@ -68,7 +68,7 @@ func main() {
 	}
 	api := httpapi.New(svc, httpapi.Config{
 		AdminToken:       os.Getenv("ADMIN_TOKEN"),
-		AllowedOrigins:   strings.Split(env("ALLOWED_ORIGINS", "*"), ","),
+		AllowedOrigins:   origins(env("ALLOWED_ORIGINS", "*")),
 		SimulatePayments: env("SIMULATE_PAYMENTS", "") == "1",
 	})
 	srv := &http.Server{Addr: ":" + env("PORT", "8080"), Handler: api, ReadHeaderTimeout: 10 * time.Second}
@@ -83,4 +83,14 @@ func main() {
 		log.Error("server", "err", err)
 		os.Exit(1)
 	}
+}
+
+func origins(s string) []string {
+	var out []string
+	for _, o := range strings.Split(s, ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			out = append(out, o)
+		}
+	}
+	return out
 }

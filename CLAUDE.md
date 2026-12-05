@@ -41,8 +41,11 @@ Pilot venue fixture: Schwarzlicht-Insel (Berlin).
   the service (secret key) can read/write.
 - **The REST insert does not report primary-key conflicts and ignores `unique`.** The
   database therefore cannot guard against double booking on the shared plan. The booking
-  service serializes writes and verifies after write. A Postgres store with exclusion
-  constraints replaces this on a dedicated instance.
+  service serializes writes per venue in-process and **verifies after write: a writer that
+  sees any conflicting active allocation rolls back** (safe across instances; two writers
+  that see each other both back off). A Postgres store with exclusion constraints replaces
+  this on a dedicated instance.
+- List queries always order by `…,id.asc` and page until `count` rows are read.
 - Never touch any Eurobase project other than the one configured in `EUROBASE_PROJECT`.
 
 ## Commands

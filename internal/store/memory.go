@@ -71,16 +71,31 @@ func (m *Memory) InsertAllocations(_ context.Context, as []Allocation) error {
 	return nil
 }
 
-func (m *Memory) DeleteAllocations(_ context.Context, ownerID string) error {
+func (m *Memory) deleteWhere(match func(Allocation) bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	kept := m.allocs[:0]
 	for _, a := range m.allocs {
-		if a.BookingID != ownerID && a.BlockID != ownerID {
+		if !match(a) {
 			kept = append(kept, a)
 		}
 	}
 	m.allocs = kept
+}
+
+func (m *Memory) DeleteBookingAllocations(_ context.Context, id string) error {
+	if id == "" {
+		return nil
+	}
+	m.deleteWhere(func(a Allocation) bool { return a.BookingID == id })
+	return nil
+}
+
+func (m *Memory) DeleteBlockAllocations(_ context.Context, id string) error {
+	if id == "" {
+		return nil
+	}
+	m.deleteWhere(func(a Allocation) bool { return a.BlockID == id })
 	return nil
 }
 
@@ -140,6 +155,16 @@ func (m *Memory) InsertBlock(_ context.Context, b Block) error {
 	defer m.mu.Unlock()
 	m.blocks[b.ID] = b
 	return nil
+}
+
+func (m *Memory) GetBlock(_ context.Context, id string) (Block, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	b, ok := m.blocks[id]
+	if !ok {
+		return b, ErrNotFound
+	}
+	return b, nil
 }
 
 func (m *Memory) DeleteBlock(_ context.Context, id string) error {

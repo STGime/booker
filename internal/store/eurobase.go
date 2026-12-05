@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -72,9 +73,6 @@ func (s *Eurobase) do(ctx context.Context, method, path string, q url.Values, bo
 	}
 	defer res.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(res.Body, 10<<20))
-	if res.StatusCode == http.StatusNotFound {
-		return &APIError{res.StatusCode, string(data)}
-	}
 	if res.StatusCode/100 != 2 {
 		return &APIError{res.StatusCode, strings.TrimSpace(string(data))}
 	}
@@ -123,6 +121,10 @@ func (s *Eurobase) Migrate(ctx context.Context) error {
 		if err == nil {
 			continue
 		}
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) || apiErr.Status != http.StatusNotFound {
+			return fmt.Errorf("check %s: %w", name, err)
+		}
 		body := map[string]any{"name": name, "columns": cols, "rls_preset": "owner_access"}
 		if err := s.do(ctx, http.MethodPost, "/v1/db/schema/tables/", nil, body, nil); err != nil {
 			return fmt.Errorf("create %s: %w", name, err)
@@ -146,13 +148,21 @@ type page[T any] struct {
 
 const pageSize = 500
 
+// list pages through all rows. The order always ends with id so offset
+// paging is stable, and it stops only when `count` rows were read (or an
+// empty page arrives), so a server-side limit cap cannot silently truncate.
 func list[T any](ctx context.Context, s *Eurobase, table string, q url.Values) ([]T, error) {
 	var out []T
-	for offset := 0; ; offset += pageSize {
+	order := "id.asc"
+	if o := q.Get("order"); o != "" {
+		order = o + ",id.asc"
+	}
+	for offset := 0; ; {
 		qq := url.Values{}
 		for k, v := range q {
 			qq[k] = v
 		}
+		qq.Set("order", order)
 		qq.Set("limit", fmt.Sprint(pageSize))
 		qq.Set("offset", fmt.Sprint(offset))
 		var p page[T]
@@ -160,10 +170,22 @@ func list[T any](ctx context.Context, s *Eurobase, table string, q url.Values) (
 			return nil, err
 		}
 		out = append(out, p.Data...)
-		if len(p.Data) < pageSize {
+		offset += len(p.Data)
+		if len(p.Data) == 0 || len(out) >= p.Count {
 			return out, nil
 		}
 	}
+}
+
+// eq builds an equality filter. Ids are validated by callers; this rejects
+// anything that could be read as filter syntax.
+func eq(v string) []string {
+	for _, r := range v {
+		if !(r == '-' || r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			return []string{"eq.__invalid__"}
+		}
+	}
+	return []string{"eq." + v}
 }
 
 func ts(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }
@@ -176,7 +198,7 @@ type venueRow struct {
 
 func (s *Eurobase) GetVenue(ctx context.Context, id string) (engine.Venue, error) {
 	var v engine.Venue
-	rows, err := list[venueRow](ctx, s, s.t("venues"), url.Values{"id": {"eq." + id}})
+	rows, err := list[venueRow](ctx, s, s.t("venues"), url.Values{"id": eq(id)})
 	if err != nil {
 		return v, err
 	}
@@ -199,7 +221,7 @@ func (s *Eurobase) PutVenue(ctx context.Context, v engine.Venue) error {
 	if err != nil {
 		return err
 	}
-	rows, err := list[venueRow](ctx, s, s.t("venues"), url.Values{"id": {"eq." + v.ID}})
+	rows, err := list[venueRow](ctx, s, s.t("venues"), url.Values{"id": eq(v.ID)})
 	if err != nil {
 		return err
 	}
@@ -213,7 +235,7 @@ func (s *Eurobase) PutVenue(ctx context.Context, v engine.Venue) error {
 
 func (s *Eurobase) Allocations(ctx context.Context, venueID string, from, to time.Time) ([]Allocation, error) {
 	return list[Allocation](ctx, s, s.t("allocations"), url.Values{
-		"venue_id": {"eq." + venueID},
+		"venue_id": eq(venueID),
 		"start_at": {"lt." + ts(to)},
 		"end_at":   {"gt." + ts(from)},
 		"order":    {"start_at.asc"},
@@ -229,30 +251,31 @@ func (s *Eurobase) InsertAllocations(ctx context.Context, as []Allocation) error
 	return nil
 }
 
-func (s *Eurobase) ownedAllocationIDs(ctx context.Context, ownerID string) ([]string, error) {
-	var ids []string
-	for _, field := range []string{"booking_id", "block_id"} {
-		rows, err := list[Allocation](ctx, s, s.t("allocations"), url.Values{field: {"eq." + ownerID}})
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range rows {
-			ids = append(ids, r.ID)
-		}
+func (s *Eurobase) deleteAllocationsBy(ctx context.Context, field, id string) error {
+	if id == "" {
+		return nil
 	}
-	return ids, nil
-}
-
-func (s *Eurobase) DeleteAllocations(ctx context.Context, ownerID string) error {
-	ids, err := s.ownedAllocationIDs(ctx, ownerID)
-	if err != nil || len(ids) == 0 {
+	rows, err := list[Allocation](ctx, s, s.t("allocations"), url.Values{field: eq(id)})
+	if err != nil || len(rows) == 0 {
 		return err
+	}
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
 	}
 	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("allocations")+"/bulk-delete", nil, map[string]any{"ids": ids}, nil)
 }
 
+func (s *Eurobase) DeleteBookingAllocations(ctx context.Context, id string) error {
+	return s.deleteAllocationsBy(ctx, "booking_id", id)
+}
+
+func (s *Eurobase) DeleteBlockAllocations(ctx context.Context, id string) error {
+	return s.deleteAllocationsBy(ctx, "block_id", id)
+}
+
 func (s *Eurobase) ClearExpiry(ctx context.Context, bookingID string) error {
-	rows, err := list[Allocation](ctx, s, s.t("allocations"), url.Values{"booking_id": {"eq." + bookingID}})
+	rows, err := list[Allocation](ctx, s, s.t("allocations"), url.Values{"booking_id": eq(bookingID)})
 	if err != nil {
 		return err
 	}
@@ -270,7 +293,7 @@ func (s *Eurobase) InsertBooking(ctx context.Context, b Booking) error {
 }
 
 func (s *Eurobase) GetBooking(ctx context.Context, id string) (Booking, error) {
-	rows, err := list[Booking](ctx, s, s.t("bookings"), url.Values{"id": {"eq." + id}})
+	rows, err := list[Booking](ctx, s, s.t("bookings"), url.Values{"id": eq(id)})
 	if err != nil {
 		return Booking{}, err
 	}
@@ -288,7 +311,7 @@ func (s *Eurobase) UpdateBooking(ctx context.Context, b Booking) error {
 }
 
 func (s *Eurobase) Bookings(ctx context.Context, venueID string, from, to time.Time) ([]Booking, error) {
-	q := url.Values{"venue_id": {"eq." + venueID}, "order": {"start_at.asc"}}
+	q := url.Values{"venue_id": eq(venueID), "order": {"start_at.asc"}}
 	q.Add("start_at", "gte."+ts(from))
 	q.Add("start_at", "lt."+ts(to))
 	return list[Booking](ctx, s, s.t("bookings"), q)
@@ -298,8 +321,19 @@ func (s *Eurobase) InsertBlock(ctx context.Context, b Block) error {
 	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("blocks"), nil, b, nil)
 }
 
+func (s *Eurobase) GetBlock(ctx context.Context, id string) (Block, error) {
+	rows, err := list[Block](ctx, s, s.t("blocks"), url.Values{"id": eq(id)})
+	if err != nil {
+		return Block{}, err
+	}
+	if len(rows) == 0 {
+		return Block{}, ErrNotFound
+	}
+	return rows[0], nil
+}
+
 func (s *Eurobase) DeleteBlock(ctx context.Context, id string) error {
-	rows, err := list[Block](ctx, s, s.t("blocks"), url.Values{"id": {"eq." + id}})
+	rows, err := list[Block](ctx, s, s.t("blocks"), url.Values{"id": eq(id)})
 	if err != nil {
 		return err
 	}
@@ -311,7 +345,7 @@ func (s *Eurobase) DeleteBlock(ctx context.Context, id string) error {
 
 func (s *Eurobase) Blocks(ctx context.Context, venueID string, from, to time.Time) ([]Block, error) {
 	return list[Block](ctx, s, s.t("blocks"), url.Values{
-		"venue_id": {"eq." + venueID},
+		"venue_id": eq(venueID),
 		"start_at": {"lt." + ts(to)},
 		"end_at":   {"gt." + ts(from)},
 		"order":    {"start_at.asc"},

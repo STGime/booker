@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -46,7 +47,7 @@ func New(svc *booking.Service, cfg Config) *API {
 		cfg.BookingsPerMinute = 20
 	}
 	a := &API{svc: svc, cfg: cfg, mux: http.NewServeMux(), lim: newLimiter(cfg.BookingsPerMinute, time.Minute)}
-	m := a.mux
+	m := idMux{a.mux}
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]string{"status": "ok", "product": brand.Get().Name})
 	})
@@ -68,6 +69,16 @@ func New(svc *booking.Service, cfg Config) *API {
 	return a
 }
 
+type idMux struct{ *http.ServeMux }
+
+func (m idMux) HandleFunc(pattern string, h http.HandlerFunc) {
+	m.ServeMux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		if validIDs(w, r) {
+			h(w, r)
+		}
+	})
+}
+
 func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a.cors(w, r)
 	if r.Method == http.MethodOptions {
@@ -76,6 +87,20 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	a.mux.ServeHTTP(w, r)
+}
+
+var idRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
+
+// validIDs rejects path ids that are not plain identifiers before they reach
+// storage filters.
+func validIDs(w http.ResponseWriter, r *http.Request) bool {
+	for _, k := range []string{"venue", "id"} {
+		if v := r.PathValue(k); v != "" && !idRe.MatchString(v) {
+			writeJSON(w, 404, apiError{Code: "not_found", Message: "not found"})
+			return false
+		}
+	}
+	return true
 }
 
 func (a *API) cors(w http.ResponseWriter, r *http.Request) {
@@ -88,7 +113,7 @@ func (a *API) cors(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Manage-Token")
 			w.Header().Set("Access-Control-Max-Age", "600")
 			return
 		}
@@ -149,8 +174,9 @@ func bad(w http.ResponseWriter, msg string) {
 
 func (a *API) admin(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if a.cfg.AdminToken == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(a.cfg.AdminToken)) != 1 {
+		h0 := r.Header.Get("Authorization")
+		tok, hasBearer := strings.CutPrefix(h0, "Bearer ")
+		if !hasBearer || a.cfg.AdminToken == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(a.cfg.AdminToken)) != 1 {
 			writeJSON(w, 401, apiError{Code: "unauthorized", Message: "admin token required"})
 			return
 		}
@@ -269,7 +295,8 @@ func (a *API) suggest(w http.ResponseWriter, r *http.Request) {
 		bad(w, err.Error())
 		return
 	}
-	start, err := time.Parse(time.RFC3339, r.URL.Query().Get("start"))
+	// An unencoded "+01:00" arrives as " 01:00".
+	start, err := time.Parse(time.RFC3339, strings.ReplaceAll(r.URL.Query().Get("start"), " ", "+"))
 	if err != nil {
 		bad(w, "start must be RFC 3339")
 		return
@@ -340,7 +367,11 @@ func (a *API) createBooking(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) guestBooking(r *http.Request) (store.Booking, error) {
-	return a.svc.GetByToken(r.Context(), r.PathValue("id"), r.URL.Query().Get("token"))
+	tok := r.Header.Get("X-Manage-Token")
+	if tok == "" {
+		tok = r.URL.Query().Get("token")
+	}
+	return a.svc.GetByToken(r.Context(), r.PathValue("id"), tok)
 }
 
 func (a *API) getBooking(w http.ResponseWriter, r *http.Request) {

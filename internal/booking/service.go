@@ -34,16 +34,25 @@ type Service struct {
 	Store   store.Store
 	Now     func() time.Time
 	HoldTTL time.Duration
+	// EngineTTL: how long a venue config is cached before it is reloaded, so
+	// config changes made through another instance take effect.
+	EngineTTL time.Duration
 
 	mu      sync.Mutex
 	locks   map[string]*sync.Mutex
-	engines map[string]*engine.Engine
+	engines map[string]cachedEngine
+}
+
+type cachedEngine struct {
+	e      *engine.Engine
+	loaded time.Time
 }
 
 // New returns a service with a 15-minute payment hold.
 func New(s store.Store) *Service {
 	return &Service{Store: s, Now: time.Now, HoldTTL: 15 * time.Minute,
-		locks: map[string]*sync.Mutex{}, engines: map[string]*engine.Engine{}}
+		EngineTTL: 30 * time.Second,
+		locks:     map[string]*sync.Mutex{}, engines: map[string]cachedEngine{}}
 }
 
 func (s *Service) lock(venueID string) func() {
@@ -61,21 +70,21 @@ func (s *Service) lock(venueID string) func() {
 // Engine returns the (cached) engine for a venue.
 func (s *Service) Engine(ctx context.Context, venueID string) (*engine.Engine, error) {
 	s.mu.Lock()
-	e, ok := s.engines[venueID]
+	c, ok := s.engines[venueID]
 	s.mu.Unlock()
-	if ok {
-		return e, nil
+	if ok && time.Since(c.loaded) < s.EngineTTL {
+		return c.e, nil
 	}
 	v, err := s.Store.GetVenue(ctx, venueID)
 	if err != nil {
 		return nil, err
 	}
-	e, err = engine.New(v)
+	e, err := engine.New(v)
 	if err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
-	s.engines[venueID] = e
+	s.engines[venueID] = cachedEngine{e, time.Now()}
 	s.mu.Unlock()
 	return e, nil
 }
@@ -90,7 +99,7 @@ func (s *Service) SetVenue(ctx context.Context, v engine.Venue) error {
 		return err
 	}
 	s.mu.Lock()
-	s.engines[v.ID] = e
+	s.engines[v.ID] = cachedEngine{e, time.Now()}
 	s.mu.Unlock()
 	return nil
 }
@@ -181,7 +190,7 @@ func (r *Request) validate() error {
 			return fmt.Errorf("%w: valid email required", ErrInvalid)
 		}
 	}
-	if len(r.Notes) > 2000 || len(r.Name) > 200 {
+	if len(r.Notes) > 2000 || len(r.Name) > 200 || len(r.Email) > 254 || len(r.Phone) > 40 {
 		return fmt.Errorf("%w: text too long", ErrInvalid)
 	}
 	if r.Lang != "de" {
@@ -242,36 +251,45 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 		b.Status = store.Requested
 	}
 
-	allocs := make([]store.Allocation, len(opt.Allocations))
-	for i, a := range opt.Allocations {
-		allocs[i] = store.Allocation{ID: newID(), VenueID: venueID, BookingID: b.ID, ResourceID: a.ResourceID,
-			Start: a.Start, End: a.End, Units: a.Units, ExpiresAt: expires, CreatedAt: now}
-	}
 	if err := s.Store.InsertBooking(ctx, b); err != nil {
 		return store.Booking{}, err
 	}
-	if err := s.Store.InsertAllocations(ctx, allocs); err != nil {
-		s.rollback(ctx, b)
-		return store.Booking{}, err
-	}
-	if err := s.verify(ctx, e, b, from, to); err != nil {
+	if err := s.writeAllocations(ctx, e, b, opt.Allocations, expires, from, to); err != nil {
 		s.rollback(ctx, b)
 		return store.Booking{}, err
 	}
 	return b, nil
 }
 
+// writeAllocations stores a booking's allocations, then verifies them. On any error the caller rolls back.
+func (s *Service) writeAllocations(ctx context.Context, e *engine.Engine, b store.Booking, opts []engine.Allocation, expires *time.Time, from, to time.Time) error {
+	stamp := s.Now()
+	allocs := make([]store.Allocation, len(opts))
+	for i, a := range opts {
+		allocs[i] = store.Allocation{ID: newID(), VenueID: b.VenueID, BookingID: b.ID, ResourceID: a.ResourceID,
+			Start: a.Start, End: a.End, Units: a.Units, ExpiresAt: expires, CreatedAt: stamp}
+	}
+	if err := s.Store.InsertAllocations(ctx, allocs); err != nil {
+		return err
+	}
+	return s.verify(ctx, e, b, from, to)
+}
+
+// rollback must finish even if the request was cancelled.
 func (s *Service) rollback(ctx context.Context, b store.Booking) {
-	_ = s.Store.DeleteAllocations(ctx, b.ID)
+	ctx = context.WithoutCancel(ctx)
+	_ = s.Store.DeleteBookingAllocations(ctx, b.ID)
 	b.Status = store.Cancelled
+	b.HoldExpires = nil
 	_ = s.Store.UpdateBooking(ctx, b)
 }
 
 // verify re-reads the stored allocations and checks that the booking's
-// allocations still fit when counting only allocations written before it
-// (ordered by created_at, then id). Of two racing writers the earlier wins;
-// the later one rolls back. This guards against writers in other processes,
-// which the in-process lock cannot see.
+// allocations fit together with every other active allocation. A writer that
+// sees any conflict rolls back. Because each writer inserts before it
+// verifies, of two racing writers (in any process) the one that verifies
+// second always sees the other's rows, so both can never succeed. When both
+// see each other, both roll back: safe, the guest simply retries.
 func (s *Service) verify(ctx context.Context, e *engine.Engine, b store.Booking, from, to time.Time) error {
 	as, err := s.Store.Allocations(ctx, b.VenueID, from, to)
 	if err != nil {
@@ -297,32 +315,31 @@ func (s *Service) verify(ctx context.Context, e *engine.Engine, b store.Booking,
 		if !ok {
 			return ErrUnavailable
 		}
-		capacity := r.Capacity
 		pool := false
 		for _, t := range e.Venue().ResourceTypes {
 			if t.ID == r.TypeID {
 				pool = t.Pool
 			}
 		}
-		var earlier []engine.Allocation
+		// Include this booking's own other allocations on the same resource
+		// (packages may use one pool twice).
+		var same []engine.Allocation
 		for _, o := range others {
-			if o.ResourceID == m.ResourceID && before(o, m) {
-				earlier = append(earlier, o.Engine())
+			if o.ResourceID == m.ResourceID {
+				same = append(same, o.Engine())
 			}
 		}
-		used := peakUnits(earlier, m.Start, m.End)
-		if !pool && used > 0 || pool && used+m.Units > capacity {
+		for _, o := range mine {
+			if o.ID != m.ID && o.ResourceID == m.ResourceID {
+				same = append(same, o.Engine())
+			}
+		}
+		used := peakUnits(same, m.Start, m.End)
+		if !pool && used > 0 || pool && used+m.Units > r.Capacity {
 			return ErrUnavailable
 		}
 	}
 	return nil
-}
-
-func before(a, b store.Allocation) bool {
-	if !a.CreatedAt.Equal(b.CreatedAt) {
-		return a.CreatedAt.Before(b.CreatedAt)
-	}
-	return a.ID < b.ID
 }
 
 func peakUnits(as []engine.Allocation, s, e time.Time) int {
@@ -347,7 +364,10 @@ func peakUnits(as []engine.Allocation, s, e time.Time) int {
 	return max
 }
 
-// ConfirmPayment marks a held booking as paid and makes its allocations permanent.
+// ConfirmPayment marks a held booking as paid and makes its allocations
+// permanent. If the hold already expired, the booking is re-allocated from
+// scratch (the original lanes may have been sold meanwhile); if nothing fits
+// any more it returns ErrUnavailable and the caller refunds.
 func (s *Service) ConfirmPayment(ctx context.Context, bookingID, paymentID string) (store.Booking, error) {
 	b, err := s.Store.GetBooking(ctx, bookingID)
 	if err != nil {
@@ -355,6 +375,10 @@ func (s *Service) ConfirmPayment(ctx context.Context, bookingID, paymentID strin
 	}
 	unlock := s.lock(b.VenueID)
 	defer unlock()
+	// Re-read under the lock: a cancel may have happened meanwhile.
+	if b, err = s.Store.GetBooking(ctx, bookingID); err != nil {
+		return b, err
+	}
 	if b.Status == store.Confirmed {
 		return b, nil
 	}
@@ -362,22 +386,28 @@ func (s *Service) ConfirmPayment(ctx context.Context, bookingID, paymentID strin
 		return b, ErrWrongState
 	}
 	if b.HoldExpires != nil && !b.HoldExpires.After(s.Now()) {
-		// Hold expired: the slot may have been taken meanwhile. Re-check.
 		e, err := s.Engine(ctx, b.VenueID)
 		if err != nil {
 			return b, err
 		}
 		from, to, _ := dayRange(e, b.Date)
-		occ, err := s.occupancy(ctx, b.VenueID, from, to, b.ID)
+		if err := s.Store.DeleteBookingAllocations(ctx, b.ID); err != nil {
+			return b, err
+		}
+		occ, err := s.occupancy(ctx, b.VenueID, from, to, "")
 		if err != nil {
 			return b, err
 		}
 		q := engine.Query{OfferID: b.OfferID, Guests: b.Guests, Date: b.Date, Duration: b.Duration, Channel: engine.Staff}
-		if _, err := e.Check(q, b.Start, occ); err != nil {
-			return b, ErrUnavailable // caller refunds
+		opt, err := e.Check(q, b.Start, occ)
+		if err == nil {
+			err = s.writeAllocations(ctx, e, b, opt.Allocations, nil, from, to)
 		}
-	}
-	if err := s.Store.ClearExpiry(ctx, b.ID); err != nil {
+		if err != nil {
+			s.rollback(ctx, b)
+			return b, ErrUnavailable
+		}
+	} else if err := s.Store.ClearExpiry(ctx, b.ID); err != nil {
 		return b, err
 	}
 	b.Status, b.HoldExpires, b.PaymentID = store.Confirmed, nil, paymentID
@@ -388,6 +418,11 @@ func (s *Service) ConfirmPayment(ctx context.Context, bookingID, paymentID strin
 func (s *Service) ConfirmRequest(ctx context.Context, bookingID string) (store.Booking, error) {
 	b, err := s.Store.GetBooking(ctx, bookingID)
 	if err != nil {
+		return b, err
+	}
+	unlock := s.lock(b.VenueID)
+	defer unlock()
+	if b, err = s.Store.GetBooking(ctx, bookingID); err != nil {
 		return b, err
 	}
 	if b.Status != store.Requested {
@@ -403,12 +438,15 @@ func (s *Service) Cancel(ctx context.Context, bookingID string) (store.Booking, 
 	if err != nil {
 		return b, err
 	}
+	unlock := s.lock(b.VenueID)
+	defer unlock()
+	if b, err = s.Store.GetBooking(ctx, bookingID); err != nil {
+		return b, err
+	}
 	if b.Status == store.Cancelled {
 		return b, nil
 	}
-	unlock := s.lock(b.VenueID)
-	defer unlock()
-	if err := s.Store.DeleteAllocations(ctx, b.ID); err != nil {
+	if err := s.Store.DeleteBookingAllocations(ctx, b.ID); err != nil {
 		return b, err
 	}
 	b.Status, b.HoldExpires = store.Cancelled, nil
@@ -507,7 +545,9 @@ func (s *Service) AddBlock(ctx context.Context, venueID string, r BlockRequest) 
 			Start: r.Start, End: r.End, Units: units, CreatedAt: now})
 	}
 	if err := s.Store.InsertAllocations(ctx, allocs); err != nil {
-		_ = s.Store.DeleteBlock(ctx, bl.ID)
+		cctx := context.WithoutCancel(ctx)
+		_ = s.Store.DeleteBlockAllocations(cctx, bl.ID)
+		_ = s.Store.DeleteBlock(cctx, bl.ID)
 		return bl, nil, err
 	}
 	return bl, conflicts, nil
@@ -517,7 +557,14 @@ func (s *Service) AddBlock(ctx context.Context, venueID string, r BlockRequest) 
 func (s *Service) RemoveBlock(ctx context.Context, venueID, blockID string) error {
 	unlock := s.lock(venueID)
 	defer unlock()
-	if err := s.Store.DeleteAllocations(ctx, blockID); err != nil {
+	bl, err := s.Store.GetBlock(ctx, blockID)
+	if err != nil {
+		return err
+	}
+	if bl.VenueID != venueID {
+		return store.ErrNotFound
+	}
+	if err := s.Store.DeleteBlockAllocations(ctx, blockID); err != nil {
 		return err
 	}
 	return s.Store.DeleteBlock(ctx, blockID)
@@ -558,7 +605,7 @@ func (s *Service) DayView(ctx context.Context, venueID, date string) (Day, error
 		return d, err
 	}
 	for _, b := range bs {
-		if b.Status == store.Cancelled {
+		if b.Status == store.Cancelled || b.Date != date {
 			continue
 		}
 		if b.Status == store.PendingPayment && b.HoldExpires != nil && !b.HoldExpires.After(now) {
