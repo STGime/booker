@@ -1,0 +1,222 @@
+package httpapi_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/fixture"
+	"github.com/STGime/booker/internal/httpapi"
+	"github.com/STGime/booker/internal/store"
+)
+
+var berlin, _ = time.LoadLocation("Europe/Berlin")
+
+func server(t *testing.T) (*httptest.Server, *booking.Service) {
+	t.Helper()
+	svc := booking.New(store.NewMemory())
+	svc.Now = func() time.Time { return time.Date(2026, 12, 4, 10, 0, 0, 0, berlin) }
+	if err := httpapi.Seed(context.Background(), svc, fixture.Schwarzlicht()); err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{AdminToken: "secret", AllowedOrigins: []string{"*"}, SimulatePayments: true}))
+	t.Cleanup(ts.Close)
+	return ts, svc
+}
+
+func call(t *testing.T, method, url, token string, body any, out any) int {
+	t.Helper()
+	var rd *bytes.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	} else {
+		rd = bytes.NewReader(nil)
+	}
+	req, _ := http.NewRequest(method, url, rd)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", "https://schwarzlicht-insel.de")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if out != nil {
+		_ = json.NewDecoder(res.Body).Decode(out)
+	}
+	return res.StatusCode
+}
+
+const v = "/v1/venues/schwarzlicht-insel"
+
+func TestPublicVenueAndAvailability(t *testing.T) {
+	ts, _ := server(t)
+	var pv httpapi.PublicVenue
+	if code := call(t, "GET", ts.URL+v, "", nil, &pv); code != 200 || len(pv.Offers) == 0 || pv.DefaultLang != "de" {
+		t.Fatalf("venue: %d %+v", code, pv)
+	}
+	var av struct{ Slots []httpapi.Slot }
+	code := call(t, "GET", ts.URL+v+"/availability?offer=kids-party&guests=9&date=2026-12-05&duration=120", "", nil, &av)
+	if code != 200 || len(av.Slots) == 0 {
+		t.Fatalf("availability: %d %+v", code, av)
+	}
+	for _, s := range av.Slots {
+		if s.Start.Minute() != 0 {
+			t.Fatalf("off-grid slot %s", s.Start)
+		}
+	}
+	var e map[string]any
+	if code := call(t, "GET", ts.URL+v+"/availability?offer=kids-party&guests=99&date=2026-12-05&duration=120", "", nil, &e); code != 400 || e["error"] != "invalid_guests" {
+		t.Fatalf("bad guests: %d %v", code, e)
+	}
+	if code := call(t, "GET", ts.URL+"/v1/venues/nope", "", nil, nil); code != 404 {
+		t.Fatalf("unknown venue: %d", code)
+	}
+}
+
+func TestBookPayManageCancel(t *testing.T) {
+	ts, _ := server(t)
+	body := map[string]any{"offer": "kids-party", "guests": 9, "date": "2026-12-05", "duration": 120,
+		"start": time.Date(2026, 12, 5, 16, 0, 0, 0, berlin), "name": "Stefan", "email": "stefan@example.com", "lang": "de"}
+	var b httpapi.GuestBooking
+	if code := call(t, "POST", ts.URL+v+"/bookings", "", body, &b); code != 201 || b.Status != store.PendingPayment || b.ManageToken == "" {
+		t.Fatalf("book: %d %+v", code, b)
+	}
+	var paid httpapi.GuestBooking
+	if code := call(t, "POST", ts.URL+"/v1/bookings/"+b.ID+"/pay?token="+b.ManageToken, "", nil, &paid); code != 200 || paid.Status != store.Confirmed {
+		t.Fatalf("pay: %d %+v", code, paid)
+	}
+	var got httpapi.GuestBooking
+	if code := call(t, "GET", ts.URL+"/v1/bookings/"+b.ID+"?token="+b.ManageToken, "", nil, &got); code != 200 || got.ManageToken != "" {
+		t.Fatalf("manage view must not echo the token: %d %+v", code, got)
+	}
+	if code := call(t, "GET", ts.URL+"/v1/bookings/"+b.ID+"?token=wrong", "", nil, nil); code != 403 {
+		t.Fatalf("wrong token: %d", code)
+	}
+	if code := call(t, "GET", ts.URL+"/v1/bookings/doesnotexist?token=x", "", nil, nil); code != 403 {
+		t.Fatalf("unknown id must look like wrong token: %d", code)
+	}
+	var c httpapi.GuestBooking
+	if code := call(t, "POST", ts.URL+"/v1/bookings/"+b.ID+"/cancel?token="+b.ManageToken, "", nil, &c); code != 200 || c.Status != store.Cancelled {
+		t.Fatalf("cancel: %d %+v", code, c)
+	}
+}
+
+func TestConflictReturnsAlternatives(t *testing.T) {
+	ts, _ := server(t)
+	start := time.Date(2026, 12, 5, 16, 0, 0, 0, berlin)
+	// Block all 6 lanes 16–18 via admin, then try to book.
+	block := map[string]any{"resource_ids": []string{"lane-1", "lane-2", "lane-3", "lane-4", "lane-5", "lane-6"},
+		"start": start, "end": start.Add(2 * time.Hour), "reason": "Christmas party"}
+	if code := call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/blocks", "secret", block, nil); code != 201 {
+		t.Fatalf("block: %d", code)
+	}
+	body := map[string]any{"offer": "bowling", "guests": 4, "date": "2026-12-05", "duration": 60,
+		"start": start, "name": "A", "email": "a@example.com"}
+	var e struct {
+		Error   string
+		Details struct{ Alternatives []httpapi.Slot }
+	}
+	if code := call(t, "POST", ts.URL+v+"/bookings", "", body, &e); code != 409 || e.Error != "unavailable" || len(e.Details.Alternatives) == 0 {
+		t.Fatalf("want 409 with alternatives: %d %+v", code, e)
+	}
+	if e.Details.Alternatives[0].Start.Hour() != 15 && e.Details.Alternatives[0].Start.Hour() != 18 {
+		t.Fatalf("nearest alternative: %s", e.Details.Alternatives[0].Start)
+	}
+}
+
+func TestAdminRequiresToken(t *testing.T) {
+	ts, _ := server(t)
+	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-05", "", nil, nil); code != 401 {
+		t.Fatalf("no token: %d", code)
+	}
+	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-05", "wrong", nil, nil); code != 401 {
+		t.Fatalf("wrong token: %d", code)
+	}
+	var d booking.Day
+	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-05", "secret", nil, &d); code != 200 || d.Date != "2026-12-05" {
+		t.Fatalf("day: %d", code)
+	}
+}
+
+func TestStaffBookingAndBlockOverlap(t *testing.T) {
+	ts, _ := server(t)
+	start := time.Date(2026, 12, 5, 17, 0, 0, 0, berlin)
+	staff := map[string]any{"offer": "bowling", "guests": 4, "date": "2026-12-05", "duration": 60, "start": start, "name": "Phone: Müller"}
+	var b store.Booking
+	if code := call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/bookings", "secret", staff, &b); code != 201 || b.Status != store.Confirmed {
+		t.Fatalf("staff booking: %d %+v", code, b)
+	}
+	block := map[string]any{"resource_ids": []string{"lane-1"}, "start": start, "end": start.Add(time.Hour)}
+	var e struct {
+		Error   string
+		Details struct{ Conflicts []booking.Conflict }
+	}
+	if code := call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/blocks", "secret", block, &e); code != 409 || len(e.Details.Conflicts) != 1 {
+		t.Fatalf("overlap: %d %+v", code, e)
+	}
+}
+
+func TestRejectsUnknownFieldsAndCORS(t *testing.T) {
+	ts, _ := server(t)
+	req, _ := http.NewRequest("POST", ts.URL+v+"/bookings", strings.NewReader(`{"offer":"bowling","channel":"staff"}`))
+	req.Header.Set("Origin", "https://schwarzlicht-insel.de")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 400 {
+		t.Fatalf("a guest must not be able to set channel=staff: %d", res.StatusCode)
+	}
+	if res.Header.Get("Access-Control-Allow-Origin") != "https://schwarzlicht-insel.de" {
+		t.Fatal("CORS header missing")
+	}
+}
+
+func TestStatusMappingAndIDValidation(t *testing.T) {
+	ts, _ := server(t)
+	var e map[string]any
+	if code := call(t, "GET", ts.URL+"/v1/venues/schwarzlicht-insel%2Cx/availability?offer=bowling&guests=2&date=2026-12-05&duration=60", "", nil, &e); code != 404 {
+		t.Fatalf("odd venue id: %d", code)
+	}
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/nope/confirm", "secret", nil, &e); code != 404 {
+		t.Fatalf("unknown booking: %d", code)
+	}
+	body := map[string]any{"offer": "bowling", "guests": 2, "date": "2026-12-05", "duration": 60,
+		"start": time.Date(2026, 12, 5, 16, 0, 0, 0, berlin), "name": "A", "email": "a@example.com"}
+	var b httpapi.GuestBooking
+	call(t, "POST", ts.URL+v+"/bookings", "", body, &b)
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/confirm", "secret", nil, &e); code != 409 || e["error"] != "wrong_state" {
+		t.Fatalf("confirm a non-request booking: %d %v", code, e)
+	}
+	// manage token via header
+	req, _ := http.NewRequest("GET", ts.URL+"/v1/bookings/"+b.ID, nil)
+	req.Header.Set("X-Manage-Token", b.ManageToken)
+	res, _ := http.DefaultClient.Do(req)
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Fatalf("header token: %d", res.StatusCode)
+	}
+	// unencoded + in start
+	if code := call(t, "GET", ts.URL+v+"/suggest?offer=bowling&guests=2&date=2026-12-05&duration=60&start=2026-12-05T16:00:00+01:00", "", nil, nil); code != 200 {
+		t.Fatalf("unencoded plus: %d", code)
+	}
+	// admin token without Bearer prefix rejected
+	req, _ = http.NewRequest("GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-05", nil)
+	req.Header.Set("Authorization", "secret")
+	res, _ = http.DefaultClient.Do(req)
+	res.Body.Close()
+	if res.StatusCode != 401 {
+		t.Fatalf("token without Bearer: %d", res.StatusCode)
+	}
+}

@@ -1,12 +1,96 @@
+// Command api runs the booking HTTP API.
+//
+// Environment:
+//
+//	PORT                 listen port (default 8080)
+//	STORE                memory | eurobase (default memory)
+//	EUROBASE_PROJECT     Eurobase project name (STORE=eurobase)
+//	EUROBASE_API_KEY     Eurobase secret key eb_sk_… (STORE=eurobase)
+//	EUROBASE_PREFIX      table prefix (default bk_)
+//	ADMIN_TOKEN          bearer token for /v1/admin (admin disabled if empty)
+//	ALLOWED_ORIGINS      comma-separated CORS origins, * for any (default *)
+//	SEED_FIXTURE         1 = store the Schwarzlicht-Insel demo venue if missing
+//	SIMULATE_PAYMENTS    1 = enable the dev payment endpoint
 package main
 
 import (
-	"fmt"
+	"context"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
 
+	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/fixture"
+	"github.com/STGime/booker/internal/httpapi"
+	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/packages/brand"
 )
 
+func env(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}
+
 func main() {
-	b := brand.Get()
-	fmt.Printf("%s API — not wired yet\n", b.Name)
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(log)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	var st store.Store
+	switch env("STORE", "memory") {
+	case "eurobase":
+		eb := store.NewEurobase(os.Getenv("EUROBASE_PROJECT"), os.Getenv("EUROBASE_API_KEY"), env("EUROBASE_PREFIX", "bk_"))
+		if eb.Key == "" || os.Getenv("EUROBASE_PROJECT") == "" {
+			log.Error("EUROBASE_PROJECT and EUROBASE_API_KEY are required for STORE=eurobase")
+			os.Exit(1)
+		}
+		if err := eb.Migrate(ctx); err != nil {
+			log.Error("migrate", "err", err)
+			os.Exit(1)
+		}
+		st = eb
+	default:
+		st = store.NewMemory()
+	}
+	svc := booking.New(st)
+	if env("SEED_FIXTURE", "") == "1" {
+		if err := httpapi.Seed(ctx, svc, fixture.Schwarzlicht()); err != nil {
+			log.Error("seed", "err", err)
+			os.Exit(1)
+		}
+	}
+	api := httpapi.New(svc, httpapi.Config{
+		AdminToken:       os.Getenv("ADMIN_TOKEN"),
+		AllowedOrigins:   origins(env("ALLOWED_ORIGINS", "*")),
+		SimulatePayments: env("SIMULATE_PAYMENTS", "") == "1",
+	})
+	srv := &http.Server{Addr: ":" + env("PORT", "8080"), Handler: api, ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		<-ctx.Done()
+		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(sctx)
+	}()
+	log.Info("listening", "product", brand.Get().Name, "addr", srv.Addr, "store", env("STORE", "memory"))
+	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		log.Error("server", "err", err)
+		os.Exit(1)
+	}
+}
+
+func origins(s string) []string {
+	var out []string
+	for _, o := range strings.Split(s, ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			out = append(out, o)
+		}
+	}
+	return out
 }

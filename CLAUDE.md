@@ -41,10 +41,23 @@ Pilot venue fixture: Schwarzlicht-Insel (Berlin).
   the service (secret key) can read/write.
 - **The REST insert does not report primary-key conflicts and ignores `unique`.** The
   database therefore cannot guard against double booking on the shared plan. The booking
-  service serializes writes and verifies after write. A Postgres store with exclusion
-  constraints replaces this on a dedicated instance.
+  service serializes writes per venue in-process and **verifies after write: a writer that
+  sees any conflicting active allocation rolls back** (safe across instances; two writers
+  that see each other both back off). A Postgres store with exclusion constraints replaces
+  this on a dedicated instance.
+- List queries always order by `…,id.asc` and page until `count` rows are read.
 - Never touch any Eurobase project other than the one configured in `EUROBASE_PROJECT`.
 
 ## Commands
 
 - `make check` — vet, tests, brand check
+
+## Running locally
+
+```
+STORE=memory SEED_FIXTURE=1 ADMIN_TOKEN=dev SIMULATE_PAYMENTS=1 go run ./services/api/cmd/api
+# against Eurobase (test project only):
+STORE=eurobase EUROBASE_PROJECT=newtek EUROBASE_API_KEY=eb_sk_… SEED_FIXTURE=1 ADMIN_TOKEN=dev go run ./services/api/cmd/api
+# store contract tests against Eurobase (throwaway tables, dropped after):
+EUROBASE_TEST_PROJECT=newtek EUROBASE_API_KEY=eb_sk_… go test ./internal/store/
+```
