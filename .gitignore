@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.svelte-kit/
+build/
+*.env
+.env*
+!.env.example
+coverage/
+.DS_Store
+/bin/
