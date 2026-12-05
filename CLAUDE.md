@@ -1,0 +1,50 @@
+# booker — agent rules
+
+Codename repo for a reservation SaaS: reservation book + embeddable booking widget for
+leisure venues (bowling lanes, minigolf, party tables), later restaurants and POS.
+Plan and use cases live in Notion ("{{PRODUCT_NAME}} — Reservation SaaS … Plan & Use Cases").
+Pilot venue fixture: Schwarzlicht-Insel (Berlin).
+
+## Non-negotiables
+
+1. **Never hard-code the product name.** Read it from `packages/brand/brand.json`
+   (Go: `packages/brand`, web: import the JSON). `scripts/check-brand.sh` runs in CI.
+2. **No hard-coded UI text.** All user-facing strings go through translation files.
+   English (`en`) is the default language, German (`de`) must always be complete.
+   Venues choose their default language.
+3. **TDD.** Write the test from the use case's acceptance criteria first. Every PR keeps
+   `make check` green. The availability engine needs exhaustive table tests.
+4. **One booking = one guest intent.** A package may need several resources (table +
+   lanes) for several hours; it is booked all-or-nothing with one confirmation.
+5. **Only show what is bookable.** Start times come from each resource type's slot grid
+   (lanes: full hours; minigolf: 15 min). Never offer a time that would fail.
+6. **EU-only data.** Backend data lives on Eurobase. Production LLM: Mistral via Scaleway;
+   development: Mistral via fal.ai with fixture data only. Payments: Mollie Connect,
+   deposits go directly to the venue's own Mollie account.
+7. Small PRs, few dependencies between tasks. Conventional commit messages.
+
+## Layout
+
+- `packages/brand` — brand.json + Go accessor (single source of truth for naming)
+- `internal/engine` — pure availability engine (no I/O)
+- `internal/booking` — booking service (holds, atomic multi-allocation)
+- `internal/store` — storage interface, in-memory and Eurobase implementations
+- `services/api` — Go HTTP API
+- `apps/widget` — Svelte booking widget (custom element)
+- `apps/admin` — admin UI
+
+## Eurobase notes
+
+- Shared-plan REST API: `https://<project>.eurobase.app/v1/...`, header `apikey: eb_sk_…`.
+- Raw SQL endpoint is SELECT-only; DDL via `/v1/db/schema/tables/`.
+- Tables need an RLS preset; we use `owner_access` with a nullable `user_id` column so only
+  the service (secret key) can read/write.
+- **The REST insert does not report primary-key conflicts and ignores `unique`.** The
+  database therefore cannot guard against double booking on the shared plan. The booking
+  service serializes writes and verifies after write. A Postgres store with exclusion
+  constraints replaces this on a dedicated instance.
+- Never touch any Eurobase project other than the one configured in `EUROBASE_PROJECT`.
+
+## Commands
+
+- `make check` — vet, tests, brand check

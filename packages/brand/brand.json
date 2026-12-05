@@ -1,0 +1,15 @@
+{
+  "placeholder": true,
+  "name": "Booker",
+  "slug": "booker",
+  "domain": "booker.example",
+  "supportEmail": "support@booker.example",
+  "mailFromName": "Booker",
+  "widgetTag": "booker-booking",
+  "storagePrefix": "booker",
+  "apiKeyPrefix": "bk",
+  "colors": {
+    "primary": "#5b3df5",
+    "accent": "#ffd23f"
+  }
+}
