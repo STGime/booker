@@ -1,0 +1,19 @@
+{
+  "name": "@booker/admin",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "check": "node scripts/check-i18n.mjs && vitest run && vite build"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "jsdom": "^31.0.1",
+    "svelte": "^5.60.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

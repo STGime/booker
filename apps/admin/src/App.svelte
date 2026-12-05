@@ -1,0 +1,363 @@
+<script>
+  import { adminClient, ApiError } from './lib/api.js';
+  import { t as translate, languages } from './lib/i18n.js';
+  import { range, rows, bars, hoursLabels, isoAt, minuteOf } from './lib/timeline.js';
+
+  const saved = (k, d) => {
+    try { return sessionStorage.getItem(k) ?? d; } catch { return d; }
+  };
+  const save = (k, v) => {
+    try { sessionStorage.setItem(k, v); } catch {}
+  };
+
+  let apiUrl = $state(saved('admin.api', 'http://localhost:8080'));
+  let venueId = $state(saved('admin.venue', 'schwarzlicht-insel'));
+  let token = $state(saved('admin.token', ''));
+  let lang = $state(saved('admin.lang', navigator.language?.startsWith('de') ? 'de' : 'en'));
+  let connected = $state(false);
+  let date = $state(new Date().toISOString().slice(0, 10));
+  let day = $state(null);
+  let status = $state('');
+  let panel = $state(null); // {kind:'booking'|'block'|'detail', ...}
+  let busy = $state(false);
+
+  const t = (k, v) => translate(lang, k, v);
+  const c = $derived(adminClient(apiUrl, venueId, token));
+  const venue = $derived(day?.venue);
+  const tz = $derived(venue?.timeZone || 'Europe/Berlin');
+  const rng = $derived(venue ? range(venue, date) : null);
+  const resourceRows = $derived(venue ? rows(venue) : []);
+  const barList = $derived(day && rng ? bars(day, tz, rng) : []);
+  const labels = $derived(rng ? hoursLabels(rng) : []);
+  const name = (i18n) => i18n?.[lang] || i18n?.en || Object.values(i18n || {})[0] || '';
+  const hhmm = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+  const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+  const money = (cents) => new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-GB', { style: 'currency', currency: 'EUR' }).format(cents / 100);
+  const totals = $derived({
+    n: day?.bookings?.length || 0,
+    g: (day?.bookings || []).reduce((s, b) => s + b.guests, 0),
+  });
+
+  async function load() {
+    status = t('loading');
+    try {
+      day = await c.day(date);
+      connected = true;
+      status = '';
+    } catch (e) {
+      status = e instanceof ApiError && e.status === 401 ? t('unauthorized') : t('error');
+      if (e instanceof ApiError && e.status === 401) connected = false;
+    }
+  }
+
+  function connect(e) {
+    e.preventDefault();
+    save('admin.api', apiUrl);
+    save('admin.venue', venueId);
+    save('admin.token', token);
+    load();
+  }
+
+  function shift(n) {
+    const d = new Date(`${date}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + n);
+    date = d.toISOString().slice(0, 10);
+    load();
+  }
+
+  $effect(() => { save('admin.lang', lang); });
+  $effect(() => {
+    if (!connected) return;
+    const id = setInterval(load, 30000);
+    return () => clearInterval(id);
+  });
+  if (token) load();
+
+  // ---- new booking ----
+  function offersFor(typeId) {
+    return venue.offers.filter((o) => !typeId || o.requirements.some((r) => r.typeId === typeId));
+  }
+
+  function newBooking(typeId, minute) {
+    const offer = offersFor(typeId)[0] || venue.offers[0];
+    const type = venue.resourceTypes.find((x) => x.id === (typeId || offer.requirements[0].typeId));
+    const step = type?.rule.startEvery || 15;
+    const start = minute == null ? rng.from : Math.floor(minute / step) * step;
+    panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start: hhmm(start), name: '', phone: '', email: '', notes: '', error: '' };
+  }
+
+  async function saveBooking(e) {
+    e.preventDefault();
+    busy = true;
+    const p = panel;
+    try {
+      await c.book({ offer: p.offer, guests: Number(p.guests), duration: Number(p.duration), date, start: isoAt(date, toMin(p.start), tz), name: p.name, phone: p.phone, email: p.email, notes: p.notes, lang });
+      panel = null;
+      await load();
+    } catch (err) {
+      p.error = err.code === 'unavailable' ? t('unavailable') : err.message;
+    } finally {
+      busy = false;
+    }
+  }
+
+  // ---- block ----
+  function newBlock(resourceId) {
+    panel = { kind: 'block', resources: resourceId ? [resourceId] : [], from: hhmm(rng.from + 360 >= rng.to ? rng.from : rng.from + 360), to: hhmm(Math.min(rng.from + 420, rng.to)), reason: '', conflicts: [], error: '' };
+  }
+
+  async function saveBlock(e, force = false) {
+    e?.preventDefault();
+    busy = true;
+    const p = panel;
+    try {
+      await c.block({ resource_ids: p.resources, start: isoAt(date, toMin(p.from), tz), end: isoAt(date, toMin(p.to), tz), reason: p.reason, force });
+      panel = null;
+      await load();
+    } catch (err) {
+      if (err.code === 'block_overlap') p.conflicts = err.details.conflicts || [];
+      else p.error = err.message;
+    } finally {
+      busy = false;
+    }
+  }
+
+  // ---- details ----
+  function openBar(b) {
+    panel = { kind: 'detail', bar: b, error: '' };
+  }
+
+  async function act(fn) {
+    busy = true;
+    try {
+      await fn();
+      panel = null;
+      await load();
+    } catch (err) {
+      panel.error = err.message;
+    } finally {
+      busy = false;
+    }
+  }
+
+  function clickRow(e, r) {
+    if (e.target !== e.currentTarget) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const minute = rng.from + ((e.clientX - rect.left) / rect.width) * (rng.to - rng.from);
+    newBooking(r.typeId, minute);
+  }
+
+  const resName = (id) => {
+    const r = resourceRows.find((x) => x.id === id);
+    return r ? `${name(r.type.name)} ${r.name}` : id;
+  };
+  const bookingFor = (id) => day?.bookings.find((b) => b.id === id);
+  const conflictName = (c) => bookingFor(c.booking_id)?.name || c.booking_id;
+</script>
+
+<div class="app">
+  <header>
+    <h1>{t('title')}</h1>
+    {#if connected}
+      <div class="nav">
+        <button onclick={() => shift(-1)} aria-label={t('prev')}>‹</button>
+        <input type="date" bind:value={date} onchange={load} aria-label={t('date')} />
+        <button onclick={() => shift(1)} aria-label={t('next')}>›</button>
+        <button onclick={() => { date = new Date().toISOString().slice(0, 10); load(); }}>{t('today')}</button>
+        <button onclick={load}>{t('refresh')}</button>
+      </div>
+      <div class="actions">
+        <button class="primary" onclick={() => newBooking(null, null)}>{t('newBooking')}</button>
+        <button onclick={() => newBlock(null)}>{t('block')}</button>
+      </div>
+    {/if}
+    <label class="lang"><span class="sr">{t('language')}</span>
+      <select bind:value={lang}>{#each languages as l}<option value={l}>{l.toUpperCase()}</option>{/each}</select>
+    </label>
+  </header>
+
+  {#if !connected}
+    <form class="connect" onsubmit={connect}>
+      <h2>{t('settings')}</h2>
+      <label>{t('apiUrl')} <input bind:value={apiUrl} /></label>
+      <label>{t('venue')} <input bind:value={venueId} /></label>
+      <label>{t('token')} <input type="password" bind:value={token} /></label>
+      <button class="primary">{t('connect')}</button>
+      {#if status}<p class="status">{status}</p>{/if}
+    </form>
+  {:else if day && rng}
+    <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{t('hint')}</span></p>
+    {#if status}<p class="status">{status}</p>{/if}
+    <div class="timeline" role="grid">
+      <div class="head" role="row">
+        <div class="label"></div>
+        <div class="track">
+          {#each labels as l}<span class="hour" style:left="{l.left}%">{l.label}</span>{/each}
+        </div>
+      </div>
+      {#each resourceRows as r, i (r.id)}
+        {#if i === 0 || resourceRows[i - 1].typeId !== r.typeId}
+          <div class="group">{name(r.type.name)}</div>
+        {/if}
+        <div class="row" role="row">
+          <div class="label">{r.name}{#if r.type.pool}<small> · {r.capacity}</small>{/if}</div>
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <div class="track" onclick={(e) => clickRow(e, r)}>
+            {#each labels as l}<span class="grid" style:left="{l.left}%"></span>{/each}
+            {#each barList.filter((b) => b.resourceId === r.id) as b (b.id)}
+              <button class="bar {b.kind} {b.booking?.status}" style:left="{b.left}%" style:width="{b.width}%" onclick={() => openBar(b)}
+                title={b.kind === 'block' ? b.block.reason : `${b.booking.name} · ${t('guestsCount', { n: b.booking.guests })}`}>
+                {#if b.kind === 'block'}{b.block.reason || t('blocked')}{:else}{b.booking.name}{#if r.type.pool}{` (${b.units})`}{:else}{` · ${b.booking.guests}`}{/if}{/if}
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/each}
+    </div>
+  {:else}
+    <p class="status">{status}</p>
+  {/if}
+
+  {#if panel}
+    <aside class="panel" role="dialog" aria-modal="false">
+      {#if panel.kind === 'booking'}
+        <form onsubmit={saveBooking}>
+          <h2>{t('newBooking')}</h2>
+          <label>{t('offer')}
+            <select bind:value={panel.offer} onchange={() => { const o = venue.offers.find((x) => x.id === panel.offer); panel.duration = o.durations[0]; panel.guests = Math.min(Math.max(panel.guests, o.minGuests), o.maxGuests); }}>
+              {#each venue.offers as o}<option value={o.id}>{name(o.name)}</option>{/each}
+            </select>
+          </label>
+          <div class="two">
+            <label>{t('guests')} <input type="number" min="1" bind:value={panel.guests} /></label>
+            <label>{t('duration')}
+              <select bind:value={panel.duration}>
+                {#each venue.offers.find((o) => o.id === panel.offer).durations as d}<option value={d}>{t('minutes', { n: d })}</option>{/each}
+              </select>
+            </label>
+          </div>
+          <label>{t('start')} <input type="time" step="900" bind:value={panel.start} /></label>
+          <label>{t('name')} <input bind:value={panel.name} required /></label>
+          <label>{t('phone')} <input type="tel" bind:value={panel.phone} /></label>
+          <label>{t('email')} <input type="email" bind:value={panel.email} /></label>
+          <label>{t('notes')} <textarea rows="2" bind:value={panel.notes}></textarea></label>
+          {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
+          <div class="buttons">
+            <button type="button" onclick={() => (panel = null)}>{t('cancel')}</button>
+            <button class="primary" disabled={busy}>{t('save')}</button>
+          </div>
+        </form>
+      {:else if panel.kind === 'block'}
+        <form onsubmit={(e) => saveBlock(e)}>
+          <h2>{t('block')}</h2>
+          <fieldset>
+            <legend>{t('resources')}</legend>
+            <div class="checks">
+              {#each resourceRows as r}
+                <label class="check"><input type="checkbox" value={r.id} bind:group={panel.resources} /> {name(r.type.name)} {r.name}</label>
+              {/each}
+            </div>
+          </fieldset>
+          <div class="two">
+            <label>{t('start')} <input type="time" step="900" bind:value={panel.from} /></label>
+            <label>{t('end')} <input type="time" step="900" bind:value={panel.to} /></label>
+          </div>
+          <label>{t('reason')} <input bind:value={panel.reason} /></label>
+          {#if panel.conflicts.length}
+            <div class="conflicts" role="alert">
+              <p>{t('conflicts')}</p>
+              <ul>{#each panel.conflicts as cf}<li>{conflictName(cf)} · {resName(cf.resource_id)} · {hhmm(minuteOf(cf.start, tz, date))}–{hhmm(minuteOf(cf.end, tz, date))}</li>{/each}</ul>
+              <button type="button" class="danger" onclick={(e) => saveBlock(e, true)}>{t('blockAnyway')}</button>
+            </div>
+          {/if}
+          {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
+          <div class="buttons">
+            <button type="button" onclick={() => (panel = null)}>{t('cancel')}</button>
+            <button class="primary" disabled={busy || !panel.resources.length}>{t('save')}</button>
+          </div>
+        </form>
+      {:else if panel.kind === 'detail'}
+        {@const b = panel.bar}
+        {#if b.kind === 'block'}
+          <h2>{b.block.reason || t('blocked')}</h2>
+          <p>{b.block.resource_ids.map(resName).join(', ')} · {hhmm(minuteOf(b.block.start_at, tz, date))}–{hhmm(minuteOf(b.block.end_at, tz, date))}</p>
+          <div class="buttons">
+            <button onclick={() => (panel = null)}>{t('close')}</button>
+            <button class="danger" disabled={busy} onclick={() => act(() => c.removeBlock(b.block.id))}>{t('removeBlock')}</button>
+          </div>
+        {:else}
+          {@const bk = b.booking}
+          {@const offer = venue.offers.find((o) => o.id === bk.offer_id)}
+          <h2>{bk.name}</h2>
+          <p class="pill {bk.status}">{t(`status_${bk.status}`)}</p>
+          <dl>
+            <dt>{t('offer')}</dt><dd>{name(offer?.name)}</dd>
+            <dt>{t('guests')}</dt><dd>{bk.guests}</dd>
+            <dt>{t('start')}</dt><dd>{hhmm(minuteOf(bk.start_at, tz, date))}–{hhmm(minuteOf(bk.end_at, tz, date))}</dd>
+            <dt>{t('resources')}</dt><dd>{day.allocations.filter((a) => a.booking_id === bk.id).map((a) => resName(a.resource_id)).join(', ')}</dd>
+            {#if bk.phone}<dt>{t('phone')}</dt><dd><a href="tel:{bk.phone}">{bk.phone}</a></dd>{/if}
+            {#if bk.email}<dt>{t('email')}</dt><dd><a href="mailto:{bk.email}">{bk.email}</a></dd>{/if}
+            {#if bk.notes}<dt>{t('notes')}</dt><dd>{bk.notes}</dd>{/if}
+            <dt>{t('price')}</dt><dd>{money(bk.price)}{#if bk.deposit} · {t('deposit')} {money(bk.deposit)}{/if}</dd>
+          </dl>
+          {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
+          <div class="buttons">
+            <button onclick={() => (panel = null)}>{t('close')}</button>
+            {#if bk.status === 'requested'}<button class="primary" disabled={busy} onclick={() => act(() => c.confirm(bk.id))}>{t('confirmRequest')}</button>{/if}
+            <button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id))}>{t('cancelBooking')}</button>
+          </div>
+        {/if}
+      {/if}
+    </aside>
+  {/if}
+</div>
+
+<style>
+  :global(body) { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #16151a; background: #f6f5f9; }
+  .app { padding: 16px 20px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  h1 { font-size: 1.3rem; margin: 0 12px 0 0; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; }
+  .nav, .actions { display: flex; gap: 6px; align-items: center; }
+  .actions { margin-left: auto; }
+  button, input, select, textarea { font: inherit; }
+  button { border: 1px solid #d9d6e2; background: #fff; border-radius: 8px; padding: 7px 12px; cursor: pointer; min-height: 36px; }
+  button.primary { background: #5b3df5; border-color: #5b3df5; color: #fff; font-weight: 600; }
+  button.danger { border-color: #c62828; color: #c62828; }
+  button:disabled { opacity: 0.5; }
+  input, select, textarea { border: 1px solid #d9d6e2; border-radius: 8px; padding: 7px 9px; background: #fff; }
+  .connect { max-width: 360px; margin-top: 24px; display: flex; flex-direction: column; gap: 10px; background: #fff; padding: 20px; border-radius: 12px; }
+  .connect label, .panel label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: #6b6878; }
+  .meta { color: #6b6878; font-size: 0.9rem; }
+  .hint { margin-left: 8px; font-size: 0.8rem; }
+  .status { color: #6b6878; }
+  .error { color: #c62828; }
+  .timeline { background: #fff; border-radius: 12px; padding: 8px 12px 12px; overflow-x: auto; }
+  .head, .row { display: grid; grid-template-columns: 110px 1fr; min-width: 900px; }
+  .head .track { height: 22px; }
+  .hour { position: absolute; transform: translateX(-50%); font-size: 0.72rem; color: #6b6878; font-variant-numeric: tabular-nums; }
+  .group { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #6b6878; padding: 10px 0 4px; min-width: 900px; }
+  .label { font-size: 0.85rem; display: flex; align-items: center; }
+  .label small { color: #6b6878; }
+  .track { position: relative; height: 34px; border-bottom: 1px solid #f0eef4; cursor: copy; }
+  .grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid #f0eef4; pointer-events: none; }
+  .bar { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; padding: 0 6px; font-size: 0.75rem; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 0; border: 0; color: #fff; background: #5b3df5; cursor: pointer; }
+  .bar.pending_payment { background: #f0a020; }
+  .bar.requested { background: #8a7cf8; border: 2px dashed #3a26c9; }
+  .bar.block { background: repeating-linear-gradient(45deg, #6b6878, #6b6878 6px, #7d7a8a 6px, #7d7a8a 12px); }
+  .panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); background: #fff; box-shadow: -8px 0 24px rgba(0,0,0,0.12); padding: 20px; overflow-y: auto; }
+  .panel form { display: flex; flex-direction: column; gap: 10px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .buttons { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  fieldset { border: 1px solid #e4e2ea; border-radius: 8px; }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; max-height: 220px; overflow-y: auto; }
+  .panel .check { flex-direction: row; align-items: center; gap: 6px; color: #16151a; }
+  .conflicts { background: #fff4e5; border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; }
+  .conflicts ul { margin: 4px 0 8px; padding-left: 18px; }
+  dl { display: grid; grid-template-columns: 100px 1fr; gap: 6px; font-size: 0.9rem; }
+  dt { color: #6b6878; }
+  dd { margin: 0; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #eeebfe; color: #3a26c9; font-size: 0.8rem; }
+  .pill.pending_payment { background: #fff0d6; color: #8a5a00; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
