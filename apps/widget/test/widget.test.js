@@ -24,7 +24,7 @@ function api(over = {}) {
     else if (path.endsWith('/bookings')) {
       if (over.bookConflict) return { ok: false, status: 409, json: async () => ({ error: 'unavailable', details: { alternatives: [slot(18)] } }) };
       const b = JSON.parse(init.body);
-      body = { id: 'b1', manageToken: 'tok', status: 'pending_payment', email: b.email, guests: b.guests, start: b.start, end: slot(16).end, deposit: 5000 };
+      body = { id: 'b1', manageToken: 'tok', status: 'pending_payment', holdExpires: new Date(Date.now() + 10 * 60000).toISOString(), email: b.email, guests: b.guests, start: b.start, end: slot(16).end, deposit: 5000 };
     } else if (path.endsWith('/pay')) body = { id: 'b1', status: 'confirmed', email: 'g@example.com', guests: 9, start: slot(16).start, end: slot(16).end };
     return { ok: true, status: 200, json: async () => body };
   });
@@ -68,6 +68,7 @@ describe('widget', () => {
     const sent = JSON.parse(bookCall[1].body);
     expect(sent).toMatchObject({ offer: 'kids-party', guests: 9, duration: 120, start: '2026-12-05T16:00:00+01:00', name: 'Stefan', email: 'g@example.com', lang: 'en' });
     expect(target.textContent).toContain(en.pendingTitle);
+    expect(target.textContent).toContain('held for 10 minutes');
     btn(target, en.payNow).click();
     await settle();
     expect(target.textContent).toContain(en.confirmedTitle);

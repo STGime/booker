@@ -116,6 +116,9 @@
     }
   }
 
+  const holdMinutes = (b) =>
+    b.holdExpires ? Math.max(1, Math.round((new Date(b.holdExpires) - Date.now()) / 60000)) : 15;
+
   async function pay() {
     try {
       result = await c.pay(result.id, result.manageToken);
@@ -245,7 +248,7 @@
       <section class="done" role="status">
         {#if result.status === 'pending_payment'}
           <h3>{t('pendingTitle')}</h3>
-          <p>{t('pendingText', { minutes: 15, deposit: money(result.deposit, currentLang) })}</p>
+          <p>{t('pendingText', { minutes: holdMinutes(result), deposit: money(result.deposit, currentLang) })}</p>
           <button type="button" class="primary" onclick={pay}>{t('payNow')}</button>
           {#if formError}<p class="error" role="alert">{formError}</p>{/if}
         {:else if result.status === 'requested'}
