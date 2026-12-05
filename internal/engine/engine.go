@@ -173,10 +173,19 @@ func (e *Engine) Check(q Query, start time.Time, occ []Allocation) (Option, erro
 		return Option{}, err
 	}
 	start = start.In(e.loc)
-	if start.Format("2006-01-02") != q.Date {
+	if start.Second() != 0 || start.Nanosecond() != 0 {
 		return Option{}, ErrUnavailable
 	}
-	m := Minutes(start.Sub(e.at(day, 0)) / time.Minute)
+	// Wall-clock minute of the start relative to the booking date. Starts in
+	// the early hours of the next day belong to windows open past midnight.
+	m := Minutes(start.Hour()*60 + start.Minute())
+	switch start.Format("2006-01-02") {
+	case q.Date:
+	case day.AddDate(0, 0, 1).Format("2006-01-02"):
+		m += 24 * 60
+	default:
+		return Option{}, ErrUnavailable
+	}
 	if opt, ok := e.try(o, q, day, m, occ); ok && opt.Start.Equal(start) {
 		return opt, nil
 	}
@@ -194,6 +203,9 @@ func (e *Engine) inOpening(day time.Time, from, to Minutes) bool {
 
 func (e *Engine) try(o Offer, q Query, day time.Time, s Minutes, occ []Allocation) (Option, bool) {
 	start := e.at(day, s)
+	if !e.inOpening(day, s, s+q.Duration) {
+		return Option{}, false
+	}
 	if q.Channel != Staff {
 		if o.LeadTime > 0 && start.Before(q.Now.Add(time.Duration(o.LeadTime)*time.Minute)) {
 			return Option{}, false
@@ -305,6 +317,7 @@ func (e *Engine) Suggest(q Query, desired time.Time, occ []Allocation, max int) 
 	desired = desired.In(e.loc)
 	day, _ := time.ParseInLocation("2006-01-02", q.Date, e.loc)
 	var out []Option
+	seen := map[int64]bool{}
 	// perDay limits how many options one day contributes: the requested day
 	// may fill the list, other days give their single closest option so the
 	// guest sees the same time across nearby days.
@@ -324,9 +337,10 @@ func (e *Engine) Suggest(q Query, desired time.Time, occ []Allocation, max int) 
 			if len(out) >= max || taken >= perDay {
 				return nil
 			}
-			if o.Start.Equal(desired) {
+			if o.Start.Equal(desired) || seen[o.Start.Unix()] {
 				continue
 			}
+			seen[o.Start.Unix()] = true
 			out = append(out, o)
 			taken++
 		}

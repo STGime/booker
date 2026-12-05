@@ -51,6 +51,28 @@ func block(res string, from, to time.Time) engine.Allocation {
 	return engine.Allocation{ResourceID: res, Start: from, End: to, Units: 1}
 }
 
+// keepLanes leaves only the given lanes and lowers guest limits to match.
+func keepLanes(ids ...string) func(*engine.Venue) {
+	return func(v *engine.Venue) {
+		keep := map[string]bool{}
+		for _, id := range ids {
+			keep[id] = true
+		}
+		var rs []engine.Resource
+		for _, r := range v.Resources {
+			if r.TypeID != "lane" || keep[r.ID] {
+				rs = append(rs, r)
+			}
+		}
+		v.Resources = rs
+		for i := range v.Offers {
+			if v.Offers[i].MaxGuests > 6*len(ids) {
+				v.Offers[i].MaxGuests = 6 * len(ids)
+			}
+		}
+	}
+}
+
 func TestFixtureIsValid(t *testing.T) {
 	newEngine(t)
 }
@@ -122,16 +144,7 @@ func TestKidsPartyOneBookingTableAndTwoLanes(t *testing.T) {
 // UC: availability includes staff bookings and blocks. With only two lanes,
 // the Christmas party on lane 2 17–18 makes "2 lanes 16–18" impossible.
 func TestBlockRemovesSlot(t *testing.T) {
-	twoLanes := func(v *engine.Venue) {
-		var rs []engine.Resource
-		for _, r := range v.Resources {
-			if r.TypeID != "lane" || r.ID == "lane-1" || r.ID == "lane-2" {
-				rs = append(rs, r)
-			}
-		}
-		v.Resources = rs
-	}
-	e := newEngine(t, twoLanes)
+	e := newEngine(t, keepLanes("lane-1", "lane-2"))
 	occ := []engine.Allocation{block("lane-2", at(sat, 17, 0), at(sat, 18, 0))}
 	if _, err := e.Check(q("kids-party", 9, 120), at(sat, 16, 0), occ); !errors.Is(err, engine.ErrUnavailable) {
 		t.Fatalf("want ErrUnavailable, got %v", err)
@@ -150,15 +163,7 @@ func TestBlockRemovesSlot(t *testing.T) {
 
 // UC: suggest alternatives when the wish is not available.
 func TestSuggestNearestAlternatives(t *testing.T) {
-	e := newEngine(t, func(v *engine.Venue) {
-		var rs []engine.Resource
-		for _, r := range v.Resources {
-			if r.TypeID != "lane" || r.ID == "lane-1" || r.ID == "lane-2" {
-				rs = append(rs, r)
-			}
-		}
-		v.Resources = rs
-	})
+	e := newEngine(t, keepLanes("lane-1", "lane-2"))
 	occ := []engine.Allocation{block("lane-2", at(sat, 17, 0), at(sat, 18, 0))}
 	alts, err := e.Suggest(q("kids-party", 9, 120), at(sat, 16, 0), occ, 3)
 	if err != nil {
@@ -232,15 +237,7 @@ func TestPoolPeakIsConcurrent(t *testing.T) {
 
 // Partial overlap on a lane blocks every hour it touches.
 func TestPartialOverlapBlocksLane(t *testing.T) {
-	e := newEngine(t, func(v *engine.Venue) {
-		var rs []engine.Resource
-		for _, r := range v.Resources {
-			if r.TypeID != "lane" || r.ID == "lane-1" {
-				rs = append(rs, r)
-			}
-		}
-		v.Resources = rs
-	})
+	e := newEngine(t, keepLanes("lane-1"))
 	occ := []engine.Allocation{block("lane-1", at(sat, 16, 30), at(sat, 17, 30))}
 	for _, hh := range []int{16, 17} {
 		if _, err := e.Check(q("bowling", 4, 60), at(sat, hh, 0), occ); err == nil {
@@ -433,6 +430,86 @@ func TestDaylightSavingDay(t *testing.T) {
 	for _, o := range opts {
 		if o.Start.Minute() != 0 {
 			t.Fatalf("off-grid start on DST day: %s", o.Start)
+		}
+	}
+}
+
+// Every option Options returns must be bookable through Check — including
+// both DST change days and starts after midnight in late-night windows.
+func TestOptionsRoundTripThroughCheck(t *testing.T) {
+	lateNight := func(v *engine.Venue) {
+		v.Hours[time.Saturday] = []engine.Window{{From: 11 * 60, To: 26 * 60}}
+	}
+	e := newEngine(t, lateNight)
+	for _, date := range []string{"2026-03-28", "2026-03-29", "2026-10-24", "2026-10-25", sat} {
+		for _, offer := range []string{"bowling", "kids-party", "minigolf", "olympic-party"} {
+			o, _ := e.Offer(offer)
+			qq := engine.Query{OfferID: offer, Guests: o.MinGuests, Date: date, Duration: o.Durations[0], Channel: engine.Online, Now: at("2026-01-01", 0, 0)}
+			opts, err := e.Options(qq, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(opts) == 0 {
+				t.Fatalf("%s %s: no options", date, offer)
+			}
+			for _, op := range opts {
+				if _, err := e.Check(qq, op.Start, nil); err != nil {
+					t.Fatalf("%s %s: Options offered %s but Check says %v", date, offer, op.Start, err)
+				}
+			}
+		}
+	}
+	// Saturday open until 02:00: 01:00 Sunday is a valid start for Saturday's date.
+	if _, err := e.Check(q("bowling", 4, 60), at("2026-12-06", 1, 0), nil); err != nil {
+		t.Fatalf("01:00 after a late Saturday: %v", err)
+	}
+}
+
+// A package whose last part ends early must still fit the whole booking
+// duration into opening hours.
+func TestCheckRespectsWholeBookingDuration(t *testing.T) {
+	e := newEngine(t)
+	// olympic-trio lasts 120 min, Saturday closes 24:00 → 22:00 is the last start.
+	if _, err := e.Check(q("olympic-trio", 4, 120), at(sat, 23, 0), nil); err == nil {
+		t.Fatal("23:00 + 2h runs past closing")
+	}
+	if _, err := e.Check(q("olympic-trio", 4, 120), at(sat, 22, 0), nil); err != nil {
+		t.Fatalf("22:00 fits: %v", err)
+	}
+}
+
+func TestCheckRejectsSecondsAndOtherDays(t *testing.T) {
+	e := newEngine(t)
+	if _, err := e.Check(q("bowling", 4, 60), at(sat, 16, 0).Add(time.Second), nil); err == nil {
+		t.Fatal("start with seconds accepted")
+	}
+	if _, err := e.Check(q("bowling", 4, 60), at("2026-12-07", 16, 0), nil); err == nil {
+		t.Fatal("start two days later accepted")
+	}
+	// UTC input for a valid local start works.
+	if _, err := e.Check(q("bowling", 4, 60), at(sat, 16, 0).UTC(), nil); err != nil {
+		t.Fatalf("UTC start: %v", err)
+	}
+}
+
+func TestValidateCatchesUnbookableConfigs(t *testing.T) {
+	bad := map[string]func(*engine.Venue){
+		"duplicate resource":  func(v *engine.Venue) { v.Resources = append(v.Resources, v.Resources[0]) },
+		"window off grid":     func(v *engine.Venue) { v.Hours[time.Monday] = []engine.Window{{From: 11*60 + 2, To: 20 * 60}} },
+		"inverted window":     func(v *engine.Venue) { v.Hours[time.Monday] = []engine.Window{{From: 20 * 60, To: 11 * 60}} },
+		"zero duration":       func(v *engine.Venue) { v.Offers[0].Durations = []engine.Minutes{0} },
+		"negative offset":     func(v *engine.Venue) { v.Offers[2].Requirements[1].Offset = -15 },
+		"offsets never align": func(v *engine.Venue) { v.Offers[1].Requirements[1].Offset = 30 },
+		"pool too small":      func(v *engine.Venue) { v.Offers[5].MaxGuests = 50 },
+		"too few lanes":       func(v *engine.Venue) { v.Offers[0].MaxGuests = 40 },
+		"duplicate offer":     func(v *engine.Venue) { v.Offers = append(v.Offers, v.Offers[0]) },
+		"bad exception date":  func(v *engine.Venue) { v.Exceptions["24.12."] = nil },
+	}
+	for name, m := range bad {
+		v := fixture.Schwarzlicht()
+		m(&v)
+		if _, err := engine.New(v); err == nil {
+			t.Errorf("%s: expected validation error", name)
 		}
 	}
 }

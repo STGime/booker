@@ -174,20 +174,56 @@ func (a Allocation) Overlaps(s, e time.Time) bool {
 	return a.Start.Before(e) && s.Before(a.End)
 }
 
-// Validate checks a venue configuration for mistakes an admin can make.
+// Validate checks a venue configuration for mistakes an admin can make,
+// including configurations that would silently never be bookable.
 func (v *Venue) Validate() error {
 	if _, err := time.LoadLocation(v.TimeZone); err != nil {
 		return fmt.Errorf("venue %s: time zone: %w", v.ID, err)
 	}
+	checkWindows := func(what string, ws []Window) error {
+		for _, w := range ws {
+			if w.From < 0 || w.To <= w.From || w.To > 48*60 || w.From%5 != 0 || w.To%5 != 0 {
+				return fmt.Errorf("%s: invalid window %d–%d (minutes, 5-minute grid, end after start)", what, w.From, w.To)
+			}
+		}
+		return nil
+	}
+	for d, ws := range v.Hours {
+		if err := checkWindows("hours "+d.String(), ws); err != nil {
+			return err
+		}
+	}
+	for d, ws := range v.Exceptions {
+		if _, err := time.Parse("2006-01-02", d); err != nil {
+			return fmt.Errorf("exception %q: not a date", d)
+		}
+		if err := checkWindows("exception "+d, ws); err != nil {
+			return err
+		}
+	}
+	for d, ws := range v.OnlineBlackouts {
+		if err := checkWindows("blackout "+d.String(), ws); err != nil {
+			return err
+		}
+	}
 	types := map[string]ResourceType{}
 	for _, t := range v.ResourceTypes {
-		if t.Rule.StartEvery <= 0 || t.Rule.Unit <= 0 {
-			return fmt.Errorf("resource type %s: startEvery and unit must be > 0", t.ID)
+		if t.Rule.StartEvery <= 0 || t.Rule.Unit <= 0 || t.Rule.StartEvery%5 != 0 {
+			return fmt.Errorf("resource type %s: startEvery (multiple of 5) and unit must be > 0", t.ID)
+		}
+		if _, dup := types[t.ID]; dup {
+			return fmt.Errorf("resource type %s: duplicate id", t.ID)
 		}
 		types[t.ID] = t
 	}
 	counts := map[string]int{}
+	maxCap := map[string]int{}
+	ids := map[string]bool{}
 	for _, r := range v.Resources {
+		if ids[r.ID] {
+			return fmt.Errorf("resource %s: duplicate id", r.ID)
+		}
+		ids[r.ID] = true
 		t, ok := types[r.TypeID]
 		if !ok {
 			return fmt.Errorf("resource %s: unknown type %s", r.ID, r.TypeID)
@@ -196,10 +232,23 @@ func (v *Venue) Validate() error {
 			return fmt.Errorf("resource %s: pool capacity must be > 0", r.ID)
 		}
 		counts[r.TypeID]++
+		if r.Capacity > maxCap[r.TypeID] {
+			maxCap[r.TypeID] = r.Capacity
+		}
 	}
+	offerIDs := map[string]bool{}
 	for _, o := range v.Offers {
+		if offerIDs[o.ID] {
+			return fmt.Errorf("offer %s: duplicate id", o.ID)
+		}
+		offerIDs[o.ID] = true
 		if len(o.Durations) == 0 {
 			return fmt.Errorf("offer %s: no durations", o.ID)
+		}
+		for _, d := range o.Durations {
+			if d <= 0 {
+				return fmt.Errorf("offer %s: duration must be > 0", o.ID)
+			}
 		}
 		if o.MinGuests < 1 || o.MaxGuests < o.MinGuests {
 			return fmt.Errorf("offer %s: invalid guest range %d–%d", o.ID, o.MinGuests, o.MaxGuests)
@@ -215,12 +264,17 @@ func (v *Venue) Validate() error {
 			if counts[rq.TypeID] == 0 {
 				return fmt.Errorf("offer %s: no resources of type %s", o.ID, rq.TypeID)
 			}
-			if rq.Offset%t.Rule.StartEvery != 0 && rq.Offset != 0 {
-				// An offset that breaks the type's start grid would make the
-				// offer unbookable at every start time.
-				if !anyAlignedStart(rq.Offset, t.Rule.StartEvery) {
-					return fmt.Errorf("offer %s: offset %d never aligns with %s start grid", o.ID, rq.Offset, t.ID)
-				}
+			if rq.Offset < 0 || rq.Duration < 0 {
+				return fmt.Errorf("offer %s: negative offset or duration", o.ID)
+			}
+			if t.Pool && maxCap[rq.TypeID] < o.MaxGuests {
+				return fmt.Errorf("offer %s: %s capacity %d is below max guests %d", o.ID, t.ID, maxCap[rq.TypeID], o.MaxGuests)
+			}
+			if !t.Pool && rq.Count.Resolve(o.MaxGuests) > counts[rq.TypeID] {
+				return fmt.Errorf("offer %s: %d guests need more %s than exist", o.ID, o.MaxGuests, t.ID)
+			}
+			if !t.Pool && rq.Count.PerGuests > 0 && rq.Count.Max > 0 && rq.Count.Max*rq.Count.PerGuests < o.MaxGuests {
+				return fmt.Errorf("offer %s: max %d %s for %d guests is too few", o.ID, rq.Count.Max, t.ID, o.MaxGuests)
 			}
 			for _, d := range o.Durations {
 				rd := rq.Duration
@@ -232,14 +286,25 @@ func (v *Venue) Validate() error {
 				}
 			}
 		}
+		if !jointlyAligned(o, types) {
+			return fmt.Errorf("offer %s: offsets never align with all start grids at once", o.ID)
+		}
 	}
 	return nil
 }
 
-// anyAlignedStart: some booking start s with s%5==0 satisfies (s+off)%every==0.
-func anyAlignedStart(off, every Minutes) bool {
-	for s := Minutes(0); s < every*12; s += 5 {
-		if (s+off)%every == 0 {
+// jointlyAligned: some start s on the 5-minute grid puts every requirement on
+// its type's start grid at the same time.
+func jointlyAligned(o Offer, types map[string]ResourceType) bool {
+	for s := Minutes(0); s < 24*60; s += 5 {
+		ok := true
+		for _, rq := range o.Requirements {
+			if (s+rq.Offset)%types[rq.TypeID].Rule.StartEvery != 0 {
+				ok = false
+				break
+			}
+		}
+		if ok {
 			return true
 		}
 	}
