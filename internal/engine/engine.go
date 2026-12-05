@@ -1,0 +1,373 @@
+package engine
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"time"
+)
+
+// Channel is who is booking. Staff bookings ignore online-only rules
+// (lead time, online blackouts).
+type Channel string
+
+const (
+	Online Channel = "online"
+	Staff  Channel = "staff"
+)
+
+// Errors returned for invalid queries. Callers map them to user messages.
+var (
+	ErrUnknownOffer = errors.New("unknown offer")
+	ErrGuests       = errors.New("party size outside the offer's range")
+	ErrDuration     = errors.New("duration not offered")
+	ErrDate         = errors.New("invalid date")
+	ErrUnavailable  = errors.New("not available")
+)
+
+// Query asks for availability of an offer on a date.
+type Query struct {
+	OfferID  string
+	Guests   int
+	Date     string // YYYY-MM-DD in the venue's time zone
+	Duration Minutes
+	Channel  Channel
+	Now      time.Time
+}
+
+// Option is one bookable start time with the exact resources it would take.
+type Option struct {
+	Start       time.Time    `json:"start"`
+	End         time.Time    `json:"end"`
+	Allocations []Allocation `json:"allocations"`
+	Price       int64        `json:"price"`
+	Deposit     int64        `json:"deposit"`
+}
+
+// Engine answers availability questions for one venue.
+type Engine struct {
+	v       Venue
+	loc     *time.Location
+	types   map[string]ResourceType
+	byType  map[string][]Resource
+	offers  map[string]Offer
+	resByID map[string]Resource
+}
+
+// New validates the venue and builds an engine.
+func New(v Venue) (*Engine, error) {
+	if err := v.Validate(); err != nil {
+		return nil, err
+	}
+	loc, _ := time.LoadLocation(v.TimeZone)
+	e := &Engine{
+		v: v, loc: loc,
+		types:   map[string]ResourceType{},
+		byType:  map[string][]Resource{},
+		offers:  map[string]Offer{},
+		resByID: map[string]Resource{},
+	}
+	for _, t := range v.ResourceTypes {
+		e.types[t.ID] = t
+	}
+	for _, r := range v.Resources {
+		e.byType[r.TypeID] = append(e.byType[r.TypeID], r)
+		e.resByID[r.ID] = r
+	}
+	for id := range e.byType {
+		rs := e.byType[id]
+		sort.SliceStable(rs, func(i, j int) bool {
+			if rs[i].Sort != rs[j].Sort {
+				return rs[i].Sort < rs[j].Sort
+			}
+			return rs[i].ID < rs[j].ID
+		})
+	}
+	for _, o := range v.Offers {
+		e.offers[o.ID] = o
+	}
+	return e, nil
+}
+
+// Venue returns the venue configuration.
+func (e *Engine) Venue() Venue { return e.v }
+
+// Location returns the venue time zone.
+func (e *Engine) Location() *time.Location { return e.loc }
+
+// Offer returns an offer by id.
+func (e *Engine) Offer(id string) (Offer, bool) {
+	o, ok := e.offers[id]
+	return o, ok
+}
+
+// Resource returns a resource by id.
+func (e *Engine) Resource(id string) (Resource, bool) {
+	r, ok := e.resByID[id]
+	return r, ok
+}
+
+func (e *Engine) validate(q Query) (Offer, time.Time, error) {
+	o, ok := e.offers[q.OfferID]
+	if !ok {
+		return o, time.Time{}, ErrUnknownOffer
+	}
+	if q.Guests < o.MinGuests || q.Guests > o.MaxGuests {
+		return o, time.Time{}, fmt.Errorf("%w (%d–%d)", ErrGuests, o.MinGuests, o.MaxGuests)
+	}
+	okDur := false
+	for _, d := range o.Durations {
+		if d == q.Duration {
+			okDur = true
+		}
+	}
+	if !okDur {
+		return o, time.Time{}, ErrDuration
+	}
+	day, err := time.ParseInLocation("2006-01-02", q.Date, e.loc)
+	if err != nil {
+		return o, time.Time{}, ErrDate
+	}
+	return o, day, nil
+}
+
+// at returns the instant `m` minutes after midnight of day, DST-safe.
+func (e *Engine) at(day time.Time, m Minutes) time.Time {
+	return time.Date(day.Year(), day.Month(), day.Day(), 0, int(m), 0, 0, e.loc)
+}
+
+func (e *Engine) windows(day time.Time) []Window {
+	if ws, ok := e.v.Exceptions[day.Format("2006-01-02")]; ok {
+		return ws
+	}
+	return e.v.Hours[day.Weekday()]
+}
+
+// Options lists every bookable start for the query, in time order.
+func (e *Engine) Options(q Query, occ []Allocation) ([]Option, error) {
+	o, day, err := e.validate(q)
+	if err != nil {
+		return nil, err
+	}
+	var out []Option
+	seen := map[Minutes]bool{}
+	for _, w := range e.windows(day) {
+		for s := w.From; s+q.Duration <= w.To; s += 5 {
+			if seen[s] {
+				continue
+			}
+			if opt, ok := e.try(o, q, day, s, occ); ok {
+				seen[s] = true
+				out = append(out, opt)
+			}
+		}
+	}
+	return out, nil
+}
+
+// Check returns the option for one exact start time, or ErrUnavailable.
+// The booking service calls this inside its write lock.
+func (e *Engine) Check(q Query, start time.Time, occ []Allocation) (Option, error) {
+	o, day, err := e.validate(q)
+	if err != nil {
+		return Option{}, err
+	}
+	start = start.In(e.loc)
+	if start.Second() != 0 || start.Nanosecond() != 0 {
+		return Option{}, ErrUnavailable
+	}
+	// Wall-clock minute of the start relative to the booking date. Starts in
+	// the early hours of the next day belong to windows open past midnight.
+	m := Minutes(start.Hour()*60 + start.Minute())
+	switch start.Format("2006-01-02") {
+	case q.Date:
+	case day.AddDate(0, 0, 1).Format("2006-01-02"):
+		m += 24 * 60
+	default:
+		return Option{}, ErrUnavailable
+	}
+	if opt, ok := e.try(o, q, day, m, occ); ok && opt.Start.Equal(start) {
+		return opt, nil
+	}
+	return Option{}, ErrUnavailable
+}
+
+func (e *Engine) inOpening(day time.Time, from, to Minutes) bool {
+	for _, w := range e.windows(day) {
+		if from >= w.From && to <= w.To {
+			return true
+		}
+	}
+	return false
+}
+
+func (e *Engine) try(o Offer, q Query, day time.Time, s Minutes, occ []Allocation) (Option, bool) {
+	start := e.at(day, s)
+	if !e.inOpening(day, s, s+q.Duration) {
+		return Option{}, false
+	}
+	if q.Channel != Staff {
+		if o.LeadTime > 0 && start.Before(q.Now.Add(time.Duration(o.LeadTime)*time.Minute)) {
+			return Option{}, false
+		}
+		if !q.Now.IsZero() && start.Before(q.Now) {
+			return Option{}, false
+		}
+		for _, b := range e.v.OnlineBlackouts[day.Weekday()] {
+			if s >= b.From && s < b.To {
+				return Option{}, false
+			}
+		}
+	}
+	local := append([]Allocation(nil), occ...)
+	var allocs []Allocation
+	end := start
+	for _, rq := range o.Requirements {
+		t := e.types[rq.TypeID]
+		dur := rq.Duration
+		if dur == 0 {
+			dur = q.Duration
+		}
+		from := s + rq.Offset
+		if from%t.Rule.StartEvery != 0 || dur%t.Rule.Unit != 0 {
+			return Option{}, false
+		}
+		if !e.inOpening(day, from, from+dur) {
+			return Option{}, false
+		}
+		rs, re := e.at(day, from), e.at(day, from+dur)
+		if re.After(end) {
+			end = re
+		}
+		got, ok := e.allocate(t, rq, q.Guests, rs, re, local)
+		if !ok {
+			return Option{}, false
+		}
+		allocs = append(allocs, got...)
+		local = append(local, got...)
+	}
+	bookingEnd := e.at(day, s+q.Duration)
+	if bookingEnd.After(end) {
+		end = bookingEnd
+	}
+	return Option{
+		Start: start, End: end, Allocations: allocs,
+		Price: o.Price.Total(q.Guests, q.Duration), Deposit: o.Price.Deposit,
+	}, true
+}
+
+func (e *Engine) allocate(t ResourceType, rq Requirement, guests int, rs, re time.Time, occ []Allocation) ([]Allocation, bool) {
+	if t.Pool {
+		for _, r := range e.byType[t.ID] {
+			if r.Capacity-peak(r.ID, rs, re, occ) >= guests {
+				return []Allocation{{ResourceID: r.ID, Start: rs, End: re, Units: guests}}, true
+			}
+		}
+		return nil, false
+	}
+	need := rq.Count.Resolve(guests)
+	var got []Allocation
+	for _, r := range e.byType[t.ID] {
+		if len(got) == need {
+			break
+		}
+		if peak(r.ID, rs, re, occ) == 0 {
+			got = append(got, Allocation{ResourceID: r.ID, Start: rs, End: re, Units: 1})
+		}
+	}
+	return got, len(got) == need
+}
+
+// peak returns the highest number of units in use on a resource at any
+// moment within [s, e).
+func peak(resID string, s, e time.Time, occ []Allocation) int {
+	var rel []Allocation
+	for _, a := range occ {
+		if a.ResourceID == resID && a.Units > 0 && a.Overlaps(s, e) {
+			rel = append(rel, a)
+		}
+	}
+	max := 0
+	points := []time.Time{s}
+	for _, a := range rel {
+		if a.Start.After(s) {
+			points = append(points, a.Start)
+		}
+	}
+	for _, p := range points {
+		sum := 0
+		for _, a := range rel {
+			if !a.Start.After(p) && a.End.After(p) {
+				sum += a.Units
+			}
+		}
+		if sum > max {
+			max = sum
+		}
+	}
+	return max
+}
+
+// Suggest returns up to max alternatives closest to the desired start: first
+// the same day ordered by distance in time, then the days around it (±3).
+func (e *Engine) Suggest(q Query, desired time.Time, occ []Allocation, max int) ([]Option, error) {
+	if _, _, err := e.validate(q); err != nil {
+		return nil, err
+	}
+	desired = desired.In(e.loc)
+	day, _ := time.ParseInLocation("2006-01-02", q.Date, e.loc)
+	var out []Option
+	seen := map[int64]bool{}
+	// perDay limits how many options one day contributes: the requested day
+	// may fill the list, other days give their single closest option so the
+	// guest sees the same time across nearby days.
+	collect := func(d time.Time, perDay int) error {
+		qq := q
+		qq.Date = d.Format("2006-01-02")
+		opts, err := e.Options(qq, occ)
+		if err != nil {
+			return err
+		}
+		target := time.Date(d.Year(), d.Month(), d.Day(), desired.Hour(), desired.Minute(), 0, 0, e.loc)
+		sort.SliceStable(opts, func(i, j int) bool {
+			return absDur(opts[i].Start.Sub(target)) < absDur(opts[j].Start.Sub(target))
+		})
+		taken := 0
+		for _, o := range opts {
+			if len(out) >= max || taken >= perDay {
+				return nil
+			}
+			if o.Start.Equal(desired) || seen[o.Start.Unix()] {
+				continue
+			}
+			seen[o.Start.Unix()] = true
+			out = append(out, o)
+			taken++
+		}
+		return nil
+	}
+	if err := collect(day, max); err != nil {
+		return nil, err
+	}
+	for i := 1; i <= 3 && len(out) < max; i++ {
+		for _, d := range []time.Time{day.AddDate(0, 0, i), day.AddDate(0, 0, -i)} {
+			if len(out) >= max {
+				break
+			}
+			if !q.Now.IsZero() && d.Format("2006-01-02") < q.Now.In(e.loc).Format("2006-01-02") {
+				continue
+			}
+			if err := collect(d, 1); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
+}
+
+func absDur(d time.Duration) time.Duration {
+	if d < 0 {
+		return -d
+	}
+	return d
+}
