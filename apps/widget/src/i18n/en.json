@@ -72,5 +72,9 @@
   "changed": "Moved to {when}.",
   "newTotal": "New total",
   "keepBooking": "Keep booking",
-  "yesCancel": "Yes, cancel"
+  "yesCancel": "Yes, cancel",
+  "chooseDate": "Choose date",
+  "prevMonth": "Previous month",
+  "nextMonth": "Next month",
+  "invalidDate": "Please enter a valid date"
 }

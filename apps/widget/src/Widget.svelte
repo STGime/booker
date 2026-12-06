@@ -3,6 +3,7 @@
   import { pickLang, t as translate, languages } from './lib/i18n.js';
   import { money, time, day, today, durationKey } from './lib/format.js';
   import { readLink, linkFor } from './lib/manage.js';
+  import DateInput from '../../../packages/dateinput/DateInput.svelte';
 
   let { api = '', venue = '', lang = '', offer: preselect = '', theme = 'light', booking: bookingAttr = '', token: tokenAttr = '', fetch: fetchImpl = undefined } = $props();
 
@@ -36,6 +37,7 @@
   let reqSeq = 0;
 
   const t = (key, vars) => translate(currentLang, key, vars);
+  const dateLabels = $derived({ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') });
   const offer = $derived(v?.offers.find((o) => o.id === offerId));
   const categories = $derived(offer?.price.categories || []);
   const selection = () => ({
@@ -416,10 +418,10 @@
             </div>
           </div>
         {/if}
-        <label class="field">
+        <div class="field">
           <span class="label">{t('date')}</span>
-          <input type="date" bind:value={date} min={today(v.timeZone)} onchange={refresh} />
-        </label>
+          <DateInput bind:value={date} min={today(v.timeZone)} today={today(v.timeZone)} onchange={refresh} future lang={currentLang} label={t('date')} labels={dateLabels} />
+        </div>
       </section>
 
       {#if offer.addOns?.length}
@@ -567,10 +569,10 @@
                   </div>
                 </div>
               {/if}
-              <label class="field">
+              <div class="field">
                 <span class="label">{t('date')}</span>
-                <input type="date" bind:value={mDate} min={mb.date && mb.date < today(v.timeZone) ? mb.date : today(v.timeZone)} onchange={loadManageSlots} />
-              </label>
+                <DateInput bind:value={mDate} min={mb.date && mb.date < today(v.timeZone) ? mb.date : today(v.timeZone)} today={today(v.timeZone)} onchange={loadManageSlots} future lang={currentLang} label={t('date')} labels={dateLabels} />
+              </div>
             </div>
             {#if mLoading}
               <p class="muted">{t('loading')}</p>
@@ -661,15 +663,16 @@
   .notice { background: var(--_surface); border-left: 3px solid var(--_primary); padding: 8px 10px; font-size: 0.9rem; }
   button { font: inherit; cursor: pointer; color: inherit; }
   button:disabled { opacity: 0.4; cursor: default; }
-  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--_primary); outline-offset: 2px; }
+  .field :global(.di-input:focus-visible), .field :global(.di-day:focus-visible), button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--_primary); outline-offset: 2px; }
   .offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
   .offer { text-align: left; background: var(--_surface); border: 2px solid transparent; border-radius: var(--_radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
   .offer.active { border-color: var(--_primary); }
   .oname { font-weight: 600; font-size: 0.92rem; }
   .row { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; }
+  .field { --di-accent: var(--_primary); --di-on-accent: var(--_on-primary, #fff); --di-bg: var(--_bg); --di-fg: var(--_fg); --di-border: var(--_line); --di-hover: color-mix(in srgb, var(--_primary) 15%, transparent); }
   .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
   .label { font-size: 0.8rem; color: var(--_muted); }
-  input, textarea, select { font: inherit; color: var(--_fg); background: var(--_bg); border: 1px solid var(--_line); border-radius: var(--_radius); padding: 8px 10px; min-height: 40px; }
+  input, textarea, select, .field :global(.di-input), .field :global(.di-open) { font: inherit; color: var(--_fg); background: var(--_bg); border: 1px solid var(--_line); border-radius: var(--_radius); padding: 8px 10px; min-height: 40px; }
   .stepper { display: flex; align-items: center; border: 1px solid var(--_line); border-radius: var(--_radius); }
   .stepper button { background: none; border: 0; width: 40px; height: 40px; font-size: 1.2rem; }
   .stepper output { min-width: 32px; text-align: center; font-weight: 600; }

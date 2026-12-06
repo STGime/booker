@@ -72,5 +72,9 @@
   "changed": "Verschoben auf {when}.",
   "newTotal": "Neuer Gesamtpreis",
   "keepBooking": "Buchung behalten",
-  "yesCancel": "Ja, stornieren"
+  "yesCancel": "Ja, stornieren",
+  "chooseDate": "Datum wählen",
+  "prevMonth": "Vorheriger Monat",
+  "nextMonth": "Nächster Monat",
+  "invalidDate": "Bitte ein gültiges Datum eingeben"
 }

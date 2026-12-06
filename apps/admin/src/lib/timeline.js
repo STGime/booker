@@ -96,6 +96,16 @@ export function hoursLabels(rng, fmt = '24h') {
   return out;
 }
 
+// Today's date (YYYY-MM-DD) in the venue's time zone (not UTC: before 01:00
+// in Berlin UTC is still yesterday).
+export function todayIn(tz, now = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
+
 // snapStart: the start nearest to `want` (5-minute steps) at which every
 // part of the offer sits on its resource type's start grid, offsets
 // included: the same rule the engine checks, so the preview never offers a

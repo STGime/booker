@@ -8,3 +8,4 @@ vet:
 
 check: vet test
 	./scripts/check-brand.sh
+	./scripts/check-inputs.sh

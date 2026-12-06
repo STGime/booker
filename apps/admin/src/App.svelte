@@ -1,9 +1,10 @@
 <script>
   import { adminClient, ApiError } from './lib/api.js';
   import { t as translate, languages } from './lib/i18n.js';
-  import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget } from './lib/timeline.js';
+  import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget, todayIn } from './lib/timeline.js';
   import Settings from './Settings.svelte';
   import TimeInput from './TimeInput.svelte';
+  import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
 
   const saved = (k, d) => {
@@ -18,7 +19,8 @@
   let token = $state(saved('admin.token', ''));
   let lang = $state(saved('admin.lang', navigator.language?.startsWith('de') ? 'de' : 'en'));
   let connected = $state(false);
-  let date = $state(new Date().toISOString().slice(0, 10));
+  // the staff device's local date until the venue's time zone is known
+  let date = $state(todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone));
   let day = $state(null);
   let status = $state('');
   let panel = $state(null); // {kind:'booking'|'block'|'detail', ...}
@@ -35,6 +37,7 @@
   const fmt = $derived(venue?.timeFormat === '12h' ? '12h' : '24h');
   const labels = $derived(rng ? hoursLabels(rng, fmt) : []);
   const tf = (min) => formatMinutes(min, fmt);
+  const dateLabels = $derived({ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') });
   const name = (i18n) => i18n?.[lang] || i18n?.en || Object.values(i18n || {})[0] || '';
   const money = (cents) => new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-GB', { style: 'currency', currency: 'EUR' }).format(cents / 100);
   const totals = $derived({
@@ -42,14 +45,19 @@
     g: (day?.bookings || []).reduce((s, b) => s + b.guests, 0),
   });
 
+  let loadSeq = 0;
   async function load() {
+    const seq = ++loadSeq;
     status = t('loading');
     try {
-      day = await c.day(date);
+      const d = await c.day(date);
+      if (seq !== loadSeq) return; // a newer request (another date) wins
+      day = d;
       drag = null; // the dragged bar may be gone after a refresh
       connected = true;
       status = '';
     } catch (e) {
+      if (seq !== loadSeq) return;
       status = e instanceof ApiError && e.status === 401 ? t('unauthorized') : t('error');
       if (e instanceof ApiError && e.status === 401) connected = false;
     }
@@ -332,9 +340,9 @@
     {#if connected && tab === 'day'}
       <div class="nav">
         <button onclick={() => shift(-1)} aria-label={t('prev')}>‹</button>
-        <input type="date" bind:value={date} onchange={load} aria-label={t('date')} />
+        <DateInput bind:value={date} onchange={load} label={t('date')} {lang} today={todayIn(tz)} labels={dateLabels} />
         <button onclick={() => shift(1)} aria-label={t('next')}>›</button>
-        <button onclick={() => { date = new Date().toISOString().slice(0, 10); load(); }}>{t('today')}</button>
+        <button onclick={() => { date = todayIn(tz); load(); }}>{t('today')}</button>
         <button onclick={load}>{t('refresh')}</button>
       </div>
       <div class="actions">
@@ -512,7 +520,7 @@
         {@const types = panel.offer.requirements.map((r) => r.typeId)}
         <form onsubmit={saveChange}>
           <h2>{t('changeBooking')} · {panel.name}</h2>
-          <label>{t('date')} <input type="date" bind:value={panel.date} required /></label>
+          <div class="lbl">{t('date')} <DateInput bind:value={panel.date} required label={t('date')} {lang} today={todayIn(tz)} labels={dateLabels} /></div>
           <div class="two">
             <label>{t('start')} <TimeInput bind:value={panel.start} {fmt} label={t('start')} invalidText={t('invalidTime')} /></label>
             <label>{t('duration')}
@@ -653,6 +661,7 @@
   .pill.pending_payment { background: #fff0d6; color: #8a5a00; }
   .occ { margin: 0; padding-left: 18px; font-size: 0.85rem; max-height: 240px; overflow-y: auto; font-variant-numeric: tabular-nums; }
   .occ li.bad { color: #c62828; }
+  .lbl { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
   .hint-text { margin: 0 0 6px; font-size: 0.8rem; color: #6b6878; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
