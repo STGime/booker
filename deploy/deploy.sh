@@ -9,10 +9,11 @@
 # images tagged with the git commit, then creates or updates, in the
 # namespace <slug>-<env>:
 #
-#   api   the Go API                       scales 0..3 (staging) / 1..5 (prod)
-#   web   admin app + widget.js + /v1 proxy scales 0..3 / 1..5
+#   <slug>-api   the Go API                        scales 0..3 (staging) / 1..5 (prod)
+#   <slug>-web   admin app + widget.js + /v1 proxy  scales 0..3 / 1..5
 #
-# and an hourly CRON trigger on the api for the nightly backups.
+# and an hourly cron trigger on the api for the nightly backups.
+# Written for the Scaleway CLI >= 2.68 (Containers API v1).
 #
 # SKIP_BUILD=1 uses images already in the registry (TAG=<commit>).
 # ALLOW_DIRTY=1 deploys uncommitted changes (the tag gets "-dirty").
@@ -106,15 +107,13 @@ fi
 # is not sent; check on the first deploys whether Scaleway then keeps the
 # old value (if so, remove it in the console).
 SECRETS=()
-i=0
 while IFS= read -r line; do
 	[[ $line =~ ^([A-Z][A-Z0-9_]*)= ]] || continue
 	key=${BASH_REMATCH[1]}
 	[[ $key == SCW_* || $key == WEB_* ]] && continue
 	val=${!key:-}
 	[[ -z $val ]] && continue
-	SECRETS+=("secret-environment-variables.$i.key=$key" "secret-environment-variables.$i.value=$val")
-	i=$((i + 1))
+	SECRETS+=("secret-environment-variables.$key=$val")
 done <"$CONF"
 
 # upsert <name> <image> <memory MB> <min> <max> <health path> [arg=value ...]:
@@ -124,14 +123,15 @@ upsert() {
 	local name=$1 image=$2 mem=$3 min=$4 max=$5 health=$6
 	shift 6
 	# Scaleway pairs CPU with memory: 70 mvCPU per 128 MB.
-	local args=(registry-image="$image" memory-limit="$mem" cpu-limit=$((mem * 70 / 128))
-		min-scale="$min" max-scale="$max" port=8080 privacy=public http-option=redirected
-		health-check.http.path="$health" region=$REGION "$@"
-		health-check.failure-threshold=30 health-check.interval=10s)
+	local args=(image="$image" memory-limit-bytes=$((mem * 1024 * 1024)) mvcpu-limit=$((mem * 70 / 128))
+		min-scale="$min" max-scale="$max" port=8080 privacy=public https-connections-only=true
+		startup-probe.http.path="$health" startup-probe.failure-threshold=30 startup-probe.interval=10s
+		liveness-probe.http.path="$health" liveness-probe.failure-threshold=3 liveness-probe.interval=30s
+		region=$REGION "$@")
 	local id out
 	id=$(scw container container list namespace-id="$NS_ID" name="$name" region=$REGION -o json | jq -r '.[0].id // empty')
 	if [[ -z $id ]]; then
-		out=$(scw container container create namespace-id="$NS_ID" name="$name" "${args[@]}" deploy=true -w -o json)
+		out=$(scw container container create namespace-id="$NS_ID" name="$name" "${args[@]}" -w -o json)
 	else
 		out=$(scw container container update "$id" "${args[@]}" -w -o json)
 	fi
@@ -140,11 +140,12 @@ upsert() {
 		echo "$name is not ready: $(jq -r '.error_message // empty' <<<"$out")" >&2
 		exit 1
 	}
-	jq -r '"\(.id) \(.domain_name)"' <<<"$out"
+	# public_endpoint may come with or without https://
+	jq -r '"\(.id) \(.public_endpoint | sub("^https?://"; "") | sub("/$"; ""))"' <<<"$out"
 }
 
 say "api"
-API=$(upsert api "$REGISTRY/api:$TAG" 512 "$MIN" "$MAX" /healthz timeout=900s \
+API=$(upsert "$SLUG-api" "$REGISTRY/api:$TAG" 512 "$MIN" "$MAX" /healthz timeout=900s \
 	environment-variables.STORE=eurobase environment-variables.BACKUPS=0 "${SECRETS[@]}")
 read -r API_ID API_HOST <<<"$API"
 
@@ -152,22 +153,24 @@ read -r API_ID API_HOST <<<"$API"
 # (venue time). The secret travels in the trigger's body, never in a URL.
 say "cron"
 # recreated on every deploy, so a changed CRON_SECRET reaches it too
-for id in $(scw container cron list container-id="$API_ID" region=$REGION -o json | jq -r '.[] | select(.name == "daily-backups") | .id'); do
-	scw container cron delete "$id" region=$REGION >/dev/null
+for id in $(scw container trigger list container-id="$API_ID" region=$REGION -o json | jq -r '.[] | select(.name == "daily-backups") | .id'); do
+	scw container trigger delete "$id" region=$REGION >/dev/null
 done
-scw container cron create container-id="$API_ID" name=daily-backups schedule="7 * * * *" region=$REGION \
-	args="$(jq -nc --arg s "$CRON_SECRET" '{job: "daily-backups", secret: $s}')" >/dev/null
+scw container trigger create container-id="$API_ID" name=daily-backups region=$REGION \
+	cron-config.schedule="7 * * * *" cron-config.timezone=Europe/Berlin \
+	cron-config.body="$(jq -nc --arg s "$CRON_SECRET" '{job: "daily-backups", secret: $s}')" \
+	cron-config.headers.Content-Type=application/json \
+	destination-config.http-path=/ destination-config.http-method=post >/dev/null
 
 # A login in front of the admin app (staging): only the hash leaves this machine.
-WEB_SECRETS=("secret-environment-variables.0.key=PROXY_SECRET" "secret-environment-variables.0.value=$PROXY_SECRET")
+WEB_SECRETS=("secret-environment-variables.PROXY_SECRET=$PROXY_SECRET")
 if [[ -n ${WEB_LOGIN_USER:-} && -n ${WEB_LOGIN_PASSWORD:-} ]]; then
 	hash=$(printf '%s' "$WEB_LOGIN_PASSWORD" | openssl passwd -apr1 -stdin)
-	WEB_SECRETS+=("secret-environment-variables.1.key=BASIC_AUTH_HTPASSWD"
-		"secret-environment-variables.1.value=$WEB_LOGIN_USER:$hash")
+	WEB_SECRETS+=("secret-environment-variables.BASIC_AUTH_HTPASSWD=$WEB_LOGIN_USER:$hash")
 fi
 
 say "web"
-WEB=$(upsert web "$REGISTRY/web:$TAG" 128 "$MIN" "$MAX" /healthz timeout=900s \
+WEB=$(upsert "$SLUG-web" "$REGISTRY/web:$TAG" 128 "$MIN" "$MAX" /healthz timeout=900s \
 	environment-variables.API_UPSTREAM="https://$API_HOST" "${WEB_SECRETS[@]}")
 read -r WEB_ID WEB_HOST <<<"$WEB"
 
