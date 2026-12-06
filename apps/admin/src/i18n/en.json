@@ -47,7 +47,7 @@
   "bookings": "{n} bookings · {g} guests",
   "language": "Language",
   "blocked": "Blocked",
-  "hint": "Click a free spot to add a booking there.",
+  "hint": "Click a free spot to add a booking there. Drag a booking to move it.",
   "minutes": "{n} min",
   "tabDay": "Day plan",
   "tabSettings": "Settings",
@@ -197,5 +197,8 @@
   "cancelThisDate": "Cancel this date",
   "cancelFollowing": "Cancel this and following",
   "confirmCancelFollowing": "Cancel this date and all following dates of the series?",
-  "err_internal": "Something went wrong on our side. Please try again."
+  "err_internal": "Something went wrong on our side. Please try again.",
+  "moveBookingTitle": "Move booking?",
+  "moveBookingText": "Move {name} to {time} on {resources}?",
+  "move": "Move"
 }

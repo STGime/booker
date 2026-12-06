@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { minuteOf, isoAt, range, rows, bars, weekday } from '../src/lib/timeline.js';
+import { minuteOf, isoAt, range, rows, bars, weekday, moveTarget } from '../src/lib/timeline.js';
 
 const tz = 'Europe/Berlin';
 const venue = {
@@ -47,5 +47,37 @@ describe('timeline', () => {
     expect(b[0].left).toBeCloseTo(((960 - 600) / 840) * 100);
     expect(b[0].width).toBeCloseTo((120 / 840) * 100);
     expect(b[1]).toMatchObject({ kind: 'block', block: { reason: 'Christmas party' } });
+  });
+});
+
+describe('drag & drop target', () => {
+  const v = {
+    resourceTypes: [{ id: 'lane', rule: { startEvery: 60 } }, { id: 'table', rule: { startEvery: 30 } }, { id: 'golf', rule: { startEvery: 15 }, pool: true }],
+    resources: [{ id: 'lane-1', typeId: 'lane' }, { id: 'lane-2', typeId: 'lane' }, { id: 'lane-3', typeId: 'lane' }, { id: 'table-1', typeId: 'table' }, { id: 'golf', typeId: 'golf' }],
+    offers: [{ id: 'party', requirements: [{ typeId: 'table' }, { typeId: 'lane' }] }, { id: 'golf', requirements: [{ typeId: 'golf' }] }],
+  };
+  const bk = { id: 'b1', offer_id: 'party', start_at: '2026-12-05T15:00:00Z' }; // 16:00 Berlin
+  const day = {
+    date: '2026-12-05',
+    allocations: [
+      { booking_id: 'b1', resource_id: 'table-1' }, { booking_id: 'b1', resource_id: 'lane-1' }, { booking_id: 'b1', resource_id: 'lane-2' },
+      { booking_id: 'x', resource_id: 'lane-3' },
+    ],
+  };
+  const bar = { booking: bk, resourceId: 'lane-1' };
+
+  it('snaps to the coarsest grid of the offer (full hours with lanes)', () => {
+    expect(moveTarget(v, day, tz, bar, 70, 'lane-1')).toMatchObject({ start: 17 * 60, moved: true, resourceChanged: false });
+    expect(moveTarget(v, day, tz, bar, 25, 'lane-1')).toMatchObject({ start: 16 * 60, moved: false });
+    expect(moveTarget(v, day, tz, bar, 70, 'lane-1').startIso).toBe('2026-12-05T16:00:00.000Z');
+  });
+  it('swaps the dragged lane and keeps the others', () => {
+    expect(moveTarget(v, day, tz, bar, 0, 'lane-3')).toMatchObject({ resources: ['table-1', 'lane-3', 'lane-2'], moved: true, resourceChanged: true });
+  });
+  it('ignores rows of another type, its own other lanes and pools', () => {
+    expect(moveTarget(v, day, tz, bar, 0, 'table-1').moved).toBe(false);
+    expect(moveTarget(v, day, tz, bar, 0, 'lane-2').moved).toBe(false);
+    const g = { booking: { id: 'g', offer_id: 'golf', start_at: '2026-12-05T15:00:00Z' }, resourceId: 'golf' };
+    expect(moveTarget(v, { date: day.date, allocations: [{ booking_id: 'g', resource_id: 'golf' }] }, tz, g, 20, 'golf')).toMatchObject({ start: 16 * 60 + 15, resources: ['golf'] });
   });
 });

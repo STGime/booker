@@ -94,3 +94,28 @@ export function hoursLabels(rng, fmt = '24h') {
   for (let m = rng.from; m < rng.to; m += 60) out.push({ min: m, label: hourLabel(m, fmt), left: ((m - rng.from) / (rng.to - rng.from)) * 100 });
   return out;
 }
+
+// Where a booking bar lands when dragged: dxMinutes along the time axis
+// (snapped to the offer's start grid) and, for exclusive resources, onto the
+// row targetId of the same type. Returns the change request for the API
+// (exact resources: the dragged one swapped, the booking's others kept) and
+// whether anything changed.
+export function moveTarget(venue, day, tz, bar, dxMinutes, targetId) {
+  const bk = bar.booking;
+  const offer = venue.offers.find((o) => o.id === bk.offer_id);
+  const types = Object.fromEntries(venue.resourceTypes.map((t) => [t.id, t]));
+  const step = Math.max(15, ...(offer?.requirements || []).map((r) => types[r.typeId]?.rule?.startEvery || 0));
+  const old = minuteOf(bk.start_at, tz, day.date);
+  const start = Math.round((old + dxMinutes) / step) * step;
+
+  const own = [...new Set((day.allocations || []).filter((a) => a.booking_id === bk.id).map((a) => a.resource_id))];
+  const res = Object.fromEntries(venue.resources.map((r) => [r.id, r]));
+  const from = res[bar.resourceId];
+  const to = res[targetId];
+  let resources = own;
+  if (to && from && to.typeId === from.typeId && to.id !== from.id && !types[from.typeId]?.pool && !own.includes(to.id)) {
+    resources = own.map((id) => (id === from.id ? to.id : id));
+  }
+  const moved = start !== old || resources.join() !== own.join();
+  return { start, startIso: isoAt(day.date, start, tz), resources, moved, resourceChanged: resources.join() !== own.join() };
+}

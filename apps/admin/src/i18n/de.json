@@ -47,7 +47,7 @@
   "bookings": "{n} Buchungen · {g} Personen",
   "language": "Sprache",
   "blocked": "Gesperrt",
-  "hint": "Auf einen freien Platz klicken, um dort zu buchen.",
+  "hint": "Auf einen freien Platz klicken, um dort zu buchen. Buchungen zum Verschieben ziehen.",
   "minutes": "{n} Min.",
   "tabDay": "Tagesplan",
   "tabSettings": "Einstellungen",
@@ -197,5 +197,8 @@
   "cancelThisDate": "Diesen Termin stornieren",
   "cancelFollowing": "Diesen und folgende stornieren",
   "confirmCancelFollowing": "Diesen und alle folgenden Termine der Serie stornieren?",
-  "err_internal": "Bei uns ist etwas schiefgelaufen. Bitte erneut versuchen."
+  "err_internal": "Bei uns ist etwas schiefgelaufen. Bitte erneut versuchen.",
+  "moveBookingTitle": "Buchung verschieben?",
+  "moveBookingText": "{name} auf {time} verschieben – {resources}?",
+  "move": "Verschieben"
 }
