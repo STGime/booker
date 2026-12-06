@@ -2,14 +2,15 @@
   import { client, ApiError } from './lib/api.js';
   import { pickLang, t as translate, languages } from './lib/i18n.js';
   import { money, time, day, today, durationKey } from './lib/format.js';
+  import { readLink, linkFor } from './lib/manage.js';
 
-  let { api = '', venue = '', lang = '', offer: preselect = '', theme = 'light', fetch: fetchImpl = undefined } = $props();
+  let { api = '', venue = '', lang = '', offer: preselect = '', theme = 'light', booking: bookingAttr = '', token: tokenAttr = '', fetch: fetchImpl = undefined } = $props();
 
   const c = $derived(client(api, venue, fetchImpl));
 
   let v = $state(null);
   let currentLang = $state('en');
-  let step = $state('loading'); // loading | pick | details | done | error
+  let step = $state('loading'); // loading | pick | details | done | manage | error
   let offerId = $state('');
   let guests = $state(2);
   let cats = $state({}); // guests per price category (kids, adults)
@@ -43,16 +44,171 @@
   });
   const name = (i18n) => i18n?.[currentLang] || i18n?.en || Object.values(i18n || {})[0] || '';
 
+  // The manage link: attributes, else #booking=…&token=… on the page.
+  function manageParams() {
+    if (bookingAttr && tokenAttr) return { id: bookingAttr, token: tokenAttr };
+    return readLink(venue);
+  }
+
   async function load() {
     try {
       v = await c.venue();
       currentLang = pickLang(lang, v.defaultLang);
       date = today(v.timeZone);
-      const first = v.offers.find((o) => o.id === preselect) || v.offers[0];
-      selectOffer(first.id);
-      step = 'pick';
+      const m = manageParams();
+      if (m) await openManage(m.id, m.token);
+      else startBooking();
     } catch (e) {
       step = 'error';
+    }
+  }
+
+  function startBooking() {
+    const first = v.offers.find((o) => o.id === preselect) || v.offers[0];
+    selectOffer(first.id);
+    step = 'pick';
+  }
+
+  // ---- manage an existing booking (guest) ----
+  let mb = $state(null); // the booking, guest view
+  let mToken = '';
+  let mMode = $state('view'); // view | change | cancelled
+  let mDate = $state('');
+  let mDuration = $state(60);
+  let mGuests = $state(2);
+  let mSlots = $state([]);
+  let mLoading = $state(false);
+  let mChosen = $state(null);
+  let mError = $state('');
+  let mBusy = $state(false);
+  let mSeq = 0;
+  let mQuote = $state(null); // price for the new choice
+  let mStatus = $state(''); // announced after a change
+  let confirmCancel = $state(false);
+  const mOffer = $derived(mb && v?.offers.find((o) => o.id === mb.offerId));
+  const future = (iso) => iso && new Date(iso) > new Date();
+  const canChange = $derived(mb && mb.status !== 'cancelled' && future(mb.changeDeadline));
+  const canCancel = $derived(mb && mb.status !== 'cancelled' && future(mb.cancelDeadline));
+  const when = (iso) => `${day(iso, v.timeZone, currentLang)} ${time(iso, v.timeZone, currentLang, v.timeFormat)}`;
+
+  const manageError = (err) => {
+    const code = err instanceof ApiError ? err.code : '';
+    return t({ too_late: 'tooLate', unavailable: 'taken', busy: 'busy', forbidden: 'manageNotFound', not_found: 'manageNotFound', wrong_state: 'cannotChange' }[code] || 'error');
+  };
+
+  async function openManage(id, token) {
+    mToken = token;
+    mError = '';
+    step = 'manage';
+    mMode = 'view';
+    try {
+      mb = await c.booking(id, token);
+      if (mb.venueId !== v.id) throw new ApiError(404, { error: 'not_found' });
+    } catch (err) {
+      mb = null;
+      mError = manageError(err);
+    }
+  }
+
+  // after a refused change/cancel: show what the server has now
+  async function reloadBooking() {
+    try {
+      mb = await c.booking(mb.id, mToken);
+    } catch {}
+  }
+
+  // the link guests keep (until confirmation emails deliver it)
+  const manageLink = (b, token) => linkFor(b.id, token, v.id);
+  let copied = $state(false);
+  async function copyLink(link) {
+    try {
+      await navigator.clipboard.writeText(link);
+      copied = true;
+    } catch {}
+  }
+
+  function startChange() {
+    mMode = 'change';
+    mDate = mb.date > today(v.timeZone) ? mb.date : mb.date || today(v.timeZone); // business date
+    mStatus = '';
+    mQuote = null;
+    mDuration = mb.duration;
+    mGuests = mb.guests;
+    mChosen = null;
+    mError = '';
+    loadManageSlots();
+  }
+
+  async function loadManageSlots() {
+    const seq = ++mSeq;
+    mLoading = true;
+    mChosen = null;
+    try {
+      const s = await c.availability({ offer: mb.offerId, guests: mGuests, date: mDate, duration: mDuration, booking: mb.id }, mToken);
+      if (seq === mSeq) mSlots = s;
+    } catch {
+      if (seq === mSeq) mSlots = [];
+    } finally {
+      if (seq === mSeq) mLoading = false;
+    }
+  }
+
+  const hasCategories = $derived(!!mOffer?.price.categories?.length);
+
+  async function pickManageSlot(sl) {
+    mChosen = sl;
+    mQuote = null;
+    try {
+      mQuote = await c.quote({ offer: mb.offerId, guests: hasCategories ? mb.guests : mGuests, duration: mDuration, selection: mb.selection || {} });
+    } catch {}
+  }
+
+  async function saveChange() {
+    mBusy = true;
+    mError = '';
+    try {
+      const body = { date: mDate, start: mChosen.start, duration: mDuration };
+      if (!hasCategories) body.guests = mGuests;
+      const before = mb.status;
+      mb = await c.change(mb.id, mToken, body);
+      mMode = 'view';
+      mStatus = mb.status === 'requested' && before !== 'requested' ? t('changeNeedsApproval') : t('changed', { when: when(mb.start) });
+    } catch (err) {
+      mError = manageError(err);
+      if (err instanceof ApiError && err.code === 'unavailable') loadManageSlots();
+      else reloadBooking();
+    } finally {
+      mBusy = false;
+    }
+  }
+
+  // two-step cancel inside the widget (window.confirm is blocked in
+  // sandboxed iframes)
+  async function cancelBooking() {
+    confirmCancel = false;
+    mBusy = true;
+    mError = '';
+    mStatus = '';
+    try {
+      mb = await c.cancel(mb.id, mToken);
+      mMode = 'cancelled';
+    } catch (err) {
+      mError = manageError(err);
+      reloadBooking();
+    } finally {
+      mBusy = false;
+    }
+  }
+
+  const holdOpen = $derived(mb?.status === 'pending_payment' && future(mb.holdExpires));
+  async function payManaged() {
+    mBusy = true;
+    try {
+      mb = await c.pay(mb.id, mToken);
+    } catch (err) {
+      mError = manageError(err);
+    } finally {
+      mBusy = false;
     }
   }
 
@@ -167,7 +323,8 @@
 
   async function pay() {
     try {
-      result = await c.pay(result.id, result.manageToken);
+      const token = result.manageToken;
+      result = { ...(await c.pay(result.id, token)), manageToken: token }; // keep the manage link
     } catch {
       formError = t('error');
     }
@@ -176,6 +333,10 @@
   function restart() {
     result = null;
     chosen = null;
+    copied = false;
+    mb = null;
+    confirmCancel = false;
+    if (!offerId) startBooking();
     form = { name: '', email: '', phone: '', notes: '' };
     step = 'pick';
     refresh();
@@ -227,7 +388,7 @@
           {#each categories as cat}
             <div class="field">
               <span class="label" id="cat-{cat.id}">{name(cat.name)} · {money(cat.perPerson, currentLang)}</span>
-              <div class="stepper" aria-labelledby="cat-{cat.id}">
+              <div class="stepper" role="group" aria-labelledby="cat-{cat.id}">
                 <button type="button" aria-label={t('fewer')} onclick={() => changeCat(cat.id, -1)} disabled={!(cats[cat.id] > 0) || guests <= offer.minGuests}>−</button>
                 <output>{cats[cat.id] || 0}</output>
                 <button type="button" aria-label={t('more')} onclick={() => changeCat(cat.id, 1)} disabled={guests >= offer.maxGuests}>+</button>
@@ -237,7 +398,7 @@
         {:else}
         <div class="field">
           <span class="label" id="guests-label">{t('guests')}</span>
-          <div class="stepper" aria-labelledby="guests-label">
+          <div class="stepper" role="group" aria-labelledby="guests-label">
             <button type="button" aria-label={t('fewer')} onclick={() => changeGuests(-1)} disabled={guests <= offer.minGuests}>−</button>
             <output>{guests}</output>
             <button type="button" aria-label={t('more')} onclick={() => changeGuests(1)} disabled={guests >= offer.maxGuests}>+</button>
@@ -250,7 +411,7 @@
             <div class="chips">
               {#each offer.durations as d}
                 {@const [k, vars] = durationKey(d)}
-                <button type="button" class="chip" class:active={d === duration} onclick={() => { duration = d; refresh(); }}>{t(k, vars)}</button>
+                <button type="button" class="chip" class:active={d === duration} aria-pressed={d === duration} onclick={() => { duration = d; refresh(); }}>{t(k, vars)}</button>
               {/each}
             </div>
           </div>
@@ -354,6 +515,105 @@
           <p>{t('confirmedText', { email: result.email })}</p>
         {/if}
         <p class="summary">{t('summary', { offer: name(offer.name), guests: result.guests, date: day(result.start, v.timeZone, currentLang), start: time(result.start, v.timeZone, currentLang, v.timeFormat), end: time(result.end, v.timeZone, currentLang, v.timeFormat) })}</p>
+        {#if result.manageToken && manageLink(result, result.manageToken)}
+          {@const link = manageLink(result, result.manageToken)}
+          <div class="keep">
+            <p class="muted">{t('keepLink')}</p>
+            <div class="linkrow">
+              <a href={link}>{t('manageBooking')}</a>
+              <button type="button" class="ghost small" onclick={() => copyLink(link)}>{copied ? t('copied') : t('copyLink')}</button>
+            </div>
+          </div>
+        {/if}
+        <button type="button" class="ghost" onclick={restart}>{t('bookAnother')}</button>
+      </section>
+    {:else if step === 'manage'}
+      <section class="manage">
+        <h3>{t('yourBooking')}</h3>
+        {#if !mb}
+          <p class="error" role="alert">{mError}</p>
+        {:else}
+          {#if mMode === 'cancelled' || mb.status === 'cancelled'}
+            <p class="notice" role="status">{t('cancelledText')}{#if mb.refundDue} {t('refundText', { amount: money(mb.refundDue, currentLang) })}{/if}</p>
+          {/if}
+          <p class="summary">{t('summary', { offer: name(mOffer?.name), guests: mb.guests, date: day(mb.start, v.timeZone, currentLang), start: time(mb.start, v.timeZone, currentLang, v.timeFormat), end: time(mb.end, v.timeZone, currentLang, v.timeFormat) })}</p>
+          <p class="muted">{t(`status_${mb.status}`)} · {t('total')}: {money(mb.price, currentLang)}{#if mb.deposit} · {t('deposit')}: {money(mb.deposit, currentLang)}{/if}</p>
+          {#if mb.status !== 'cancelled'}
+            <ul class="deadlines">
+              <li>{canChange ? t('changeUntil', { when: when(mb.changeDeadline) }) : t('changeClosed')}</li>
+              <li>{canCancel ? t('cancelUntil', { when: when(mb.cancelDeadline) }) : t('cancelClosed')}</li>
+            </ul>
+          {/if}
+          {#if mMode === 'change'}
+            <div class="row">
+              {#if !hasCategories}
+                <div class="field">
+                  <span class="label" id="m-guests">{t('guests')}</span>
+                  <div class="stepper" role="group" aria-labelledby="m-guests">
+                    <button type="button" aria-label={t('fewer')} onclick={() => { mGuests = Math.max(mGuests - 1, mOffer.minGuests); loadManageSlots(); }} disabled={mGuests <= mOffer.minGuests}>−</button>
+                    <output>{mGuests}</output>
+                    <button type="button" aria-label={t('more')} onclick={() => { mGuests = Math.min(mGuests + 1, mOffer.maxGuests); loadManageSlots(); }} disabled={mGuests >= mOffer.maxGuests}>+</button>
+                  </div>
+                </div>
+              {/if}
+              {#if mOffer.durations.length > 1}
+                <div class="field">
+                  <span class="label">{t('duration')}</span>
+                  <div class="chips">
+                    {#each mOffer.durations as d}
+                      {@const [k, vars] = durationKey(d)}
+                      <button type="button" class="chip" class:active={d === mDuration} aria-pressed={d === mDuration} onclick={() => { mDuration = d; loadManageSlots(); }}>{t(k, vars)}</button>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+              <label class="field">
+                <span class="label">{t('date')}</span>
+                <input type="date" bind:value={mDate} min={mb.date && mb.date < today(v.timeZone) ? mb.date : today(v.timeZone)} onchange={loadManageSlots} />
+              </label>
+            </div>
+            {#if mLoading}
+              <p class="muted">{t('loading')}</p>
+            {:else if mSlots.length}
+              <div class="slots">
+                {#each mSlots as sl}
+                  <button type="button" class="slot" class:picked={mChosen?.start === sl.start} aria-pressed={mChosen?.start === sl.start} onclick={() => pickManageSlot(sl)}>{time(sl.start, v.timeZone, currentLang, v.timeFormat)}</button>
+                {/each}
+              </div>
+            {:else}
+              <p class="muted">{t('noSlots')}</p>
+            {/if}
+            {#if mChosen && mQuote}<p class="total">{t('newTotal')}: <strong>{money(mQuote.total, currentLang)}</strong></p>{/if}
+            {#if mError}<p class="error" role="alert">{mError}</p>{/if}
+            <div class="actions">
+              <button type="button" class="ghost" onclick={() => { mMode = 'view'; mError = ''; }}>{t('back')}</button>
+              <button type="button" class="primary" disabled={!mChosen || mBusy} onclick={saveChange}>{mChosen ? t('moveTo', { when: when(mChosen.start) }) : t('pickNewTime')}</button>
+            </div>
+          {:else}
+            <p class="sr" role="status">{mStatus}</p>
+            {#if mStatus}<p class="notice">{mStatus}</p>{/if}
+            {#if mError}<p class="error" role="alert">{mError}</p>{/if}
+            {#if holdOpen}
+              <button type="button" class="primary" disabled={mBusy} onclick={payManaged}>{t('payNow')}</button>
+            {/if}
+            {#if mb.status !== 'cancelled'}
+              {#if confirmCancel}
+                <div class="confirm" role="group" aria-label={t('cancelConfirm')}>
+                  <p>{t('cancelConfirm')}</p>
+                  <div class="actions">
+                    <button type="button" class="ghost" onclick={() => (confirmCancel = false)}>{t('keepBooking')}</button>
+                    <button type="button" class="primary danger" disabled={mBusy} onclick={cancelBooking}>{t('yesCancel')}</button>
+                  </div>
+                </div>
+              {:else}
+                <div class="actions">
+                  <button type="button" class="ghost" disabled={!canCancel || mBusy} onclick={() => (confirmCancel = true)}>{t('cancelBooking')}</button>
+                  <button type="button" class="primary" disabled={!canChange || mBusy} onclick={startChange}>{t('changeBooking')}</button>
+                </div>
+              {/if}
+            {/if}
+          {/if}
+        {/if}
         <button type="button" class="ghost" onclick={restart}>{t('bookAnother')}</button>
       </section>
     {/if}
@@ -433,7 +693,17 @@
   .primary { background: var(--_primary); color: var(--_on-primary); border: 0; border-radius: var(--_radius); padding: 10px 18px; min-height: 44px; font-weight: 600; }
   .ghost { background: none; border: 1px solid var(--_line); border-radius: var(--_radius); padding: 10px 14px; min-height: 44px; }
   .done { text-align: left; }
-  .done .ghost { margin-top: 12px; }
+  .done .ghost, .manage > .ghost { margin-top: 12px; }
+  .keep { margin-top: 12px; padding: 10px; background: var(--_surface); border-radius: var(--_radius); }
+  .keep .muted { margin: 0 0 6px; }
+  .linkrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .linkrow a { color: var(--_primary); font-weight: 600; }
+  .ghost.small { min-height: 34px; padding: 4px 10px; font-size: 0.85rem; }
+  .deadlines { margin: 6px 0 10px; padding-left: 18px; font-size: 0.9rem; }
+  .confirm { background: var(--_surface); border-radius: var(--_radius); padding: 10px; margin-top: 8px; }
+  .confirm p { margin: 0 0 6px; font-size: 0.92rem; }
+  .primary.danger { background: #c62828; color: #fff; }
+  .slot.picked { background: var(--_primary); color: var(--_on-primary); border-color: var(--_primary); }
   .lang select { min-height: 32px; padding: 4px 6px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   @media (max-width: 420px) { .w { padding: 14px; } .row { gap: 10px; } }
