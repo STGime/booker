@@ -295,7 +295,7 @@ func (m *Memory) PutErasure(_ context.Context, e Erasure) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e.ID = GuestNoteID(e.VenueID, e.Key)
-	if _, ok := m.erasures[e.ID]; !ok {
+	if old, ok := m.erasures[e.ID]; !ok || e.CreatedAt.After(old.CreatedAt) {
 		m.erasures[e.ID] = e
 	}
 	return nil

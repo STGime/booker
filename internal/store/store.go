@@ -189,7 +189,8 @@ type Store interface {
 	Unlock(ctx context.Context, key, token string) error
 	// Locked reports whether someone currently holds the lock.
 	Locked(ctx context.Context, key string) (bool, error)
-	// PutErasure records a deletion (again: no error); Erasures lists a venue's.
+	// PutErasure records a deletion (again: its time is moved to the later
+	// one); Erasures lists a venue's.
 	PutErasure(ctx context.Context, e Erasure) error
 	Erasures(ctx context.Context, venueID string) ([]Erasure, error)
 	// Leases are shared, many at a time: PutLease registers one under a

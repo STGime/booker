@@ -386,3 +386,56 @@ func TestRestoreKeepsDeletedGuestsDeleted(t *testing.T) {
 		t.Fatalf("erasures after restore: %d", len(es))
 	}
 }
+
+func TestRestoreKeepsReturningGuestsNewData(t *testing.T) {
+	s, mem, c := setup(t)
+	old, _ := s.Book(ctx, "schwarzlicht-insel", staffReq("Anna", "anna@example.com", "", at(14, 0)))
+	info, _ := s.CreateBackup(ctx, "schwarzlicht-insel", "manual")
+	data, _ := s.BackupFile(ctx, "schwarzlicht-insel", info.Name)
+	c.set(at(23, 0))
+	if _, err := s.ForgetGuest(ctx, "schwarzlicht-insel", old.GuestKey); err != nil {
+		t.Fatal(err)
+	}
+	// Anna comes back after her deletion: new booking, new note
+	c.set(at(23, 30))
+	next := staffReq("Anna", "anna@example.com", "", at(14, 0).AddDate(0, 0, 7))
+	next.Date = at(14, 0).AddDate(0, 0, 7).Format("2006-01-02")
+	nb, err := s.Book(ctx, "schwarzlicht-insel", next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = s.SetGuestNote(ctx, "schwarzlicht-insel", nb.GuestKey, "back again")
+	// a later backup holds both; restoring it deletes only the old data
+	info2, _ := s.CreateBackup(ctx, "schwarzlicht-insel", "manual")
+	data2, _ := s.BackupFile(ctx, "schwarzlicht-insel", info2.Name)
+	if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", data2); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := mem.GetBooking(ctx, nb.ID); b.Email != "anna@example.com" || b.ManageToken == "" || b.Status != store.Confirmed {
+		t.Fatalf("returning guest's new booking wiped: %+v", b)
+	}
+	if n, err := mem.GetGuestNote(ctx, "schwarzlicht-insel", nb.GuestKey); err != nil || n.Note != "back again" {
+		t.Fatalf("new note: %+v %v", n, err)
+	}
+	// the older backup still has her old data: deleted again on restore
+	if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", data); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := mem.GetBooking(ctx, old.ID); b.Email != "" {
+		t.Fatalf("old booking not deleted again: %+v", b)
+	}
+	// deleting her again later covers the new booking too
+	c.set(at(14, 0).AddDate(0, 0, 8))
+	if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", data2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ForgetGuest(ctx, "schwarzlicht-insel", nb.GuestKey); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", data2); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := mem.GetBooking(ctx, nb.ID); b.Email != "" {
+		t.Fatalf("second deletion not re-applied: %+v", b)
+	}
+}

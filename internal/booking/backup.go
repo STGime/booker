@@ -305,7 +305,7 @@ func (s *Service) RestoreBackup(ctx context.Context, venueID string, data []byte
 	}
 	// Store calls are one per row on Eurobase: size the locks to the work,
 	// so a crashed restore doesn't block the venue for long.
-	rows := len(b.Bookings) + len(b.Blocks) + len(b.Allocations)/50 + len(b.GuestNotes) + len(b.Attachments)
+	rows := 2*len(b.Bookings) + len(b.Blocks) + len(b.Allocations)/50 + len(b.GuestNotes) + len(b.Attachments) // bookings twice: re-applied deletions
 	ttl := 10*time.Minute + time.Duration(rows)*300*time.Millisecond
 	release, err := s.lockVenue(ctx, venueID, ttl)
 	if err != nil {
@@ -367,7 +367,9 @@ func (s *Service) RestoreBackup(ctx context.Context, venueID string, data []byte
 			return failed(err)
 		}
 	}
-	// guests deleted (GDPR) after the backup was made stay deleted
+	// guests deleted (GDPR) after the backup was made stay deleted (keys of
+	// old rows are computed with the restored config)
+	s.forgetEngine(venueID)
 	if _, err := s.reapplyErasures(ctx, venueID); err != nil {
 		return failed(err)
 	}

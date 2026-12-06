@@ -473,8 +473,13 @@ func (s *Eurobase) Lock(ctx context.Context, key, token string, ttl time.Duratio
 func (s *Eurobase) PutErasure(ctx context.Context, e Erasure) error {
 	e.ID = GuestNoteID(e.VenueID, e.Key)
 	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("erasures"), nil, e, nil)
-	if errors.Is(err, ErrConflict) { // recorded before
-		return nil
+	if errors.Is(err, ErrConflict) { // recorded before: move the time forward, never back
+		old, err := list[Erasure](ctx, s, s.t("erasures"), url.Values{"id": eq(e.ID)})
+		if err != nil || len(old) == 1 && !e.CreatedAt.After(old[0].CreatedAt) {
+			return err
+		}
+		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("erasures")+"/"+url.PathEscape(e.ID), nil,
+			map[string]any{"created_at": e.CreatedAt}, nil)
 	}
 	return err
 }

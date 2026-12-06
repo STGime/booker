@@ -381,38 +381,33 @@ func (s *Service) ForgetGuest(ctx context.Context, venueID, key string) (int, er
 	if err := s.ensureGuestKeys(ctx, venueID, true); err != nil {
 		return 0, err
 	}
-	return s.forgetGuest(ctx, venueID, key, false)
+	return s.forgetGuest(ctx, venueID, key)
 }
 
 // forgetGuest deletes a guest's personal data. Unless again (re-applying
 // a recorded deletion after a restore), it refuses guests with bookings
 // still to come and records the deletion first, so it is never lost.
-func (s *Service) forgetGuest(ctx context.Context, venueID, key string, again bool) (int, error) {
+func (s *Service) forgetGuest(ctx context.Context, venueID, key string) (int, error) {
 	bs, err := s.Store.GuestBookings(ctx, venueID, key)
 	if err != nil {
 		return 0, err
 	}
-	if !again {
-		now := s.Now()
-		for _, b := range bs {
-			if b.End.After(now) {
-				return 0, ErrFutureBookings
-			}
+	now := s.Now()
+	for _, b := range bs {
+		if b.End.After(now) {
+			return 0, ErrFutureBookings
 		}
-		if err := s.Store.PutErasure(ctx, store.Erasure{VenueID: venueID, Key: key, CreatedAt: s.Now().UTC()}); err != nil {
-			return 0, err
-		}
+	}
+	// recorded first, so it is never lost; a repeated deletion moves the
+	// time forward (it covers everything up to now)
+	if err := s.Store.PutErasure(ctx, store.Erasure{VenueID: venueID, Key: key, CreatedAt: now.UTC()}); err != nil {
+		return 0, err
 	}
 	if err := s.Store.DeleteGuestNote(ctx, venueID, key); err != nil {
 		return 0, err
 	}
 	for _, b := range bs {
-		if err := s.deleteAllAttachments(ctx, b); err != nil { // files about the guest
-			return 0, err
-		}
-		b.Name, b.Email, b.Phone, b.Notes, b.ManageToken = "", "", "", "", ""
-		b.GuestKey = GuestKey(b, "") // a key of its own: no longer this guest
-		if err := s.Store.UpdateBooking(ctx, b, "name", "email", "phone", "notes", "manage_token", "guest_key"); err != nil {
+		if err := s.anonymize(ctx, b); err != nil {
 			return 0, err
 		}
 	}
@@ -420,9 +415,20 @@ func (s *Service) forgetGuest(ctx context.Context, venueID, key string, again bo
 	return len(bs), nil
 }
 
-// reapplyErasures deletes again the personal data of every guest whose
-// deletion was recorded — after a restore brought an older state back.
-// The caller holds the venue quiet (no lease needed).
+// anonymize removes a booking's personal data and files.
+func (s *Service) anonymize(ctx context.Context, b store.Booking) error {
+	if err := s.deleteAllAttachments(ctx, b); err != nil { // files about the guest
+		return err
+	}
+	b.Name, b.Email, b.Phone, b.Notes, b.ManageToken = "", "", "", "", ""
+	b.GuestKey = GuestKey(b, "") // a key of its own: no longer this guest
+	return s.Store.UpdateBooking(ctx, b, "name", "email", "phone", "notes", "manage_token", "guest_key")
+}
+
+// reapplyErasures deletes again the personal data a restore brought back:
+// for every recorded deletion, the guest's bookings and note from before
+// it. A guest who came back afterwards keeps what is newer. The caller
+// holds the venue quiet (no lease needed).
 func (s *Service) reapplyErasures(ctx context.Context, venueID string) (int, error) {
 	es, err := s.Store.Erasures(ctx, venueID)
 	if err != nil || len(es) == 0 {
@@ -431,14 +437,35 @@ func (s *Service) reapplyErasures(ctx context.Context, venueID string) (int, err
 	if _, err := s.backfillGuestKeys(ctx, venueID); err != nil {
 		return 0, err
 	}
-	n := 0
+	until := make(map[string]time.Time, len(es))
 	for _, e := range es {
-		k, err := s.forgetGuest(ctx, venueID, e.Key, true)
-		if err != nil {
-			return n, err
-		}
-		n += k
+		until[e.Key] = e.CreatedAt
 	}
+	bs, err := s.Store.Bookings(ctx, venueID, store.AllFrom, store.AllTo)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, b := range bs {
+		if t, ok := until[b.GuestKey]; ok && !b.CreatedAt.After(t) {
+			if err := s.anonymize(ctx, b); err != nil {
+				return n, err
+			}
+			n++
+		}
+	}
+	notes, err := s.Store.GuestNotes(ctx, venueID)
+	if err != nil {
+		return n, err
+	}
+	for _, x := range notes {
+		if t, ok := until[x.Key]; ok && !x.UpdatedAt.After(t) {
+			if err := s.Store.DeleteGuestNote(ctx, venueID, x.Key); err != nil {
+				return n, err
+			}
+		}
+	}
+	s.guestsChanged(venueID)
 	return n, nil
 }
 

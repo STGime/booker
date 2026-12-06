@@ -565,6 +565,12 @@ func TestStoreErasures(t *testing.T) {
 			if err != nil || len(es) != 2 || es[0].Key != "k1" || es[1].Key != "k2" {
 				t.Fatalf("erasures: %+v %v", es, err)
 			}
+			// recorded again later: the time moves forward, never back
+			_ = s.PutErasure(ctx, store.Erasure{VenueID: "ea", Key: "k1", CreatedAt: now.Add(time.Hour)})
+			_ = s.PutErasure(ctx, store.Erasure{VenueID: "ea", Key: "k1", CreatedAt: now.Add(-time.Hour)})
+			if es, _ := s.Erasures(ctx, "ea"); len(es) != 2 || !es[0].CreatedAt.Equal(now.Add(time.Hour)) {
+				t.Fatalf("upsert: %+v", es)
+			}
 			// wiping the venue's data keeps the log
 			if err := s.DeleteVenueData(ctx, "ea"); err != nil {
 				t.Fatal(err)
