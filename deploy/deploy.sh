@@ -58,6 +58,16 @@ elif [[ -z ${WEB_LOGIN_PASSWORD:-} ]]; then
 	echo "warning: no WEB_LOGIN_USER/WEB_LOGIN_PASSWORD: $ENV_NAME is open to everyone" >&2
 fi
 
+# The CLI wants an organization: take it from the project (one lookup).
+if [[ -n ${SCW_DEFAULT_PROJECT_ID:-} && -z ${SCW_DEFAULT_ORGANIZATION_ID:-} ]]; then
+	SCW_DEFAULT_ORGANIZATION_ID=$(scw account project get project-id="$SCW_DEFAULT_PROJECT_ID" -o json 2>/dev/null | jq -r '.organization_id // empty' || true)
+	export SCW_DEFAULT_ORGANIZATION_ID
+	[[ -n $SCW_DEFAULT_ORGANIZATION_ID ]] || echo "note: couldn't read the project's organization (the key may lack ProjectReadOnly); going on with the project id" >&2
+fi
+# every list/create names the project explicitly
+PROJECT=()
+[[ -n ${SCW_DEFAULT_PROJECT_ID:-} ]] && PROJECT=(project-id="$SCW_DEFAULT_PROJECT_ID")
+
 SLUG=$(jq -r .slug packages/brand/brand.json)
 REGION=fr-par
 NS_NAME=$SLUG-$ENV_NAME
@@ -77,8 +87,8 @@ say() { printf '\n== %s\n' "$*"; }
 # --- images -----------------------------------------------------------------
 if [[ ${SKIP_BUILD:-} != 1 ]]; then
 	say "build and push $TAG"
-	scw registry namespace list name="$SCW_REGISTRY_NAMESPACE" region=$REGION -o json | jq -e 'length > 0' >/dev/null ||
-		scw registry namespace create name="$SCW_REGISTRY_NAMESPACE" region=$REGION is-public=false >/dev/null
+	scw registry namespace list name="$SCW_REGISTRY_NAMESPACE" region=$REGION ${PROJECT[@]+"${PROJECT[@]}"} -o json | jq -e 'length > 0' >/dev/null ||
+		scw registry namespace create name="$SCW_REGISTRY_NAMESPACE" region=$REGION is-public=false ${PROJECT[@]+"${PROJECT[@]}"} >/dev/null
 	printf '%s' "${SCW_SECRET_KEY:-$(scw config get secret-key)}" | docker login "rg.$REGION.scw.cloud" -u nologin --password-stdin >/dev/null
 	docker buildx build --platform linux/amd64 --push -f deploy/docker/api.Dockerfile -t "$REGISTRY/api:$TAG" .
 	docker buildx build --platform linux/amd64 --push -f deploy/docker/web.Dockerfile -t "$REGISTRY/web:$TAG" .
@@ -86,9 +96,9 @@ fi
 
 # --- namespace --------------------------------------------------------------
 say "namespace $NS_NAME"
-NS_ID=$(scw container namespace list name="$NS_NAME" region=$REGION -o json | jq -r '.[0].id // empty')
+NS_ID=$(scw container namespace list name="$NS_NAME" region=$REGION ${PROJECT[@]+"${PROJECT[@]}"} -o json | jq -r '.[0].id // empty')
 if [[ -z $NS_ID ]]; then
-	NS_ID=$(scw container namespace create name="$NS_NAME" region=$REGION -w -o json | jq -r .id)
+	NS_ID=$(scw container namespace create name="$NS_NAME" region=$REGION ${PROJECT[@]+"${PROJECT[@]}"} -w -o json | jq -r .id)
 fi
 
 # The API's settings: every line of the env file except SCW_* and WEB_*,
