@@ -109,8 +109,16 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if !uploadRoute(r) { // file uploads set their own, larger limit
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	}
 	a.mux.ServeHTTP(w, r)
+}
+
+// uploadRoute: the admin routes that take files.
+func uploadRoute(r *http.Request) bool {
+	return r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/v1/admin/") &&
+		(strings.HasSuffix(r.URL.Path, "/attachments") || strings.HasSuffix(r.URL.Path, "/restore"))
 }
 
 var idRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
@@ -823,6 +831,17 @@ func (a *API) attachments(w http.ResponseWriter, r *http.Request) {
 // addAttachment takes one file as multipart/form-data field "file".
 func (a *API) addAttachment(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, booking.MaxAttachmentSize+1<<20)
+	// parts beyond 1 MB go to a temp file instead of memory
+	if err := r.ParseMultipartForm(1 << 20); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeJSON(w, 413, apiError{Code: "invalid_request", Message: fmt.Sprintf("files can be at most %d MB", booking.MaxAttachmentSize>>20)})
+			return
+		}
+		bad(w, "send the file as multipart/form-data field \"file\"")
+		return
+	}
+	defer r.MultipartForm.RemoveAll()
 	f, hdr, err := r.FormFile("file")
 	if err != nil {
 		var tooBig *http.MaxBytesError

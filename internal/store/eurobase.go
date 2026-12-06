@@ -171,7 +171,11 @@ func (s *Eurobase) DropAll(ctx context.Context) error {
 	for name := range s.schema() {
 		_ = s.do(ctx, http.MethodDelete, "/v1/db/schema/tables/"+name, nil, nil, nil)
 	}
-	// and this store's files (tests use throwaway prefixes)
+	// and this store's files — only for throwaway test prefixes, never a
+	// real deployment's attachments and backups
+	if !strings.HasPrefix(s.Prefix, "zt") {
+		return nil
+	}
 	if fs, err := s.ListFiles(ctx, ""); err == nil {
 		for _, f := range fs {
 			_ = s.DeleteFile(ctx, f.Key)
@@ -545,6 +549,10 @@ var fileHTTP = &http.Client{Timeout: 3 * time.Minute}
 func (s *Eurobase) PutFile(ctx context.Context, key, ct string, data []byte) error {
 	var body bytes.Buffer
 	w := multipart.NewWriter(&body)
+	// the key before the file: streaming parsers read fields in order
+	if err := w.WriteField("key", s.fileKey(key)); err != nil {
+		return err
+	}
 	h := textproto.MIMEHeader{}
 	h.Set("Content-Disposition", `form-data; name="file"; filename="upload"`)
 	h.Set("Content-Type", ct)
@@ -553,9 +561,6 @@ func (s *Eurobase) PutFile(ctx context.Context, key, ct string, data []byte) err
 		return err
 	}
 	if _, err := part.Write(data); err != nil {
-		return err
-	}
-	if err := w.WriteField("key", s.fileKey(key)); err != nil {
 		return err
 	}
 	if err := w.Close(); err != nil {

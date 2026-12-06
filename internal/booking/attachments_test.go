@@ -2,7 +2,9 @@ package booking_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/STGime/booker/internal/booking"
@@ -89,4 +91,48 @@ func TestAttachmentLimitAndGDPR(t *testing.T) {
 	if fs, _ := mem.ListFiles(ctx, "attachments/"); len(fs) != 0 {
 		t.Fatalf("%d files after deletion", len(fs))
 	}
+}
+
+func TestAttachmentNamesAndOrder(t *testing.T) {
+	s, mem, _ := setup(t)
+	b, _ := s.Book(ctx, "schwarzlicht-insel", staffReq("Anna", "anna@example.com", "", at(14, 0)))
+	// a very long extension must not crash, just be refused
+	if _, err := s.AddAttachment(ctx, b.ID, "a."+strings.Repeat("x", 200), []byte("hi")); !errors.Is(err, booking.ErrFileType) {
+		t.Fatalf("long extension: %v", err)
+	}
+	long := strings.Repeat("ä", 300) + ".pdf"
+	a, err := s.AddAttachment(ctx, b.ID, long, pdf)
+	if err != nil || len([]rune(a.Name)) != 120 || !strings.HasSuffix(a.Name, ".pdf") {
+		t.Fatalf("long name: %q %v", a.Name, err)
+	}
+	// bidi overrides are removed (no "x\u202efdp.txt" spoofing)
+	a2, _ := s.AddAttachment(ctx, b.ID, "x\u202efdp.txt", []byte("hi"))
+	if strings.ContainsRune(a2.Name, '\u202e') {
+		t.Fatalf("bidi kept: %q", a2.Name)
+	}
+	// a failing file delete keeps the metadata (so it can be retried)
+	fs := &failingFiles{Memory: mem}
+	s.Store = fs
+	if err := s.DeleteAttachment(ctx, b.ID, a.ID); err == nil {
+		t.Fatal("want error")
+	}
+	if _, err := mem.GetAttachment(ctx, a.ID); err != nil {
+		t.Fatal("metadata deleted although the file is still there")
+	}
+	fs.ok = true
+	if err := s.DeleteAttachment(ctx, b.ID, a.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type failingFiles struct {
+	*store.Memory
+	ok bool
+}
+
+func (f *failingFiles) DeleteFile(ctx context.Context, key string) error {
+	if !f.ok {
+		return errors.New("storage down")
+	}
+	return f.Memory.DeleteFile(ctx, key)
 }

@@ -181,19 +181,23 @@
   }
   const fileSize = (n) => (n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
   async function uploadFiles(p, list) {
+    const errs = [];
     p.fileMsg = '';
+    p.uploading = true;
     for (const f of list) {
       if (f.size > 20 * 1024 * 1024) {
-        p.fileMsg = t('fileTooBig', { name: f.name });
+        errs.push(t('fileTooBig', { name: f.name }));
         continue;
       }
       try {
         await c.attach(p.bar.booking.id, f);
+        await loadFiles(p); // show each file as soon as it is stored
       } catch (e) {
-        p.fileMsg = e.code === 'file_type' ? t('err_file_type', { name: f.name }) : errText(e);
+        errs.push(e.code === 'file_type' ? t('err_file_type', { name: f.name }) : e.status === 413 ? t('fileTooBig', { name: f.name }) : `${f.name}: ${errText(e)}`);
       }
     }
-    await loadFiles(p);
+    p.uploading = false;
+    p.fileMsg = errs.join(' ');
   }
   async function downloadFile(p, f) {
     try {
@@ -655,7 +659,7 @@
                     <li>
                       <button class="linkish" onclick={() => downloadFile(panel, f)}>{f.name}</button>
                       <span class="hint-text">{fileSize(f.size)}</span>
-                      <button class="linkish danger" aria-label={t('removeFileNamed', { name: f.name })} onclick={() => removeFile(panel, f)}>{t('remove')}</button>
+                      <button class="linkish danger" aria-label={t('removeFileNamed', { name: f.name })} onclick={() => removeFile(panel, f)}>{t('deleteFile')}</button>
                     </li>
                   {/each}
                 </ul>
@@ -664,6 +668,7 @@
                   <input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.heic,.txt,.csv,.doc,.docx,.xls,.xlsx,.odt,.ods"
                     onchange={(e) => { const fs = [...e.currentTarget.files]; e.currentTarget.value = ''; uploadFiles(panel, fs); }} />
                 </label>
+                {#if panel.uploading}<p class="hint-text" role="status">{t('uploading')}</p>{/if}
                 <p class="hint-text">{t('attachmentsHint')}</p>
               {/if}
               {#if panel.fileMsg}<p class="error" role="alert">{panel.fileMsg}</p>{/if}

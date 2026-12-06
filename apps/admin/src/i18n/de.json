@@ -58,7 +58,7 @@
   "openingHours": "Öffnungszeiten",
   "closedDay": "Geschlossen",
   "addWindow": "Zeitfenster hinzufügen",
-  "remove": "Löschen",
+  "remove": "Entfernen",
   "specialDays": "Sondertage",
   "specialDaysHint": "Abweichende Zeiten an einem Datum, z. B. geschlossen am 24.12.",
   "addSpecialDay": "Sondertag hinzufügen",
@@ -273,5 +273,7 @@
   "fileTooBig": "{name} ist größer als 20 MB.",
   "err_file_type": "{name}: Dieser Dateityp ist nicht erlaubt.",
   "confirmRemoveFile": "Die Datei {name} löschen?",
-  "removeFileNamed": "{name} löschen"
+  "removeFileNamed": "{name} löschen",
+  "deleteFile": "Löschen",
+  "uploading": "Wird hochgeladen …"
 }

@@ -591,6 +591,11 @@ func TestAttachmentEndpoints(t *testing.T) {
 	if res.StatusCode != 201 || a.ID == "" {
 		t.Fatalf("upload: %d", res.StatusCode)
 	}
+	// a normal-sized document (several MB) goes through
+	five := append([]byte("%PDF-1.4\n"), make([]byte, 5<<20)...)
+	if res, a5 := upload("Speisekarte.pdf", five, "secret"); res.StatusCode != 201 || a5.Size != int64(len(five)) {
+		t.Fatalf("5 MB upload: %d", res.StatusCode)
+	}
 	if res, _ := upload("x.html", []byte("<html>"), "secret"); res.StatusCode != 415 {
 		t.Fatalf("html: %d", res.StatusCode)
 	}
@@ -598,7 +603,7 @@ func TestAttachmentEndpoints(t *testing.T) {
 		t.Fatalf("too big: %d", res.StatusCode)
 	}
 	var list struct{ Attachments []store.Attachment }
-	if code := call(t, "GET", ts.URL+"/v1/admin/bookings/"+b.ID+"/attachments", "secret", nil, &list); code != 200 || len(list.Attachments) != 1 {
+	if code := call(t, "GET", ts.URL+"/v1/admin/bookings/"+b.ID+"/attachments", "secret", nil, &list); code != 200 || len(list.Attachments) != 2 {
 		t.Fatalf("list: %d %+v", code, list)
 	}
 	req, _ := http.NewRequest("GET", ts.URL+"/v1/admin/bookings/"+b.ID+"/attachments/"+a.ID, nil)
@@ -618,5 +623,13 @@ func TestAttachmentEndpoints(t *testing.T) {
 	}
 	if code := call(t, "GET", ts.URL+"/v1/admin/bookings/"+b.ID+"/attachments/"+a.ID, "secret", nil, nil); code != 404 {
 		t.Fatalf("gone: %d", code)
+	}
+}
+
+func TestOtherRequestsKeepTheSmallBodyLimit(t *testing.T) {
+	ts, _ := server(t)
+	big := map[string]any{"offer": "bowling", "guests": 2, "date": "2026-12-05", "duration": 60, "name": strings.Repeat("x", 2<<20)}
+	if code := call(t, "POST", ts.URL+v+"/bookings", "", big, nil); code != 400 && code != 413 {
+		t.Fatalf("2 MB JSON body accepted: %d", code)
 	}
 }

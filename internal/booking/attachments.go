@@ -37,15 +37,19 @@ var attachmentTypes = map[string]string{
 func cleanName(name string) string {
 	name = path.Base(strings.ReplaceAll(name, "\\", "/"))
 	name = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || r == '"' || r == '/' {
+		// control and format characters (also bidi overrides like U+202E)
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == '"' || r == '/' {
 			return -1
 		}
 		return r
 	}, name)
 	name = strings.TrimSpace(name)
 	if r := []rune(name); len(r) > 120 {
-		ext := path.Ext(name)
-		name = string(r[:120-len([]rune(ext))]) + ext
+		ext := []rune(path.Ext(name))
+		if len(ext) > 10 { // only real extensions are kept (they are short)
+			ext = nil
+		}
+		name = string(r[:120-len(ext)]) + string(ext)
 	}
 	if name == "" || name == "." {
 		name = "file"
@@ -104,7 +108,10 @@ func (s *Service) AddAttachment(ctx context.Context, bookingID, name string, dat
 		return store.Attachment{}, err
 	}
 	if err := s.Store.InsertAttachment(ctx, a); err != nil {
-		_ = s.Store.DeleteFile(context.WithoutCancel(ctx), a.FileKey) // no orphan file
+		// no orphan file — unless the row was written and only the answer lost
+		if _, gerr := s.Store.GetAttachment(context.WithoutCancel(ctx), a.ID); gerr != nil {
+			_ = s.Store.DeleteFile(context.WithoutCancel(ctx), a.FileKey)
+		}
 		return store.Attachment{}, err
 	}
 	return a, nil
@@ -132,8 +139,9 @@ func (s *Service) AttachmentFile(ctx context.Context, bookingID, id string) (sto
 	return a, data, err
 }
 
-// DeleteAttachment removes a booking's file (metadata first: a file whose
-// metadata is gone is never shown; the file itself is removed after).
+// DeleteAttachment removes a booking's file: the file first, then its
+// metadata, so a failure can be retried (a missing file is fine) and never
+// leaves a file nobody can find.
 func (s *Service) DeleteAttachment(ctx context.Context, bookingID, id string) error {
 	a, err := s.Store.GetAttachment(ctx, id)
 	if err != nil {
@@ -142,10 +150,10 @@ func (s *Service) DeleteAttachment(ctx context.Context, bookingID, id string) er
 	if a.BookingID != bookingID {
 		return store.ErrNotFound
 	}
-	if err := s.Store.DeleteAttachment(ctx, id); err != nil {
+	if err := s.Store.DeleteFile(ctx, a.FileKey); err != nil {
 		return err
 	}
-	return s.Store.DeleteFile(context.WithoutCancel(ctx), a.FileKey)
+	return s.Store.DeleteAttachment(context.WithoutCancel(ctx), id)
 }
 
 // deleteAllAttachments removes every file of a booking (GDPR deletion).
@@ -154,11 +162,11 @@ func (s *Service) deleteAllAttachments(ctx context.Context, b store.Booking) err
 	if err != nil {
 		return err
 	}
-	for _, a := range as {
-		if err := s.Store.DeleteAttachment(ctx, a.ID); err != nil {
+	for _, a := range as { // file first (see DeleteAttachment)
+		if err := s.Store.DeleteFile(ctx, a.FileKey); err != nil {
 			return err
 		}
-		if err := s.Store.DeleteFile(ctx, a.FileKey); err != nil {
+		if err := s.Store.DeleteAttachment(ctx, a.ID); err != nil {
 			return err
 		}
 	}

@@ -58,7 +58,7 @@
   "openingHours": "Opening hours",
   "closedDay": "Closed",
   "addWindow": "Add time window",
-  "remove": "Delete",
+  "remove": "Remove",
   "specialDays": "Special days",
   "specialDaysHint": "Override the normal hours on a date, e.g. closed on 24 Dec.",
   "addSpecialDay": "Add special day",
@@ -273,5 +273,7 @@
   "fileTooBig": "{name} is larger than 20 MB.",
   "err_file_type": "{name}: this file type is not allowed.",
   "confirmRemoveFile": "Delete the file {name}?",
-  "removeFileNamed": "Delete {name}"
+  "removeFileNamed": "Delete {name}",
+  "deleteFile": "Delete",
+  "uploading": "Uploading…"
 }
