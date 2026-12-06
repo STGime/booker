@@ -31,29 +31,32 @@ const (
 
 // Booking is one guest intent: one confirmation, one payment.
 type Booking struct {
-	ID          string           `json:"id"`
-	VenueID     string           `json:"venue_id"`
-	OfferID     string           `json:"offer_id"`
-	Status      Status           `json:"status"`
-	Channel     engine.Channel   `json:"channel"`
-	Guests      int              `json:"guests"`
-	Date        string           `json:"date"`
-	Duration    engine.Minutes   `json:"duration"`
-	Start       time.Time        `json:"start_at"`
-	End         time.Time        `json:"end_at"`
-	Name        string           `json:"name"`
-	Email       string           `json:"email"`
-	Phone       string           `json:"phone"`
-	Notes       string           `json:"notes"`
-	Lang        string           `json:"lang"`
-	Price       int64            `json:"price"`
-	Deposit     int64            `json:"deposit"`
-	Lines       []engine.Line    `json:"lines"`
-	Selection   engine.Selection `json:"selection"`
-	HoldExpires *time.Time       `json:"hold_expires_at"`
-	ManageToken string           `json:"manage_token"`
-	PaymentID   string           `json:"payment_id"`
-	CreatedAt   time.Time        `json:"created_at"`
+	ID        string           `json:"id"`
+	VenueID   string           `json:"venue_id"`
+	OfferID   string           `json:"offer_id"`
+	Status    Status           `json:"status"`
+	Channel   engine.Channel   `json:"channel"`
+	Guests    int              `json:"guests"`
+	Date      string           `json:"date"`
+	Duration  engine.Minutes   `json:"duration"`
+	Start     time.Time        `json:"start_at"`
+	End       time.Time        `json:"end_at"`
+	Name      string           `json:"name"`
+	Email     string           `json:"email"`
+	Phone     string           `json:"phone"`
+	Notes     string           `json:"notes"`
+	Lang      string           `json:"lang"`
+	Price     int64            `json:"price"`
+	Deposit   int64            `json:"deposit"`
+	Lines     []engine.Line    `json:"lines"`
+	Selection engine.Selection `json:"selection"`
+	// RefundDue: deposit amount to pay back after a cancellation (paid out
+	// through the payment provider).
+	RefundDue   int64      `json:"refund_due"`
+	HoldExpires *time.Time `json:"hold_expires_at"`
+	ManageToken string     `json:"manage_token"`
+	PaymentID   string     `json:"payment_id"`
+	CreatedAt   time.Time  `json:"created_at"`
 }
 
 // Block is a non-guest occupation (private event, maintenance).
@@ -103,6 +106,9 @@ type Store interface {
 	DeleteBookingAllocations(ctx context.Context, bookingID string) error
 	// DeleteBlockAllocations removes all allocations of a block.
 	DeleteBlockAllocations(ctx context.Context, blockID string) error
+	// ReassignAllocations moves allocations written under a temporary owner
+	// id to a booking and sets their expiry (nil = permanent).
+	ReassignAllocations(ctx context.Context, fromOwner, toBooking string, expires *time.Time) error
 	// ClearExpiry makes a booking's held allocations permanent.
 	ClearExpiry(ctx context.Context, bookingID string) error
 

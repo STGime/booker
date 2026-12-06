@@ -153,5 +153,6 @@
   "addOnsBooked": "Extras",
   "cfg_price_too_high": "{offer}: Preise über 100.000 € sind nicht erlaubt.",
   "line_person": "Personen",
-  "line_booking": "Pro Buchung"
+  "line_booking": "Pro Buchung",
+  "cfg_negative_policy": "{offer}: Fristen für Änderung und Storno dürfen nicht negativ sein."
 }

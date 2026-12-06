@@ -79,11 +79,14 @@ func TestStoreContract(t *testing.T) {
 				t.Fatalf("booking round trip: %v %+v", err, gb)
 			}
 			gb.Status, gb.HoldExpires, gb.PaymentID = store.Confirmed, nil, "tr_1"
+			gb.Start, gb.End, gb.Guests, gb.Price, gb.RefundDue = at(17), at(19), 10, 25000, 5000
+			gb.Lines = []engine.Line{{Kind: "person", Quantity: 10, Unit: 2500, Amount: 25000}}
 			if err := s.UpdateBooking(ctx, gb); err != nil {
 				t.Fatal(err)
 			}
 			gb, _ = s.GetBooking(ctx, "b1")
-			if gb.Status != store.Confirmed || gb.HoldExpires != nil || gb.PaymentID != "tr_1" {
+			if gb.Status != store.Confirmed || gb.HoldExpires != nil || gb.PaymentID != "tr_1" || !gb.Start.Equal(at(17)) ||
+				gb.Guests != 10 || gb.Price != 25000 || gb.RefundDue != 5000 || len(gb.Lines) != 1 || gb.Lines[0].Quantity != 10 {
 				t.Fatalf("update: %+v", gb)
 			}
 			if _, err := s.GetBooking(ctx, "nope"); !errors.Is(err, store.ErrNotFound) {
@@ -93,7 +96,7 @@ func TestStoreContract(t *testing.T) {
 			if err != nil || len(bs) != 1 {
 				t.Fatalf("bookings range: %v %d", err, len(bs))
 			}
-			if bs, _ := s.Bookings(ctx, v.ID, at(17), at(23)); len(bs) != 0 {
+			if bs, _ := s.Bookings(ctx, v.ID, at(18), at(23)); len(bs) != 0 {
 				t.Fatal("range filters by start (lower bound)")
 			}
 			if bs, _ := s.Bookings(ctx, v.ID, at(0), at(16)); len(bs) != 0 {
@@ -112,6 +115,23 @@ func TestStoreContract(t *testing.T) {
 			got3, err := s.Allocations(ctx, v.ID, at(17), at(19))
 			if err != nil || len(got3) != 2 {
 				t.Fatalf("overlap [17,19) must return the 16–18 pair only (19–20 touches): %v %d", err, len(got3))
+			}
+			// Reassign moves allocations from a temporary owner to the booking.
+			tmpExp := at(12)
+			if err := s.InsertAllocations(ctx, []store.Allocation{{ID: "a9", VenueID: v.ID, BookingID: "tmp", ResourceID: "lane-4",
+				Start: at(16), End: at(17), Units: 1, ExpiresAt: &tmpExp, CreatedAt: at(10)}}); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.ReassignAllocations(ctx, "tmp", "b2", nil); err != nil {
+				t.Fatal(err)
+			}
+			for _, a := range func() []store.Allocation { x, _ := s.Allocations(ctx, v.ID, at(0), at(23)); return x }() {
+				if a.ID == "a9" && (a.BookingID != "b2" || a.ExpiresAt != nil) {
+					t.Fatalf("reassign: %+v", a)
+				}
+			}
+			if err := s.DeleteBookingAllocations(ctx, "b2"); err != nil {
+				t.Fatal(err)
 			}
 			if err := s.ClearExpiry(ctx, "b1"); err != nil {
 				t.Fatal(err)

@@ -106,6 +106,18 @@ func (m *Memory) DeleteBlockAllocations(_ context.Context, id string) error {
 	return nil
 }
 
+func (m *Memory) ReassignAllocations(_ context.Context, from, to string, expires *time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.allocs {
+		if m.allocs[i].BookingID == from {
+			m.allocs[i].BookingID = to
+			m.allocs[i].ExpiresAt = expires
+		}
+	}
+	return nil
+}
+
 func (m *Memory) ClearExpiry(_ context.Context, bookingID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

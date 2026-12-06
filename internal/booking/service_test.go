@@ -575,3 +575,192 @@ func TestQuoteChecksOfferLimits(t *testing.T) {
 		t.Fatalf("duration not offered: %v", err)
 	}
 }
+
+func allocsOf(t *testing.T, mem *store.Memory, bookingID string) []store.Allocation {
+	t.Helper()
+	as, _ := mem.Allocations(ctx, "schwarzlicht-insel", at(0, 0), at(23, 59).Add(4*time.Hour))
+	var out []store.Allocation
+	for _, a := range as {
+		if a.BookingID == bookingID {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// UC: guest changes time/party size; re-runs availability atomically.
+func TestChangeTimeKeepsSameLanes(t *testing.T) {
+	s, mem, _ := setup(t)
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0)))
+	// one hour later overlaps the old slot on the same lanes — must still work
+	nb, err := s.Change(ctx, b.ID, booking.ChangeRequest{Start: at(17, 0), Channel: engine.Online})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !nb.Start.Equal(at(17, 0)) || !nb.End.Equal(at(19, 0)) || nb.ID != b.ID || nb.ManageToken != b.ManageToken {
+		t.Fatalf("%+v", nb)
+	}
+	as := allocsOf(t, mem, b.ID)
+	if len(as) != 3 {
+		t.Fatalf("want 3 allocations, got %d", len(as))
+	}
+	ids := map[string]bool{}
+	for _, a := range as {
+		ids[a.ResourceID] = true
+		if !a.Start.Equal(at(17, 0)) {
+			t.Fatalf("old allocation left: %+v", a)
+		}
+	}
+	if !ids["lane-1"] || !ids["lane-2"] || !ids["table-1"] {
+		t.Fatalf("should keep the same resources: %v", ids)
+	}
+}
+
+func TestChangeFailureKeepsOldBooking(t *testing.T) {
+	s, mem, _ := setup(t, lanesOnly(2))
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("bowling", 4, 60, at(16, 0)))
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 12, 60, at(18, 0))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Change(ctx, b.ID, booking.ChangeRequest{Start: at(18, 0), Channel: engine.Online}); !errors.Is(err, booking.ErrUnavailable) {
+		t.Fatalf("want unavailable, got %v", err)
+	}
+	got, _ := s.Store.GetBooking(ctx, b.ID)
+	as := allocsOf(t, mem, b.ID)
+	if !got.Start.Equal(at(16, 0)) || len(as) != 1 || !as[0].Start.Equal(at(16, 0)) {
+		t.Fatalf("old booking must stay: %+v %+v", got, as)
+	}
+	all, _ := mem.Allocations(ctx, "schwarzlicht-insel", at(0, 0), at(23, 0))
+	if len(all) != 3 {
+		t.Fatalf("temporary allocations left behind: %d", len(all))
+	}
+}
+
+func TestChangePartySizeAndSelection(t *testing.T) {
+	s, mem, _ := setup(t)
+	r := req("kids-party", 9, 120, at(16, 0))
+	r.Selection = engine.Selection{Categories: map[string]int{"kids": 9}}
+	b, _ := s.Book(ctx, "schwarzlicht-insel", r)
+	// 14 guests need 3 lanes; with categories the new split is required
+	if _, err := s.Change(ctx, b.ID, booking.ChangeRequest{Guests: 14, Channel: engine.Online}); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("categories must be given when the party size changes: %v", err)
+	}
+	nb, err := s.Change(ctx, b.ID, booking.ChangeRequest{Guests: 14, Channel: engine.Online,
+		Selection: &engine.Selection{Categories: map[string]int{"kids": 12, "adults": 2}, AddOns: map[string]int{"drinks": 1}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := int64((12*1250+2*1590)*2 + 14*290)
+	if nb.Guests != 14 || nb.Price != want || len(allocsOf(t, mem, b.ID)) != 4 {
+		t.Fatalf("guests %d price %d (want %d) allocations %d", nb.Guests, nb.Price, want, len(allocsOf(t, mem, b.ID)))
+	}
+}
+
+// UC: staff move booking to another lane.
+func TestStaffMoveToSpecificLane(t *testing.T) {
+	s, mem, _ := setup(t)
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("bowling", 4, 60, at(16, 0)))
+	nb, err := s.Change(ctx, b.ID, booking.ChangeRequest{Resources: []string{"lane-4"}, Channel: engine.Staff})
+	if err != nil {
+		t.Fatal(err)
+	}
+	as := allocsOf(t, mem, nb.ID)
+	if len(as) != 1 || as[0].ResourceID != "lane-4" {
+		t.Fatalf("%+v", as)
+	}
+	// moving onto a lane that is taken fails instead of silently picking another
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 4, 60, at(16, 0))); err != nil { // takes lane-1
+		t.Fatal(err)
+	}
+	if _, err := s.Change(ctx, b.ID, booking.ChangeRequest{Resources: []string{"lane-1"}, Channel: engine.Staff}); !errors.Is(err, booking.ErrUnavailable) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// UC: within policy for guests; staff can always change.
+func TestChangePolicy(t *testing.T) {
+	s, _, c := setup(t, func(v *engine.Venue) {
+		for i := range v.Offers {
+			v.Offers[i].Policy = engine.Policy{ChangeUntil: 24 * 60, CancelUntil: 24 * 60, RefundUntil: 48 * 60}
+		}
+	})
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("bowling", 4, 60, at(16, 0)))
+	c.set(at(16, 0).Add(-20 * time.Hour)) // 20 h before
+	if _, err := s.Change(ctx, b.ID, booking.ChangeRequest{Start: at(17, 0), Channel: engine.Online}); !errors.Is(err, booking.ErrTooLate) {
+		t.Fatalf("guest change after deadline: %v", err)
+	}
+	if _, err := s.CancelAs(ctx, b.ID, engine.Online); !errors.Is(err, booking.ErrTooLate) {
+		t.Fatalf("guest cancel after deadline: %v", err)
+	}
+	if _, err := s.Change(ctx, b.ID, booking.ChangeRequest{Start: at(17, 0), Channel: engine.Staff}); err != nil {
+		t.Fatalf("staff may change: %v", err)
+	}
+}
+
+// UC: deposit refund rules applied on cancellation.
+func TestCancelRefundDue(t *testing.T) {
+	s, _, c := setup(t, func(v *engine.Venue) {
+		for i := range v.Offers {
+			v.Offers[i].Policy = engine.Policy{RefundUntil: 48 * 60}
+		}
+	})
+	early, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(12, 0)))
+	late, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0)))
+	_, _ = s.ConfirmPayment(ctx, early.ID, "tr_1")
+	_, _ = s.ConfirmPayment(ctx, late.ID, "tr_2")
+	unpaid, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(19, 0)))
+
+	c.set(at(12, 0).Add(-72 * time.Hour))
+	b, err := s.CancelAs(ctx, early.ID, engine.Online)
+	if err != nil || b.RefundDue != 5000 {
+		t.Fatalf("cancel 72 h before: refund %d, %v", b.RefundDue, err)
+	}
+	c.set(at(16, 0).Add(-24 * time.Hour))
+	b, _ = s.CancelAs(ctx, late.ID, engine.Online)
+	if b.RefundDue != 0 || b.Status != store.Cancelled {
+		t.Fatalf("cancel 24 h before (refund until 48 h): %+v", b)
+	}
+	b, _ = s.CancelAs(ctx, unpaid.ID, engine.Online)
+	if b.RefundDue != 0 {
+		t.Fatal("nothing paid, nothing to refund")
+	}
+}
+
+func TestStaffCancelRefundsPaidDeposit(t *testing.T) {
+	s, _, c := setup(t, func(v *engine.Venue) {
+		for i := range v.Offers {
+			v.Offers[i].Policy = engine.Policy{NoRefund: true}
+		}
+	})
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0)))
+	_, _ = s.ConfirmPayment(ctx, b.ID, "tr_1")
+	c.set(at(15, 0))
+	b, err := s.CancelAs(ctx, b.ID, engine.Staff)
+	if err != nil || b.RefundDue != 5000 {
+		t.Fatalf("venue cancels → refund deposit: %+v %v", b, err)
+	}
+}
+
+func TestChangeCancelledBookingFails(t *testing.T) {
+	s, _, _ := setup(t)
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("bowling", 4, 60, at(16, 0)))
+	_, _ = s.Cancel(ctx, b.ID)
+	if _, err := s.Change(ctx, b.ID, booking.ChangeRequest{Start: at(17, 0), Channel: engine.Staff}); !errors.Is(err, booking.ErrWrongState) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// A held (unpaid) booking keeps its hold expiry after a change.
+func TestChangeKeepsHold(t *testing.T) {
+	s, mem, _ := setup(t)
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0)))
+	nb, err := s.Change(ctx, b.ID, booking.ChangeRequest{Start: at(18, 0), Channel: engine.Online})
+	if err != nil || nb.Status != store.PendingPayment || nb.HoldExpires == nil || !nb.HoldExpires.Equal(*b.HoldExpires) {
+		t.Fatalf("%+v %v", nb, err)
+	}
+	for _, a := range allocsOf(t, mem, b.ID) {
+		if a.ExpiresAt == nil || !a.ExpiresAt.Equal(*b.HoldExpires) {
+			t.Fatalf("allocation lost the hold: %+v", a)
+		}
+	}
+}

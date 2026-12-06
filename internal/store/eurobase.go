@@ -113,7 +113,8 @@ func (s *Eurobase) schema() map[string][]col {
 			txt("date"), num("duration"), ts("start_at"), ts("end_at"), txt("name"), txt("email"), txt("phone"),
 			txt("notes"), txt("lang"), num("price"), num("deposit"), tsN("hold_expires_at"), txt("manage_token"),
 			txt("payment_id"), ts("created_at"), {Name: "lines", Type: "jsonb", Nullable: true, Added: true},
-			{Name: "selection", Type: "jsonb", Nullable: true, Added: true}, owner},
+			{Name: "selection", Type: "jsonb", Nullable: true, Added: true},
+			{Name: "refund_due", Type: "bigint", Nullable: true, Added: true}, owner},
 		s.t("allocations"): {id, txt("venue_id"), txt("booking_id"), txt("block_id"), txt("resource_id"),
 			ts("start_at"), ts("end_at"), num("units"), tsN("expires_at"), ts("created_at"), owner},
 		s.t("blocks"): {id, txt("venue_id"), {Name: "resource_ids", Type: "jsonb"}, ts("start_at"), ts("end_at"),
@@ -293,6 +294,20 @@ func (s *Eurobase) DeleteBlockAllocations(ctx context.Context, id string) error 
 	return s.deleteAllocationsBy(ctx, "block_id", id)
 }
 
+func (s *Eurobase) ReassignAllocations(ctx context.Context, from, to string, expires *time.Time) error {
+	rows, err := list[Allocation](ctx, s, s.t("allocations"), url.Values{"booking_id": eq(from)})
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if err := s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("allocations")+"/"+url.PathEscape(r.ID), nil,
+			map[string]any{"booking_id": to, "expires_at": expires}, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Eurobase) ClearExpiry(ctx context.Context, bookingID string) error {
 	rows, err := list[Allocation](ctx, s, s.t("allocations"), url.Values{"booking_id": eq(bookingID)})
 	if err != nil {
@@ -326,6 +341,8 @@ func (s *Eurobase) UpdateBooking(ctx context.Context, b Booking) error {
 	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("bookings")+"/"+url.PathEscape(b.ID), nil, map[string]any{
 		"status": b.Status, "hold_expires_at": b.HoldExpires, "payment_id": b.PaymentID,
 		"name": b.Name, "email": b.Email, "phone": b.Phone, "notes": b.Notes,
+		"date": b.Date, "start_at": b.Start, "end_at": b.End, "duration": b.Duration, "guests": b.Guests,
+		"price": b.Price, "deposit": b.Deposit, "lines": b.Lines, "selection": b.Selection, "refund_due": b.RefundDue,
 	}, nil)
 }
 

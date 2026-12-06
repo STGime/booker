@@ -33,6 +33,9 @@ type Query struct {
 	Duration Minutes
 	Channel  Channel
 	Now      time.Time
+	// Prefer lists resources to try first, in order (e.g. keep the same lanes
+	// when a booking moves, or staff moving a booking to lane 4).
+	Prefer []string
 }
 
 // Option is one bookable start time with the exact resources it would take.
@@ -239,7 +242,7 @@ func (e *Engine) try(o Offer, q Query, day time.Time, s Minutes, occ []Allocatio
 		if re.After(end) {
 			end = re
 		}
-		got, ok := e.allocate(t, rq, q.Guests, rs, re, local)
+		got, ok := e.allocate(t, rq, q.Guests, rs, re, local, q.Prefer)
 		if !ok {
 			return Option{}, false
 		}
@@ -256,9 +259,31 @@ func (e *Engine) try(o Offer, q Query, day time.Time, s Minutes, occ []Allocatio
 	}, true
 }
 
-func (e *Engine) allocate(t ResourceType, rq Requirement, guests int, rs, re time.Time, occ []Allocation) ([]Allocation, bool) {
+// ordered returns the resources of a type with preferred ones first.
+func (e *Engine) ordered(typeID string, prefer []string) []Resource {
+	rs := e.byType[typeID]
+	if len(prefer) == 0 {
+		return rs
+	}
+	out := make([]Resource, 0, len(rs))
+	used := map[string]bool{}
+	for _, id := range prefer {
+		if r, ok := e.resByID[id]; ok && r.TypeID == typeID && !used[id] {
+			out = append(out, r)
+			used[id] = true
+		}
+	}
+	for _, r := range rs {
+		if !used[r.ID] {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func (e *Engine) allocate(t ResourceType, rq Requirement, guests int, rs, re time.Time, occ []Allocation, prefer []string) ([]Allocation, bool) {
 	if t.Pool {
-		for _, r := range e.byType[t.ID] {
+		for _, r := range e.ordered(t.ID, prefer) {
 			if r.Capacity-peak(r.ID, rs, re, occ) >= guests {
 				return []Allocation{{ResourceID: r.ID, Start: rs, End: re, Units: guests}}, true
 			}
@@ -267,7 +292,7 @@ func (e *Engine) allocate(t ResourceType, rq Requirement, guests int, rs, re tim
 	}
 	need := rq.Count.Resolve(guests)
 	var got []Allocation
-	for _, r := range e.byType[t.ID] {
+	for _, r := range e.ordered(t.ID, prefer) {
 		if len(got) == need {
 			break
 		}

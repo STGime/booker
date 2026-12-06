@@ -153,5 +153,6 @@
   "addOnsBooked": "Add-ons",
   "cfg_price_too_high": "{offer}: a price above €100,000 is not allowed.",
   "line_person": "Guests",
-  "line_booking": "Per booking"
+  "line_booking": "Per booking",
+  "cfg_negative_policy": "{offer}: change and cancellation deadlines cannot be negative."
 }
