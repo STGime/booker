@@ -1,0 +1,415 @@
+<script>
+  import { ApiError } from './lib/api.js';
+  import {
+    minToTime, windowFromTimes, eurosToCents, centsToEuros, uniqueId, describeError,
+    weekdayName, isDirty, DURATION_CHOICES, STEP_CHOICES, WEEK,
+  } from './lib/config.js';
+
+  let { client, lang, t, onSaved = () => {} } = $props();
+
+  let cfg = $state(null);
+  let original = $state(null);
+  let valid = $state(true);
+  let cfgError = $state(null);
+  let pending = $state(false);
+  let message = $state('');
+  let orphans = $state([]);
+  let saving = $state(false);
+  let loadError = $state('');
+  let seq = 0;
+  let timer;
+
+  const name = (i18n) => i18n?.[lang] || i18n?.en || Object.values(i18n || {})[0] || '';
+  const dirty = $derived(cfg && original && isDirty(cfg, original));
+  const errorText = $derived(cfgError && cfg ? describeError(cfgError, cfg, lang, t) : '');
+  const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['Europe/Berlin'];
+
+  async function load() {
+    try {
+      const c = await client.config();
+      c.hours ||= {};
+      c.exceptions ||= {};
+      c.onlineBlackouts ||= {};
+      cfg = c;
+      original = structuredClone($state.snapshot(c));
+      message = '';
+      orphans = [];
+    } catch (e) {
+      loadError = e.message;
+    }
+  }
+  load();
+
+  // Live validation through the API (same rules as saving), debounced.
+  $effect(() => {
+    if (!cfg) return;
+    const snapshot = JSON.stringify(cfg);
+    clearTimeout(timer);
+    pending = true;
+    const my = ++seq;
+    timer = setTimeout(async () => {
+      try {
+        const r = await client.validate(JSON.parse(snapshot));
+        if (my === seq) { valid = r.valid; cfgError = r.error || null; }
+      } catch {
+        if (my === seq) { valid = false; cfgError = null; }
+      } finally {
+        if (my === seq) pending = false;
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  });
+
+  async function save(force = false) {
+    saving = true;
+    message = '';
+    try {
+      await client.saveConfig($state.snapshot(cfg), force);
+      original = structuredClone($state.snapshot(cfg));
+      orphans = [];
+      message = 'saved';
+      onSaved();
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'config_conflict') orphans = e.details.orphans || [];
+      else if (e instanceof ApiError && e.code === 'invalid_config') { valid = false; cfgError = e.details; }
+      else message = e.message;
+    } finally {
+      saving = false;
+    }
+  }
+
+  function reset() {
+    cfg = structuredClone($state.snapshot(original));
+    orphans = [];
+    message = '';
+  }
+
+  // ---- opening hours / special days / pauses ----
+  function windowsOf(map, key) {
+    return map[key] || [];
+  }
+  function setWindow(map, key, i, from, to) {
+    const ws = [...windowsOf(map, key)];
+    ws[i] = windowFromTimes(from, to);
+    map[key] = ws;
+  }
+  function addWindow(map, key) {
+    const ws = windowsOf(map, key);
+    const last = ws[ws.length - 1];
+    map[key] = [...ws, last ? { from: Math.min(last.to + 60, 1380), to: Math.min(last.to + 120, 1440) } : { from: 600, to: 1320 }];
+  }
+  function removeWindow(map, key, i) {
+    map[key] = windowsOf(map, key).filter((_, j) => j !== i);
+  }
+  function toggleClosed(key, closed) {
+    if (closed) cfg.hours[key] = [];
+    else cfg.hours[key] = [{ from: 600, to: 1320 }];
+  }
+  let newDay = $state('');
+  function addSpecialDay() {
+    if (!newDay || cfg.exceptions[newDay]) return;
+    cfg.exceptions[newDay] = [];
+    newDay = '';
+  }
+  const specialDays = $derived(cfg ? Object.keys(cfg.exceptions).sort() : []);
+
+  // ---- resources ----
+  const typeInUse = (id) => cfg.offers.some((o) => o.requirements.some((r) => r.typeId === id));
+  function addType() {
+    const id = uniqueId(t('newType'), cfg.resourceTypes.map((x) => x.id));
+    cfg.resourceTypes.push({ id, name: { en: t('newType'), de: t('newType') }, rule: { startEvery: 60, unit: 60 }, pool: false });
+  }
+  function removeType(id) {
+    cfg.resourceTypes = cfg.resourceTypes.filter((x) => x.id !== id);
+    cfg.resources = cfg.resources.filter((r) => r.typeId !== id);
+  }
+  function addResource(type) {
+    const mine = cfg.resources.filter((r) => r.typeId === type.id);
+    const nextNo = mine.length + 1;
+    const id = uniqueId(`${type.id}-${nextNo}`, cfg.resources.map((r) => r.id));
+    cfg.resources.push({ id, typeId: type.id, name: type.pool ? name(type.name) : String(nextNo), capacity: type.pool ? 10 : 1, sort: Math.max(0, ...mine.map((r) => r.sort || 0)) + 1 });
+  }
+  function removeResource(id) {
+    cfg.resources = cfg.resources.filter((r) => r.id !== id);
+  }
+  function setPool(type, pool) {
+    type.pool = pool;
+    for (const r of cfg.resources) if (r.typeId === type.id) r.capacity = pool ? Math.max(r.capacity, 10) : 1;
+  }
+
+  // ---- offers ----
+  function addOffer() {
+    const id = uniqueId(t('newOffer'), cfg.offers.map((o) => o.id));
+    const type = cfg.resourceTypes[0];
+    cfg.offers.push({
+      id, name: { en: t('newOffer'), de: t('newOffer') }, requirements: type ? [{ typeId: type.id, count: { fixed: 1 } }] : [],
+      durations: [type?.rule.unit || 60], minGuests: 1, maxGuests: 6, price: { perPerson: 0, perBooking: 0 },
+    });
+  }
+  function removeOffer(id) {
+    cfg.offers = cfg.offers.filter((o) => o.id !== id);
+  }
+  function toggleDuration(o, d) {
+    o.durations = o.durations.includes(d) ? o.durations.filter((x) => x !== d) : [...o.durations, d].sort((a, b) => a - b);
+  }
+  function addPart(o) {
+    o.requirements.push({ typeId: cfg.resourceTypes[0].id, count: { fixed: 1 } });
+  }
+  function setCountMode(rq, mode) {
+    rq.count = mode === 'per' ? { perGuests: 6, max: 0 } : { fixed: 1 };
+  }
+  const isPool = (typeId) => cfg.resourceTypes.find((x) => x.id === typeId)?.pool;
+  const resName = (id) => {
+    const r = cfg.resources.find((x) => x.id === id) || original?.resources.find((x) => x.id === id);
+    if (!r) return id;
+    const ty = (cfg.resourceTypes.find((x) => x.id === r.typeId) || original?.resourceTypes.find((x) => x.id === r.typeId));
+    return ty ? `${name(ty.name)} ${r.name}` : r.name;
+  };
+</script>
+
+{#if loadError}
+  <p class="error">{loadError}</p>
+{:else if !cfg}
+  <p class="muted">{t('loading')}</p>
+{:else}
+  <div class="settings">
+    <section>
+      <h2>{t('general')}</h2>
+      <div class="grid3">
+        <label>{t('venueName')} <input bind:value={cfg.name} /></label>
+        <label>{t('timeZone')}
+          <select bind:value={cfg.timeZone}>{#each zones as z}<option value={z}>{z}</option>{/each}</select>
+        </label>
+        <label>{t('defaultLang')}
+          <select bind:value={cfg.defaultLang}><option value="en">English</option><option value="de">Deutsch</option></select>
+        </label>
+      </div>
+    </section>
+
+    <section>
+      <h2>{t('openingHours')}</h2>
+      <p class="hint">{t('nextDayHint')}</p>
+      {#each WEEK as d}
+        {@const ws = windowsOf(cfg.hours, d)}
+        <div class="dayrow">
+          <span class="day">{weekdayName(d, lang)}</span>
+          <label class="check"><input type="checkbox" checked={ws.length === 0} onchange={(e) => toggleClosed(d, e.currentTarget.checked)} /> {t('closedDay')}</label>
+          <div class="windows">
+            {#each ws as w, i}
+              <span class="window">
+                <input type="time" step="300" value={minToTime(w.from)} onchange={(e) => setWindow(cfg.hours, d, i, e.currentTarget.value, minToTime(w.to))} aria-label={t('start')} />
+                –
+                <input type="time" step="300" value={minToTime(w.to)} onchange={(e) => setWindow(cfg.hours, d, i, minToTime(w.from), e.currentTarget.value)} aria-label={t('end')} />
+                {#if ws.length > 1}<button class="x" onclick={() => removeWindow(cfg.hours, d, i)} aria-label={t('remove')}>×</button>{/if}
+              </span>
+            {/each}
+            {#if ws.length}<button class="link" onclick={() => addWindow(cfg.hours, d)}>+ {t('addWindow')}</button>{/if}
+          </div>
+        </div>
+      {/each}
+    </section>
+
+    <section>
+      <h2>{t('specialDays')}</h2>
+      <p class="hint">{t('specialDaysHint')}</p>
+      {#each specialDays as date (date)}
+        {@const ws = cfg.exceptions[date]}
+        <div class="dayrow">
+          <span class="day">{new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))}</span>
+          <label class="check"><input type="checkbox" checked={ws.length === 0} onchange={(e) => (cfg.exceptions[date] = e.currentTarget.checked ? [] : [{ from: 600, to: 1080 }])} /> {t('closedDay')}</label>
+          <div class="windows">
+            {#each ws as w, i}
+              <span class="window">
+                <input type="time" step="300" value={minToTime(w.from)} onchange={(e) => setWindow(cfg.exceptions, date, i, e.currentTarget.value, minToTime(w.to))} aria-label={t('start')} />
+                –
+                <input type="time" step="300" value={minToTime(w.to)} onchange={(e) => setWindow(cfg.exceptions, date, i, minToTime(w.from), e.currentTarget.value)} aria-label={t('end')} />
+              </span>
+            {/each}
+          </div>
+          <button class="x" onclick={() => { delete cfg.exceptions[date]; cfg.exceptions = { ...cfg.exceptions }; }} aria-label={t('remove')}>×</button>
+        </div>
+      {/each}
+      <div class="add">
+        <input type="date" bind:value={newDay} aria-label={t('date')} />
+        <button onclick={addSpecialDay} disabled={!newDay}>{t('addSpecialDay')}</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>{t('onlinePauses')}</h2>
+      <p class="hint">{t('onlinePausesHint')}</p>
+      {#each WEEK as d}
+        {@const ws = windowsOf(cfg.onlineBlackouts, d)}
+        <div class="dayrow pause">
+          <span class="day">{weekdayName(d, lang)}</span>
+          <div class="windows">
+            {#each ws as w, i}
+              <span class="window">
+                <input type="time" step="300" value={minToTime(w.from)} onchange={(e) => setWindow(cfg.onlineBlackouts, d, i, e.currentTarget.value, minToTime(w.to))} aria-label={t('start')} />
+                –
+                <input type="time" step="300" value={minToTime(w.to)} onchange={(e) => setWindow(cfg.onlineBlackouts, d, i, minToTime(w.from), e.currentTarget.value)} aria-label={t('end')} />
+                <button class="x" onclick={() => removeWindow(cfg.onlineBlackouts, d, i)} aria-label={t('remove')}>×</button>
+              </span>
+            {/each}
+            <button class="link" onclick={() => addWindow(cfg.onlineBlackouts, d)}>+ {t('addWindow')}</button>
+          </div>
+        </div>
+      {/each}
+    </section>
+
+    <section>
+      <h2>{t('resources')}</h2>
+      {#each cfg.resourceTypes as type (type.id)}
+        <div class="card">
+          <div class="grid3">
+            <label>{t('nameEn')} <input bind:value={type.name.en} /></label>
+            <label>{t('nameDe')} <input bind:value={type.name.de} /></label>
+            <label class="check pool"><input type="checkbox" checked={type.pool} onchange={(e) => setPool(type, e.currentTarget.checked)} /> {t('pool')}</label>
+            <label>{t('startEvery')}
+              <select bind:value={type.rule.startEvery}>{#each STEP_CHOICES as m}<option value={m}>{t('minutes', { n: m })}</option>{/each}</select>
+            </label>
+            <label>{t('unit')}
+              <select bind:value={type.rule.unit}>{#each STEP_CHOICES as m}<option value={m}>{t('minutes', { n: m })}</option>{/each}</select>
+            </label>
+          </div>
+          <div class="chips">
+            {#each cfg.resources.filter((r) => r.typeId === type.id) as r (r.id)}
+              <span class="res">
+                <input class="short" bind:value={r.name} aria-label={t('name')} />
+                {#if type.pool}<input class="num" type="number" min="1" bind:value={r.capacity} aria-label={t('capacity')} title={t('capacity')} />{/if}
+                <button class="x" onclick={() => removeResource(r.id)} aria-label={t('remove')}>×</button>
+              </span>
+            {/each}
+            <button class="link" onclick={() => addResource(type)}>+ {t('addResource', { type: name(type.name) })}</button>
+          </div>
+          <div class="cardfoot">
+            <button class="link danger" disabled={typeInUse(type.id)} title={typeInUse(type.id) ? t('typeInUse') : ''} onclick={() => removeType(type.id)}>{t('removeType')}</button>
+          </div>
+        </div>
+      {/each}
+      <button onclick={addType}>+ {t('addType')}</button>
+    </section>
+
+    <section>
+      <h2>{t('offers')}</h2>
+      {#each cfg.offers as o (o.id)}
+        <div class="card">
+          <div class="grid3">
+            <label>{t('nameEn')} <input bind:value={o.name.en} /></label>
+            <label>{t('nameDe')} <input bind:value={o.name.de} /></label>
+            <span></span>
+            <label>{t('minGuests')} <input type="number" min="1" bind:value={o.minGuests} /></label>
+            <label>{t('maxGuests')} <input type="number" min="1" bind:value={o.maxGuests} /></label>
+            <label>{t('leadTime')} <input type="number" min="0" value={(o.leadTime || 0) / 60} onchange={(e) => (o.leadTime = Math.round(Number(e.currentTarget.value) * 60))} /></label>
+            <label>{t('pricePerPerson')} <input inputmode="decimal" value={centsToEuros(o.price.perPerson)} onchange={(e) => (o.price.perPerson = eurosToCents(e.currentTarget.value))} /></label>
+            <label>{t('pricePerBooking')} <input inputmode="decimal" value={centsToEuros(o.price.perBooking)} onchange={(e) => (o.price.perBooking = eurosToCents(e.currentTarget.value))} /></label>
+            <label>{t('depositEur')} <input inputmode="decimal" value={centsToEuros(o.price.deposit)} onchange={(e) => (o.price.deposit = eurosToCents(e.currentTarget.value))} /></label>
+          </div>
+          <div class="flags">
+            <label class="check"><input type="checkbox" bind:checked={o.price.perHour} /> {t('perHour')}</label>
+            <label class="check"><input type="checkbox" bind:checked={o.requestOnly} /> {t('requestOnly')}</label>
+          </div>
+          <div class="field">
+            <span class="label">{t('durations')}</span>
+            <div class="chips">
+              {#each [...new Set([...DURATION_CHOICES, ...o.durations])].sort((a, b) => a - b) as d}
+                <button class="chip" class:active={o.durations.includes(d)} onclick={() => toggleDuration(o, d)}>{t('minutes', { n: d })}</button>
+              {/each}
+            </div>
+          </div>
+          <div class="field">
+            <span class="label">{t('parts')}</span>
+            {#each o.requirements as rq, i}
+              <div class="part">
+                <select bind:value={rq.typeId} aria-label={t('resourceType')}>{#each cfg.resourceTypes as ty}<option value={ty.id}>{name(ty.name)}</option>{/each}</select>
+                {#if !isPool(rq.typeId)}
+                  <select value={rq.count.perGuests ? 'per' : 'fixed'} onchange={(e) => setCountMode(rq, e.currentTarget.value)}>
+                    <option value="fixed">{t('countFixed')}</option>
+                    <option value="per">{t('countPerGuests')}</option>
+                  </select>
+                  {#if rq.count.perGuests}
+                    <input class="num" type="number" min="1" bind:value={rq.count.perGuests} aria-label={t('countPerGuests')} />
+                    <span class="muted">{t('maxCount')}</span>
+                    <input class="num" type="number" min="0" bind:value={rq.count.max} aria-label={t('maxCount')} />
+                  {:else}
+                    <input class="num" type="number" min="1" bind:value={rq.count.fixed} aria-label={t('countFixed')} />
+                  {/if}
+                {/if}
+                <label class="inline">{t('offset')} <input class="num" type="number" min="0" step="5" value={rq.offset || 0} onchange={(e) => (rq.offset = Number(e.currentTarget.value) || 0)} /></label>
+                <label class="inline">{t('partDuration')} <input class="num wide" type="number" min="0" step="5" placeholder={t('partDurationHint')} value={rq.duration || ''} onchange={(e) => (rq.duration = Number(e.currentTarget.value) || 0)} /></label>
+                <button class="x" onclick={() => (o.requirements = o.requirements.filter((_, j) => j !== i))} aria-label={t('remove')}>×</button>
+              </div>
+            {/each}
+            <button class="link" onclick={() => addPart(o)} disabled={!cfg.resourceTypes.length}>+ {t('addPart')}</button>
+          </div>
+          <div class="cardfoot"><button class="link danger" onclick={() => removeOffer(o.id)}>{t('removeOffer')}</button></div>
+        </div>
+      {/each}
+      <button onclick={addOffer}>+ {t('addOffer')}</button>
+    </section>
+
+    <div class="savebar" role="status">
+      <span class="state">
+        {#if pending}<span class="muted">{t('loading')}</span>
+        {:else if valid}<span class="ok">✓ {t('valid')}</span>
+        {:else}<span class="error">{errorText || t('error')}</span>{/if}
+        {#if dirty}<span class="muted"> · {t('unsaved')}</span>{/if}
+        {#if message}<span class="muted"> · {message === 'saved' ? t('saved') : message}</span>{/if}
+      </span>
+      {#if orphans.length}
+        <div class="orphans" role="alert">
+          {t('orphans')}
+          {[...new Set(orphans.map((x) => resName(x.resource_id)))].join(', ')}
+          <button class="danger" onclick={() => save(true)} disabled={saving}>{t('saveAnyway')}</button>
+        </div>
+      {/if}
+      <span class="spacer"></span>
+      <button onclick={reset} disabled={!dirty || saving}>{t('reset')}</button>
+      <button class="primary" onclick={() => save(false)} disabled={!dirty || !valid || pending || saving}>{t('saveSettings')}</button>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .settings { max-width: 1100px; padding-bottom: 90px; }
+  section { background: #fff; border-radius: 12px; padding: 16px 18px; margin-top: 14px; }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; }
+  .hint, .muted { color: #6b6878; font-size: 0.85rem; }
+  .hint { margin: -4px 0 10px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: #6b6878; }
+  .check { flex-direction: row; align-items: center; gap: 6px; color: #16151a; font-size: 0.88rem; }
+  .inline { flex-direction: row; align-items: center; gap: 6px; }
+  .grid3 input:not([type=checkbox]), .grid3 select { height: 38px; box-sizing: border-box; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; align-items: end; }
+  .dayrow { display: grid; grid-template-columns: 150px 130px 1fr auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f0eef4; }
+  .dayrow.pause { grid-template-columns: 150px 1fr; }
+  .day { font-weight: 600; font-size: 0.9rem; }
+  .windows { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .window { display: inline-flex; align-items: center; gap: 4px; }
+  .add { display: flex; gap: 8px; margin-top: 10px; }
+  .card { border: 1px solid #e4e2ea; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+  .cardfoot { display: flex; justify-content: flex-end; margin-top: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+  .res { display: inline-flex; align-items: center; gap: 4px; background: #f6f5f9; border-radius: 8px; padding: 4px 6px; }
+  .short { width: 110px; }
+  .res input, .part input, .part select, .window input { min-height: 32px; padding: 4px 8px; font-size: 0.9rem; }
+  .link { font-size: 0.88rem; white-space: nowrap; }
+  .num { width: 70px; }
+  .part .wide { width: 130px; }
+  .chip { border-radius: 999px; padding: 6px 12px; min-height: 32px; }
+  .chip.active { background: #5b3df5; border-color: #5b3df5; color: #fff; }
+  .flags { display: flex; gap: 18px; margin-top: 10px; }
+  .field { margin-top: 12px; }
+  .label { font-size: 0.82rem; color: #6b6878; }
+  .part { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px dashed #eceaf1; }
+  .x { border: 0; background: none; font-size: 1.1rem; color: #6b6878; min-height: 28px; padding: 0 6px; }
+  .link { border: 0; background: none; color: #5b3df5; padding: 4px 6px; min-height: 28px; }
+  .link.danger, .danger { color: #c62828; }
+  .link:disabled { color: #b5b2bf; }
+  .savebar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #e4e2ea; padding: 10px 20px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; z-index: 5; }
+  .spacer { flex: 1; }
+  .ok { color: #1b7f3b; }
+  .error { color: #c62828; }
+  .orphans { background: #fff4e5; border-radius: 8px; padding: 6px 10px; font-size: 0.85rem; display: flex; gap: 8px; align-items: center; }
+  @media (max-width: 700px) { .dayrow { grid-template-columns: 1fr 1fr; } }
+</style>

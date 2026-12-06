@@ -1,0 +1,52 @@
+import { describe, it, expect } from 'vitest';
+import { minToTime, timeToMin, windowFromTimes, eurosToCents, centsToEuros, uniqueId, describeError, weekdayName, isDirty } from '../src/lib/config.js';
+import { t } from '../src/lib/i18n.js';
+
+describe('config helpers', () => {
+  it('formats minutes as clock times, also past midnight', () => {
+    expect(minToTime(0)).toBe('00:00');
+    expect(minToTime(16 * 60 + 15)).toBe('16:15');
+    expect(minToTime(26 * 60)).toBe('02:00');
+  });
+  it('turns a closing time before the opening time into the next day', () => {
+    expect(timeToMin('11:00')).toBe(660);
+    expect(windowFromTimes('11:00', '24:00')).toEqual({ from: 660, to: 1440 });
+    expect(windowFromTimes('11:00', '00:00')).toEqual({ from: 660, to: 1440 });
+    expect(windowFromTimes('18:00', '02:00')).toEqual({ from: 1080, to: 1560 });
+    expect(windowFromTimes('14:00', '22:00')).toEqual({ from: 840, to: 1320 });
+  });
+  it('converts euros and cents both ways, accepting comma', () => {
+    expect(eurosToCents('31,90')).toBe(3190);
+    expect(eurosToCents('12.5')).toBe(1250);
+    expect(eurosToCents('')).toBe(0);
+    expect(centsToEuros(3190)).toBe('31.90');
+    expect(centsToEuros(0)).toBe('0.00');
+  });
+  it('makes unique ids from names', () => {
+    expect(uniqueId('Bowlingbahn 7', ['lane-1'])).toBe('bowlingbahn-7');
+    expect(uniqueId('Lane 1', ['lane-1'])).toBe('lane-1-2');
+    expect(uniqueId('Kinder-Geburtstag & Bowling!', [])).toBe('kinder-geburtstag-bowling');
+    expect(uniqueId('Süße Party', [])).toBe('susse-party');
+    expect(uniqueId('', ['item'])).toBe('item-2');
+  });
+  it('names weekdays in the UI language', () => {
+    expect(weekdayName(1, 'en')).toBe('Monday');
+    expect(weekdayName(0, 'de')).toBe('Sonntag');
+  });
+  it('describes coded validation errors with names, not ids', () => {
+    const venue = {
+      resourceTypes: [{ id: 'lane', name: { en: 'Bowling lane', de: 'Bowlingbahn' } }],
+      resources: [{ id: 'lane-1', typeId: 'lane', name: '1' }],
+      offers: [{ id: 'bowling', name: { en: 'Bowling', de: 'Bowling' } }],
+    };
+    const err = { code: 'too_few_resources', args: { offer: 'bowling', type: 'lane', max: 36, needed: 6, have: 5 } };
+    expect(describeError(err, venue, 'en', (k, v) => t('en', k, v))).toBe('Bowling: 36 guests need 6 × Bowling lane, but there are only 5.');
+    expect(describeError(err, venue, 'de', (k, v) => t('de', k, v))).toBe('Bowling: 36 Personen brauchen 6 × Bowlingbahn, es gibt aber nur 5.');
+    const w = { code: 'invalid_window', args: { kind: 'hours', day: 1, from: 1320, to: 600 } };
+    expect(describeError(w, venue, 'en', (k, v) => t('en', k, v))).toBe('Opening hours Monday: 22:00–10:00 is not a valid time window (5-minute steps, end after start).');
+  });
+  it('detects unsaved changes', () => {
+    expect(isDirty({ a: [1, 2] }, { a: [1, 2] })).toBe(false);
+    expect(isDirty({ a: [1, 2] }, { a: [2, 1] })).toBe(true);
+  });
+});

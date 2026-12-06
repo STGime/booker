@@ -93,7 +93,7 @@ func (s *Service) Engine(ctx context.Context, venueID string) (*engine.Engine, e
 func (s *Service) SetVenue(ctx context.Context, v engine.Venue) error {
 	e, err := engine.New(v)
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalid, err)
+		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 	if err := s.Store.PutVenue(ctx, v); err != nil {
 		return err
@@ -102,6 +102,66 @@ func (s *Service) SetVenue(ctx context.Context, v engine.Venue) error {
 	s.engines[v.ID] = cachedEngine{e, time.Now()}
 	s.mu.Unlock()
 	return nil
+}
+
+// ErrConfigConflict: the new configuration removes resources that still have
+// future bookings or blocks.
+var ErrConfigConflict = errors.New("removed resources still have future bookings")
+
+// Orphan is a future allocation on a resource that a new configuration removes.
+type Orphan struct {
+	BookingID  string    `json:"booking_id,omitempty"`
+	BlockID    string    `json:"block_id,omitempty"`
+	ResourceID string    `json:"resource_id"`
+	Start      time.Time `json:"start"`
+}
+
+// UpdateVenue validates and stores a new configuration for an existing
+// venue. Removing a resource that still has future bookings or blocks is
+// refused (with the list) unless force is set.
+func (s *Service) UpdateVenue(ctx context.Context, v engine.Venue, force bool) ([]Orphan, error) {
+	if _, err := engine.New(v); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	unlock := s.lock(v.ID)
+	defer unlock()
+	keep := map[string]bool{}
+	for _, r := range v.Resources {
+		keep[r.ID] = true
+	}
+	// Only resources this change removes count (not ones removed earlier).
+	removed := map[string]bool{}
+	if old, err := s.Store.GetVenue(ctx, v.ID); err == nil {
+		for _, r := range old.Resources {
+			if !keep[r.ID] {
+				removed[r.ID] = true
+			}
+		}
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return nil, err
+	}
+	now := s.Now()
+	as, err := s.Store.Allocations(ctx, v.ID, now, now.AddDate(2, 0, 0))
+	if err != nil {
+		return nil, err
+	}
+	var orphans []Orphan
+	for _, a := range as {
+		if a.Active(now) && removed[a.ResourceID] {
+			orphans = append(orphans, Orphan{a.BookingID, a.BlockID, a.ResourceID, a.Start})
+		}
+	}
+	sort.Slice(orphans, func(i, j int) bool { return orphans[i].Start.Before(orphans[j].Start) })
+	if len(orphans) > 0 && !force {
+		return orphans, ErrConfigConflict
+	}
+	return orphans, s.SetVenue(ctx, v)
+}
+
+// ValidateVenue checks a configuration without storing it.
+func (s *Service) ValidateVenue(v engine.Venue) error {
+	_, err := engine.New(v)
+	return err
 }
 
 // dayRange covers a booking date generously (packages and venues open past midnight).

@@ -5,6 +5,8 @@ package engine
 
 import (
 	"fmt"
+	"sort"
+	"strings"
 	"time"
 )
 
@@ -174,45 +176,76 @@ func (a Allocation) Overlaps(s, e time.Time) bool {
 	return a.Start.Before(e) && s.Before(a.End)
 }
 
+// A holds the parameters of a configuration error.
+type A map[string]any
+
+// ConfigError is a validation error with a stable code and parameters, so
+// user interfaces can show it translated (admin i18n key "cfg_<code>").
+type ConfigError struct {
+	Code string `json:"code"`
+	Args A      `json:"args"`
+}
+
+func (e *ConfigError) Error() string {
+	keys := make([]string, 0, len(e.Args))
+	for k := range e.Args {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := make([]string, len(keys))
+	for i, k := range keys {
+		parts[i] = fmt.Sprintf("%s=%v", k, e.Args[k])
+	}
+	return "invalid configuration: " + e.Code + " (" + strings.Join(parts, ", ") + ")"
+}
+
+// ConfigErrorCodes lists every code Validate can return.
+var ConfigErrorCodes = []string{"time_zone", "invalid_window", "exception_date", "type_rule", "duplicate_type",
+	"duplicate_resource", "resource_unknown_type", "pool_capacity", "duplicate_offer", "no_durations", "bad_duration",
+	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
+	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align"}
+
+func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
+
 // Validate checks a venue configuration for mistakes an admin can make,
 // including configurations that would silently never be bookable.
 func (v *Venue) Validate() error {
 	if _, err := time.LoadLocation(v.TimeZone); err != nil {
-		return fmt.Errorf("venue %s: time zone: %w", v.ID, err)
+		return cfgErr("time_zone", A{"zone": v.TimeZone})
 	}
-	checkWindows := func(what string, ws []Window) error {
+	checkWindows := func(kind string, day any, ws []Window) error {
 		for _, w := range ws {
 			if w.From < 0 || w.To <= w.From || w.To > 48*60 || w.From%5 != 0 || w.To%5 != 0 {
-				return fmt.Errorf("%s: invalid window %d–%d (minutes, 5-minute grid, end after start)", what, w.From, w.To)
+				return cfgErr("invalid_window", A{"kind": kind, "day": day, "from": w.From, "to": w.To})
 			}
 		}
 		return nil
 	}
 	for d, ws := range v.Hours {
-		if err := checkWindows("hours "+d.String(), ws); err != nil {
+		if err := checkWindows("hours", int(d), ws); err != nil {
 			return err
 		}
 	}
 	for d, ws := range v.Exceptions {
 		if _, err := time.Parse("2006-01-02", d); err != nil {
-			return fmt.Errorf("exception %q: not a date", d)
+			return cfgErr("exception_date", A{"date": d})
 		}
-		if err := checkWindows("exception "+d, ws); err != nil {
+		if err := checkWindows("exception", d, ws); err != nil {
 			return err
 		}
 	}
 	for d, ws := range v.OnlineBlackouts {
-		if err := checkWindows("blackout "+d.String(), ws); err != nil {
+		if err := checkWindows("blackout", int(d), ws); err != nil {
 			return err
 		}
 	}
 	types := map[string]ResourceType{}
 	for _, t := range v.ResourceTypes {
 		if t.Rule.StartEvery <= 0 || t.Rule.Unit <= 0 || t.Rule.StartEvery%5 != 0 {
-			return fmt.Errorf("resource type %s: startEvery (multiple of 5) and unit must be > 0", t.ID)
+			return cfgErr("type_rule", A{"type": t.ID})
 		}
 		if _, dup := types[t.ID]; dup {
-			return fmt.Errorf("resource type %s: duplicate id", t.ID)
+			return cfgErr("duplicate_type", A{"type": t.ID})
 		}
 		types[t.ID] = t
 	}
@@ -221,15 +254,15 @@ func (v *Venue) Validate() error {
 	ids := map[string]bool{}
 	for _, r := range v.Resources {
 		if ids[r.ID] {
-			return fmt.Errorf("resource %s: duplicate id", r.ID)
+			return cfgErr("duplicate_resource", A{"resource": r.ID})
 		}
 		ids[r.ID] = true
 		t, ok := types[r.TypeID]
 		if !ok {
-			return fmt.Errorf("resource %s: unknown type %s", r.ID, r.TypeID)
+			return cfgErr("resource_unknown_type", A{"resource": r.ID, "type": r.TypeID})
 		}
 		if t.Pool && r.Capacity <= 0 {
-			return fmt.Errorf("resource %s: pool capacity must be > 0", r.ID)
+			return cfgErr("pool_capacity", A{"resource": r.ID})
 		}
 		counts[r.TypeID]++
 		if r.Capacity > maxCap[r.TypeID] {
@@ -239,42 +272,42 @@ func (v *Venue) Validate() error {
 	offerIDs := map[string]bool{}
 	for _, o := range v.Offers {
 		if offerIDs[o.ID] {
-			return fmt.Errorf("offer %s: duplicate id", o.ID)
+			return cfgErr("duplicate_offer", A{"offer": o.ID})
 		}
 		offerIDs[o.ID] = true
 		if len(o.Durations) == 0 {
-			return fmt.Errorf("offer %s: no durations", o.ID)
+			return cfgErr("no_durations", A{"offer": o.ID})
 		}
 		for _, d := range o.Durations {
 			if d <= 0 {
-				return fmt.Errorf("offer %s: duration must be > 0", o.ID)
+				return cfgErr("bad_duration", A{"offer": o.ID})
 			}
 		}
 		if o.MinGuests < 1 || o.MaxGuests < o.MinGuests {
-			return fmt.Errorf("offer %s: invalid guest range %d–%d", o.ID, o.MinGuests, o.MaxGuests)
+			return cfgErr("guest_range", A{"offer": o.ID, "min": o.MinGuests, "max": o.MaxGuests})
 		}
 		if len(o.Requirements) == 0 {
-			return fmt.Errorf("offer %s: no requirements", o.ID)
+			return cfgErr("no_requirements", A{"offer": o.ID})
 		}
 		for _, rq := range o.Requirements {
 			t, ok := types[rq.TypeID]
 			if !ok {
-				return fmt.Errorf("offer %s: unknown resource type %s", o.ID, rq.TypeID)
+				return cfgErr("requirement_unknown_type", A{"offer": o.ID, "type": rq.TypeID})
 			}
 			if counts[rq.TypeID] == 0 {
-				return fmt.Errorf("offer %s: no resources of type %s", o.ID, rq.TypeID)
+				return cfgErr("no_resources_of_type", A{"offer": o.ID, "type": rq.TypeID})
 			}
 			if rq.Offset < 0 || rq.Duration < 0 {
-				return fmt.Errorf("offer %s: negative offset or duration", o.ID)
+				return cfgErr("negative_offset", A{"offer": o.ID})
 			}
 			if t.Pool && maxCap[rq.TypeID] < o.MaxGuests {
-				return fmt.Errorf("offer %s: %s capacity %d is below max guests %d", o.ID, t.ID, maxCap[rq.TypeID], o.MaxGuests)
+				return cfgErr("pool_too_small", A{"offer": o.ID, "type": t.ID, "capacity": maxCap[rq.TypeID], "max": o.MaxGuests})
 			}
 			if !t.Pool && rq.Count.Resolve(o.MaxGuests) > counts[rq.TypeID] {
-				return fmt.Errorf("offer %s: %d guests need more %s than exist", o.ID, o.MaxGuests, t.ID)
+				return cfgErr("too_few_resources", A{"offer": o.ID, "type": t.ID, "max": o.MaxGuests, "needed": rq.Count.Resolve(o.MaxGuests), "have": counts[rq.TypeID]})
 			}
 			if !t.Pool && rq.Count.PerGuests > 0 && rq.Count.Max > 0 && rq.Count.Max*rq.Count.PerGuests < o.MaxGuests {
-				return fmt.Errorf("offer %s: max %d %s for %d guests is too few", o.ID, rq.Count.Max, t.ID, o.MaxGuests)
+				return cfgErr("count_max_too_low", A{"offer": o.ID, "type": t.ID, "count": rq.Count.Max, "max": o.MaxGuests})
 			}
 			for _, d := range o.Durations {
 				rd := rq.Duration
@@ -282,12 +315,12 @@ func (v *Venue) Validate() error {
 					rd = d
 				}
 				if rd%t.Rule.Unit != 0 {
-					return fmt.Errorf("offer %s: duration %d is not a multiple of %s unit %d", o.ID, rd, t.ID, t.Rule.Unit)
+					return cfgErr("duration_unit", A{"offer": o.ID, "duration": rd, "type": t.ID, "unit": t.Rule.Unit})
 				}
 			}
 		}
 		if !jointlyAligned(o, types) {
-			return fmt.Errorf("offer %s: offsets never align with all start grids at once", o.ID)
+			return cfgErr("offsets_never_align", A{"offer": o.ID})
 		}
 	}
 	return nil

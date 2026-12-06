@@ -2,6 +2,7 @@
   import { adminClient, ApiError } from './lib/api.js';
   import { t as translate, languages } from './lib/i18n.js';
   import { range, rows, bars, hoursLabels, isoAt, minuteOf } from './lib/timeline.js';
+  import Settings from './Settings.svelte';
 
   const saved = (k, d) => {
     try { return sessionStorage.getItem(k) ?? d; } catch { return d; }
@@ -20,6 +21,7 @@
   let status = $state('');
   let panel = $state(null); // {kind:'booking'|'block'|'detail', ...}
   let busy = $state(false);
+  let tab = $state('day');
 
   const t = (k, v) => translate(lang, k, v);
   const c = $derived(adminClient(apiUrl, venueId, token));
@@ -157,8 +159,14 @@
 
 <div class="app">
   <header>
-    <h1>{t('title')}</h1>
+    <h1>{tab === 'settings' && connected ? t('tabSettings') : t('title')}</h1>
     {#if connected}
+      <nav class="tabs" aria-label="tabs">
+        <button class:active={tab === 'day'} aria-current={tab === 'day'} onclick={() => { tab = 'day'; load(); }}>{t('tabDay')}</button>
+        <button class:active={tab === 'settings'} aria-current={tab === 'settings'} onclick={() => (tab = 'settings')}>{t('tabSettings')}</button>
+      </nav>
+    {/if}
+    {#if connected && tab === 'day'}
       <div class="nav">
         <button onclick={() => shift(-1)} aria-label={t('prev')}>‹</button>
         <input type="date" bind:value={date} onchange={load} aria-label={t('date')} />
@@ -185,6 +193,8 @@
       <button class="primary">{t('connect')}</button>
       {#if status}<p class="status">{status}</p>{/if}
     </form>
+  {:else if tab === 'settings'}
+    <Settings client={c} {lang} {t} onSaved={load} />
   {:else if day && rng}
     <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{t('hint')}</span></p>
     {#if status}<p class="status">{status}</p>{/if}
@@ -319,13 +329,18 @@
   h1 { font-size: 1.3rem; margin: 0 12px 0 0; }
   h2 { font-size: 1.1rem; margin: 0 0 12px; }
   .nav, .actions { display: flex; gap: 6px; align-items: center; }
+  .tabs { display: flex; gap: 2px; background: #e9e7ef; border-radius: 10px; padding: 3px; }
+  .tabs button { border: 0; background: none; border-radius: 8px; min-height: 32px; }
+  .tabs button.active { background: #fff; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
   .actions { margin-left: auto; }
-  button, input, select, textarea { font: inherit; }
-  button { border: 1px solid #d9d6e2; background: #fff; border-radius: 8px; padding: 7px 12px; cursor: pointer; min-height: 36px; }
-  button.primary { background: #5b3df5; border-color: #5b3df5; color: #fff; font-weight: 600; }
-  button.danger { border-color: #c62828; color: #c62828; }
-  button:disabled { opacity: 0.5; }
-  input, select, textarea { border: 1px solid #d9d6e2; border-radius: 8px; padding: 7px 9px; background: #fff; }
+  :global(button), :global(input), :global(select), :global(textarea) { font: inherit; }
+  :global(button) { border: 1px solid #d9d6e2; background: #fff; border-radius: 8px; padding: 7px 12px; cursor: pointer; min-height: 36px; }
+  :global(button.primary) { background: #5b3df5; border-color: #5b3df5; color: #fff; font-weight: 600; }
+  :global(button.danger) { border-color: #c62828; color: #c62828; }
+  :global(button:disabled) { opacity: 0.5; cursor: default; }
+  :global(input), :global(select), :global(textarea) { border: 1px solid #d9d6e2; border-radius: 8px; padding: 7px 9px; background: #fff; color: #16151a; min-height: 36px; }
+  :global(input[type='checkbox']) { min-height: 0; width: 16px; height: 16px; accent-color: #5b3df5; }
+  :global(:focus-visible) { outline: 2px solid #5b3df5; outline-offset: 2px; }
   .connect { max-width: 360px; margin-top: 24px; display: flex; flex-direction: column; gap: 10px; background: #fff; padding: 20px; border-radius: 12px; }
   .connect label, .panel label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: #6b6878; }
   .meta { color: #6b6878; font-size: 0.9rem; }

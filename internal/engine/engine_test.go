@@ -1,7 +1,9 @@
 package engine_test
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
@@ -510,6 +512,34 @@ func TestValidateCatchesUnbookableConfigs(t *testing.T) {
 		m(&v)
 		if _, err := engine.New(v); err == nil {
 			t.Errorf("%s: expected validation error", name)
+		}
+	}
+}
+
+// Validation errors carry a stable code (translated in the admin UI) and
+// every code has an English and German text.
+func TestConfigErrorsAreCodedAndTranslated(t *testing.T) {
+	v := fixture.Schwarzlicht()
+	keepLanes("lane-1", "lane-2", "lane-3", "lane-4", "lane-5", "lane-6")(&v)
+	v.Resources = v.Resources[1:] // drop lane-1: bowling allows 36 guests = 6 lanes
+	_, err := engine.New(v)
+	var ce *engine.ConfigError
+	if !errors.As(err, &ce) || ce.Code != "too_few_resources" || ce.Args["needed"] != 6 || ce.Args["have"] != 5 {
+		t.Fatalf("got %#v", err)
+	}
+	for _, lang := range []string{"en", "de"} {
+		b, err := os.ReadFile("../../apps/admin/src/i18n/" + lang + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var msgs map[string]string
+		if err := json.Unmarshal(b, &msgs); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range engine.ConfigErrorCodes {
+			if msgs["cfg_"+c] == "" {
+				t.Errorf("%s.json: missing cfg_%s", lang, c)
+			}
 		}
 	}
 }
