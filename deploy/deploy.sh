@@ -61,8 +61,8 @@ fi
 # The CLI wants an organization: take it from the project (one lookup).
 if [[ -n ${SCW_DEFAULT_PROJECT_ID:-} && -z ${SCW_DEFAULT_ORGANIZATION_ID:-} ]]; then
 	SCW_DEFAULT_ORGANIZATION_ID=$(scw account project get project-id="$SCW_DEFAULT_PROJECT_ID" -o json 2>/dev/null | jq -r '.organization_id // empty' || true)
-	export SCW_DEFAULT_ORGANIZATION_ID
-	[[ -n $SCW_DEFAULT_ORGANIZATION_ID ]] || echo "note: couldn't read the project's organization (the key may lack ProjectReadOnly); going on with the project id" >&2
+	if [[ -n $SCW_DEFAULT_ORGANIZATION_ID ]]; then export SCW_DEFAULT_ORGANIZATION_ID; else unset SCW_DEFAULT_ORGANIZATION_ID; fi
+	[[ -n ${SCW_DEFAULT_ORGANIZATION_ID:-} ]] || echo "note: couldn't read the project's organization (the key may lack ProjectReadOnly); going on with the project id" >&2
 fi
 # every list/create names the project explicitly
 PROJECT=()
