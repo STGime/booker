@@ -105,6 +105,7 @@ func main() {
 		Superusers:       origins(env("SUPERUSERS", "")),
 		CronSecret:       os.Getenv("CRON_SECRET"),
 		CronBackupHour:   hour,
+		ProxySecret:      os.Getenv("PROXY_SECRET"),
 	}
 	// Sign-in for venue staff: Eurobase Auth of the same project (AUTH=0
 	// turns it off; with STORE=memory set AUTH=eurobase to use it).

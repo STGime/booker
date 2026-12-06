@@ -771,3 +771,37 @@ func TestCronJobs(t *testing.T) {
 		t.Fatalf("GET /: %d", code)
 	}
 }
+
+func TestRateLimitPerClientBehindProxy(t *testing.T) {
+	svc := booking.New(store.NewMemory())
+	_ = httpapi.Seed(context.Background(), svc, fixture.Schwarzlicht())
+	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{ProxySecret: "ps", BookingsPerMinute: 2}))
+	defer ts.Close()
+	post := func(h map[string]string) int {
+		req, _ := http.NewRequest("POST", ts.URL+"/v1/venues/schwarzlicht-insel/bookings", strings.NewReader("{}"))
+		for k, v := range h {
+			req.Header.Set(k, v)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	viaProxy := func(ip string) map[string]string { return map[string]string{"X-Proxy-Secret": "ps", "X-Client-IP": ip} }
+	post(viaProxy("192.0.2.1"))
+	post(viaProxy("192.0.2.1"))
+	if code := post(viaProxy("192.0.2.1")); code != 429 {
+		t.Fatalf("third from one guest: %d", code)
+	}
+	if code := post(viaProxy("192.0.2.2")); code == 429 {
+		t.Fatal("another guest behind the same proxy is limited")
+	}
+	// without the secret the header is ignored: counted by the caller's address
+	post(map[string]string{"X-Client-IP": "192.0.2.3"})
+	post(map[string]string{"X-Client-IP": "192.0.2.4"})
+	if code := post(map[string]string{"X-Client-IP": "192.0.2.5"}); code != 429 {
+		t.Fatalf("forged client address accepted: %d", code)
+	}
+}

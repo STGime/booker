@@ -1,3 +1,4 @@
+SHELL := bash
 .PHONY: test vet check
 
 test:
@@ -14,6 +15,7 @@ check: vet test
 deploy-staging:
 	deploy/deploy.sh staging
 
+# prod gets the images CI built and pushed for this commit (tested on staging)
 deploy-prod:
-	@read -p "Deploy $$(git rev-parse --short HEAD) to PROD? [y/N] " ok && [ "$$ok" = y ]
-	deploy/deploy.sh prod
+	@read -r -p "Deploy $$(git rev-parse --short HEAD) to PROD? [y/N] " ok && [ "$$ok" = y ]
+	SKIP_BUILD=1 TAG=$$(git rev-parse --short HEAD) deploy/deploy.sh prod

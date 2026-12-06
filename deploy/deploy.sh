@@ -25,7 +25,7 @@ case "$ENV_NAME" in staging | prod) ;; *)
 esac
 cd "$(dirname "$0")/.."
 
-for bin in scw docker jq git openssl; do
+for bin in scw docker jq git openssl curl; do
 	command -v "$bin" >/dev/null || {
 		echo "needs $bin" >&2
 		exit 1
@@ -41,13 +41,21 @@ set -a
 # shellcheck disable=SC1090
 . "$CONF"
 set +a
-for v in SCW_REGISTRY_NAMESPACE EUROBASE_PROJECT EUROBASE_PROJECT_ID EUROBASE_PUBLIC_KEY EUROBASE_API_KEY CRON_SECRET; do
+for v in SCW_REGISTRY_NAMESPACE EUROBASE_PROJECT EUROBASE_PROJECT_ID EUROBASE_PUBLIC_KEY EUROBASE_API_KEY CRON_SECRET PROXY_SECRET; do
 	[[ -n ${!v:-} ]] || {
 		echo "$CONF: $v is empty" >&2
 		exit 1
 	}
 done
-[[ $ENV_NAME != prod && -z ${WEB_LOGIN_PASSWORD:-} ]] && echo "warning: no WEB_LOGIN_USER/WEB_LOGIN_PASSWORD: $ENV_NAME is open to everyone" >&2
+if [[ $ENV_NAME == prod ]]; then
+	# test shortcuts never reach prod
+	[[ ${SIMULATE_PAYMENTS:-} == 1 || -n ${ADMIN_TOKEN:-} ]] && {
+		echo "$CONF: SIMULATE_PAYMENTS and ADMIN_TOKEN must be empty on prod" >&2
+		exit 1
+	}
+elif [[ -z ${WEB_LOGIN_PASSWORD:-} ]]; then
+	echo "warning: no WEB_LOGIN_USER/WEB_LOGIN_PASSWORD: $ENV_NAME is open to everyone" >&2
+fi
 
 SLUG=$(jq -r .slug packages/brand/brand.json)
 REGION=fr-par
@@ -83,7 +91,9 @@ if [[ -z $NS_ID ]]; then
 fi
 
 # The API's settings: every line of the env file except SCW_* and WEB_*,
-# as secret variables (hidden in the console).
+# as secret variables (hidden in the console). Note: a setting left empty
+# is not sent; check on the first deploys whether Scaleway then keeps the
+# old value (if so, remove it in the console).
 SECRETS=()
 i=0
 while IFS= read -r line; do
@@ -122,33 +132,33 @@ upsert() {
 	jq -r '"\(.id) \(.domain_name)"' <<<"$out"
 }
 
-# Public address (links in emails, the widget's embed code).
-SITE_URL="https://${WEB_DOMAIN:-}"
-
 say "api"
-read -r API_ID API_HOST < <(upsert api "$REGISTRY/api:$TAG" 512 "$MIN" "$MAX" /healthz timeout=900s \
-	environment-variables.STORE=eurobase environment-variables.BACKUPS=0 \
-	environment-variables.ALLOWED_ORIGINS="${ALLOWED_ORIGINS_PUBLIC:-*}" "${SECRETS[@]}")
+API=$(upsert api "$REGISTRY/api:$TAG" 512 "$MIN" "$MAX" /healthz timeout=900s \
+	environment-variables.STORE=eurobase environment-variables.BACKUPS=0 "${SECRETS[@]}")
+read -r API_ID API_HOST <<<"$API"
 
 # Nightly backups: hourly call, each venue once a day after BACKUP_HOUR
 # (venue time). The secret travels in the trigger's body, never in a URL.
 say "cron"
-if ! scw container cron list container-id="$API_ID" region=$REGION -o json | jq -e 'any(.[]; .name == "daily-backups")' >/dev/null; then
-	scw container cron create container-id="$API_ID" name=daily-backups schedule="7 * * * *" region=$REGION \
-		args="$(jq -nc --arg s "$CRON_SECRET" '{job: "daily-backups", secret: $s}')" >/dev/null
-fi
+# recreated on every deploy, so a changed CRON_SECRET reaches it too
+for id in $(scw container cron list container-id="$API_ID" region=$REGION -o json | jq -r '.[] | select(.name == "daily-backups") | .id'); do
+	scw container cron delete "$id" region=$REGION >/dev/null
+done
+scw container cron create container-id="$API_ID" name=daily-backups schedule="7 * * * *" region=$REGION \
+	args="$(jq -nc --arg s "$CRON_SECRET" '{job: "daily-backups", secret: $s}')" >/dev/null
 
 # A login in front of the admin app (staging): only the hash leaves this machine.
-WEB_LOGIN=()
+WEB_SECRETS=("secret-environment-variables.0.key=PROXY_SECRET" "secret-environment-variables.0.value=$PROXY_SECRET")
 if [[ -n ${WEB_LOGIN_USER:-} && -n ${WEB_LOGIN_PASSWORD:-} ]]; then
 	hash=$(printf '%s' "$WEB_LOGIN_PASSWORD" | openssl passwd -apr1 -stdin)
-	WEB_LOGIN=("secret-environment-variables.0.key=BASIC_AUTH_HTPASSWD"
-		"secret-environment-variables.0.value=$WEB_LOGIN_USER:$hash")
+	WEB_SECRETS+=("secret-environment-variables.1.key=BASIC_AUTH_HTPASSWD"
+		"secret-environment-variables.1.value=$WEB_LOGIN_USER:$hash")
 fi
 
 say "web"
-read -r WEB_ID WEB_HOST < <(upsert web "$REGISTRY/web:$TAG" 128 "$MIN" "$MAX" /healthz timeout=900s \
-	environment-variables.API_UPSTREAM="https://$API_HOST" ${WEB_LOGIN[@]+"${WEB_LOGIN[@]}"})
+WEB=$(upsert web "$REGISTRY/web:$TAG" 128 "$MIN" "$MAX" /healthz timeout=900s \
+	environment-variables.API_UPSTREAM="https://$API_HOST" "${WEB_SECRETS[@]}")
+read -r WEB_ID WEB_HOST <<<"$WEB"
 
 if [[ -n ${WEB_DOMAIN:-} ]]; then
 	if ! scw container domain list container-id="$WEB_ID" region=$REGION -o json | jq -e --arg h "$WEB_DOMAIN" 'any(.[]; .hostname == $h)' >/dev/null; then
@@ -158,10 +168,13 @@ if [[ -n ${WEB_DOMAIN:-} ]]; then
 fi
 
 say "health"
-curl -fsS "https://$WEB_HOST/healthz" >/dev/null && echo "web ok"
-curl -fsS "https://$WEB_HOST/v1/auth/config" >/dev/null && echo "api ok through web"
+curl -fsS "https://$WEB_HOST/healthz" >/dev/null
+echo "web ok"
+curl -fsS "https://$WEB_HOST/v1/auth/config" >/dev/null
+echo "api ok through web"
+SITE=https://${WEB_DOMAIN:-$WEB_HOST}
 echo
-echo "admin:  ${WEB_DOMAIN:+$SITE_URL}${WEB_DOMAIN:-https://$WEB_HOST}"
-echo "widget: ${WEB_DOMAIN:+$SITE_URL}${WEB_DOMAIN:-https://$WEB_HOST}/widget.js"
+echo "admin:  $SITE"
+echo "widget: $SITE/widget.js"
 echo "api:    https://$API_HOST"
 echo "tag:    $TAG"
