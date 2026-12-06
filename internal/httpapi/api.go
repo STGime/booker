@@ -60,6 +60,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/venues/{venue}/quote", a.limitedBy(a.quoteLim, a.quote))
 	m.HandleFunc("GET /v1/bookings/{id}", a.getBooking)
 	m.HandleFunc("POST /v1/bookings/{id}/cancel", a.cancelBooking)
+	m.HandleFunc("PATCH /v1/bookings/{id}", a.limited(a.changeBooking))
 	m.HandleFunc("POST /v1/bookings/{id}/pay", a.simulatePay)
 
 	m.HandleFunc("GET /v1/admin/venues/{venue}/day", a.admin(a.day))
@@ -71,6 +72,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/blocks/{id}", a.admin(a.removeBlock))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.admin(a.adminCancel))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/confirm", a.admin(a.adminConfirm))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/change", a.admin(a.adminChange))
 	return a
 }
 
@@ -164,6 +166,10 @@ func fail(w http.ResponseWriter, err error) {
 		status, code = 403, "forbidden"
 	case errors.Is(err, booking.ErrWrongState):
 		status, code = 409, "wrong_state"
+	case errors.Is(err, booking.ErrBusy):
+		status, code = 409, "busy"
+	case errors.Is(err, booking.ErrTooLate):
+		status, code = 409, "too_late"
 	}
 	var ce *engine.ConfigError
 	if errors.As(err, &ce) {
@@ -342,11 +348,26 @@ type GuestBooking struct {
 	Lines       []engine.Line    `json:"lines"`
 	Selection   engine.Selection `json:"selection"`
 	HoldExpires *time.Time       `json:"holdExpires,omitempty"`
-	ManageToken string           `json:"manageToken,omitempty"`
+	RefundDue   int64            `json:"refundDue,omitempty"`
+	// Until when the guest can change or cancel online.
+	ChangeDeadline *time.Time `json:"changeDeadline,omitempty"`
+	CancelDeadline *time.Time `json:"cancelDeadline,omitempty"`
+	ManageToken    string     `json:"manageToken,omitempty"`
+}
+
+func (a *API) guestView(ctx context.Context, b store.Booking, withToken bool) GuestBooking {
+	g := guestView(b, withToken)
+	if e, err := a.svc.Engine(ctx, b.VenueID); err == nil {
+		if o, ok := e.Offer(b.OfferID); ok && b.Status != store.Cancelled {
+			ch, cn := o.Policy.GuestChangeDeadline(b.Start, b.PaymentID != "" && b.Deposit > 0), o.Policy.CancelDeadline(b.Start)
+			g.ChangeDeadline, g.CancelDeadline = &ch, &cn
+		}
+	}
+	return g
 }
 
 func guestView(b store.Booking, withToken bool) GuestBooking {
-	g := GuestBooking{ID: b.ID, VenueID: b.VenueID, OfferID: b.OfferID, Status: b.Status, Guests: b.Guests,
+	g := GuestBooking{RefundDue: b.RefundDue, ID: b.ID, VenueID: b.VenueID, OfferID: b.OfferID, Status: b.Status, Guests: b.Guests,
 		Start: b.Start, End: b.End, Duration: b.Duration, Name: b.Name, Email: b.Email, Lang: b.Lang,
 		Price: b.Price, Deposit: b.Deposit, Lines: b.Lines, Selection: b.Selection, HoldExpires: b.HoldExpires}
 	if withToken {
@@ -380,7 +401,7 @@ func (a *API) createBooking(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, 201, guestView(b, true))
+	writeJSON(w, 201, a.guestView(r.Context(), b, true))
 }
 
 type quoteRequest struct {
@@ -421,7 +442,7 @@ func (a *API) getBooking(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, 200, guestView(b, false))
+	writeJSON(w, 200, a.guestView(r.Context(), b, false))
 }
 
 func (a *API) cancelBooking(w http.ResponseWriter, r *http.Request) {
@@ -433,16 +454,50 @@ func (a *API) cancelBooking(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	if !b.Start.After(a.svc.Now()) {
-		fail(w, booking.ErrWrongState)
-		return
-	}
-	b, err = a.svc.Cancel(r.Context(), b.ID)
+	b, err = a.svc.CancelAs(r.Context(), b.ID, engine.Online)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, 200, guestView(b, false))
+	writeJSON(w, 200, a.guestView(r.Context(), b, false))
+}
+
+func (a *API) changeBooking(w http.ResponseWriter, r *http.Request) {
+	b, err := a.guestBooking(r)
+	if errors.Is(err, store.ErrNotFound) {
+		err = booking.ErrForbidden
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	var req booking.ChangeRequest
+	if err := decode(r, &req); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	req.Channel, req.Resources = engine.Online, nil // guests can't pick lanes
+	b, err = a.svc.Change(r.Context(), b.ID, req)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, a.guestView(r.Context(), b, false))
+}
+
+func (a *API) adminChange(w http.ResponseWriter, r *http.Request) {
+	var req booking.ChangeRequest
+	if err := decode(r, &req); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	req.Channel = engine.Staff
+	b, err := a.svc.Change(r.Context(), r.PathValue("id"), req)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, b)
 }
 
 func (a *API) simulatePay(w http.ResponseWriter, r *http.Request) {
@@ -463,7 +518,7 @@ func (a *API) simulatePay(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, 200, guestView(b, false))
+	writeJSON(w, 200, a.guestView(r.Context(), b, false))
 }
 
 // ---- admin ----

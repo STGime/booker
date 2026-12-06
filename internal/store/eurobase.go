@@ -113,11 +113,14 @@ func (s *Eurobase) schema() map[string][]col {
 			txt("date"), num("duration"), ts("start_at"), ts("end_at"), txt("name"), txt("email"), txt("phone"),
 			txt("notes"), txt("lang"), num("price"), num("deposit"), tsN("hold_expires_at"), txt("manage_token"),
 			txt("payment_id"), ts("created_at"), {Name: "lines", Type: "jsonb", Nullable: true, Added: true},
-			{Name: "selection", Type: "jsonb", Nullable: true, Added: true}, owner},
+			{Name: "selection", Type: "jsonb", Nullable: true, Added: true},
+			{Name: "refund_due", Type: "bigint", Nullable: true, Added: true}, owner},
 		s.t("allocations"): {id, txt("venue_id"), txt("booking_id"), txt("block_id"), txt("resource_id"),
 			ts("start_at"), ts("end_at"), num("units"), tsN("expires_at"), ts("created_at"), owner},
 		s.t("blocks"): {id, txt("venue_id"), {Name: "resource_ids", Type: "jsonb"}, ts("start_at"), ts("end_at"),
 			txt("reason"), ts("created_at"), owner},
+		s.t("locks"): {id, txt("token"), ts("expires_at"), owner,
+			{Name: "key", Type: "text", Nullable: true, Added: true}, {Name: "gen", Type: "bigint", Nullable: true, Added: true}},
 	}
 }
 
@@ -293,6 +296,20 @@ func (s *Eurobase) DeleteBlockAllocations(ctx context.Context, id string) error 
 	return s.deleteAllocationsBy(ctx, "block_id", id)
 }
 
+func (s *Eurobase) ReassignAllocations(ctx context.Context, from, to string, expires *time.Time) error {
+	rows, err := list[Allocation](ctx, s, s.t("allocations"), url.Values{"booking_id": eq(from)})
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if err := s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("allocations")+"/"+url.PathEscape(r.ID), nil,
+			map[string]any{"booking_id": to, "expires_at": expires}, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Eurobase) ClearExpiry(ctx context.Context, bookingID string) error {
 	rows, err := list[Allocation](ctx, s, s.t("allocations"), url.Values{"booking_id": eq(bookingID)})
 	if err != nil {
@@ -322,11 +339,19 @@ func (s *Eurobase) GetBooking(ctx context.Context, id string) (Booking, error) {
 	return rows[0], nil
 }
 
-func (s *Eurobase) UpdateBooking(ctx context.Context, b Booking) error {
-	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("bookings")+"/"+url.PathEscape(b.ID), nil, map[string]any{
-		"status": b.Status, "hold_expires_at": b.HoldExpires, "payment_id": b.PaymentID,
-		"name": b.Name, "email": b.Email, "phone": b.Phone, "notes": b.Notes,
-	}, nil)
+func (s *Eurobase) UpdateBooking(ctx context.Context, b Booking, fields ...string) error {
+	m, err := BookingFields(b, fields...)
+	if err != nil {
+		return err
+	}
+	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("bookings")+"/"+url.PathEscape(b.ID), nil, m, nil)
+}
+
+func (s *Eurobase) DeleteAllocations(ctx context.Context, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("allocations")+"/bulk-delete", nil, map[string]any{"ids": ids}, nil)
 }
 
 func (s *Eurobase) Bookings(ctx context.Context, venueID string, from, to time.Time) ([]Booking, error) {
@@ -369,4 +394,71 @@ func (s *Eurobase) Blocks(ctx context.Context, venueID string, from, to time.Tim
 		"end_at":   {"gt." + ts(from)},
 		"order":    {"start_at.asc"},
 	})
+}
+
+// Lock relies on the primary key. Each acquisition inserts the next
+// generation row key-<n+1>; of two writers racing for the same generation
+// only one insert succeeds (409 for the other). Rows are never taken over or
+// deleted by someone else while current, so an expired lock can't end up
+// with two holders. Unlock expires the holder's own generation row.
+func (s *Eurobase) Lock(ctx context.Context, key, token string, ttl time.Duration) error {
+	if !lockKeyOK(key) {
+		return fmt.Errorf("store: bad lock key %q", key)
+	}
+	rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"key": eq(key), "order": {"gen.desc"}})
+	if err != nil {
+		return err
+	}
+	var gen int64
+	if len(rows) > 0 {
+		cur := rows[0]
+		if time.Now().Before(cur.ExpiresAt) {
+			return ErrLocked
+		}
+		gen = cur.Gen
+	}
+	row := LockRow{ID: fmt.Sprintf("%s-%d", key, gen+1), Key: key, Gen: gen + 1, Token: token, ExpiresAt: time.Now().Add(ttl).UTC()}
+	if err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("locks"), nil, row, nil); err != nil {
+		if errors.Is(err, ErrConflict) {
+			return ErrLocked
+		}
+		return err
+	}
+	// Old generations are history: tidy up (best effort, never the current row).
+	if len(rows) > 0 {
+		ids := make([]string, len(rows))
+		for i, r := range rows {
+			ids[i] = r.ID
+		}
+		_ = s.do(ctx, http.MethodPost, "/v1/db/"+s.t("locks")+"/bulk-delete", nil, map[string]any{"ids": ids}, nil)
+	}
+	return nil
+}
+
+func (s *Eurobase) Unlock(ctx context.Context, key, token string) error {
+	rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"key": eq(key), "token": eq(token)})
+	if err != nil {
+		return err
+	}
+	past := time.Now().Add(-time.Hour).UTC()
+	for _, r := range rows { // our own generation(s) only
+		if err := s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("locks")+"/"+url.PathEscape(r.ID), nil,
+			map[string]any{"expires_at": past}, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Lock keys become row ids in URL paths: keep them to safe characters.
+func lockKeyOK(k string) bool {
+	if k == "" || len(k) > 100 {
+		return false
+	}
+	for _, r := range k {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
 }

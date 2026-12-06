@@ -131,6 +131,48 @@
     panel = { kind: 'detail', bar: b, error: '' };
   }
 
+  // API error → translated text (falls back to the server message)
+  const errText = (err) => {
+    if (err?.code === 'unavailable') return t('unavailable');
+    const k = `err_${err?.code}`;
+    const txt = t(k);
+    return txt !== k ? txt : err?.message || t('error');
+  };
+
+  // ---- change / move ----
+  function openChange(bk) {
+    const offer = venue.offers.find((o) => o.id === bk.offer_id);
+    panel = {
+      kind: 'change', id: bk.id, name: bk.name, offer, date,
+      start: minuteOf(bk.start_at, tz, date), duration: bk.duration, guests: bk.guests,
+      selection: bk.selection,
+      cats: Object.fromEntries((offer.price.categories || []).map((ct) => [ct.id, bk.selection?.categories?.[ct.id] || 0])),
+      resources: [], error: '',
+    };
+  }
+
+  async function saveChange(e) {
+    e.preventDefault();
+    busy = true;
+    const p = panel;
+    try {
+      const body = { date: p.date, start: isoAt(p.date, p.start, tz), duration: Number(p.duration), guests: Number(p.guests), resources: p.resources };
+      if (p.offer.price.categories?.length) {
+        const cats = Object.fromEntries(Object.entries(p.cats).map(([k, n]) => [k, Number(n) || 0]));
+        body.guests = Object.values(cats).reduce((a, n) => a + n, 0);
+        body.selection = { ...(p.selection || {}), categories: cats }; // keep the guest's extras
+      }
+      await c.change(p.id, body);
+      panel = null;
+      date = p.date;
+      await load();
+    } catch (err) {
+      p.error = errText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
   async function act(fn) {
     busy = true;
     try {
@@ -138,7 +180,7 @@
       panel = null;
       await load();
     } catch (err) {
-      panel.error = err.message;
+      panel.error = errText(err);
     } finally {
       busy = false;
     }
@@ -288,6 +330,43 @@
             <button class="primary" disabled={busy || !panel.resources.length}>{t('save')}</button>
           </div>
         </form>
+      {:else if panel.kind === 'change'}
+        {@const types = panel.offer.requirements.map((r) => r.typeId)}
+        <form onsubmit={saveChange}>
+          <h2>{t('changeBooking')} · {panel.name}</h2>
+          <label>{t('date')} <input type="date" bind:value={panel.date} required /></label>
+          <div class="two">
+            <label>{t('start')} <TimeInput bind:value={panel.start} {fmt} label={t('start')} invalidText={t('invalidTime')} /></label>
+            <label>{t('duration')}
+              <select bind:value={panel.duration}>
+                {#each panel.offer.durations as d}<option value={d}>{t('minutes', { n: d })}</option>{/each}
+              </select>
+            </label>
+          </div>
+          {#if panel.offer.price.categories?.length}
+            <div class="two">
+              {#each panel.offer.price.categories as ct (ct.id)}
+                <label>{name(ct.name)} <input type="number" min="0" bind:value={panel.cats[ct.id]} /></label>
+              {/each}
+            </div>
+          {:else}
+            <label>{t('guests')} <input type="number" min={panel.offer.minGuests} max={panel.offer.maxGuests} bind:value={panel.guests} /></label>
+          {/if}
+          <fieldset>
+            <legend>{t('moveTo')}</legend>
+            <p class="hint-text">{t('moveToHint')}</p>
+            <div class="checks">
+              {#each resourceRows.filter((r) => types.includes(r.typeId)) as r}
+                <label class="check"><input type="checkbox" value={r.id} bind:group={panel.resources} /> {name(r.type.name)} {r.name}</label>
+              {/each}
+            </div>
+          </fieldset>
+          {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
+          <div class="buttons">
+            <button type="button" onclick={() => (panel = null)}>{t('cancel')}</button>
+            <button class="primary" disabled={busy}>{t('save')}</button>
+          </div>
+        </form>
       {:else if panel.kind === 'detail'}
         {@const b = panel.bar}
         {#if b.kind === 'block'}
@@ -311,6 +390,7 @@
             {#if bk.email}<dt>{t('email')}</dt><dd><a href="mailto:{bk.email}">{bk.email}</a></dd>{/if}
             {#if bk.notes}<dt>{t('notes')}</dt><dd>{bk.notes}</dd>{/if}
             <dt>{t('price')}</dt><dd>{money(bk.price)}{#if bk.deposit} · {t('deposit')} {money(bk.deposit)}{/if}</dd>
+            {#if bk.refund_due}<dt>{t('refundDue')}</dt><dd>{money(bk.refund_due)}</dd>{/if}
             {#if bk.lines?.length}
               <dt>{t('lines')}</dt>
               <dd>
@@ -323,6 +403,7 @@
           {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
           <div class="buttons">
             <button onclick={() => (panel = null)}>{t('close')}</button>
+            {#if bk.status !== 'cancelled'}<button disabled={busy} onclick={() => openChange(bk)}>{t('changeBooking')}</button>{/if}
             {#if bk.status === 'requested'}<button class="primary" disabled={busy} onclick={() => act(() => c.confirm(bk.id))}>{t('confirmRequest')}</button>{/if}
             <button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id))}>{t('cancelBooking')}</button>
           </div>
@@ -385,5 +466,6 @@
   .line { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
   .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #eeebfe; color: #3a26c9; font-size: 0.8rem; }
   .pill.pending_payment { background: #fff0d6; color: #8a5a00; }
+  .hint-text { margin: 0 0 6px; font-size: 0.8rem; color: #6b6878; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

@@ -79,11 +79,14 @@ func TestStoreContract(t *testing.T) {
 				t.Fatalf("booking round trip: %v %+v", err, gb)
 			}
 			gb.Status, gb.HoldExpires, gb.PaymentID = store.Confirmed, nil, "tr_1"
+			gb.Start, gb.End, gb.Guests, gb.Price, gb.RefundDue = at(17), at(19), 10, 25000, 5000
+			gb.Lines = []engine.Line{{Kind: "person", Quantity: 10, Unit: 2500, Amount: 25000}}
 			if err := s.UpdateBooking(ctx, gb); err != nil {
 				t.Fatal(err)
 			}
 			gb, _ = s.GetBooking(ctx, "b1")
-			if gb.Status != store.Confirmed || gb.HoldExpires != nil || gb.PaymentID != "tr_1" {
+			if gb.Status != store.Confirmed || gb.HoldExpires != nil || gb.PaymentID != "tr_1" || !gb.Start.Equal(at(17)) ||
+				gb.Guests != 10 || gb.Price != 25000 || gb.RefundDue != 5000 || len(gb.Lines) != 1 || gb.Lines[0].Quantity != 10 {
 				t.Fatalf("update: %+v", gb)
 			}
 			if _, err := s.GetBooking(ctx, "nope"); !errors.Is(err, store.ErrNotFound) {
@@ -93,7 +96,7 @@ func TestStoreContract(t *testing.T) {
 			if err != nil || len(bs) != 1 {
 				t.Fatalf("bookings range: %v %d", err, len(bs))
 			}
-			if bs, _ := s.Bookings(ctx, v.ID, at(17), at(23)); len(bs) != 0 {
+			if bs, _ := s.Bookings(ctx, v.ID, at(18), at(23)); len(bs) != 0 {
 				t.Fatal("range filters by start (lower bound)")
 			}
 			if bs, _ := s.Bookings(ctx, v.ID, at(0), at(16)); len(bs) != 0 {
@@ -112,6 +115,23 @@ func TestStoreContract(t *testing.T) {
 			got3, err := s.Allocations(ctx, v.ID, at(17), at(19))
 			if err != nil || len(got3) != 2 {
 				t.Fatalf("overlap [17,19) must return the 16–18 pair only (19–20 touches): %v %d", err, len(got3))
+			}
+			// Reassign moves allocations from a temporary owner to the booking.
+			tmpExp := at(12)
+			if err := s.InsertAllocations(ctx, []store.Allocation{{ID: "a9", VenueID: v.ID, BookingID: "tmp", ResourceID: "lane-4",
+				Start: at(16), End: at(17), Units: 1, ExpiresAt: &tmpExp, CreatedAt: at(10)}}); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.ReassignAllocations(ctx, "tmp", "b2", nil); err != nil {
+				t.Fatal(err)
+			}
+			for _, a := range func() []store.Allocation { x, _ := s.Allocations(ctx, v.ID, at(0), at(23)); return x }() {
+				if a.ID == "a9" && (a.BookingID != "b2" || a.ExpiresAt != nil) {
+					t.Fatalf("reassign: %+v", a)
+				}
+			}
+			if err := s.DeleteBookingAllocations(ctx, "b2"); err != nil {
+				t.Fatal(err)
 			}
 			if err := s.ClearExpiry(ctx, "b1"); err != nil {
 				t.Fatal(err)
@@ -230,6 +250,91 @@ func TestStoreRejectsDuplicateIDs(t *testing.T) {
 			}
 			if err := s.InsertBlock(ctx, bl); !errors.Is(err, store.ErrConflict) {
 				t.Fatalf("duplicate block: want ErrConflict, got %v", err)
+			}
+		})
+	}
+}
+
+// Partial updates must leave other fields alone (writers on other instances
+// own them); DeleteAllocations removes exactly the given rows; Lock is
+// exclusive until unlocked or expired.
+func TestStorePartialUpdateDeleteByIDAndLock(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			b := store.Booking{ID: "pu1", VenueID: "puv", Status: store.Confirmed, Guests: 2, Date: "2026-12-05",
+				Start: at(16), End: at(17), Duration: 60, Price: 1500, Name: "A", CreatedAt: at(10)}
+			if err := s.InsertBooking(ctx, b); err != nil {
+				t.Fatal(err)
+			}
+			// another instance cancels
+			c := b
+			c.Status, c.RefundDue = store.Cancelled, 700
+			if err := s.UpdateBooking(ctx, c, store.StatusFields...); err != nil {
+				t.Fatal(err)
+			}
+			// a stale writer changes the schedule only
+			st := b
+			st.Start, st.End, st.Guests, st.Name = at(18), at(19), 4, "stale"
+			if err := s.UpdateBooking(ctx, st, store.ScheduleFields...); err != nil {
+				t.Fatal(err)
+			}
+			got, _ := s.GetBooking(ctx, b.ID)
+			if got.Status != store.Cancelled || got.RefundDue != 700 || !got.Start.Equal(at(18)) || got.Guests != 4 || got.Name != "A" {
+				t.Fatalf("partial updates mixed up: %+v", got)
+			}
+			if err := s.UpdateBooking(ctx, st, "nope"); err == nil {
+				t.Fatal("unknown field must fail")
+			}
+
+			as := []store.Allocation{
+				{ID: "pa1", VenueID: "puv", BookingID: "pu1", ResourceID: "lane-1", Start: at(16), End: at(17), Units: 1, CreatedAt: at(10)},
+				{ID: "pa2", VenueID: "puv", BookingID: "pu1", ResourceID: "lane-2", Start: at(16), End: at(17), Units: 1, CreatedAt: at(10)},
+			}
+			if err := s.InsertAllocations(ctx, as); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.DeleteAllocations(ctx, []string{"pa1"}); err != nil {
+				t.Fatal(err)
+			}
+			left, _ := s.Allocations(ctx, "puv", at(0), at(23))
+			if len(left) != 1 || left[0].ID != "pa2" {
+				t.Fatalf("delete by id: %+v", left)
+			}
+
+			if err := s.Lock(ctx, "booking-pu1", "t1", time.Minute); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Lock(ctx, "booking-pu1", "t2", time.Minute); !errors.Is(err, store.ErrLocked) {
+				t.Fatalf("second lock: want ErrLocked, got %v", err)
+			}
+			_ = s.Unlock(ctx, "booking-pu1", "t2") // not the holder: no effect
+			if err := s.Lock(ctx, "booking-pu1", "t2", time.Minute); !errors.Is(err, store.ErrLocked) {
+				t.Fatalf("unlock by non-holder released the lock: %v", err)
+			}
+			if err := s.Unlock(ctx, "booking-pu1", "t1"); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Lock(ctx, "booking-pu1", "t2", -time.Second); err != nil {
+				t.Fatalf("lock after unlock: %v", err)
+			}
+			// t2's lock is already expired: of several racing takers exactly one wins
+			errs := make(chan error, 4)
+			for i := 0; i < 4; i++ {
+				go func(i int) { errs <- s.Lock(ctx, "booking-pu1", fmt.Sprintf("r%d", i), time.Minute) }(i)
+			}
+			won := 0
+			for i := 0; i < 4; i++ {
+				err := <-errs
+				switch {
+				case err == nil:
+					won++
+				case !errors.Is(err, store.ErrLocked):
+					t.Fatalf("racing lock: %v", err)
+				}
+			}
+			if won != 1 {
+				t.Fatalf("%d holders of one lock", won)
 			}
 		})
 	}

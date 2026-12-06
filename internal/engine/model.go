@@ -105,6 +105,8 @@ type Offer struct {
 	Price    Price   `json:"price"`
 	// AddOns the guest can order with the booking (snacks, drinks, shoes).
 	AddOns []AddOn `json:"addOns,omitempty"`
+	// Policy: until when guests may change or cancel, and deposit refunds.
+	Policy Policy `json:"policy,omitempty"`
 	// RequestOnly: online bookings need staff confirmation.
 	RequestOnly bool `json:"requestOnly,omitempty"`
 }
@@ -121,6 +123,69 @@ type Price struct {
 	// (e.g. kids, adults). When set, they replace PerPerson and the guest
 	// tells how many guests are in each category.
 	Categories []PriceCategory `json:"categories,omitempty"`
+}
+
+// Needs reports whether the offer books resources of this type.
+func (o Offer) Needs(typeID string) bool {
+	for _, r := range o.Requirements {
+		if r.TypeID == typeID {
+			return true
+		}
+	}
+	return false
+}
+
+// Policy says until when guests may change or cancel a booking themselves
+// and whether the deposit is refunded. Durations are before the start; 0
+// means "until the start". Staff can always change and cancel.
+type Policy struct {
+	ChangeUntil Minutes `json:"changeUntil,omitempty"`
+	CancelUntil Minutes `json:"cancelUntil,omitempty"`
+	// RefundUntil: the deposit is refunded when the guest cancels at least
+	// this long before the start.
+	RefundUntil Minutes `json:"refundUntil,omitempty"`
+	// NoRefund: deposits are never refunded on guest cancellation.
+	NoRefund bool `json:"noRefund,omitempty"`
+}
+
+func deadline(start time.Time, before Minutes) time.Time {
+	return start.Add(-time.Duration(before) * time.Minute)
+}
+
+// ChangeDeadline is the last moment a guest may change the booking.
+func (p Policy) ChangeDeadline(start time.Time) time.Time { return deadline(start, p.ChangeUntil) }
+
+// CancelDeadline is the last moment a guest may cancel.
+func (p Policy) CancelDeadline(start time.Time) time.Time { return deadline(start, p.CancelUntil) }
+
+// GuestChangeDeadline is the last moment a guest may change the booking
+// online. It is never later than the cancel deadline, nor (with a paid,
+// refundable deposit) the refund deadline: otherwise moving the booking to a
+// later date would win back a cancellation or refund that had already lapsed.
+func (p Policy) GuestChangeDeadline(start time.Time, depositPaid bool) time.Time {
+	d := p.ChangeDeadline(start)
+	if c := p.CancelDeadline(start); c.Before(d) {
+		d = c
+	}
+	if depositPaid && !p.NoRefund {
+		if r := deadline(start, p.RefundUntil); r.Before(d) {
+			d = r
+		}
+	}
+	return d
+}
+
+// CanChange reports whether a guest may change the booking at now.
+func (p Policy) CanChange(start, now time.Time, depositPaid bool) bool {
+	return now.Before(p.GuestChangeDeadline(start, depositPaid))
+}
+
+// CanCancel reports whether a guest may cancel at now.
+func (p Policy) CanCancel(start, now time.Time) bool { return now.Before(p.CancelDeadline(start)) }
+
+// Refunds reports whether a guest cancelling at now gets the deposit back.
+func (p Policy) Refunds(start, now time.Time) bool {
+	return !p.NoRefund && now.Before(deadline(start, p.RefundUntil))
 }
 
 // PriceCategory is a kind of guest with its own price (kids, adults).
@@ -229,7 +294,7 @@ var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "e
 	"duplicate_resource", "resource_unknown_type", "pool_capacity", "duplicate_offer", "no_durations", "bad_duration",
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
-	"negative_price", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high"}
+	"negative_price", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
 
@@ -311,6 +376,9 @@ func (v *Venue) Validate() error {
 			if d <= 0 {
 				return cfgErr("bad_duration", A{"offer": o.ID})
 			}
+		}
+		if o.Policy.ChangeUntil < 0 || o.Policy.CancelUntil < 0 || o.Policy.RefundUntil < 0 {
+			return cfgErr("negative_policy", A{"offer": o.ID})
 		}
 		if err := validatePrices(o); err != nil {
 			return err

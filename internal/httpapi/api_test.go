@@ -302,3 +302,45 @@ func TestQuoteEndpointValidatesAndLimits(t *testing.T) {
 		t.Fatalf("huge add-on quantity: %d %v", code, e)
 	}
 }
+
+func TestGuestChangeAndStaffMove(t *testing.T) {
+	ts, _ := server(t)
+	start := time.Date(2026, 12, 5, 16, 0, 0, 0, berlin)
+	body := map[string]any{"offer": "bowling", "guests": 4, "date": "2026-12-05", "duration": 60, "start": start, "name": "A", "email": "a@example.com"}
+	var b httpapi.GuestBooking
+	if code := call(t, "POST", ts.URL+v+"/bookings", "", body, &b); code != 201 || b.ChangeDeadline == nil || !b.ChangeDeadline.Equal(start) {
+		t.Fatalf("book: %d %+v", code, b)
+	}
+	// guest moves to 18:00 with the manage token, and cannot choose lanes
+	var nb httpapi.GuestBooking
+	if code := call(t, "PATCH", ts.URL+"/v1/bookings/"+b.ID+"?token="+b.ManageToken, "", map[string]any{"start": start.Add(2 * time.Hour)}, &nb); code != 200 || !nb.Start.Equal(start.Add(2*time.Hour)) {
+		t.Fatalf("guest change: %d %+v", code, nb)
+	}
+	if code := call(t, "PATCH", ts.URL+"/v1/bookings/"+b.ID+"?token=wrong", "", map[string]any{"start": start}, nil); code != 403 {
+		t.Fatalf("wrong token: %d", code)
+	}
+	if code := call(t, "PATCH", ts.URL+"/v1/bookings/"+b.ID+"?token="+b.ManageToken, "", map[string]any{"start": start, "channel": "staff"}, nil); code != 400 {
+		t.Fatalf("guest must not set unknown fields: %d", code)
+	}
+	// staff move onto lane 4
+	var sb store.Booking
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/change", "secret", map[string]any{"resources": []string{"lane-4"}}, &sb); code != 200 {
+		t.Fatalf("staff move: %d", code)
+	}
+	var d booking.Day
+	call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-05", "secret", nil, &d)
+	if len(d.Allocations) != 1 || d.Allocations[0].ResourceID != "lane-4" {
+		t.Fatalf("allocations after move: %+v", d.Allocations)
+	}
+	// unknown lanes or lanes of another type are a bad request
+	for _, res := range []string{"lane-99", "table-1"} {
+		if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/change", "secret", map[string]any{"resources": []string{res}}, nil); code != 400 {
+			t.Fatalf("move to %s: %d", res, code)
+		}
+	}
+	// moving onto an off-grid time fails and leaves the booking
+	var e map[string]any
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/change", "secret", map[string]any{"start": start.Add(15 * time.Minute)}, &e); code != 409 || e["error"] != "unavailable" {
+		t.Fatalf("off-grid move: %d %v", code, e)
+	}
+}
