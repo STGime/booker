@@ -40,14 +40,12 @@ is off there (`BACKUPS=0`).
 ## From GitHub (no Docker or scw needed locally)
 
 Actions → **deploy-staging** → Run workflow. It builds, pushes and runs
-`deploy/deploy.sh staging` with these repo secrets:
-
-- `SCW_ACCESS_KEY`, `SCW_SECRET_KEY`, `SCW_DEFAULT_PROJECT_ID`,
-  `SCW_DEFAULT_ORGANIZATION_ID`: an IAM API key (Scaleway console → IAM →
-  API keys) whose policy allows Serverless Containers and Container
-  Registry in the project. A container's own token (Security & tokens on a
-  container) is only for calling that container and can't deploy.
-- `STAGING_ENV`: the whole content of `deploy/staging.env`.
+`deploy/deploy.sh staging` with one repo secret, `STAGING_ENV`: the whole
+content of `deploy/staging.env`, including the Scaleway API key
+(`SCW_ACCESS_KEY`, `SCW_SECRET_KEY`, `SCW_DEFAULT_PROJECT_ID`; Scaleway
+console → IAM → API keys, with a policy that allows Serverless Containers
+and Container Registry in the project). A container's own token (Security &
+tokens on a container) is only for calling that container and can't deploy.
 
 With the repo variable `DEPLOY_STAGING_ON_MAIN=true` it deploys every push
 to main.
