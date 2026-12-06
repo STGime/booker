@@ -57,7 +57,7 @@ func TestGuestsGroupBookingsByEmailOrPhone(t *testing.T) {
 func find(t *testing.T, gs []booking.Guest, email string) booking.Guest {
 	t.Helper()
 	for _, g := range gs {
-		if g.Email != "" && booking.GuestKey(store.Booking{Email: g.Email}) == booking.GuestKey(store.Booking{Email: email}) {
+		if g.Email != "" && booking.GuestKey(store.Booking{Email: g.Email}, "49") == booking.GuestKey(store.Booking{Email: email}, "49") {
 			return g
 		}
 	}
@@ -68,7 +68,7 @@ func find(t *testing.T, gs []booking.Guest, email string) booking.Guest {
 func TestGuestDetailNoteExportAndForget(t *testing.T) {
 	s, mem, c := setup(t)
 	b, _ := s.Book(ctx, "schwarzlicht-insel", staffReq("Anna", "anna@example.com", "0301", at(14, 0)))
-	key := booking.GuestKey(b)
+	key := b.GuestKey
 	if err := s.SetGuestNote(ctx, "schwarzlicht-insel", key, "  Allergic to nuts  "); err != nil {
 		t.Fatal(err)
 	}
@@ -140,4 +140,125 @@ func TestRestoreCancelledBooking(t *testing.T) {
 	if _, err := s.Restore(ctx, b2.ID); !errors.Is(err, booking.ErrWrongState) {
 		t.Fatalf("restore in the past: %v", err)
 	}
+}
+
+func TestGuestKeyPhoneNumbers(t *testing.T) {
+	k := func(phone, cc string) string { return booking.GuestKey(store.Booking{ID: "x", Phone: phone}, cc) }
+	same := [][2]string{{"+49 30 1234567", "030 1234567"}, {"0049 30 1234567", "030/123 45 67"}, {"+49 (0)30 1234567", "+49 30 1234567"}}
+	for _, p := range same {
+		if k(p[0], "49") != k(p[1], "49") {
+			t.Errorf("%q and %q should be one guest", p[0], p[1])
+		}
+	}
+	diff := [][2]string{{"+1 512 555 1234", "0151 25551234"}, {"+30 2101234567", "030 2101234567"}, {"4912345", "012345"}}
+	for _, p := range diff {
+		if k(p[0], "49") == k(p[1], "49") {
+			t.Errorf("%q and %q must not be merged", p[0], p[1])
+		}
+	}
+	// unknown country: national numbers don't merge with international ones
+	if k("030 1234567", "") == k("+49 30 1234567", "") {
+		t.Error("no country, no merge")
+	}
+	// walk-ins without contact details are each their own guest
+	if booking.GuestKey(store.Booking{ID: "a"}, "49") == booking.GuestKey(store.Booking{ID: "b"}, "49") {
+		t.Error("walk-ins merged")
+	}
+}
+
+func TestForgetCoversAllDatesAndBlocksOnAnyUnfinishedBooking(t *testing.T) {
+	s, mem, c := setup(t)
+	past, _ := s.Book(ctx, "schwarzlicht-insel", staffReq("Anna", "anna@example.com", "", at(14, 0)))
+	// a booking far ahead (staff bookings have no horizon)
+	far := staffReq("Anna", "anna@example.com", "", at(16, 0).AddDate(3, 0, 0))
+	far.Date = at(16, 0).AddDate(3, 0, 0).Format("2006-01-02")
+	fb, err := s.Book(ctx, "schwarzlicht-insel", far)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.set(at(23, 0))
+	_, bs, _ := s.GuestDetail(ctx, "schwarzlicht-insel", past.GuestKey)
+	if len(bs) != 2 {
+		t.Fatalf("detail must include the far booking: %d", len(bs))
+	}
+	if _, err := s.ForgetGuest(ctx, "schwarzlicht-insel", past.GuestKey); !errors.Is(err, booking.ErrFutureBookings) {
+		t.Fatalf("far future booking: %v", err)
+	}
+	// cancelled but not ended: still blocks (it could be restored)
+	_, _ = s.Cancel(ctx, fb.ID)
+	if _, err := s.ForgetGuest(ctx, "schwarzlicht-insel", past.GuestKey); !errors.Is(err, booking.ErrFutureBookings) {
+		t.Fatalf("cancelled future booking: %v", err)
+	}
+	c.set(at(16, 0).AddDate(3, 0, 1))
+	_ = s.SetGuestNote(ctx, "schwarzlicht-insel", past.GuestKey, "nuts")
+	if n, err := s.ForgetGuest(ctx, "schwarzlicht-insel", past.GuestKey); err != nil || n != 2 {
+		t.Fatalf("forget: %d %v", n, err)
+	}
+	for _, id := range []string{past.ID, fb.ID} {
+		b, _ := mem.GetBooking(ctx, id)
+		if b.Name != "" || b.Email != "" || b.ManageToken != "" || b.GuestKey == past.GuestKey {
+			t.Fatalf("not anonymised: %+v", b)
+		}
+	}
+	if _, err := s.Restore(ctx, fb.ID); err == nil {
+		t.Fatal("an anonymised booking can't be restored")
+	}
+	// repeating is harmless; the note is gone
+	if n, err := s.ForgetGuest(ctx, "schwarzlicht-insel", past.GuestKey); err != nil || n != 0 {
+		t.Fatalf("again: %d %v", n, err)
+	}
+	if _, _, err := s.GuestDetail(ctx, "schwarzlicht-insel", past.GuestKey); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("gone: %v", err)
+	}
+}
+
+func TestNoteDeletableWithoutBookings(t *testing.T) {
+	s, mem, _ := setup(t)
+	key := booking.GuestKey(store.Booking{Email: "x@example.com"}, "49")
+	_ = mem.PutGuestNote(ctx, store.GuestNote{VenueID: "schwarzlicht-insel", Key: key, Note: "left over"})
+	if g, _, err := s.GuestDetail(ctx, "schwarzlicht-insel", key); err != nil || g.Note != "left over" {
+		t.Fatalf("a note alone is still visible: %+v %v", g, err)
+	}
+	if err := s.SetGuestNote(ctx, "schwarzlicht-insel", key, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mem.GetGuestNote(ctx, "schwarzlicht-insel", key); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal("note not deleted")
+	}
+	if _, _, err := s.GuestDetail(ctx, "schwarzlicht-insel", "../etc"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal("bad key")
+	}
+}
+
+func TestRestoreRules(t *testing.T) {
+	s, mem, _ := setup(t)
+	// unpaid deposit: not restorable (book again)
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0)))
+	_, _ = s.Cancel(ctx, b.ID)
+	if _, err := s.Restore(ctx, b.ID); !errors.Is(err, booking.ErrWrongState) {
+		t.Fatalf("unpaid deposit: %v", err)
+	}
+	// a failed restore leaves no rows behind
+	b2, _ := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(18, 0)))
+	_, _ = s.Cancel(ctx, b2.ID)
+	mem.BeforeInsertAllocations = func() {
+		mem.BeforeInsertAllocations = nil
+		// someone else takes every lane at that moment (verify sees them)
+		_ = mem.InsertAllocations(ctx, laneAllocs("other", at(18, 0), at(19, 0)))
+	}
+	if _, err := s.Restore(ctx, b2.ID); err == nil {
+		t.Fatal("must fail")
+	}
+	if n := len(held(t, mem, b2.ID)); n != 0 {
+		t.Fatalf("%d allocations left behind", n)
+	}
+}
+
+func laneAllocs(owner string, from, to time.Time) []store.Allocation {
+	var out []store.Allocation
+	for i := 1; i <= 6; i++ {
+		out = append(out, store.Allocation{ID: owner + string(rune('a'+i)), VenueID: "schwarzlicht-insel", BookingID: owner,
+			ResourceID: "lane-" + string(rune('0'+i)), Start: from, End: to, Units: 1, CreatedAt: from})
+	}
+	return out
 }

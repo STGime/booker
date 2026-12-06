@@ -21,7 +21,7 @@ import (
 
 // How far back and ahead the guest list looks.
 const (
-	guestHistory = 5 * 365 * 24 * time.Hour
+	guestHistory = 3 * 365 * 24 * time.Hour // the list; details read everything
 	guestFuture  = 2 * 365 * 24 * time.Hour
 	// MaxGuestNote limits staff notes.
 	MaxGuestNote = 2000
@@ -32,14 +32,15 @@ const (
 var ErrFutureBookings = errors.New("the guest has upcoming bookings")
 
 // GuestKey identifies a guest within a venue: a hash of the normalised
-// email, else of the phone digits, else of the booking (walk-ins without
-// contact details stay single bookings). Hashes keep contact data out of
-// URLs and ids.
-func GuestKey(b store.Booking) string {
+// email, else of the phone number in international form, else of the
+// booking itself (walk-ins without contact details stay single bookings).
+// cc is the venue's country calling code, used for national numbers
+// ("030 …" in Berlin = "+49 30 …"). Hashes keep contact data out of URLs.
+func GuestKey(b store.Booking, cc string) string {
 	id := ""
 	if e := strings.ToLower(strings.TrimSpace(b.Email)); e != "" {
 		id = "e:" + e
-	} else if p := digits(b.Phone); len(p) >= 5 {
+	} else if p := intlPhone(b.Phone, cc); p != "" {
 		id = "p:" + p
 	} else {
 		id = "b:" + b.ID
@@ -48,17 +49,60 @@ func GuestKey(b store.Booking) string {
 	return hex.EncodeToString(h[:12])
 }
 
-func digits(s string) string {
+// intlPhone: "+49 30 1234567", "0049 30 1234567" and (with cc 49)
+// "030 1234567" all give "4930 1234567" without spaces. A national number
+// without a known country stays as typed (with its leading 0) so it never
+// merges with a foreign number. Too short numbers give "".
+func intlPhone(s, cc string) string {
+	t := strings.ReplaceAll(strings.TrimSpace(s), "(0)", "") // "+49 (0)30 …"
+	plus := strings.HasPrefix(t, "+")
+	d := digitsOnly(t)
+	if len(d) < 6 {
+		return ""
+	}
+	switch {
+	case plus:
+	case strings.HasPrefix(d, "00"):
+		d = d[2:]
+	case strings.HasPrefix(d, "0") && cc != "":
+		d = cc + strings.TrimLeft(d, "0")
+	default:
+		// no country code and no national prefix: a local number, or a
+		// national one without a known country: keep it apart
+		return "local:" + d
+	}
+	return d
+}
+
+func digitsOnly(s string) string {
 	var b strings.Builder
 	for _, r := range s {
 		if unicode.IsDigit(r) {
 			b.WriteRune(r)
 		}
 	}
-	// +49 30 … and 030 … are the same number: compare without the
-	// country code / leading zero
-	out := strings.TrimPrefix(b.String(), "49")
-	return strings.TrimLeft(out, "0")
+	return b.String()
+}
+
+// countryCodes by venue time zone (the venue's country).
+var countryCodes = map[string]string{
+	"Europe/Berlin": "49", "Europe/Vienna": "43", "Europe/Zurich": "41", "Europe/Amsterdam": "31", "Europe/Brussels": "32",
+	"Europe/Luxembourg": "352", "Europe/Paris": "33", "Europe/Madrid": "34", "Europe/Rome": "39", "Europe/Lisbon": "351",
+	"Europe/Copenhagen": "45", "Europe/Stockholm": "46", "Europe/Oslo": "47", "Europe/Helsinki": "358", "Europe/Warsaw": "48",
+	"Europe/Prague": "420", "Europe/Budapest": "36", "Europe/Dublin": "353", "Europe/London": "44", "Europe/Athens": "30",
+	"Europe/Tallinn": "372", "Europe/Riga": "371", "Europe/Vilnius": "370", "Europe/Bratislava": "421", "Europe/Ljubljana": "386",
+	"Europe/Zagreb": "385", "Europe/Bucharest": "40", "Europe/Sofia": "359",
+}
+
+// CountryCode is the calling code for a venue time zone ("" if unknown).
+func CountryCode(tz string) string { return countryCodes[tz] }
+
+func (s *Service) guestKeyFor(ctx context.Context, b store.Booking) string {
+	cc := ""
+	if e, err := s.Engine(ctx, b.VenueID); err == nil {
+		cc = CountryCode(e.Venue().TimeZone)
+	}
+	return GuestKey(b, cc)
 }
 
 // Guest is a summary of one guest's bookings at a venue.
@@ -76,10 +120,35 @@ type Guest struct {
 	Note      string     `json:"note,omitempty"`
 }
 
-func (s *Service) venueBookings(ctx context.Context, venueID string) ([]store.Booking, error) {
+// recentBookings: the bookings the guest list is built from (the last
+// guestHistory and next guestFuture), cached briefly per venue so a search
+// that runs while staff type doesn't reread them each time. Details,
+// export and deletion never use this: they read all of a guest's bookings
+// by guest key.
+func (s *Service) recentBookings(ctx context.Context, venueID string) ([]store.Booking, error) {
+	if c, ok := s.guestCache.Load(venueID); ok {
+		if e := c.(guestCacheEntry); s.Now().Sub(e.at) < guestCacheTTL && s.Now().Sub(e.at) >= 0 {
+			return e.bookings, nil
+		}
+	}
 	now := s.Now()
-	return s.Store.Bookings(ctx, venueID, now.Add(-guestHistory), now.Add(guestFuture))
+	bs, err := s.Store.Bookings(ctx, venueID, now.Add(-guestHistory), now.Add(guestFuture))
+	if err != nil {
+		return nil, err
+	}
+	s.guestCache.Store(venueID, guestCacheEntry{at: now, bookings: bs})
+	return bs, nil
 }
+
+const guestCacheTTL = 30 * time.Second
+
+type guestCacheEntry struct {
+	at       time.Time
+	bookings []store.Booking
+}
+
+// guestsChanged drops the cached guest list after a write on this instance.
+func (s *Service) guestsChanged(venueID string) { s.guestCache.Delete(venueID) }
 
 // active: confirmed, requested, or pending payment with a live hold.
 func active(b store.Booking, now time.Time) bool {
@@ -126,10 +195,13 @@ func summarize(key string, bs []store.Booking, now time.Time) Guest {
 	return g
 }
 
-func groupByGuest(bs []store.Booking) map[string][]store.Booking {
+func (s *Service) groupByGuest(ctx context.Context, bs []store.Booking) map[string][]store.Booking {
 	out := map[string][]store.Booking{}
 	for _, b := range bs {
-		k := GuestKey(b)
+		k := b.GuestKey
+		if k == "" {
+			k = s.guestKeyFor(ctx, b) // written before guest keys existed
+		}
 		out[k] = append(out[k], b)
 	}
 	return out
@@ -138,18 +210,18 @@ func groupByGuest(bs []store.Booking) map[string][]store.Booking {
 // Guests lists a venue's guests, most recently seen first, optionally
 // filtered by a search over name, email and phone.
 func (s *Service) Guests(ctx context.Context, venueID, q string, limit int) ([]Guest, error) {
-	bs, err := s.venueBookings(ctx, venueID)
+	bs, err := s.recentBookings(ctx, venueID)
 	if err != nil {
 		return nil, err
 	}
 	now := s.Now()
 	q = strings.ToLower(strings.TrimSpace(q))
-	qd := digits(q)
+	qd := digitsOnly(q)
 	var out []Guest
-	for k, list := range groupByGuest(bs) {
+	for k, list := range s.groupByGuest(ctx, bs) {
 		g := summarize(k, list, now)
 		if q != "" && !strings.Contains(strings.ToLower(g.Name), q) && !strings.Contains(strings.ToLower(g.Email), q) &&
-			!(len(qd) >= 3 && strings.Contains(digits(g.Phone), qd)) {
+			!(len(qd) >= 3 && strings.Contains(digitsOnly(g.Phone), strings.TrimLeft(qd, "0"))) {
 			continue
 		}
 		out = append(out, g)
@@ -168,7 +240,10 @@ func (s *Service) Guests(ctx context.Context, venueID, q string, limit int) ([]G
 		if !a.Equal(b) {
 			return a.After(b)
 		}
-		return out[i].Name < out[j].Name
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].Key < out[j].Key
 	})
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]
@@ -176,38 +251,56 @@ func (s *Service) Guests(ctx context.Context, venueID, q string, limit int) ([]G
 	return out, nil
 }
 
-// GuestDetail returns a guest's summary, note and all their bookings
-// (newest first).
+// guestKeyOK: keys are 24 hex characters.
+func guestKeyOK(k string) bool {
+	if len(k) != 24 {
+		return false
+	}
+	_, err := hex.DecodeString(k)
+	return err == nil
+}
+
+// GuestDetail returns a guest's summary, note and all their bookings, of any
+// date (newest first). ErrNotFound if there is neither a booking nor a note.
 func (s *Service) GuestDetail(ctx context.Context, venueID, key string) (Guest, []store.Booking, error) {
-	bs, err := s.venueBookings(ctx, venueID)
+	if !guestKeyOK(key) {
+		return Guest{}, nil, store.ErrNotFound
+	}
+	list, err := s.Store.GuestBookings(ctx, venueID, key)
 	if err != nil {
 		return Guest{}, nil, err
 	}
-	list := groupByGuest(bs)[key]
-	if len(list) == 0 {
+	g := summarize(key, append([]store.Booking(nil), list...), s.Now())
+	n, err := s.Store.GetGuestNote(ctx, venueID, key)
+	switch {
+	case err == nil:
+		g.Note = n.Note
+	case !errors.Is(err, store.ErrNotFound):
+		return g, nil, err
+	case len(list) == 0:
 		return Guest{}, nil, store.ErrNotFound
 	}
-	g := summarize(key, list, s.Now())
-	if n, err := s.Store.GetGuestNote(ctx, venueID, key); err == nil {
-		g.Note = n.Note
-	} else if !errors.Is(err, store.ErrNotFound) {
-		return g, nil, err
-	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Start.After(list[j].Start) })
+	for i := range list {
+		list[i].ManageToken = "" // the guest's secret, not for staff screens
+	}
 	return g, list, nil
 }
 
 // SetGuestNote stores (or with an empty note removes) the staff note.
 func (s *Service) SetGuestNote(ctx context.Context, venueID, key, note string) error {
+	note = strings.TrimSpace(note)
+	if note == "" {
+		if !guestKeyOK(key) {
+			return store.ErrNotFound
+		}
+		return s.Store.DeleteGuestNote(ctx, venueID, key) // also when no bookings are left
+	}
 	if _, _, err := s.GuestDetail(ctx, venueID, key); err != nil {
 		return err
 	}
-	note = strings.TrimSpace(note)
 	if len([]rune(note)) > MaxGuestNote {
 		return fmt.Errorf("%w: note longer than %d characters", ErrInvalid, MaxGuestNote)
-	}
-	if note == "" {
-		return s.Store.DeleteGuestNote(ctx, venueID, key)
 	}
 	return s.Store.PutGuestNote(ctx, store.GuestNote{VenueID: venueID, Key: key, Note: note, UpdatedAt: s.Now()})
 }
@@ -225,36 +318,41 @@ func (s *Service) ExportGuest(ctx context.Context, venueID, key string) (GuestEx
 	if err != nil {
 		return GuestExport{}, err
 	}
-	for i := range bs {
-		bs[i].ManageToken = "" // a secret, not personal data
-	}
 	return GuestExport{Venue: venueID, Exported: s.Now(), Guest: g, Bookings: bs}, nil
 }
 
-// ForgetGuest erases a guest's personal data (GDPR art. 17): name, email,
-// phone and notes are removed from all their bookings, and the staff note
-// is deleted. The bookings themselves stay (anonymous) for the venue's
-// numbers. Refused while the guest has upcoming bookings.
+// ForgetGuest erases a guest's personal data (GDPR art. 17) for this email
+// or phone number: the staff note is deleted, and name, email, phone, notes
+// and the manage link are removed from all their bookings (of any date).
+// The bookings stay, anonymous, for the venue's figures. Refused while any
+// of their bookings has not ended yet, whatever its state (a cancelled one
+// could be restored, a lapsed hold could still be paid). Safe to repeat
+// after a failure.
 func (s *Service) ForgetGuest(ctx context.Context, venueID, key string) (int, error) {
-	_, bs, err := s.GuestDetail(ctx, venueID, key)
+	if !guestKeyOK(key) {
+		return 0, store.ErrNotFound
+	}
+	bs, err := s.Store.GuestBookings(ctx, venueID, key)
 	if err != nil {
 		return 0, err
 	}
 	now := s.Now()
 	for _, b := range bs {
-		if active(b, now) && b.End.After(now) {
+		if b.End.After(now) {
 			return 0, ErrFutureBookings
-		}
-	}
-	for _, b := range bs {
-		b.Name, b.Email, b.Phone, b.Notes = "", "", "", ""
-		if err := s.Store.UpdateBooking(ctx, b, "name", "email", "phone", "notes"); err != nil {
-			return 0, err
 		}
 	}
 	if err := s.Store.DeleteGuestNote(ctx, venueID, key); err != nil {
 		return 0, err
 	}
+	for _, b := range bs {
+		b.Name, b.Email, b.Phone, b.Notes, b.ManageToken = "", "", "", "", ""
+		b.GuestKey = GuestKey(b, "") // a key of its own: no longer this guest
+		if err := s.Store.UpdateBooking(ctx, b, "name", "email", "phone", "notes", "manage_token", "guest_key"); err != nil {
+			return 0, err
+		}
+	}
+	s.guestsChanged(venueID)
 	return len(bs), nil
 }
 
@@ -288,6 +386,14 @@ func (s *Service) Restore(ctx context.Context, bookingID string) (store.Booking,
 	if b.Status != store.Cancelled || !b.Start.After(now) {
 		return b, ErrWrongState
 	}
+	if b.Name == "" && b.Email == "" && b.Phone == "" {
+		return b, fmt.Errorf("%w: the guest's data was deleted", ErrWrongState)
+	}
+	offer, _ := e.Offer(b.OfferID)
+	if b.Deposit > 0 && b.PaymentID == "" && !offer.RequestOnly {
+		// the deposit was never paid: book again instead (with a new hold)
+		return b, fmt.Errorf("%w: the deposit was not paid", ErrWrongState)
+	}
 	q := engine.Query{OfferID: b.OfferID, Guests: b.Guests, Date: b.Date, Duration: b.Duration, Channel: engine.Staff, Now: now}
 	occ, err := s.occupancy(ctx, b.VenueID, from, to, "")
 	if err != nil {
@@ -298,12 +404,41 @@ func (s *Service) Restore(ctx context.Context, bookingID string) (store.Booking,
 		return b, err
 	}
 	if err := s.writeAllocations(ctx, e, b.VenueID, b.ID, "", opt.Allocations, nil, from, to); err != nil {
+		_ = s.Store.DeleteBookingAllocations(context.WithoutCancel(ctx), b.ID) // no stray rows
 		return b, err
 	}
+	// Refunds aren't paid out yet (no payment provider), so a due refund is
+	// simply cleared. Once refunds are paid, a refunded booking must not be
+	// restored as paid.
 	b.Status, b.HoldExpires, b.RefundDue = store.Confirmed, nil, 0
+	if offer.RequestOnly && b.Channel != engine.Staff {
+		b.Status = store.Requested
+	}
 	if err := s.Store.UpdateBooking(context.WithoutCancel(ctx), b, store.StatusFields...); err != nil {
 		_ = s.Store.DeleteBookingAllocations(context.WithoutCancel(ctx), b.ID)
 		return b, err
 	}
+	s.guestsChanged(b.VenueID)
 	return b, nil
+}
+
+// BackfillGuestKeys sets the guest key on bookings written before keys
+// existed (run at startup; does nothing once all have one).
+func (s *Service) BackfillGuestKeys(ctx context.Context, venueID string) (int, error) {
+	bs, err := s.Store.Bookings(ctx, venueID, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, b := range bs {
+		if b.GuestKey != "" {
+			continue
+		}
+		b.GuestKey = s.guestKeyFor(ctx, b)
+		if err := s.Store.UpdateBooking(ctx, b, "guest_key"); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
 }

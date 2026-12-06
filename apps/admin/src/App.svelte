@@ -369,7 +369,7 @@
     </form>
   {:else if tab === 'guests'}
     {#key guestQuery}
-      <Guests client={c} {lang} {t} {tz} {tf} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
+      <Guests client={c} {lang} {t} {tz} {tf} {errText} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
     {/key}
   {:else if tab === 'settings'}
     <Settings client={c} {lang} {t} onSaved={load} api={apiUrl} {venueId} />

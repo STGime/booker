@@ -42,6 +42,8 @@ type Service struct {
 	mu      sync.Mutex
 	locks   map[string]*sync.Mutex
 	engines map[string]cachedEngine
+	// guestCache: per venue, the bookings the guest list is built from
+	guestCache sync.Map
 }
 
 type cachedEngine struct {
@@ -395,6 +397,8 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 		b.Status = store.Requested
 	}
 
+	b.GuestKey = GuestKey(b, CountryCode(e.Venue().TimeZone))
+	s.guestsChanged(venueID)
 	if err := s.Store.InsertBooking(ctx, b); err != nil {
 		return store.Booking{}, err
 	}
@@ -659,6 +663,7 @@ func (s *Service) CancelAs(ctx context.Context, bookingID string, ch engine.Chan
 		return b, err
 	}
 	b.Status, b.HoldExpires = store.Cancelled, nil
+	s.guestsChanged(b.VenueID)
 	return b, s.Store.UpdateBooking(ctx, b, store.StatusFields...)
 }
 

@@ -473,7 +473,7 @@ func TestPublicVenueCarriesTheme(t *testing.T) {
 }
 
 func TestGuestEndpoints(t *testing.T) {
-	ts, _ := server(t)
+	ts, svc := server(t)
 	start := time.Date(2026, 12, 5, 16, 0, 0, 0, berlin)
 	var b store.Booking
 	call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/bookings", "secret", map[string]any{"offer": "bowling", "guests": 2,
@@ -515,6 +515,11 @@ func TestGuestEndpoints(t *testing.T) {
 		t.Fatalf("export: %v %v", err, res)
 	}
 	res.Body.Close()
+	// a cancelled booking that hasn't happened yet still blocks deletion
+	if code := call(t, "DELETE", g, "secret", nil, &e); code != 409 {
+		t.Fatalf("forget with a cancelled future booking: %d", code)
+	}
+	svc.Now = func() time.Time { return start.Add(24 * time.Hour) }
 	var out map[string]any
 	if code := call(t, "DELETE", g, "secret", nil, &out); code != 200 || out["anonymised"] != float64(1) {
 		t.Fatalf("forget: %d %v", code, out)

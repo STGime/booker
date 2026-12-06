@@ -3,7 +3,7 @@
   // a staff note, GDPR export and deletion, and restoring cancelled bookings.
   import { minuteOf } from './lib/timeline.js';
 
-  let { client, lang, t, tz, tf, query = '', onOpenDay = () => {} } = $props();
+  let { client, lang, t, tz, tf, query = '', errText = (e) => e.message, onOpenDay = () => {} } = $props();
 
   let q = $state(query);
   let list = $state(null);
@@ -13,6 +13,7 @@
   let busy = $state(false);
   let msg = $state('');
   let seq = 0;
+  let openSeq = 0;
 
   const name = (i18n) => i18n?.[lang] || i18n?.en || '';
   const money = (cents) => new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-GB', { style: 'currency', currency: 'EUR' }).format((cents || 0) / 100);
@@ -39,7 +40,7 @@
       const r = await client.guests(q);
       if (s === seq) list = r;
     } catch (e) {
-      if (s === seq) error = e.message;
+      if (s === seq) error = errText(e);
     }
   }
   let timer;
@@ -51,12 +52,15 @@
   });
 
   async function open(key) {
+    const s = ++openSeq; // the last click wins
     msg = '';
     try {
-      sel = await client.guest(key);
-      note = sel.guest.note || '';
+      const d = await client.guest(key);
+      if (s !== openSeq) return;
+      sel = d;
+      note = d.guest.note || '';
     } catch (e) {
-      error = e.message;
+      if (s === openSeq) error = errText(e);
     }
   }
 
@@ -67,13 +71,17 @@
       await fn();
       msg = done;
     } catch (e) {
-      msg = e.code === 'future_bookings' ? t('err_future_bookings') : e.code === 'unavailable' ? t('unavailable') : e.message;
+      msg = errText(e);
     } finally {
       busy = false;
     }
   }
 
-  const saveNote = () => act(() => client.guestNote(sel.guest.key, note), t('noteSaved'));
+  const saveNote = () =>
+    act(async () => {
+      await client.guestNote(sel.guest.key, note);
+      sel.guest.note = note.trim();
+    }, t('noteSaved'));
 
   const restore = (b) =>
     act(async () => {
@@ -108,6 +116,7 @@
   <div class="list">
     <input type="search" bind:value={q} placeholder={t('searchGuests')} aria-label={t('searchGuests')} />
     {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if !sel && msg}<p role="status" class="msg">{msg}</p>{/if}
     {#if list === null}
       <p class="muted">{t('loading')}</p>
     {:else if !list.length}
@@ -120,7 +129,7 @@
         <tbody>
           {#each list as g (g.key)}
             <tr class:sel={sel?.guest.key === g.key}>
-              <td><button class="link" onclick={() => open(g.key)}>{g.name || t('guestUnnamed')}</button>{#if g.note}<span class="dot" title={t('hasNote')}>●</span>{/if}</td>
+              <td><button class="link" onclick={() => open(g.key)}>{g.name || t('guestUnnamed')}</button></td>
               <td class="muted">{g.email || g.phone || '—'}</td>
               <td class="num">{g.visits}{#if g.upcoming} <small>+{g.upcoming}</small>{/if}</td>
               <td>{#if g.nextVisit}{instant(g.nextVisit)}{:else if g.lastVisit}<span class="muted">{instant(g.lastVisit)}</span>{:else}—{/if}</td>
@@ -140,7 +149,7 @@
       <label>{t('guestNote')}
         <textarea rows="3" bind:value={note} maxlength="2000" placeholder={t('guestNoteHint')}></textarea>
       </label>
-      <button disabled={busy || note === (sel.guest.note || '')} onclick={saveNote}>{t('save')}</button>
+      <button disabled={busy || note.trim() === (sel.guest.note || '')} onclick={saveNote}>{t('save')}</button>
       <h3>{t('history')}</h3>
       <ul class="history">
         {#each sel.bookings as b (b.id)}
@@ -172,7 +181,6 @@
   tr.sel td { background: #f3f0ff; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .muted { color: #6b6878; }
-  .dot { color: #5b3df5; margin-left: 6px; font-size: 0.6rem; vertical-align: middle; }
   .link { background: none; border: 0; padding: 0; color: #3a26c9; cursor: pointer; font: inherit; text-align: left; }
   .detail { background: #fff; border-radius: 12px; padding: 16px; position: sticky; top: 10px; }
   .detail h2 { margin: 0; font-size: 1.15rem; }

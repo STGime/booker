@@ -71,7 +71,10 @@ type Booking struct {
 	SeriesID string `json:"series_id"`
 	// SeriesNo is the date's position in its series (0, 1, …); it stays
 	// when a single date is moved.
-	SeriesNo    int        `json:"series_no"`
+	SeriesNo int `json:"series_no"`
+	// GuestKey groups a guest's bookings (see booking.GuestKey); set from the
+	// contact details when they are written.
+	GuestKey    string     `json:"guest_key"`
 	HoldExpires *time.Time `json:"hold_expires_at"`
 	ManageToken string     `json:"manage_token"`
 	PaymentID   string     `json:"payment_id"`
@@ -141,6 +144,8 @@ type Store interface {
 	UpdateBooking(ctx context.Context, b Booking, fields ...string) error
 	// Bookings starting in [from, to).
 	Bookings(ctx context.Context, venueID string, from, to time.Time) ([]Booking, error)
+	// GuestBookings lists every booking of a guest (any date, any status).
+	GuestBookings(ctx context.Context, venueID, guestKey string) ([]Booking, error)
 	// SeriesBookings lists all occurrences of a recurring booking.
 	SeriesBookings(ctx context.Context, venueID, seriesID string) ([]Booking, error)
 
@@ -175,7 +180,7 @@ func BookingFields(b Booking, only ...string) (map[string]any, error) {
 		"name": b.Name, "email": b.Email, "phone": b.Phone, "notes": b.Notes,
 		"date": b.Date, "start_at": b.Start, "end_at": b.End, "duration": b.Duration, "guests": b.Guests,
 		"price": b.Price, "deposit": b.Deposit, "lines": b.Lines, "selection": b.Selection,
-		"refund_due": b.RefundDue, "series_id": b.SeriesID,
+		"refund_due": b.RefundDue, "series_id": b.SeriesID, "guest_key": b.GuestKey, "manage_token": b.ManageToken,
 	}
 	if len(only) == 0 {
 		return all, nil

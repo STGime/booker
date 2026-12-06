@@ -250,7 +250,6 @@
   "lastNext": "Nächster / letzter Besuch",
   "spent": "Umsatz",
   "guestUnnamed": "(ohne Namen)",
-  "hasNote": "Hat eine Notiz",
   "guestDetails": "Gast-Details",
   "guestStats": "{visits} Besuche · {upcoming} anstehend · {cancelled} storniert · {spent} Umsatz",
   "guestNote": "Notiz fürs Team",
@@ -262,9 +261,9 @@
   "exportData": "Daten exportieren",
   "exported": "Daten exportiert.",
   "forgetGuest": "Personendaten löschen",
-  "confirmForget": "Personendaten von {name} löschen? Name, E-Mail, Telefon und Notizen werden aus allen Buchungen entfernt. Das kann nicht rückgängig gemacht werden.",
+  "confirmForget": "Personendaten von {name} löschen? Name, E-Mail, Telefon und Notizen werden aus allen Buchungen mit dieser E-Mail-Adresse bzw. Telefonnummer entfernt. Das kann nicht rückgängig gemacht werden.",
   "forgotten": "Personendaten gelöscht.",
-  "forgetHint": "Export: alles, was über diesen Gast gespeichert ist (DSGVO-Auskunft). Löschen: entfernt Name, Kontaktdaten und Notizen; die Buchungen bleiben anonym für deine Zahlen. Nicht möglich, solange Buchungen anstehen.",
+  "forgetHint": "Export: alles, was unter dieser E-Mail-Adresse bzw. Telefonnummer gespeichert ist (DSGVO-Auskunft). Löschen: entfernt Name, Kontaktdaten und Notizen aus diesen Buchungen; die Buchungen bleiben anonym für deine Zahlen. Nicht möglich, solange eine davon (auch eine stornierte) noch bevorsteht. Hat der Gast auch mit einer anderen E-Mail oder Nummer gebucht, auch danach suchen.",
   "err_future_bookings": "Dieser Gast hat noch anstehende Buchungen. Bitte zuerst stornieren.",
   "guestHistory": "Gast-Historie"
 }

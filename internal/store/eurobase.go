@@ -117,7 +117,8 @@ func (s *Eurobase) schema() map[string][]col {
 			{Name: "selection", Type: "jsonb", Nullable: true, Added: true},
 			{Name: "refund_due", Type: "bigint", Nullable: true, Added: true},
 			{Name: "series_id", Type: "text", Nullable: true, Added: true},
-			{Name: "series_no", Type: "bigint", Nullable: true, Added: true}, owner},
+			{Name: "series_no", Type: "bigint", Nullable: true, Added: true},
+			{Name: "guest_key", Type: "text", Nullable: true, Added: true}, owner},
 		s.t("allocations"): {id, txt("venue_id"), txt("booking_id"), txt("block_id"), txt("resource_id"),
 			ts("start_at"), ts("end_at"), num("units"), tsN("expires_at"), ts("created_at"), owner},
 		s.t("blocks"): {id, txt("venue_id"), {Name: "resource_ids", Type: "jsonb"}, ts("start_at"), ts("end_at"),
@@ -362,6 +363,14 @@ func (s *Eurobase) Bookings(ctx context.Context, venueID string, from, to time.T
 	q := url.Values{"venue_id": eq(venueID), "order": {"start_at.asc"}}
 	q.Add("start_at", "gte."+ts(from))
 	q.Add("start_at", "lt."+ts(to))
+	return list[Booking](ctx, s, s.t("bookings"), q)
+}
+
+func (s *Eurobase) GuestBookings(ctx context.Context, venueID, guestKey string) ([]Booking, error) {
+	if guestKey == "" {
+		return nil, nil
+	}
+	q := url.Values{"venue_id": eq(venueID), "guest_key": eq(guestKey), "order": {"start_at.desc"}}
 	return list[Booking](ctx, s, s.t("bookings"), q)
 }
 
