@@ -61,7 +61,7 @@
   "moveTo": "Verschieben auf {when}",
   "pickNewTime": "Neue Uhrzeit wählen",
   "tooLate": "Die Frist für Online-Änderungen oder -Stornierung ist abgelaufen. Bitte wende dich an die Location.",
-  "busy": "Diese Buchung wird gerade geändert. Bitte gleich noch einmal versuchen.",
+  "busy": "Buchungen können gerade nicht geändert werden. Bitte gleich noch einmal versuchen.",
   "manageNotFound": "Dieser Link ist ungültig.",
   "cannotChange": "Diese Buchung kann nicht mehr geändert werden.",
   "status_confirmed": "Bestätigt",

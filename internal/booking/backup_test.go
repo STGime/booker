@@ -154,3 +154,122 @@ func gz(t *testing.T, b []byte) []byte {
 	_ = w.Close()
 	return buf.Bytes()
 }
+
+func TestRestoreRefusesBadRowsBeforeDeleting(t *testing.T) {
+	s, mem, _ := setup(t)
+	bk, err := s.Book(ctx, "schwarzlicht-insel", staffReq("Anna", "anna@example.com", "", at(14, 0)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, _ := s.CreateBackup(ctx, "schwarzlicht-insel", "manual")
+	data, _ := s.BackupFile(ctx, "schwarzlicht-insel", info.Name)
+	load := func() booking.Backup {
+		var b booking.Backup
+		zr, _ := gzip.NewReader(bytes.NewReader(data))
+		if err := json.NewDecoder(zr).Decode(&b); err != nil || len(b.Allocations) == 0 {
+			t.Fatalf("%v %+v", err, b)
+		}
+		return b
+	}
+	cases := map[string]func(b *booking.Backup){
+		"booking of another venue":  func(b *booking.Backup) { b.Bookings[0].VenueID = "other" },
+		"allocation of other venue": func(b *booking.Backup) { b.Allocations[0].VenueID = "other" },
+		"duplicate booking":         func(b *booking.Backup) { b.Bookings = append(b.Bookings, b.Bookings[0]) },
+		"duplicate allocation":      func(b *booking.Backup) { b.Allocations = append(b.Allocations, b.Allocations[0]) },
+		"allocation without booking": func(b *booking.Backup) {
+			b.Allocations[0].BookingID = "gone"
+		},
+	}
+	for name, change := range cases {
+		b := load()
+		change(&b)
+		raw, _ := json.Marshal(b)
+		if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", gz(t, raw)); !errors.Is(err, booking.ErrBackup) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// a gzip bomb is refused with a clear reason, without unpacking it all
+	var bomb bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&bomb, gzip.BestCompression)
+	chunk := bytes.Repeat([]byte(" "), 1<<20)
+	for i := 0; i < 300; i++ {
+		_, _ = zw.Write(chunk)
+	}
+	_ = zw.Close()
+	if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", bomb.Bytes()); !errors.Is(err, booking.ErrBackup) {
+		t.Errorf("bomb: %v", err)
+	}
+	if bs, _ := mem.Bookings(ctx, "schwarzlicht-insel", store.AllFrom, store.AllTo); len(bs) != 1 || bs[0].ID != bk.ID {
+		t.Fatalf("a refused file must change nothing: %+v", bs)
+	}
+	if list, _ := s.Backups(ctx, "schwarzlicht-insel"); len(list) != 1 {
+		t.Fatalf("no safety backups for refused files: %d", len(list))
+	}
+}
+
+func TestWritesRefusedWhileRestoring(t *testing.T) {
+	s, mem, _ := setup(t)
+	b, _ := s.Book(ctx, "schwarzlicht-insel", staffReq("Anna", "anna@example.com", "", at(14, 0)))
+	info, _ := s.CreateBackup(ctx, "schwarzlicht-insel", "manual")
+	data, _ := s.BackupFile(ctx, "schwarzlicht-insel", info.Name)
+
+	// another instance is restoring (or a restore failed halfway)
+	if err := mem.Lock(ctx, "restore-schwarzlicht-insel", "restore", time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", staffReq("Ben", "ben@example.com", "", at(16, 0))); !errors.Is(err, booking.ErrBusy) {
+		t.Errorf("book: %v", err)
+	}
+	if _, err := s.Cancel(ctx, b.ID); !errors.Is(err, booking.ErrBusy) {
+		t.Errorf("cancel: %v", err)
+	}
+	if err := s.SetGuestNote(ctx, "schwarzlicht-insel", b.GuestKey, "x"); !errors.Is(err, booking.ErrBusy) {
+		t.Errorf("note: %v", err)
+	}
+	if _, err := s.AddAttachment(ctx, b.ID, "a.pdf", pdf); !errors.Is(err, booking.ErrBusy) {
+		t.Errorf("attachment: %v", err)
+	}
+	if _, err := s.ForgetGuest(ctx, "schwarzlicht-insel", b.GuestKey); !errors.Is(err, booking.ErrBusy) {
+		t.Errorf("forget: %v", err)
+	}
+	// running the restore again takes over a failed one's marker, and
+	// writes work again afterwards
+	if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", data); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", staffReq("Ben", "ben@example.com", "", at(16, 0))); err != nil {
+		t.Fatalf("after restore: %v", err)
+	}
+	// a backup or restore already running: a second one is refused
+	if err := mem.Lock(ctx, "venue-schwarzlicht-insel", "other", time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", data); !errors.Is(err, booking.ErrBusy) {
+		t.Errorf("parallel restore: %v", err)
+	}
+	if _, err := s.CreateBackup(ctx, "schwarzlicht-insel", "manual"); !errors.Is(err, booking.ErrBusy) {
+		t.Errorf("backup during restore: %v", err)
+	}
+}
+
+func TestSnapshotDropsStrayRows(t *testing.T) {
+	s, mem, _ := setup(t)
+	_, _ = s.Book(ctx, "schwarzlicht-insel", staffReq("Anna", "anna@example.com", "", at(14, 0)))
+	// an allocation whose booking is being rolled back on another instance
+	_ = mem.InsertAllocations(ctx, []store.Allocation{{ID: "stray", VenueID: "schwarzlicht-insel", BookingID: "gone", ResourceID: "lane-1", Start: at(18, 0), End: at(19, 0), Units: 1}})
+	info, err := s.CreateBackup(ctx, "schwarzlicht-insel", "manual")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := s.BackupFile(ctx, "schwarzlicht-insel", info.Name)
+	// the backup is restorable (no allocation without its booking)
+	if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", data); err != nil {
+		t.Fatal(err)
+	}
+	as, _ := mem.Allocations(ctx, "schwarzlicht-insel", store.AllFrom, store.AllTo)
+	for _, a := range as {
+		if a.ID == "stray" {
+			t.Fatal("stray allocation kept")
+		}
+	}
+}

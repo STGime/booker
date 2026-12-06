@@ -38,6 +38,10 @@ type Service struct {
 	// EngineTTL: how long a venue config is cached before it is reloaded, so
 	// config changes made through another instance take effect.
 	EngineTTL time.Duration
+	// RestoreGrace: how long a restore waits after stopping writes, so
+	// writes on other instances that already started can finish. Only
+	// needed with several instances on a shared store.
+	RestoreGrace time.Duration
 
 	mu      sync.Mutex
 	locks   map[string]*sync.Mutex
@@ -136,6 +140,9 @@ func (s *Service) UpdateVenue(ctx context.Context, v engine.Venue, force bool) (
 	}
 	unlock := s.lock(v.ID)
 	defer unlock()
+	if err := s.notRestoring(ctx, v.ID); err != nil {
+		return nil, err
+	}
 	keep := map[string]bool{}
 	for _, r := range v.Resources {
 		keep[r.ID] = true
@@ -363,6 +370,9 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 
 	unlock := s.lock(venueID)
 	defer unlock()
+	if err := s.notRestoring(ctx, venueID); err != nil {
+		return store.Booking{}, err
+	}
 
 	now := s.Now()
 	q.Now = now
@@ -427,10 +437,19 @@ func (s *Service) writeAllocations(ctx context.Context, e *engine.Engine, venueI
 		allocs[i] = store.Allocation{ID: newID(), VenueID: venueID, BookingID: owner, ResourceID: a.ResourceID,
 			Start: a.Start, End: a.End, Units: a.Units, ExpiresAt: expires, CreatedAt: stamp}
 	}
+	if err := s.notRestoring(ctx, venueID); err != nil {
+		return err
+	}
 	if err := s.Store.InsertAllocations(ctx, allocs); err != nil {
 		return err
 	}
-	return s.verify(ctx, e, venueID, owner, ignore, from, to)
+	if err := s.verify(ctx, e, venueID, owner, ignore, from, to); err != nil {
+		return err
+	}
+	// A restore that started meanwhile may have snapshotted the venue
+	// without these rows: back off (the caller rolls back). A writer that
+	// still sees no restore here finished before the restore's snapshot.
+	return s.notRestoring(ctx, venueID)
 }
 
 // rollback must finish even if the request was cancelled.
@@ -533,6 +552,9 @@ func (s *Service) ConfirmPayment(ctx context.Context, bookingID, paymentID strin
 	}
 	unlock := s.lock(b.VenueID)
 	defer unlock()
+	if err := s.notRestoring(ctx, b.VenueID); err != nil {
+		return store.Booking{}, err
+	}
 	release, err := s.lockBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
@@ -586,6 +608,9 @@ func (s *Service) ConfirmRequest(ctx context.Context, bookingID string) (store.B
 	}
 	unlock := s.lock(b.VenueID)
 	defer unlock()
+	if err := s.notRestoring(ctx, b.VenueID); err != nil {
+		return store.Booking{}, err
+	}
 	release, err := s.lockBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
@@ -604,7 +629,7 @@ func (s *Service) ConfirmRequest(ctx context.Context, bookingID string) (store.B
 
 // ErrBusy: another request (maybe on another instance) is changing the
 // same booking right now.
-var ErrBusy = errors.New("the booking is being changed, try again")
+var ErrBusy = errors.New("being changed right now (another change or a restore), try again in a moment")
 
 // lockBooking serialises writers of one booking across all instances.
 func (s *Service) lockBooking(ctx context.Context, id string) (func(), error) {
@@ -639,6 +664,9 @@ func (s *Service) CancelAs(ctx context.Context, bookingID string, ch engine.Chan
 	}
 	unlock := s.lock(b.VenueID)
 	defer unlock()
+	if err := s.notRestoring(ctx, b.VenueID); err != nil {
+		return store.Booking{}, err
+	}
 	release, err := s.lockBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
@@ -705,6 +733,9 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	}
 	unlock := s.lock(b.VenueID)
 	defer unlock()
+	if err := s.notRestoring(ctx, b.VenueID); err != nil {
+		return store.Booking{}, err
+	}
 	release, err := s.lockBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
@@ -988,6 +1019,9 @@ func (s *Service) AddBlock(ctx context.Context, venueID string, r BlockRequest) 
 	}
 	unlock := s.lock(venueID)
 	defer unlock()
+	if err := s.notRestoring(ctx, venueID); err != nil {
+		return store.Block{}, nil, err
+	}
 	as, err := s.Store.Allocations(ctx, venueID, r.Start, r.End)
 	if err != nil {
 		return store.Block{}, nil, err
@@ -1034,6 +1068,9 @@ func (s *Service) AddBlock(ctx context.Context, venueID string, r BlockRequest) 
 func (s *Service) RemoveBlock(ctx context.Context, venueID, blockID string) error {
 	unlock := s.lock(venueID)
 	defer unlock()
+	if err := s.notRestoring(ctx, venueID); err != nil {
+		return err
+	}
 	bl, err := s.Store.GetBlock(ctx, blockID)
 	if err != nil {
 		return err

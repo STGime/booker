@@ -97,7 +97,7 @@
       <label>{t('typeVenueName', { name: venueName })} <input bind:value={typed} autocomplete="off" /></label>
       <div class="actions">
         <button onclick={() => { confirming = null; typed = ''; }}>{t('cancel')}</button>
-        <button class="danger" disabled={busy || typed.trim() !== venueName.trim()} onclick={restore}>{t('restoreNow')}</button>
+        <button class="danger" disabled={busy || !venueName.trim() || typed.trim() !== venueName.trim()} onclick={restore}>{t('restoreNow')}</button>
       </div>
     </div>
   {/if}

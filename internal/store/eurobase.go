@@ -469,6 +469,14 @@ func (s *Eurobase) Lock(ctx context.Context, key, token string, ttl time.Duratio
 	return nil
 }
 
+func (s *Eurobase) Locked(ctx context.Context, key string) (bool, error) {
+	rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"key": eq(key), "expires_at": {"gt." + ts(time.Now())}})
+	if err != nil {
+		return false, err
+	}
+	return len(rows) > 0, nil
+}
+
 func (s *Eurobase) Unlock(ctx context.Context, key, token string) error {
 	rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"key": eq(key), "token": eq(token)})
 	if err != nil {

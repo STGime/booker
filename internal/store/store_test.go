@@ -303,8 +303,14 @@ func TestStorePartialUpdateDeleteByIDAndLock(t *testing.T) {
 				t.Fatalf("delete by id: %+v", left)
 			}
 
+			if held, err := s.Locked(ctx, "booking-pu1"); err != nil || held {
+				t.Fatalf("locked before lock: %v %v", held, err)
+			}
 			if err := s.Lock(ctx, "booking-pu1", "t1", time.Minute); err != nil {
 				t.Fatal(err)
+			}
+			if held, err := s.Locked(ctx, "booking-pu1"); err != nil || !held {
+				t.Fatalf("locked after lock: %v %v", held, err)
 			}
 			if err := s.Lock(ctx, "booking-pu1", "t2", time.Minute); !errors.Is(err, store.ErrLocked) {
 				t.Fatalf("second lock: want ErrLocked, got %v", err)
@@ -315,6 +321,9 @@ func TestStorePartialUpdateDeleteByIDAndLock(t *testing.T) {
 			}
 			if err := s.Unlock(ctx, "booking-pu1", "t1"); err != nil {
 				t.Fatal(err)
+			}
+			if held, _ := s.Locked(ctx, "booking-pu1"); held {
+				t.Fatal("locked after unlock")
 			}
 			if err := s.Lock(ctx, "booking-pu1", "t2", -time.Second); err != nil {
 				t.Fatalf("lock after unlock: %v", err)

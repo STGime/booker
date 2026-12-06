@@ -123,8 +123,12 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // uploadRoute: the admin routes that take files.
 func uploadRoute(r *http.Request) bool {
-	return r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/v1/admin/") &&
-		(strings.HasSuffix(r.URL.Path, "/attachments") || strings.HasSuffix(r.URL.Path, "/restore"))
+	if r.Method != http.MethodPost {
+		return false
+	}
+	p := strings.Split(strings.TrimPrefix(r.URL.Path, "/v1/admin/"), "/")
+	return strings.HasPrefix(r.URL.Path, "/v1/admin/") && len(p) == 3 &&
+		(p[0] == "bookings" && p[2] == "attachments" || p[0] == "venues" && p[2] == "restore")
 }
 
 var idRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
@@ -947,8 +951,16 @@ func (a *API) restoreStoredBackup(w http.ResponseWriter, r *http.Request) {
 // one downloaded earlier.
 func (a *API) restoreUploadedBackup(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, booking.MaxBackupSize+1<<20)
+	if err := r.ParseMultipartForm(1 << 20); err == nil {
+		defer r.MultipartForm.RemoveAll()
+	}
 	f, _, err := r.FormFile("file")
 	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeJSON(w, 413, apiError{Code: "invalid_request", Message: fmt.Sprintf("backups can be at most %d MB", booking.MaxBackupSize>>20)})
+			return
+		}
 		bad(w, "send the backup as multipart/form-data field \"file\"")
 		return
 	}
@@ -965,6 +977,7 @@ func (a *API) restoreBackup(w http.ResponseWriter, r *http.Request, data []byte)
 	safety, err := a.svc.RestoreBackup(r.Context(), r.PathValue("venue"), data)
 	if err != nil {
 		if safety.Name != "" { // started: the venue may be half restored
+			slog.Error("restore failed", "venue", r.PathValue("venue"), "safety", safety.Name, "err", err)
 			writeJSON(w, 500, apiError{Code: "internal", Message: "restore stopped halfway; run it again, or restore " + safety.Name + " to go back",
 				Details: map[string]any{"safetyBackup": safety.Name}})
 			return

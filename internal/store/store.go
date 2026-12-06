@@ -187,6 +187,8 @@ type Store interface {
 	// Unlock is called with the same token; ErrLocked if someone holds it.
 	Lock(ctx context.Context, key, token string, ttl time.Duration) error
 	Unlock(ctx context.Context, key, token string) error
+	// Locked reports whether someone currently holds the lock.
+	Locked(ctx context.Context, key string) (bool, error)
 }
 
 // Groups of booking fields for partial updates.

@@ -64,6 +64,9 @@ func main() {
 		st = store.NewMemory()
 	}
 	svc := booking.New(st)
+	if env("STORE", "memory") == "eurobase" { // several instances may share it
+		svc.RestoreGrace = 5 * time.Second
+	}
 	if env("SEED_FIXTURE", "") == "1" {
 		if err := httpapi.Seed(ctx, svc, fixture.Schwarzlicht()); err != nil {
 			log.Error("seed", "err", err)
@@ -73,7 +76,11 @@ func main() {
 	// Our own daily venue backups into the storage (until venues have a
 	// database with pg_dump). On by default with the Eurobase store.
 	if env("BACKUPS", map[bool]string{true: "1", false: "0"}[env("STORE", "memory") == "eurobase"]) == "1" {
-		hour, _ := strconv.Atoi(env("BACKUP_HOUR", "3"))
+		hour, err := strconv.Atoi(env("BACKUP_HOUR", "3"))
+		if err != nil || hour < 0 || hour > 23 {
+			log.Warn("BACKUP_HOUR must be 0-23, using 3", "value", os.Getenv("BACKUP_HOUR"))
+			hour = 3
+		}
 		go func() {
 			for {
 				for _, err := range svc.DailyBackups(context.Background(), hour) {

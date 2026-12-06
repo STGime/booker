@@ -290,6 +290,13 @@ func (m *Memory) Lock(_ context.Context, key, token string, ttl time.Duration) e
 	return nil
 }
 
+func (m *Memory) Locked(_ context.Context, key string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l, ok := m.locks[key]
+	return ok && time.Now().Before(l.ExpiresAt), nil
+}
+
 func (m *Memory) Unlock(_ context.Context, key, token string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

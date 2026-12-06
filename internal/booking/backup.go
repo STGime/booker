@@ -32,7 +32,9 @@ const (
 	// BackupKeepDays: daily backups older than this are deleted.
 	BackupKeepDays = 30
 	// MaxBackupSize: a backup file larger than this is refused on restore.
-	MaxBackupSize = 200 << 20
+	MaxBackupSize = 100 << 20
+	// maxBackupJSON: the most a backup may unpack to (guards gzip bombs).
+	maxBackupJSON = 256 << 20
 )
 
 // Backup is the content of a backup file.
@@ -72,20 +74,46 @@ func (s *Service) snapshot(ctx context.Context, venueID, kind string) (Backup, e
 		return Backup{}, err
 	}
 	b := Backup{Format: backupFormat, Version: backupVersion, VenueID: venueID, Created: s.Now().UTC(), Kind: kind, Config: cfg}
+	// Children before parents: a writer on another instance inserts a
+	// booking before its allocations and files, so everything read here
+	// has its booking in the later read. Children of a booking that was
+	// rolled back in between are dropped.
+	var allocs []store.Allocation
+	var files []store.Attachment
+	if allocs, err = s.Store.Allocations(ctx, venueID, store.AllFrom, store.AllTo); err != nil {
+		return b, err
+	}
+	if files, err = s.Store.VenueAttachments(ctx, venueID); err != nil {
+		return b, err
+	}
 	if b.Bookings, err = s.Store.Bookings(ctx, venueID, store.AllFrom, store.AllTo); err != nil {
 		return b, err
 	}
 	if b.Blocks, err = s.Store.Blocks(ctx, venueID, store.AllFrom, store.AllTo); err != nil {
 		return b, err
 	}
-	if b.Allocations, err = s.Store.Allocations(ctx, venueID, store.AllFrom, store.AllTo); err != nil {
-		return b, err
-	}
 	if b.GuestNotes, err = s.Store.GuestNotes(ctx, venueID); err != nil {
 		return b, err
 	}
-	b.Attachments, err = s.Store.VenueAttachments(ctx, venueID)
-	return b, err
+	have := make(map[string]bool, len(b.Bookings)+len(b.Blocks))
+	for _, x := range b.Bookings {
+		have["b"+x.ID] = true
+	}
+	for _, x := range b.Blocks {
+		have["k"+x.ID] = true
+	}
+	b.Allocations, b.Attachments = []store.Allocation{}, []store.Attachment{}
+	for _, a := range allocs {
+		if a.BookingID != "" && have["b"+a.BookingID] || a.BlockID != "" && have["k"+a.BlockID] {
+			b.Allocations = append(b.Allocations, a)
+		}
+	}
+	for _, f := range files {
+		if have["b"+f.BookingID] {
+			b.Attachments = append(b.Attachments, f)
+		}
+	}
+	return b, nil
 }
 
 func encodeBackup(b Backup) ([]byte, error) {
@@ -106,22 +134,80 @@ func decodeBackup(data []byte, venueID string) (Backup, error) {
 	if err != nil {
 		return Backup{}, ErrBackup
 	}
-	raw, err := io.ReadAll(io.LimitReader(zr, 1<<30))
-	if err != nil {
-		return Backup{}, ErrBackup
-	}
+	lr := &io.LimitedReader{R: zr, N: maxBackupJSON + 1}
 	var b Backup
-	if err := json.Unmarshal(raw, &b); err != nil || b.Format != backupFormat || b.VenueID != venueID || b.Config.ID != venueID {
+	err = json.NewDecoder(lr).Decode(&b)
+	if lr.N <= 0 {
+		return Backup{}, fmt.Errorf("%w: it unpacks to more than %d MB", ErrBackup, maxBackupJSON>>20)
+	}
+	if err != nil || b.Format != backupFormat || b.VenueID != venueID || b.Config.ID != venueID {
 		return Backup{}, ErrBackup
 	}
 	if b.Version > backupVersion {
 		return Backup{}, fmt.Errorf("%w: made by a newer version", ErrBackup)
 	}
-	return b, nil
+	return b, checkBackupRows(b)
 }
 
-// CreateBackup writes a backup of the venue now.
+// checkBackupRows: every row belongs to the venue, ids are unique, and
+// allocations and attachments point at bookings in the file — checked
+// before anything is deleted, so a bad file can't leave a half-restored
+// venue or write into another one.
+func checkBackupRows(b Backup) error {
+	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrBackup, what) }
+	seen := map[string]bool{}
+	unique := func(kind, id string) bool {
+		k := kind + "\x00" + id
+		if id == "" || seen[k] {
+			return false
+		}
+		seen[k] = true
+		return true
+	}
+	for _, x := range b.Bookings {
+		if x.VenueID != b.VenueID || !unique("b", x.ID) {
+			return bad("a booking of another venue or a duplicate booking id")
+		}
+	}
+	for _, x := range b.Blocks {
+		if x.VenueID != b.VenueID || !unique("k", x.ID) {
+			return bad("a block of another venue or a duplicate block id")
+		}
+	}
+	for _, x := range b.Allocations {
+		owned := x.BookingID != "" && seen["b\x00"+x.BookingID] || x.BlockID != "" && seen["k\x00"+x.BlockID]
+		if x.VenueID != b.VenueID || !unique("a", x.ID) || !owned {
+			return bad("an allocation of another venue, a duplicate, or without its booking")
+		}
+	}
+	for _, x := range b.GuestNotes {
+		if x.VenueID != b.VenueID || !unique("n", x.ID) {
+			return bad("a guest note of another venue or a duplicate")
+		}
+	}
+	for _, x := range b.Attachments {
+		if x.VenueID != b.VenueID || !unique("f", x.ID) || !seen["b\x00"+x.BookingID] {
+			return bad("a file entry of another venue, a duplicate, or without its booking")
+		}
+	}
+	return nil
+}
+
+// CreateBackup writes a backup of the venue now. Not while a restore of
+// the venue runs (ErrBusy).
 func (s *Service) CreateBackup(ctx context.Context, venueID, kind string) (BackupInfo, error) {
+	release, err := s.lockVenue(ctx, venueID, 30*time.Minute)
+	if err != nil {
+		return BackupInfo{}, err
+	}
+	defer release()
+	unlock := s.lock(venueID) // no writes from this instance during the snapshot
+	defer unlock()
+	return s.writeBackup(ctx, venueID, kind)
+}
+
+// writeBackup: the caller holds the venue locks.
+func (s *Service) writeBackup(ctx context.Context, venueID, kind string) (BackupInfo, error) {
 	b, err := s.snapshot(ctx, venueID, kind)
 	if err != nil {
 		return BackupInfo{}, err
@@ -173,17 +259,25 @@ func (s *Service) DeleteBackup(ctx context.Context, venueID, name string) error 
 	if !backupName.MatchString(name) {
 		return store.ErrNotFound
 	}
-	if _, _, err := s.Store.GetFile(ctx, backupPrefix(venueID)+name); err != nil {
+	fs, err := s.Store.ListFiles(ctx, backupPrefix(venueID)+name)
+	if err != nil {
 		return err
 	}
-	return s.Store.DeleteFile(ctx, backupPrefix(venueID)+name)
+	for _, f := range fs {
+		if f.Key == backupPrefix(venueID)+name {
+			return s.Store.DeleteFile(ctx, f.Key)
+		}
+	}
+	return store.ErrNotFound
 }
 
 // RestoreBackup replaces all of the venue's data with a backup (a stored
 // one by name, or an uploaded file). A safety backup of the current state is
-// taken first; its name is returned so the restore can be undone. All
-// writes for the venue stop while it runs. Not atomic (the store has no
-// transactions): if it fails halfway, run it again — it starts from scratch.
+// taken first; its name is returned so the restore can be undone. While it
+// runs, every write to the venue — on any instance — fails with ErrBusy
+// (see notRestoring). Not atomic (the store has no transactions): if it
+// fails halfway, writes stay refused until it is run again (it starts from
+// scratch) or the marker expires.
 func (s *Service) RestoreBackup(ctx context.Context, venueID string, data []byte) (BackupInfo, error) {
 	if len(data) > MaxBackupSize {
 		return BackupInfo{}, fmt.Errorf("%w: file too large", ErrBackup)
@@ -195,66 +289,117 @@ func (s *Service) RestoreBackup(ctx context.Context, venueID string, data []byte
 	if _, err := engine.New(b.Config); err != nil {
 		return BackupInfo{}, fmt.Errorf("%w: its configuration is not valid (%v)", ErrBackup, err)
 	}
-	unlock := s.lock(venueID)
-	defer unlock()
-	release, err := s.lockVenue(ctx, venueID)
+	// Store calls are one per row on Eurobase: size the locks to the work,
+	// so a crashed restore doesn't block the venue for long.
+	rows := len(b.Bookings) + len(b.Blocks) + len(b.Allocations)/50 + len(b.GuestNotes) + len(b.Attachments)
+	ttl := 10*time.Minute + time.Duration(rows)*300*time.Millisecond
+	release, err := s.lockVenue(ctx, venueID, ttl)
 	if err != nil {
 		return BackupInfo{}, err
 	}
 	defer release()
+	unlock := s.lock(venueID)
+	defer unlock()
+	// The marker makes writers on other instances back off. A writer that
+	// checked before it appeared has finished its write (it checks again
+	// afterwards) or finishes within the grace time, so it is in the
+	// safety backup.
+	// One fixed token: a marker left by a failed restore (kept so writes
+	// stay out of the half-restored venue) is taken over by the next one,
+	// which holds the venue lock, so no other restore runs.
+	mark, tok := "restore-"+venueID, "restore"
+	_ = s.Store.Unlock(ctx, mark, tok)
+	if err := s.Store.Lock(ctx, mark, tok, ttl); err != nil {
+		if errors.Is(err, store.ErrLocked) {
+			return BackupInfo{}, ErrBusy
+		}
+		return BackupInfo{}, err
+	}
+	keepMark := false
+	defer func() {
+		if !keepMark {
+			_ = s.Store.Unlock(context.WithoutCancel(ctx), mark, tok)
+		}
+	}()
+	if s.RestoreGrace > 0 {
+		select {
+		case <-time.After(s.RestoreGrace):
+		case <-ctx.Done():
+			return BackupInfo{}, ctx.Err()
+		}
+	}
 
-	safety, err := s.CreateBackup(ctx, venueID, "pre-restore")
+	safety, err := s.writeBackup(ctx, venueID, "pre-restore")
 	if err != nil {
 		return BackupInfo{}, fmt.Errorf("safety backup failed, nothing was changed: %w", err)
 	}
 	ctx = context.WithoutCancel(ctx) // finish once started
-	if err := s.Store.DeleteVenueData(ctx, venueID); err != nil {
+	defer func() {                   // also after a failure: the old config must not linger
+		s.forgetEngine(venueID)
+		s.guestsChanged(venueID)
+		s.keysBackfilled.Delete(venueID)
+	}()
+	failed := func(err error) (BackupInfo, error) {
+		keepMark = true // half-restored: keep writes out until it is run again
 		return safety, err
 	}
+	if err := s.Store.DeleteVenueData(ctx, venueID); err != nil {
+		return failed(err)
+	}
 	if err := s.Store.PutVenue(ctx, b.Config); err != nil {
-		return safety, err
+		return failed(err)
 	}
 	for _, bk := range b.Bookings {
 		if err := s.Store.InsertBooking(ctx, bk); err != nil {
-			return safety, err
+			return failed(err)
 		}
 	}
 	for _, bl := range b.Blocks {
 		if err := s.Store.InsertBlock(ctx, bl); err != nil {
-			return safety, err
+			return failed(err)
 		}
 	}
 	for i := 0; i < len(b.Allocations); i += 500 {
 		if err := s.Store.InsertAllocations(ctx, b.Allocations[i:min(i+500, len(b.Allocations))]); err != nil {
-			return safety, err
+			return failed(err)
 		}
 	}
 	for _, n := range b.GuestNotes {
 		if err := s.Store.PutGuestNote(ctx, n); err != nil {
-			return safety, err
+			return failed(err)
 		}
 	}
 	for _, a := range b.Attachments {
 		if err := s.Store.InsertAttachment(ctx, a); err != nil {
-			return safety, err
+			return failed(err)
 		}
 	}
-	s.forgetEngine(venueID)
-	s.guestsChanged(venueID)
-	s.keysBackfilled.Delete(venueID)
 	return safety, nil
 }
 
-// lockVenue: one restore or scheduled backup per venue across instances.
-func (s *Service) lockVenue(ctx context.Context, venueID string) (func(), error) {
+// lockVenue: one restore or backup per venue at a time, across instances.
+func (s *Service) lockVenue(ctx context.Context, venueID string, ttl time.Duration) (func(), error) {
 	key, tok := "venue-"+venueID, newID()
-	if err := s.Store.Lock(ctx, key, tok, 30*time.Minute); err != nil {
+	if err := s.Store.Lock(ctx, key, tok, ttl); err != nil {
 		if errors.Is(err, store.ErrLocked) {
 			return nil, ErrBusy
 		}
 		return nil, err
 	}
 	return func() { _ = s.Store.Unlock(context.WithoutCancel(ctx), key, tok) }, nil
+}
+
+// notRestoring fails with ErrBusy while a restore of the venue runs (or
+// one failed halfway). Every write path calls it.
+func (s *Service) notRestoring(ctx context.Context, venueID string) error {
+	held, err := s.Store.Locked(ctx, "restore-"+venueID)
+	if err != nil {
+		return err
+	}
+	if held {
+		return ErrBusy
+	}
+	return nil
 }
 
 // DailyBackups takes today's backup of every venue that has none yet (after
@@ -303,6 +448,9 @@ func (s *Service) dailyBackup(ctx context.Context, venueID string, at int) error
 	}
 	if _, err := s.CreateBackup(ctx, venueID, "daily"); err != nil {
 		_ = s.Store.Unlock(context.WithoutCancel(ctx), key, tok)
+		if errors.Is(err, ErrBusy) {
+			return nil // a restore runs: try again on the next run
+		}
 		return err
 	}
 	list, err = s.Backups(ctx, venueID)

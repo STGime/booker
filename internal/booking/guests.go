@@ -312,6 +312,9 @@ func (s *Service) GuestDetail(ctx context.Context, venueID, key string) (Guest, 
 
 // SetGuestNote stores (or with an empty note removes) the staff note.
 func (s *Service) SetGuestNote(ctx context.Context, venueID, key, note string) error {
+	if err := s.notRestoring(ctx, venueID); err != nil {
+		return err
+	}
 	note = strings.TrimSpace(note)
 	if note == "" {
 		if !guestKeyOK(key) {
@@ -363,6 +366,9 @@ func (s *Service) ExportGuest(ctx context.Context, venueID, key string) (GuestEx
 // could be restored, a lapsed hold could still be paid). Safe to repeat
 // after a failure.
 func (s *Service) ForgetGuest(ctx context.Context, venueID, key string) (int, error) {
+	if err := s.notRestoring(ctx, venueID); err != nil {
+		return 0, err
+	}
 	if !guestKeyOK(key) {
 		return 0, store.ErrNotFound
 	}
@@ -416,6 +422,9 @@ func (s *Service) Restore(ctx context.Context, bookingID string) (store.Booking,
 	}
 	unlock := s.lock(b.VenueID)
 	defer unlock()
+	if err := s.notRestoring(ctx, b.VenueID); err != nil {
+		return store.Booking{}, err
+	}
 	release, err := s.lockBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
