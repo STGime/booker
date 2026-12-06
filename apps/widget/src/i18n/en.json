@@ -35,5 +35,10 @@
   "bookAnother": "Make another booking",
   "language": "Language",
   "fewer": "Fewer guests",
-  "more": "More guests"
+  "more": "More guests",
+  "addOns": "Extras",
+  "forEveryone": "for everyone",
+  "each": "{price} each",
+  "priceDetails": "Price details",
+  "fromPerPerson": "from {price} per person"
 }

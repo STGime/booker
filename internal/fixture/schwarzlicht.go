@@ -67,7 +67,14 @@ func Schwarzlicht() engine.Venue {
 				{TypeID: "lane", Count: lanes},
 			},
 			Durations: []engine.Minutes{60, 120, 180}, MinGuests: 4, MaxGuests: 24,
-			Price: engine.Price{PerPerson: 1250, PerHour: true, Deposit: 5000},
+			Price: engine.Price{PerPerson: 1250, PerHour: true, Deposit: 5000, Categories: []engine.PriceCategory{
+				{ID: "kids", Name: engine.I18n{"en": "Kids", "de": "Kinder"}, PerPerson: 1250},
+				{ID: "adults", Name: engine.I18n{"en": "Adults", "de": "Erwachsene"}, PerPerson: 1590},
+			}},
+			AddOns: []engine.AddOn{
+				{ID: "snacks", Name: engine.I18n{"en": "Snack platter", "de": "Snackteller"}, Price: 1490, Max: 3},
+				{ID: "drinks", Name: engine.I18n{"en": "Soft drink for everyone", "de": "Softdrink für alle"}, Price: 290, PerPerson: true},
+			},
 		},
 		{
 			ID:   "olympic-trio",

@@ -55,6 +55,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/venues/{venue}/availability", a.availability)
 	m.HandleFunc("GET /v1/venues/{venue}/suggest", a.suggest)
 	m.HandleFunc("POST /v1/venues/{venue}/bookings", a.limited(a.createBooking))
+	m.HandleFunc("POST /v1/venues/{venue}/quote", a.quote)
 	m.HandleFunc("GET /v1/bookings/{id}", a.getBooking)
 	m.HandleFunc("POST /v1/bookings/{id}/cancel", a.cancelBooking)
 	m.HandleFunc("POST /v1/bookings/{id}/pay", a.simulatePay)
@@ -153,6 +154,8 @@ func fail(w http.ResponseWriter, err error) {
 		status, code = 400, "invalid_duration"
 	case errors.Is(err, engine.ErrDate):
 		status, code = 400, "invalid_date"
+	case errors.Is(err, engine.ErrSelection):
+		status, code = 400, "invalid_selection"
 	case errors.Is(err, booking.ErrInvalid):
 		status, code = 400, "invalid_request"
 	case errors.Is(err, booking.ErrForbidden):
@@ -319,27 +322,29 @@ func (a *API) suggest(w http.ResponseWriter, r *http.Request) {
 
 // GuestBooking is the guest's view of a booking.
 type GuestBooking struct {
-	ID          string         `json:"id"`
-	VenueID     string         `json:"venueId"`
-	OfferID     string         `json:"offerId"`
-	Status      store.Status   `json:"status"`
-	Guests      int            `json:"guests"`
-	Start       time.Time      `json:"start"`
-	End         time.Time      `json:"end"`
-	Duration    engine.Minutes `json:"duration"`
-	Name        string         `json:"name"`
-	Email       string         `json:"email"`
-	Lang        string         `json:"lang"`
-	Price       int64          `json:"price"`
-	Deposit     int64          `json:"deposit"`
-	HoldExpires *time.Time     `json:"holdExpires,omitempty"`
-	ManageToken string         `json:"manageToken,omitempty"`
+	ID          string           `json:"id"`
+	VenueID     string           `json:"venueId"`
+	OfferID     string           `json:"offerId"`
+	Status      store.Status     `json:"status"`
+	Guests      int              `json:"guests"`
+	Start       time.Time        `json:"start"`
+	End         time.Time        `json:"end"`
+	Duration    engine.Minutes   `json:"duration"`
+	Name        string           `json:"name"`
+	Email       string           `json:"email"`
+	Lang        string           `json:"lang"`
+	Price       int64            `json:"price"`
+	Deposit     int64            `json:"deposit"`
+	Lines       []engine.Line    `json:"lines"`
+	Selection   engine.Selection `json:"selection"`
+	HoldExpires *time.Time       `json:"holdExpires,omitempty"`
+	ManageToken string           `json:"manageToken,omitempty"`
 }
 
 func guestView(b store.Booking, withToken bool) GuestBooking {
 	g := GuestBooking{ID: b.ID, VenueID: b.VenueID, OfferID: b.OfferID, Status: b.Status, Guests: b.Guests,
 		Start: b.Start, End: b.End, Duration: b.Duration, Name: b.Name, Email: b.Email, Lang: b.Lang,
-		Price: b.Price, Deposit: b.Deposit, HoldExpires: b.HoldExpires}
+		Price: b.Price, Deposit: b.Deposit, Lines: b.Lines, Selection: b.Selection, HoldExpires: b.HoldExpires}
 	if withToken {
 		g.ManageToken = b.ManageToken
 	}
@@ -372,6 +377,27 @@ func (a *API) createBooking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 201, guestView(b, true))
+}
+
+type quoteRequest struct {
+	OfferID   string           `json:"offer"`
+	Guests    int              `json:"guests"`
+	Duration  engine.Minutes   `json:"duration"`
+	Selection engine.Selection `json:"selection"`
+}
+
+func (a *API) quote(w http.ResponseWriter, r *http.Request) {
+	var req quoteRequest
+	if err := decode(r, &req); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	q, err := a.svc.Quote(r.Context(), r.PathValue("venue"), req.OfferID, req.Guests, req.Duration, req.Selection)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, q)
 }
 
 func (a *API) guestBooking(r *http.Request) (store.Booking, error) {

@@ -37,6 +37,12 @@
       o.price.perBooking ??= 0;
       o.price.perHour ??= false;
       o.price.deposit ??= 0;
+      o.price.categories ??= [];
+      o.addOns ??= [];
+      for (const a of o.addOns) {
+        a.perPerson ??= false;
+        a.max ??= 0;
+      }
       for (const rq of o.requirements) {
         rq.offset ??= 0;
         rq.duration ??= 0;
@@ -174,6 +180,14 @@
   }
   function toggleDuration(o, d) {
     o.durations = o.durations.includes(d) ? o.durations.filter((x) => x !== d) : [...o.durations, d].sort((a, b) => a - b);
+  }
+  function addCategory(o) {
+    const id = uniqueId(t('newCategory'), o.price.categories.map((c) => c.id));
+    o.price.categories.push({ id, name: { en: t('newCategory'), de: t('newCategory') }, perPerson: o.price.perPerson || 0 });
+  }
+  function addAddOn(o) {
+    const id = uniqueId(t('newAddOn'), o.addOns.map((a) => a.id));
+    o.addOns.push({ id, name: { en: t('newAddOn'), de: t('newAddOn') }, price: 0, perPerson: false, max: 0 });
   }
   function addPart(o) {
     o.requirements.push({ typeId: cfg.resourceTypes[0].id, count: { fixed: 1 } });
@@ -339,6 +353,33 @@
             <label class="check"><input type="checkbox" bind:checked={o.requestOnly} /> {t('requestOnly')}</label>
           </div>
           <div class="field">
+            <span class="label">{t('guestCategories')}</span>
+            {#if o.price.categories.length}<p class="hint">{t('categoryHint')}</p>{/if}
+            {#each o.price.categories as cat, i (cat.id)}
+              <div class="part">
+                <input class="mid" bind:value={cat.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} />
+                <input class="mid" bind:value={cat.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} />
+                <label class="inline">{t('pricePerPerson')} <input class="num" inputmode="decimal" value={centsToEuros(cat.perPerson)} onchange={(e) => (cat.perPerson = eurosToCents(e.currentTarget.value))} /></label>
+                <button class="x" onclick={() => (o.price.categories = o.price.categories.filter((_, j) => j !== i))} aria-label={t('remove')}>×</button>
+              </div>
+            {/each}
+            <button class="link" onclick={() => addCategory(o)}>+ {t('addCategory')}</button>
+          </div>
+          <div class="field">
+            <span class="label">{t('addOns')}</span>
+            {#each o.addOns as a, i (a.id)}
+              <div class="part">
+                <input class="mid" bind:value={a.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} />
+                <input class="mid" bind:value={a.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} />
+                <label class="inline">{t('addOnPrice')} <input class="num" inputmode="decimal" value={centsToEuros(a.price)} onchange={(e) => (a.price = eurosToCents(e.currentTarget.value))} /></label>
+                <label class="check"><input type="checkbox" bind:checked={a.perPerson} /> {t('perPersonAddOn')}</label>
+                {#if !a.perPerson}<label class="inline">{t('maxQty')} <input class="num" type="number" min="0" bind:value={a.max} /></label>{/if}
+                <button class="x" onclick={() => (o.addOns = o.addOns.filter((_, j) => j !== i))} aria-label={t('remove')}>×</button>
+              </div>
+            {/each}
+            <button class="link" onclick={() => addAddOn(o)}>+ {t('addAddOn')}</button>
+          </div>
+          <div class="field">
             <span class="label">{t('durations')}</span>
             <div class="chips">
               {#each [...new Set([...DURATION_CHOICES, ...o.durations])].sort((a, b) => a - b) as d}
@@ -425,6 +466,7 @@
   .link { font-size: 0.88rem; white-space: nowrap; }
   .num { width: 70px; }
   .part .wide { width: 130px; }
+  .part .mid { width: 170px; }
   .chip { border-radius: 999px; padding: 6px 12px; min-height: 32px; }
   .chip.active { background: #5b3df5; border-color: #5b3df5; color: #fff; }
   .flags { display: flex; gap: 18px; margin-top: 10px; }

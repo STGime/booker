@@ -553,3 +553,14 @@ func TestTimeFormatOptions(t *testing.T) {
 		}
 	}
 }
+
+func newVenueWithPartyOffer() engine.Venue {
+	v := fixture.Schwarzlicht()
+	o := partyOffer()
+	o.ID = "kids-party-2"
+	o.Requirements = []engine.Requirement{{TypeID: "table", Count: engine.Quantity{Fixed: 1}}}
+	o.Durations = []engine.Minutes{60, 120}
+	o.MinGuests, o.MaxGuests = 4, 12
+	v.Offers = append(v.Offers, o)
+	return v
+}

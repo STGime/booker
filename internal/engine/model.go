@@ -103,6 +103,8 @@ type Offer struct {
 	// LeadTime: earliest online start relative to now.
 	LeadTime Minutes `json:"leadTime,omitempty"`
 	Price    Price   `json:"price"`
+	// AddOns the guest can order with the booking (snacks, drinks, shoes).
+	AddOns []AddOn `json:"addOns,omitempty"`
 	// RequestOnly: online bookings need staff confirmation.
 	RequestOnly bool `json:"requestOnly,omitempty"`
 }
@@ -115,15 +117,36 @@ type Price struct {
 	PerHour bool `json:"perHour,omitempty"`
 	// Deposit charged online at booking (goes to the venue's Mollie account).
 	Deposit int64 `json:"deposit,omitempty"`
+	// Categories: optional guest categories with their own price per person
+	// (e.g. kids, adults). When set, they replace PerPerson and the guest
+	// tells how many guests are in each category.
+	Categories []PriceCategory `json:"categories,omitempty"`
 }
 
-// Total returns the price for a party size and duration.
+// PriceCategory is a kind of guest with its own price (kids, adults).
+type PriceCategory struct {
+	ID        string `json:"id"`
+	Name      I18n   `json:"name"`
+	PerPerson int64  `json:"perPerson"`
+}
+
+// AddOn is something extra the guest orders (snacks, drinks).
+type AddOn struct {
+	ID    string `json:"id"`
+	Name  I18n   `json:"name"`
+	Price int64  `json:"price"`
+	// PerPerson add-ons are for the whole party: choosing them orders one per
+	// guest. Otherwise the guest picks a quantity.
+	PerPerson bool `json:"perPerson,omitempty"`
+	// Max quantity per booking (0 = no limit). Ignored for per-person add-ons.
+	Max int `json:"max,omitempty"`
+}
+
+// Total returns the base price for a party size and duration (no add-ons,
+// all guests in the first category).
 func (p Price) Total(guests int, d Minutes) int64 {
-	t := p.PerPerson*int64(guests) + p.PerBooking
-	if p.PerHour {
-		t = t * int64(d) / 60
-	}
-	return t
+	q, _ := Offer{Price: p}.Quote(guests, d, Selection{})
+	return q.Total
 }
 
 // I18n maps a language code ("en", "de") to text.
@@ -205,7 +228,8 @@ func (e *ConfigError) Error() string {
 var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "exception_date", "type_rule", "duplicate_type",
 	"duplicate_resource", "resource_unknown_type", "pool_capacity", "duplicate_offer", "no_durations", "bad_duration",
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
-	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align"}
+	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
+	"negative_price", "category_id", "duplicate_category", "addon_id", "duplicate_addon"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
 
@@ -287,6 +311,9 @@ func (v *Venue) Validate() error {
 			if d <= 0 {
 				return cfgErr("bad_duration", A{"offer": o.ID})
 			}
+		}
+		if err := validatePrices(o); err != nil {
+			return err
 		}
 		if o.MinGuests < 1 || o.MaxGuests < o.MinGuests {
 			return cfgErr("guest_range", A{"offer": o.ID, "min": o.MinGuests, "max": o.MaxGuests})

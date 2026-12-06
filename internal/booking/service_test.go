@@ -521,3 +521,27 @@ func TestUpdateVenueGuardsRemovedResources(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+// UC: add-ons and kids/adult prices are priced upfront and stored as a snapshot.
+func TestBookingStoresQuoteLines(t *testing.T) {
+	s, _, _ := setup(t)
+	r := req("kids-party", 9, 120, at(16, 0))
+	r.Selection = engine.Selection{Categories: map[string]int{"kids": 7, "adults": 2}, AddOns: map[string]int{"snacks": 2, "drinks": 1}}
+	b, err := s.Book(ctx, "schwarzlicht-insel", r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := int64((7*1250+2*1590)*2 + 2*1490 + 9*290)
+	if b.Price != want || len(b.Lines) != 4 || b.Selection.Categories["adults"] != 2 {
+		t.Fatalf("price %d want %d, lines %+v", b.Price, want, b.Lines)
+	}
+	got, _ := s.Store.GetBooking(ctx, b.ID)
+	if got.Price != want || len(got.Lines) != 4 {
+		t.Fatalf("stored %+v", got)
+	}
+	bad := req("kids-party", 9, 120, at(18, 0))
+	bad.Selection = engine.Selection{Categories: map[string]int{"kids": 5}}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", bad); !errors.Is(err, booking.ErrInvalid) || !errors.Is(err, engine.ErrSelection) {
+		t.Fatalf("got %v", err)
+	}
+}

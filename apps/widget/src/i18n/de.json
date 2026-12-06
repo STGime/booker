@@ -35,5 +35,10 @@
   "bookAnother": "Weitere Buchung",
   "language": "Sprache",
   "fewer": "Weniger Personen",
-  "more": "Mehr Personen"
+  "more": "Mehr Personen",
+  "addOns": "Extras",
+  "forEveryone": "für alle",
+  "each": "je {price}",
+  "priceDetails": "Preisdetails",
+  "fromPerPerson": "ab {price} pro Person"
 }

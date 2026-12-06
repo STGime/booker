@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/store"
 )
@@ -66,12 +67,15 @@ func TestStoreContract(t *testing.T) {
 			exp := at(15)
 			b := store.Booking{ID: "b1", VenueID: v.ID, OfferID: "kids-party", Status: store.PendingPayment, Guests: 9,
 				Date: "2026-12-05", Duration: 120, Start: at(16), End: at(18), Name: "Stefan", Email: "s@example.com",
-				Lang: "de", Price: 22500, Deposit: 5000, HoldExpires: &exp, ManageToken: "tok", CreatedAt: at(10)}
+				Lang: "de", Price: 22500, Deposit: 5000, HoldExpires: &exp, ManageToken: "tok", CreatedAt: at(10),
+				Lines:     []engine.Line{{Kind: "category", ID: "kids", Name: engine.I18n{"en": "Kids"}, Quantity: 9, Unit: 2500, Amount: 22500}},
+				Selection: engine.Selection{Categories: map[string]int{"kids": 9}}}
 			if err := s.InsertBooking(ctx, b); err != nil {
 				t.Fatal(err)
 			}
 			gb, err := s.GetBooking(ctx, "b1")
-			if err != nil || gb.Guests != 9 || !gb.Start.Equal(at(16)) || gb.HoldExpires == nil || !gb.HoldExpires.Equal(exp) {
+			if err != nil || gb.Guests != 9 || !gb.Start.Equal(at(16)) || gb.HoldExpires == nil || !gb.HoldExpires.Equal(exp) ||
+				len(gb.Lines) != 1 || gb.Lines[0].Name["en"] != "Kids" || gb.Selection.Categories["kids"] != 9 {
 				t.Fatalf("booking round trip: %v %+v", err, gb)
 			}
 			gb.Status, gb.HoldExpires, gb.PaymentID = store.Confirmed, nil, "tr_1"

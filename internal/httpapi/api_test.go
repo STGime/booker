@@ -265,3 +265,22 @@ func TestConfigEndpoints(t *testing.T) {
 		t.Fatalf("config needs admin: %d", code)
 	}
 }
+
+func TestQuoteEndpoint(t *testing.T) {
+	ts, _ := server(t)
+	var q struct {
+		Total   int64
+		Deposit int64
+		Lines   []map[string]any
+	}
+	body := map[string]any{"offer": "kids-party", "guests": 9, "duration": 120,
+		"selection": map[string]any{"categories": map[string]int{"kids": 7, "adults": 2}, "addOns": map[string]int{"drinks": 1}}}
+	if code := call(t, "POST", ts.URL+v+"/quote", "", body, &q); code != 200 || q.Total != (7*1250+2*1590)*2+9*290 || len(q.Lines) != 3 {
+		t.Fatalf("quote: %d %+v", code, q)
+	}
+	var e map[string]any
+	body["selection"] = map[string]any{"categories": map[string]int{"kids": 3}}
+	if code := call(t, "POST", ts.URL+v+"/quote", "", body, &e); code != 400 || e["error"] != "invalid_selection" {
+		t.Fatalf("bad selection: %d %v", code, e)
+	}
+}
