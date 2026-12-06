@@ -1,7 +1,7 @@
 <script>
   import { adminClient, ApiError } from './lib/api.js';
   import { t as translate, languages } from './lib/i18n.js';
-  import { range, rows, bars, hoursLabels, isoAt, minuteOf } from './lib/timeline.js';
+  import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget } from './lib/timeline.js';
   import Settings from './Settings.svelte';
   import TimeInput from './TimeInput.svelte';
   import { formatMinutes } from './lib/time.js';
@@ -46,6 +46,7 @@
     status = t('loading');
     try {
       day = await c.day(date);
+      drag = null; // the dragged bar may be gone after a refresh
       connected = true;
       status = '';
     } catch (e) {
@@ -155,7 +156,91 @@
 
   // ---- details ----
   function openBar(b) {
+    if (justDragged) return; // the click that ends a drag
     panel = { kind: 'detail', bar: b, error: '' };
+  }
+
+  // ---- drag & drop: move a booking to another time or lane ----
+  // (keyboard / screen reader alternative: the "Change / move" panel)
+  let drag = $state(null);
+  let justDragged = false;
+  const canDrag = (b) => b.kind === 'booking' && b.booking.status !== 'cancelled';
+
+  function dragStart(e, b) {
+    // touch: a swipe scrolls the timeline; tap → details → Change / move
+    if (e.button !== 0 || e.pointerType === 'touch' || !canDrag(b)) return;
+    e.preventDefault(); // no text selection while dragging
+    const track = e.currentTarget.parentElement.getBoundingClientRect();
+    drag = { bar: b, x0: e.clientX, y0: e.clientY, width: track.width, active: false, dxPx: 0, overId: b.resourceId, preview: null };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }
+
+  function dragMove(e) {
+    if (!drag) return;
+    const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.active && Math.abs(dx) + Math.abs(dy) < 6) return;
+    drag.active = true;
+    drag.dxPx = dx;
+    const over = document.elementFromPoint?.(e.clientX, e.clientY)?.closest?.('[data-resource]');
+    drag.overId = over?.dataset.resource || drag.overId;
+    drag.preview = moveTarget(venue, day, tz, drag.bar, (dx / drag.width) * (rng.to - rng.from), drag.overId);
+  }
+
+  function cancelDrag() {
+    if (drag?.active) {
+      justDragged = true;
+      setTimeout(() => (justDragged = false), 0);
+    }
+    drag = null;
+  }
+
+  function dragEnd() {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (!d.active) return;
+    justDragged = true;
+    setTimeout(() => (justDragged = false), 0);
+    if (!d.preview?.moved) return;
+    panel = { kind: 'move', bar: d.bar, target: d.preview, following: false, error: '' };
+  }
+
+  // where the ghost of the dragged part (this lane/table/course) is drawn:
+  // its own offset and length within the booking, clipped to the timeline
+  const ghost = $derived.by(() => {
+    if (!drag?.active || !drag.preview) return null;
+    const b = drag.bar;
+    const old = minuteOf(b.booking.start_at, tz, day.date);
+    const s = drag.preview.start + (b.startMin - old);
+    const e = s + (b.endMin - b.startMin);
+    const from = Math.max(s, rng.from), to = Math.min(e, rng.to);
+    if (to <= from) return null;
+    const span = rng.to - rng.from;
+    const row = drag.preview.resourceChanged ? drag.overId : b.resourceId;
+    return { row, left: ((from - rng.from) / span) * 100, width: ((to - from) / span) * 100, label: tf(drag.preview.start) };
+  });
+
+  const dateLabel = (d) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+
+  async function saveMove() {
+    busy = true;
+    const p = panel;
+    const bk = p.bar.booking;
+    try {
+      const body = { date: day.date, start: p.target.startIso, resources: p.target.resources };
+      if (p.following) {
+        const res = await c.change(bk.id, body, true);
+        panel = { kind: 'report', title: t('seriesChanged', { n: res.ok, total: res.occurrences.length }), res };
+      } else {
+        await c.change(bk.id, body);
+        panel = null;
+      }
+      await load();
+    } catch (err) {
+      p.error = errText(err);
+    } finally {
+      busy = false;
+    }
   }
 
   // API error → translated text (falls back to the server message)
@@ -219,7 +304,7 @@
   }
 
   function clickRow(e, r) {
-    if (e.target !== e.currentTarget) return;
+    if (e.target !== e.currentTarget || justDragged) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const minute = rng.from + ((e.clientX - rect.left) / rect.width) * (rng.to - rng.from);
     newBooking(r.typeId, minute);
@@ -232,6 +317,8 @@
   const bookingFor = (id) => day?.bookings.find((b) => b.id === id);
   const conflictName = (c) => bookingFor(c.booking_id)?.name || c.booking_id;
 </script>
+
+<svelte:window onkeydown={(e) => e.key === 'Escape' && drag && cancelDrag()} />
 
 <div class="app">
   <header>
@@ -288,14 +375,19 @@
         <div class="row" role="row">
           <div class="label">{r.name}{#if r.type.pool}<small> · {r.capacity}</small>{/if}</div>
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div class="track" onclick={(e) => clickRow(e, r)}>
+          <div class="track" data-resource={r.id} onclick={(e) => clickRow(e, r)}>
             {#each labels as l}<span class="grid" style:left="{l.left}%"></span>{/each}
             {#each barList.filter((b) => b.resourceId === r.id) as b (b.id)}
-              <button class="bar {b.kind} {b.booking?.status}" style:left="{b.left}%" style:width="{b.width}%" onclick={() => openBar(b)}
+              <button class="bar {b.kind} {b.booking?.status}" class:dragging={drag?.active && drag.bar.booking?.id === b.booking?.id && drag.bar.id === b.id}
+                style:left="{b.left}%" style:width="{b.width}%" onclick={() => openBar(b)}
+                onpointerdown={(e) => dragStart(e, b)} onpointermove={dragMove} onpointerup={dragEnd} onpointercancel={cancelDrag} onlostpointercapture={() => drag && !drag.active && (drag = null)}
                 title={b.kind === 'block' ? b.block.reason : `${b.booking.name} · ${t('guestsCount', { n: b.booking.guests })}`}>
                 {#if b.kind === 'block'}{b.block.reason || t('blocked')}{:else}{b.booking.name}{#if r.type.pool}{` (${b.units})`}{:else}{` · ${b.booking.guests}`}{/if}{/if}
               </button>
             {/each}
+            {#if ghost && ghost.row === r.id}
+              <div class="ghost" style:left="{ghost.left}%" style:width="{ghost.width}%" aria-hidden="true">{ghost.label}</div>
+            {/if}
           </div>
         </div>
       {/each}
@@ -364,6 +456,20 @@
             <button class="primary" disabled={busy}>{Number(panel.repeat) > 0 ? t('bookSeries') : t('save')}</button>
           </div>
         </form>
+      {:else if panel.kind === 'move'}
+        {@const bk = panel.bar.booking}
+        <h2>{t('moveBookingTitle')}</h2>
+        <p>{panel.target.resourceChanged
+          ? t('moveBookingText', { name: bk.name, date: dateLabel(day.date), time: tf(panel.target.start), resources: panel.target.resources.map(resName).join(', ') })
+          : t('moveBookingTime', { name: bk.name, date: dateLabel(day.date), time: tf(panel.target.start) })}</p>
+        {#if bk.series_id}
+          <label class="check"><input type="checkbox" bind:checked={panel.following} /> {t('applyFollowing')}</label>
+        {/if}
+        {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
+        <div class="buttons">
+          <button type="button" onclick={() => (panel = null)}>{t('cancel')}</button>
+          <button class="primary" disabled={busy} onclick={saveMove}>{t('move')}</button>
+        </div>
       {:else if panel.kind === 'report'}
         <h2>{panel.title}</h2>
         {#if panel.res.failed}<p class="hint-text">{t('seriesConflictsHint')}</p>{/if}
@@ -524,6 +630,9 @@
   .track { position: relative; height: 34px; border-bottom: 1px solid #f0eef4; cursor: copy; }
   .grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid #f0eef4; pointer-events: none; }
   .bar { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; padding: 0 6px; font-size: 0.75rem; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 0; border: 0; color: #fff; background: #5b3df5; cursor: pointer; }
+  @media (pointer: fine) { .bar.booking { touch-action: none; cursor: grab; } }
+  .bar.dragging { opacity: 0.35; cursor: grabbing; }
+  .ghost { position: absolute; top: 3px; bottom: 3px; border: 2px dashed #3a26c9; border-radius: 6px; background: rgba(91, 61, 245, 0.15); font-size: 0.75rem; padding: 0 6px; color: #3a26c9; pointer-events: none; display: flex; align-items: center; }
   .bar.pending_payment { background: #f0a020; }
   .bar.requested { background: #8a7cf8; border: 2px dashed #3a26c9; }
   .bar.block { background: repeating-linear-gradient(45deg, #6b6878, #6b6878 6px, #7d7a8a 6px, #7d7a8a 12px); }
