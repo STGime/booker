@@ -191,6 +191,9 @@ func validatePrices(o Offer) error {
 	return nil
 }
 
+// IDOK reports whether id is a safe identifier (letters, digits, - and _).
+func IDOK(id string) bool { return idOK(id) }
+
 func idOK(id string) bool {
 	if id == "" || len(id) > 64 {
 		return false

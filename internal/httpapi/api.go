@@ -68,6 +68,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/config", a.admin(a.putConfig))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/config/validate", a.admin(a.validateConfig))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/bookings", a.admin(a.staffBooking))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/series", a.admin(a.bookSeries))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/blocks", a.admin(a.addBlock))
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/blocks/{id}", a.admin(a.removeBlock))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.admin(a.adminCancel))
@@ -141,35 +142,18 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// statusOf maps the service's error codes (booking.ErrorCode) to HTTP.
+var statusOf = map[string]int{
+	"not_found": 404, "unknown_offer": 404, "unavailable": 409, "block_overlap": 409,
+	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400,
+	"invalid_request": 400, "forbidden": 403, "wrong_state": 409, "busy": 409, "too_late": 409,
+}
+
 func fail(w http.ResponseWriter, err error) {
-	status, code := http.StatusInternalServerError, "internal"
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-		status, code = 404, "not_found"
-	case errors.Is(err, engine.ErrUnknownOffer):
-		status, code = 404, "unknown_offer"
-	case errors.Is(err, engine.ErrUnavailable):
-		status, code = 409, "unavailable"
-	case errors.Is(err, booking.ErrBlockOverlap):
-		status, code = 409, "block_overlap"
-	case errors.Is(err, engine.ErrGuests):
-		status, code = 400, "invalid_guests"
-	case errors.Is(err, engine.ErrDuration):
-		status, code = 400, "invalid_duration"
-	case errors.Is(err, engine.ErrDate):
-		status, code = 400, "invalid_date"
-	case errors.Is(err, engine.ErrSelection):
-		status, code = 400, "invalid_selection"
-	case errors.Is(err, booking.ErrInvalid):
-		status, code = 400, "invalid_request"
-	case errors.Is(err, booking.ErrForbidden):
-		status, code = 403, "forbidden"
-	case errors.Is(err, booking.ErrWrongState):
-		status, code = 409, "wrong_state"
-	case errors.Is(err, booking.ErrBusy):
-		status, code = 409, "busy"
-	case errors.Is(err, booking.ErrTooLate):
-		status, code = 409, "too_late"
+	code := booking.ErrorCode(err)
+	status, ok := statusOf[code]
+	if !ok {
+		status, code = http.StatusInternalServerError, "internal"
 	}
 	var ce *engine.ConfigError
 	if errors.As(err, &ce) {
@@ -492,6 +476,15 @@ func (a *API) adminChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Channel = engine.Staff
+	if following(r) {
+		res, err := a.svc.ChangeSeries(r.Context(), r.PathValue("id"), req)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, 200, res)
+		return
+	}
 	b, err := a.svc.Change(r.Context(), r.PathValue("id"), req)
 	if err != nil {
 		fail(w, err)
@@ -629,7 +622,38 @@ func (a *API) removeBlock(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// following: ?scope=following applies to this date and every later date
+// of its series.
+func following(r *http.Request) bool { return r.URL.Query().Get("scope") == "following" }
+
+func (a *API) bookSeries(w http.ResponseWriter, r *http.Request) {
+	var req booking.SeriesRequest
+	if err := decode(r, &req); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	res, err := a.svc.BookSeries(r.Context(), r.PathValue("venue"), req)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	status := 201
+	if req.DryRun {
+		status = 200
+	}
+	writeJSON(w, status, res)
+}
+
 func (a *API) adminCancel(w http.ResponseWriter, r *http.Request) {
+	if following(r) {
+		res, err := a.svc.CancelSeries(r.Context(), r.PathValue("id"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, 200, res)
+		return
+	}
 	b, err := a.svc.Cancel(r.Context(), r.PathValue("id"))
 	if err != nil {
 		fail(w, err)

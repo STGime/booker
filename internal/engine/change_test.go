@@ -76,3 +76,22 @@ func TestPolicyValidation(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestExactResourcesRaiseTheCount(t *testing.T) {
+	e := newEngine(t)
+	q := engine.Query{OfferID: "bowling", Guests: 2, Date: sat, Duration: 60, Channel: engine.Staff, Exact: []string{"lane-2", "lane-5"}}
+	opt, err := e.Check(q, at(sat, 16, 0), nil)
+	if err != nil || len(opt.Allocations) != 2 || opt.Allocations[0].ResourceID != "lane-2" || opt.Allocations[1].ResourceID != "lane-5" {
+		t.Fatalf("%+v %v", opt.Allocations, err)
+	}
+	// an exact lane that is taken fails, even though other lanes are free
+	if _, err := e.Check(q, at(sat, 16, 0), []engine.Allocation{block("lane-5", at(sat, 16, 0), at(sat, 17, 0))}); !errors.Is(err, engine.ErrUnavailable) {
+		t.Fatalf("taken exact lane: %v", err)
+	}
+	// more guests than the chosen lanes hold: the rest are added
+	q.Guests, q.Exact = 14, []string{"lane-6"}
+	opt, _ = e.Check(q, at(sat, 16, 0), nil)
+	if len(opt.Allocations) != 3 || opt.Allocations[0].ResourceID != "lane-6" {
+		t.Fatalf("%+v", opt.Allocations)
+	}
+}

@@ -36,6 +36,9 @@ type Query struct {
 	// Prefer lists resources to try first, in order (e.g. keep the same lanes
 	// when a booking moves, or staff moving a booking to lane 4).
 	Prefer []string
+	// Exact (staff): these resources must be part of the booking, even if
+	// the party would need fewer (a club booking two lanes for four people).
+	Exact []string
 }
 
 // Option is one bookable start time with the exact resources it would take.
@@ -257,7 +260,7 @@ func (e *Engine) try(o Offer, q Query, day time.Time, s Minutes, occ []Allocatio
 		if re.After(end) {
 			end = re
 		}
-		got, ok := e.allocate(t, rq, q.Guests, rs, re, local, q.Prefer)
+		got, ok := e.allocate(t, rq, q.Guests, rs, re, local, q.Prefer, q.Exact)
 		if !ok {
 			return Option{}, false
 		}
@@ -296,7 +299,33 @@ func (e *Engine) ordered(typeID string, prefer []string) []Resource {
 	return out
 }
 
-func (e *Engine) allocate(t ResourceType, rq Requirement, guests int, rs, re time.Time, occ []Allocation, prefer []string) ([]Allocation, bool) {
+func (e *Engine) allocate(t ResourceType, rq Requirement, guests int, rs, re time.Time, occ []Allocation, prefer, exact []string) ([]Allocation, bool) {
+	var must []string // exact resources of this type
+	for _, id := range exact {
+		if r, ok := e.resByID[id]; ok && r.TypeID == t.ID {
+			must = append(must, id)
+		}
+	}
+	if len(must) > 0 {
+		prefer = append(append([]string{}, must...), prefer...)
+	}
+	got, ok := e.allocateN(t, rq, guests, rs, re, occ, prefer, len(must))
+	if !ok {
+		return nil, false
+	}
+	have := map[string]bool{}
+	for _, a := range got {
+		have[a.ResourceID] = true
+	}
+	for _, id := range must {
+		if !have[id] {
+			return nil, false
+		}
+	}
+	return got, true
+}
+
+func (e *Engine) allocateN(t ResourceType, rq Requirement, guests int, rs, re time.Time, occ []Allocation, prefer []string, atLeast int) ([]Allocation, bool) {
 	if t.Pool {
 		for _, r := range e.ordered(t.ID, prefer) {
 			if r.Capacity-peak(r.ID, rs, re, occ) >= guests {
@@ -306,6 +335,9 @@ func (e *Engine) allocate(t ResourceType, rq Requirement, guests int, rs, re tim
 		return nil, false
 	}
 	need := rq.Count.Resolve(guests)
+	if atLeast > need {
+		need = atLeast
+	}
 	var got []Allocation
 	for _, r := range e.ordered(t.ID, prefer) {
 		if len(got) == need {
