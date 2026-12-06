@@ -93,6 +93,13 @@ func (s *Service) Engine(ctx context.Context, venueID string) (*engine.Engine, e
 	return e, nil
 }
 
+// forgetEngine drops the cached engine (the config changed in the store).
+func (s *Service) forgetEngine(venueID string) {
+	s.mu.Lock()
+	delete(s.engines, venueID)
+	s.mu.Unlock()
+}
+
 // SetVenue validates and stores a venue configuration.
 func (s *Service) SetVenue(ctx context.Context, v engine.Venue) error {
 	e, err := engine.New(v)

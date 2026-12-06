@@ -408,3 +408,67 @@ func (m *Memory) DeleteAttachment(_ context.Context, id string) error {
 	delete(m.atts, id)
 	return nil
 }
+
+func (m *Memory) VenueIDs(_ context.Context) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []string
+	for id := range m.venues {
+		out = append(out, id)
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+func (m *Memory) GuestNotes(_ context.Context, venueID string) ([]GuestNote, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []GuestNote
+	for _, n := range m.notes {
+		if n.VenueID == venueID {
+			out = append(out, n)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func (m *Memory) VenueAttachments(_ context.Context, venueID string) ([]Attachment, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Attachment
+	for _, a := range m.atts {
+		if a.VenueID == venueID {
+			out = append(out, a)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func (m *Memory) DeleteVenueData(_ context.Context, venueID string) error {
+	m.mu.Lock()
+	for id, b := range m.bookings {
+		if b.VenueID == venueID {
+			delete(m.bookings, id)
+		}
+	}
+	for id, b := range m.blocks {
+		if b.VenueID == venueID {
+			delete(m.blocks, id)
+		}
+	}
+	for id, n := range m.notes {
+		if n.VenueID == venueID {
+			delete(m.notes, id)
+		}
+	}
+	for id, a := range m.atts {
+		if a.VenueID == venueID {
+			delete(m.atts, id)
+		}
+	}
+	m.mu.Unlock()
+	m.deleteWhere(func(a Allocation) bool { return a.VenueID == venueID })
+	return nil
+}

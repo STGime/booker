@@ -671,3 +671,80 @@ func (s *Eurobase) DeleteAttachment(ctx context.Context, id string) error {
 	}
 	return err
 }
+
+// ---- backups
+
+func (s *Eurobase) VenueIDs(ctx context.Context) ([]string, error) {
+	rows, err := list[venueRow](ctx, s, s.t("venues"), url.Values{"order": {"id.asc"}})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(rows))
+	for i, r := range rows {
+		out[i] = r.ID
+	}
+	return out, nil
+}
+
+func (s *Eurobase) GuestNotes(ctx context.Context, venueID string) ([]GuestNote, error) {
+	return list[GuestNote](ctx, s, s.t("guest_notes"), url.Values{"venue_id": eq(venueID)})
+}
+
+func (s *Eurobase) VenueAttachments(ctx context.Context, venueID string) ([]Attachment, error) {
+	return list[Attachment](ctx, s, s.t("attachments"), url.Values{"venue_id": eq(venueID)})
+}
+
+// bulkDelete removes rows by id in chunks.
+func (s *Eurobase) bulkDelete(ctx context.Context, table string, ids []string) error {
+	for len(ids) > 0 {
+		n := min(len(ids), pageSize)
+		if err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t(table)+"/bulk-delete", nil, map[string]any{"ids": ids[:n]}, nil); err != nil {
+			return err
+		}
+		ids = ids[n:]
+	}
+	return nil
+}
+
+func (s *Eurobase) DeleteVenueData(ctx context.Context, venueID string) error {
+	ids := func(n int, id func(int) string) []string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = id(i)
+		}
+		return out
+	}
+	as, err := s.Allocations(ctx, venueID, AllFrom, AllTo)
+	if err != nil {
+		return err
+	}
+	if err := s.bulkDelete(ctx, "allocations", ids(len(as), func(i int) string { return as[i].ID })); err != nil {
+		return err
+	}
+	bs, err := s.Bookings(ctx, venueID, AllFrom, AllTo)
+	if err != nil {
+		return err
+	}
+	if err := s.bulkDelete(ctx, "bookings", ids(len(bs), func(i int) string { return bs[i].ID })); err != nil {
+		return err
+	}
+	bl, err := s.Blocks(ctx, venueID, AllFrom, AllTo)
+	if err != nil {
+		return err
+	}
+	if err := s.bulkDelete(ctx, "blocks", ids(len(bl), func(i int) string { return bl[i].ID })); err != nil {
+		return err
+	}
+	ns, err := s.GuestNotes(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	if err := s.bulkDelete(ctx, "guest_notes", ids(len(ns), func(i int) string { return ns[i].ID })); err != nil {
+		return err
+	}
+	at, err := s.VenueAttachments(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	return s.bulkDelete(ctx, "attachments", ids(len(at), func(i int) string { return at[i].ID }))
+}

@@ -175,6 +175,14 @@ type Store interface {
 	GetAttachment(ctx context.Context, id string) (Attachment, error)
 	DeleteAttachment(ctx context.Context, id string) error
 
+	// Backups: everything of a venue, and wiping it before a restore.
+	VenueIDs(ctx context.Context) ([]string, error)
+	GuestNotes(ctx context.Context, venueID string) ([]GuestNote, error)
+	VenueAttachments(ctx context.Context, venueID string) ([]Attachment, error)
+	// DeleteVenueData removes the venue's bookings, blocks, allocations,
+	// guest notes and attachment metadata (not the config, not files).
+	DeleteVenueData(ctx context.Context, venueID string) error
+
 	// Lock takes a named lock shared by all instances until ttl passes or
 	// Unlock is called with the same token; ErrLocked if someone holds it.
 	Lock(ctx context.Context, key, token string, ttl time.Duration) error
@@ -240,3 +248,9 @@ type Attachment struct {
 	FileKey     string    `json:"file_key"`
 	CreatedAt   time.Time `json:"created_at"`
 }
+
+// AllTime is the range for "every row" queries (backups, wiping).
+var (
+	AllFrom = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	AllTo   = time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
+)

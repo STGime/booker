@@ -11,6 +11,8 @@
 //	ALLOWED_ORIGINS      comma-separated CORS origins, * for any (default *)
 //	SEED_FIXTURE         1 = store the Schwarzlicht-Insel demo venue if missing
 //	BACKFILL_GUEST_KEYS  venue ids: set guest keys on bookings written before them
+//	BACKUPS              1 = daily venue backups into the storage (default with STORE=eurobase)
+//	BACKUP_HOUR          venue-local hour after which the daily backup runs (default 3)
 //	SIMULATE_PAYMENTS    1 = enable the dev payment endpoint
 package main
 
@@ -20,6 +22,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -66,6 +69,20 @@ func main() {
 			log.Error("seed", "err", err)
 			os.Exit(1)
 		}
+	}
+	// Our own daily venue backups into the storage (until venues have a
+	// database with pg_dump). On by default with the Eurobase store.
+	if env("BACKUPS", map[bool]string{true: "1", false: "0"}[env("STORE", "memory") == "eurobase"]) == "1" {
+		hour, _ := strconv.Atoi(env("BACKUP_HOUR", "3"))
+		go func() {
+			for {
+				for _, err := range svc.DailyBackups(context.Background(), hour) {
+					log.Error("backup", "err", err)
+				}
+				time.Sleep(10 * time.Minute)
+			}
+		}()
+		log.Info("daily backups on", "hour", hour, "keep_days", booking.BackupKeepDays)
 	}
 	// BACKFILL_GUEST_KEYS=venue-a,venue-b: give older bookings their guest key
 	for _, id := range strings.Split(env("BACKFILL_GUEST_KEYS", ""), ",") {

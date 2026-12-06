@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -466,6 +467,57 @@ func TestStoreFilesAndAttachments(t *testing.T) {
 			_ = s.DeleteAttachment(ctx, "att1")
 			if _, err := s.GetAttachment(ctx, "att1"); !errors.Is(err, store.ErrNotFound) {
 				t.Fatal("still there")
+			}
+		})
+	}
+}
+
+func TestStoreVenueExportAndWipe(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			for _, v := range []string{"wa", "wb"} {
+				vv := fixture.Schwarzlicht()
+				vv.ID = v
+				if err := s.PutVenue(ctx, vv); err != nil {
+					t.Fatal(err)
+				}
+				_ = s.InsertBooking(ctx, store.Booking{ID: v + "-b", VenueID: v, Status: store.Confirmed, Guests: 2, Date: "2026-12-05", Start: at(16), End: at(17), CreatedAt: at(10)})
+				_ = s.InsertAllocations(ctx, []store.Allocation{{ID: v + "-a", VenueID: v, BookingID: v + "-b", ResourceID: "lane-1", Start: at(16), End: at(17), Units: 1, CreatedAt: at(10)}})
+				_ = s.InsertBlock(ctx, store.Block{ID: v + "-k", VenueID: v, ResourceIDs: []string{"lane-2"}, Start: at(18), End: at(19), CreatedAt: at(10)})
+				_ = s.PutGuestNote(ctx, store.GuestNote{VenueID: v, Key: "k", Note: "n", UpdatedAt: at(10)})
+				_ = s.InsertAttachment(ctx, store.Attachment{ID: v + "-f", VenueID: v, BookingID: v + "-b", Name: "x.pdf", CreatedAt: at(10)})
+			}
+			ids, err := s.VenueIDs(ctx)
+			if err != nil || !slices.Contains(ids, "wa") || !slices.Contains(ids, "wb") {
+				t.Fatalf("venues: %v %v", ids, err)
+			}
+			if ns, _ := s.GuestNotes(ctx, "wa"); len(ns) != 1 {
+				t.Fatalf("notes %d", len(ns))
+			}
+			if as, _ := s.VenueAttachments(ctx, "wa"); len(as) != 1 {
+				t.Fatalf("attachments %d", len(as))
+			}
+			if err := s.DeleteVenueData(ctx, "wa"); err != nil {
+				t.Fatal(err)
+			}
+			bs, _ := s.Bookings(ctx, "wa", store.AllFrom, store.AllTo)
+			as, _ := s.Allocations(ctx, "wa", store.AllFrom, store.AllTo)
+			bl, _ := s.Blocks(ctx, "wa", store.AllFrom, store.AllTo)
+			ns, _ := s.GuestNotes(ctx, "wa")
+			at2, _ := s.VenueAttachments(ctx, "wa")
+			if len(bs)+len(as)+len(bl)+len(ns)+len(at2) != 0 {
+				t.Fatalf("left: %d %d %d %d %d", len(bs), len(as), len(bl), len(ns), len(at2))
+			}
+			if _, err := s.GetVenue(ctx, "wa"); err != nil {
+				t.Fatal("the config stays")
+			}
+			// the other venue is untouched
+			if bs, _ := s.Bookings(ctx, "wb", store.AllFrom, store.AllTo); len(bs) != 1 {
+				t.Fatal("other venue wiped")
+			}
+			if as, _ := s.Allocations(ctx, "wb", store.AllFrom, store.AllTo); len(as) != 1 {
+				t.Fatal("other venue's allocations wiped")
 			}
 		})
 	}
