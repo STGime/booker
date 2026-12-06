@@ -43,7 +43,8 @@ type Service struct {
 	locks   map[string]*sync.Mutex
 	engines map[string]cachedEngine
 	// guestCache: per venue, the bookings the guest list is built from
-	guestCache sync.Map
+	guestCache     sync.Map
+	keysBackfilled sync.Map
 }
 
 type cachedEngine struct {
@@ -398,7 +399,7 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	}
 
 	b.GuestKey = GuestKey(b, CountryCode(e.Venue().TimeZone))
-	s.guestsChanged(venueID)
+	defer s.guestsChanged(venueID) // after the write
 	if err := s.Store.InsertBooking(ctx, b); err != nil {
 		return store.Booking{}, err
 	}
@@ -566,6 +567,7 @@ func (s *Service) ConfirmPayment(ctx context.Context, bookingID, paymentID strin
 		return b, err
 	}
 	b.Status, b.HoldExpires, b.PaymentID = store.Confirmed, nil, paymentID
+	defer s.guestsChanged(b.VenueID)
 	return b, s.Store.UpdateBooking(ctx, b, store.StatusFields...)
 }
 
@@ -589,6 +591,7 @@ func (s *Service) ConfirmRequest(ctx context.Context, bookingID string) (store.B
 		return b, ErrWrongState
 	}
 	b.Status = store.Confirmed
+	defer s.guestsChanged(b.VenueID)
 	return b, s.Store.UpdateBooking(ctx, b, store.StatusFields...)
 }
 
@@ -663,7 +666,7 @@ func (s *Service) CancelAs(ctx context.Context, bookingID string, ch engine.Chan
 		return b, err
 	}
 	b.Status, b.HoldExpires = store.Cancelled, nil
-	s.guestsChanged(b.VenueID)
+	defer s.guestsChanged(b.VenueID)
 	return b, s.Store.UpdateBooking(ctx, b, store.StatusFields...)
 }
 
@@ -834,6 +837,7 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	if err := s.Store.UpdateBooking(ctx, nb, fields...); err != nil && !s.changeApplied(ctx, b, nb, newIDs, err) {
 		return b, err
 	}
+	s.guestsChanged(b.VenueID)
 	oldIDs := make([]string, len(oldAllocs))
 	for i, a := range oldAllocs {
 		oldIDs[i] = a.ID

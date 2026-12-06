@@ -64,12 +64,26 @@ func intlPhone(s, cc string) string {
 	case plus:
 	case strings.HasPrefix(d, "00"):
 		d = d[2:]
+	case cc == "36" && strings.HasPrefix(d, "06"): // Hungary's national prefix
+		d = cc + d[2:]
 	case strings.HasPrefix(d, "0") && cc != "":
-		d = cc + strings.TrimLeft(d, "0")
+		if cc == "39" { // Italy keeps the 0 after the country code
+			d = cc + d
+		} else {
+			d = cc + strings.TrimLeft(d, "0")
+		}
 	default:
 		// no country code and no national prefix: a local number, or a
 		// national one without a known country: keep it apart
 		return "local:" + d
+	}
+	// "+49 030 …": a national 0 written after the country code
+	for c, n := range countryCodes {
+		_ = c
+		if n != "39" && strings.HasPrefix(d, n+"0") {
+			d = n + strings.TrimLeft(d[len(n):], "0")
+			break
+		}
 	}
 	return d
 }
@@ -140,7 +154,8 @@ func (s *Service) recentBookings(ctx context.Context, venueID string) ([]store.B
 	return bs, nil
 }
 
-const guestCacheTTL = 30 * time.Second
+// Short, because other instances' writes don't clear it.
+const guestCacheTTL = 15 * time.Second
 
 type guestCacheEntry struct {
 	at       time.Time
@@ -216,12 +231,17 @@ func (s *Service) Guests(ctx context.Context, venueID, q string, limit int) ([]G
 	}
 	now := s.Now()
 	q = strings.ToLower(strings.TrimSpace(q))
-	qd := digitsOnly(q)
+	cc := ""
+	if e, err := s.Engine(ctx, venueID); err == nil {
+		cc = CountryCode(e.Venue().TimeZone)
+	}
+	qp := intlPhone(q, cc) // a phone number in any form
+	qd := strings.TrimLeft(digitsOnly(q), "0")
 	var out []Guest
 	for k, list := range s.groupByGuest(ctx, bs) {
 		g := summarize(k, list, now)
 		if q != "" && !strings.Contains(strings.ToLower(g.Name), q) && !strings.Contains(strings.ToLower(g.Email), q) &&
-			!(len(qd) >= 3 && strings.Contains(digitsOnly(g.Phone), strings.TrimLeft(qd, "0"))) {
+			!(qp != "" && intlPhone(g.Phone, cc) == qp) && !(len(qd) >= 3 && strings.Contains(digitsOnly(g.Phone), qd)) {
 			continue
 		}
 		out = append(out, g)
@@ -265,6 +285,9 @@ func guestKeyOK(k string) bool {
 func (s *Service) GuestDetail(ctx context.Context, venueID, key string) (Guest, []store.Booking, error) {
 	if !guestKeyOK(key) {
 		return Guest{}, nil, store.ErrNotFound
+	}
+	if err := s.ensureGuestKeys(ctx, venueID, false); err != nil {
+		return Guest{}, nil, err
 	}
 	list, err := s.Store.GuestBookings(ctx, venueID, key)
 	if err != nil {
@@ -332,6 +355,11 @@ func (s *Service) ForgetGuest(ctx context.Context, venueID, key string) (int, er
 	if !guestKeyOK(key) {
 		return 0, store.ErrNotFound
 	}
+	// always look for bookings without a key (e.g. written by an older
+	// version during a deploy): deletion must be complete
+	if err := s.ensureGuestKeys(ctx, venueID, true); err != nil {
+		return 0, err
+	}
 	bs, err := s.Store.GuestBookings(ctx, venueID, key)
 	if err != nil {
 		return 0, err
@@ -390,7 +418,7 @@ func (s *Service) Restore(ctx context.Context, bookingID string) (store.Booking,
 		return b, fmt.Errorf("%w: the guest's data was deleted", ErrWrongState)
 	}
 	offer, _ := e.Offer(b.OfferID)
-	if b.Deposit > 0 && b.PaymentID == "" && !offer.RequestOnly {
+	if b.Deposit > 0 && b.PaymentID == "" {
 		// the deposit was never paid: book again instead (with a new hold)
 		return b, fmt.Errorf("%w: the deposit was not paid", ErrWrongState)
 	}
@@ -420,6 +448,19 @@ func (s *Service) Restore(ctx context.Context, bookingID string) (store.Booking,
 	}
 	s.guestsChanged(b.VenueID)
 	return b, nil
+}
+
+// ensureGuestKeys backfills keys once per venue and instance (always when
+// force is set).
+func (s *Service) ensureGuestKeys(ctx context.Context, venueID string, force bool) error {
+	if _, done := s.keysBackfilled.Load(venueID); done && !force {
+		return nil
+	}
+	if _, err := s.BackfillGuestKeys(ctx, venueID); err != nil {
+		return err
+	}
+	s.keysBackfilled.Store(venueID, true)
+	return nil
 }
 
 // BackfillGuestKeys sets the guest key on bookings written before keys

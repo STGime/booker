@@ -144,9 +144,10 @@ func TestRestoreCancelledBooking(t *testing.T) {
 
 func TestGuestKeyPhoneNumbers(t *testing.T) {
 	k := func(phone, cc string) string { return booking.GuestKey(store.Booking{ID: "x", Phone: phone}, cc) }
-	same := [][2]string{{"+49 30 1234567", "030 1234567"}, {"0049 30 1234567", "030/123 45 67"}, {"+49 (0)30 1234567", "+49 30 1234567"}}
+	same := [][3]string{{"+49 30 1234567", "030 1234567", "49"}, {"0049 30 1234567", "030/123 45 67", "49"}, {"+49 (0)30 1234567", "+49 30 1234567", "49"},
+		{"+49 030 1234567", "030 1234567", "49"}, {"+39 06 1234567", "06 1234567", "39"}, {"+36 30 1234567", "06 30 1234567", "36"}}
 	for _, p := range same {
-		if k(p[0], "49") != k(p[1], "49") {
+		if k(p[0], p[2]) != k(p[1], p[2]) {
 			t.Errorf("%q and %q should be one guest", p[0], p[1])
 		}
 	}
@@ -261,4 +262,47 @@ func laneAllocs(owner string, from, to time.Time) []store.Allocation {
 			ResourceID: "lane-" + string(rune('0'+i)), Start: from, End: to, Units: 1, CreatedAt: from})
 	}
 	return out
+}
+
+func TestGuestPhoneSearchAndKeylessBookings(t *testing.T) {
+	s, mem, c := setup(t)
+	_, _ = s.Book(ctx, "schwarzlicht-insel", staffReq("Ben", "", "030 1234999", at(18, 0)))
+	for q, want := range map[string]int{"+49 30 1234999": 1, "1234999": 1, "000": 0, "999": 1} {
+		if gs, _ := s.Guests(ctx, "schwarzlicht-insel", q, 0); len(gs) != want {
+			t.Errorf("search %q: %d", q, len(gs))
+		}
+	}
+	// a booking written without a key (older version) is found by detail
+	// and forget all the same
+	old, _ := s.Book(ctx, "schwarzlicht-insel", staffReq("Anna", "anna@example.com", "", at(14, 0)))
+	newer, _ := s.Book(ctx, "schwarzlicht-insel", staffReq("Anna", "anna@example.com", "", at(15, 0)))
+	old.GuestKey = ""
+	_ = mem.UpdateBooking(ctx, old, "guest_key")
+	c.set(at(23, 0))
+	if _, bs, _ := s.GuestDetail(ctx, "schwarzlicht-insel", newer.GuestKey); len(bs) != 2 {
+		t.Fatalf("detail: %d bookings", len(bs))
+	}
+	old.GuestKey = ""
+	_ = mem.UpdateBooking(ctx, old, "guest_key") // keyless again, after the once-per-venue backfill
+	if n, err := s.ForgetGuest(ctx, "schwarzlicht-insel", newer.GuestKey); err != nil || n != 2 {
+		t.Fatalf("forget: %d %v", n, err)
+	}
+	if b, _ := mem.GetBooking(ctx, old.ID); b.Email != "" {
+		t.Fatal("keyless booking kept its email")
+	}
+}
+
+func TestRestoreRequestOnlyWithUnpaidDeposit(t *testing.T) {
+	s, _, _ := setup(t, func(v *engine.Venue) {
+		for i := range v.Offers {
+			if v.Offers[i].ID == "kids-party" {
+				v.Offers[i].RequestOnly = true
+			}
+		}
+	})
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0)))
+	_, _ = s.Cancel(ctx, b.ID)
+	if _, err := s.Restore(ctx, b.ID); !errors.Is(err, booking.ErrWrongState) {
+		t.Fatalf("unpaid deposit: %v", err)
+	}
 }
