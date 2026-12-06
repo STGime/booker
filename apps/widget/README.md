@@ -7,10 +7,10 @@ from `packages/brand/brand.json` (`widgetTag`), so it follows the product name.
 
 ```html
 <script src="https://<cdn>/widget.iife.js" defer></script>
-<booker-booking api="https://api.<domain>" venue="schwarzlicht-insel" lang="de" theme="dark"></booker-booking>
+<WIDGET_TAG api="https://api.<domain>" venue="schwarzlicht-insel" lang="de" theme="dark"></WIDGET_TAG>
 ```
 
-(`booker-booking` is the current placeholder tag — use the value of `widgetTag`.)
+(`WIDGET_TAG` is the value of `widgetTag` in `packages/brand/brand.json`.)
 
 Attributes: `api`, `venue`, `lang` (`en` default, `de`; otherwise the venue default),
 `offer` (preselect; ignored if it isn't among `offers`), `offers` (comma-separated

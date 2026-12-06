@@ -2,7 +2,7 @@
 
 Codename repo for a reservation SaaS: reservation book + embeddable booking widget for
 leisure venues (bowling lanes, minigolf, party tables), later restaurants and POS.
-Plan and use cases live in Notion ("{{PRODUCT_NAME}} — Reservation SaaS … Plan & Use Cases").
+Plan and use cases live in Notion ("… — Reservation SaaS (CentralPlanner rebuild) — Plan & Use Cases"). The product name is in `packages/brand/brand.json` only.
 Pilot venue fixture: Schwarzlicht-Insel (Berlin).
 
 ## Non-negotiables
