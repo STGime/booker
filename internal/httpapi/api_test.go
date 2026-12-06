@@ -57,6 +57,7 @@ func call(t *testing.T, method, url, token string, body any, out any) int {
 }
 
 const v = "/v1/venues/schwarzlicht-insel"
+const v_ = v
 
 func TestPublicVenueAndAvailability(t *testing.T) {
 	ts, _ := server(t)
@@ -218,5 +219,49 @@ func TestStatusMappingAndIDValidation(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != 401 {
 		t.Fatalf("token without Bearer: %d", res.StatusCode)
+	}
+}
+
+func TestConfigEndpoints(t *testing.T) {
+	ts, _ := server(t)
+	const cfg = "/v1/admin/venues/schwarzlicht-insel/config"
+	var v map[string]any
+	if code := call(t, "GET", ts.URL+cfg, "secret", nil, &v); code != 200 || v["id"] != "schwarzlicht-insel" || v["resources"] == nil {
+		t.Fatalf("get config: %d", code)
+	}
+	var res struct {
+		Valid bool
+		Error struct {
+			Code string
+			Args map[string]any
+		}
+	}
+	if code := call(t, "POST", ts.URL+cfg+"/validate", "secret", v, &res); code != 200 || !res.Valid {
+		t.Fatalf("valid config: %d %+v", code, res)
+	}
+	offers := v["offers"].([]any)
+	offers[0].(map[string]any)["maxGuests"] = 99
+	if code := call(t, "POST", ts.URL+cfg+"/validate", "secret", v, &res); code != 200 || res.Valid || res.Error.Code != "count_max_too_low" {
+		t.Fatalf("invalid config: %d %+v", code, res)
+	}
+	var e struct {
+		Error   string
+		Details struct{ Code string }
+	}
+	if code := call(t, "PUT", ts.URL+cfg, "secret", v, &e); code != 400 || e.Error != "invalid_config" || e.Details.Code != "count_max_too_low" {
+		t.Fatalf("put invalid: %d %+v", code, e)
+	}
+	offers[0].(map[string]any)["maxGuests"] = 30
+	v["name"] = "Schwarzlicht-Insel Lichterfelde"
+	if code := call(t, "PUT", ts.URL+cfg, "secret", v, nil); code != 200 {
+		t.Fatalf("put valid: %d", code)
+	}
+	var pv httpapi.PublicVenue
+	call(t, "GET", ts.URL+v_, "", nil, &pv)
+	if pv.Name != "Schwarzlicht-Insel Lichterfelde" {
+		t.Fatalf("public venue not updated: %s", pv.Name)
+	}
+	if code := call(t, "GET", ts.URL+cfg, "", nil, nil); code != 401 {
+		t.Fatalf("config needs admin: %d", code)
 	}
 }

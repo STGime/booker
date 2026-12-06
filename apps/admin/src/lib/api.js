@@ -23,6 +23,9 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     return data;
   }
   return {
+    config: () => req('GET', `${v}/config`),
+    validate: (cfg) => req('POST', `${v}/config/validate`, cfg),
+    saveConfig: (cfg, force = false) => req('PUT', `${v}/config${force ? '?force=1' : ''}`, cfg),
     day: (date) => req('GET', `${v}/day?date=${encodeURIComponent(date)}`),
     book: (body) => req('POST', `${v}/bookings`, body),
     block: (body) => req('POST', `${v}/blocks`, body),

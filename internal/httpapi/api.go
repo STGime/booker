@@ -60,7 +60,9 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/bookings/{id}/pay", a.simulatePay)
 
 	m.HandleFunc("GET /v1/admin/venues/{venue}/day", a.admin(a.day))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/config", a.admin(a.getConfig))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/config", a.admin(a.putConfig))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/config/validate", a.admin(a.validateConfig))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/bookings", a.admin(a.staffBooking))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/blocks", a.admin(a.addBlock))
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/blocks/{id}", a.admin(a.removeBlock))
@@ -157,6 +159,11 @@ func fail(w http.ResponseWriter, err error) {
 		status, code = 403, "forbidden"
 	case errors.Is(err, booking.ErrWrongState):
 		status, code = 409, "wrong_state"
+	}
+	var ce *engine.ConfigError
+	if errors.As(err, &ce) {
+		writeJSON(w, 400, apiError{Code: "invalid_config", Message: ce.Error(), Details: ce})
+		return
 	}
 	msg := err.Error()
 	if status == 500 {
@@ -439,17 +446,56 @@ func (a *API) day(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, d)
 }
 
-func (a *API) putConfig(w http.ResponseWriter, r *http.Request) {
+func (a *API) getConfig(w http.ResponseWriter, r *http.Request) {
+	v, err := a.svc.Store.GetVenue(r.Context(), r.PathValue("venue"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+func (a *API) decodeVenue(w http.ResponseWriter, r *http.Request) (engine.Venue, bool) {
 	var v engine.Venue
 	if err := decode(r, &v); err != nil {
 		bad(w, "invalid JSON: "+err.Error())
-		return
+		return v, false
 	}
 	if v.ID != r.PathValue("venue") {
 		bad(w, "venue id in body must match the URL")
+		return v, false
+	}
+	return v, true
+}
+
+func (a *API) validateConfig(w http.ResponseWriter, r *http.Request) {
+	v, ok := a.decodeVenue(w, r)
+	if !ok {
 		return
 	}
-	if err := a.svc.SetVenue(r.Context(), v); err != nil {
+	err := a.svc.ValidateVenue(v)
+	var ce *engine.ConfigError
+	switch {
+	case err == nil:
+		writeJSON(w, 200, map[string]any{"valid": true})
+	case errors.As(err, &ce):
+		writeJSON(w, 200, map[string]any{"valid": false, "error": ce})
+	default:
+		fail(w, err)
+	}
+}
+
+func (a *API) putConfig(w http.ResponseWriter, r *http.Request) {
+	v, ok := a.decodeVenue(w, r)
+	if !ok {
+		return
+	}
+	orphans, err := a.svc.UpdateVenue(r.Context(), v, r.URL.Query().Get("force") == "1")
+	if errors.Is(err, booking.ErrConfigConflict) {
+		writeJSON(w, 409, apiError{Code: "config_conflict", Message: err.Error(), Details: map[string]any{"orphans": orphans}})
+		return
+	}
+	if err != nil {
 		fail(w, err)
 		return
 	}

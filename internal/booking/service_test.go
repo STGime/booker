@@ -473,3 +473,51 @@ func TestRollbackSurvivesCancelledContext(t *testing.T) {
 		t.Fatalf("rollback incomplete: %d allocations", len(as))
 	}
 }
+
+// UC: configure resources — removing a lane with future bookings needs
+// confirmation; past bookings don't matter.
+func TestUpdateVenueGuardsRemovedResources(t *testing.T) {
+	s, _, _ := setup(t)
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0))); err != nil { // lane-1
+		t.Fatal(err)
+	}
+	v := fixture.Schwarzlicht()
+	var rs []engine.Resource
+	for _, r := range v.Resources {
+		if r.ID != "lane-1" {
+			rs = append(rs, r)
+		}
+	}
+	v.Resources = rs
+	for i := range v.Offers {
+		if v.Offers[i].MaxGuests > 24 {
+			v.Offers[i].MaxGuests = 24
+		}
+	}
+	orphans, err := s.UpdateVenue(ctx, v, false)
+	if !errors.Is(err, booking.ErrConfigConflict) || len(orphans) != 1 || orphans[0].ResourceID != "lane-1" {
+		t.Fatalf("want conflict on lane-1, got %v %+v", err, orphans)
+	}
+	if _, err := s.UpdateVenue(ctx, v, true); err != nil {
+		t.Fatalf("force: %v", err)
+	}
+	e, _ := s.Engine(ctx, "schwarzlicht-insel")
+	if _, ok := e.Resource("lane-1"); ok {
+		t.Fatal("lane-1 still configured")
+	}
+	// Removing a lane without future bookings needs no confirmation.
+	v2 := v
+	v2.Resources = v.Resources[1:]
+	if _, err := s.UpdateVenue(ctx, v2, false); err != nil {
+		t.Fatalf("lane-2 has no bookings: %v", err)
+	}
+	// Invalid configs are rejected with a coded error.
+	v3 := v2
+	v3.Offers = append([]engine.Offer(nil), v2.Offers...)
+	v3.Offers[0].MinGuests = 0
+	_, err = s.UpdateVenue(ctx, v3, false)
+	var ce *engine.ConfigError
+	if !errors.Is(err, booking.ErrInvalid) || !errors.As(err, &ce) || ce.Code != "guest_range" {
+		t.Fatalf("got %v", err)
+	}
+}
