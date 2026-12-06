@@ -997,6 +997,342 @@
     ]
    }
   },
+  "/v1/admin/venues/{venue}/backups": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Backups of the venue (newest first)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "backups": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/BackupInfo"
+           }
+          },
+          "keepDays": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "Daily backups (and safety backups taken before a restore) are kept keepDays days; manual ones until deleted.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Back up now",
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BackupInfo"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/backups/{name}": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Download a backup (gzip'd JSON)",
+    "responses": {
+     "200": {
+      "description": "the backup file",
+      "content": {
+       "application/gzip": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "backup file name from the list"
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Delete a backup",
+    "responses": {
+     "204": {
+      "description": "done"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "backup file name from the list"
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/backups/{name}/restore": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Restore a stored backup (replaces all of the venue's data)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "restored": {
+           "type": "boolean"
+          },
+          "safetyBackup": {
+           "$ref": "#/components/schemas/BackupInfo"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "backup file name from the list"
+     }
+    ],
+    "description": "A safety backup of the current state is taken first (restore it to undo). If the restore stops halfway, run it again.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/restore": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Restore an uploaded backup file",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "restored": {
+           "type": "boolean"
+          },
+          "safetyBackup": {
+           "$ref": "#/components/schemas/BackupInfo"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "file": {
+          "type": "string",
+          "format": "binary"
+         }
+        },
+        "required": [
+         "file"
+        ]
+       }
+      }
+     }
+    },
+    "description": "400 invalid_backup when the file is not a backup of this venue.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
   "/v1/admin/venues/{venue}/guests": {
    "get": {
     "tags": [
@@ -1887,6 +2223,7 @@
        "too_late",
        "future_bookings",
        "file_type",
+       "invalid_backup",
        "internal"
       ],
       "description": "machine-readable code (translate this, not the message)"
@@ -2780,6 +3117,29 @@
         }
        }
       }
+     }
+    }
+   },
+   "BackupInfo": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "daily",
+       "manual",
+       "pre-restore"
+      ]
+     },
+     "size": {
+      "type": "integer"
+     },
+     "created": {
+      "type": "string",
+      "format": "date-time"
      }
     }
    },

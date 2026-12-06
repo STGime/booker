@@ -633,3 +633,79 @@ func TestOtherRequestsKeepTheSmallBodyLimit(t *testing.T) {
 		t.Fatalf("2 MB JSON body accepted: %d", code)
 	}
 }
+
+func TestBackupEndpoints(t *testing.T) {
+	ts, _ := server(t)
+	base := ts.URL + "/v1/admin/venues/schwarzlicht-insel"
+	start := time.Date(2026, 12, 5, 16, 0, 0, 0, berlin)
+	var b store.Booking
+	call(t, "POST", base+"/bookings", "secret", map[string]any{"offer": "bowling", "guests": 2, "date": "2026-12-05", "duration": 60, "start": start, "name": "Anna"}, &b)
+	if code := call(t, "POST", base+"/backups", "", nil, nil); code != 401 {
+		t.Fatalf("needs admin: %d", code)
+	}
+	var info booking.BackupInfo
+	if code := call(t, "POST", base+"/backups", "secret", nil, &info); code != 201 || info.Kind != "manual" {
+		t.Fatalf("create: %d %+v", code, info)
+	}
+	var list struct {
+		Backups  []booking.BackupInfo
+		KeepDays int
+	}
+	if code := call(t, "GET", base+"/backups", "secret", nil, &list); code != 200 || len(list.Backups) != 1 || list.KeepDays != 30 {
+		t.Fatalf("list: %d %+v", code, list)
+	}
+	req, _ := http.NewRequest("GET", base+"/backups/"+info.Name, nil)
+	req.Header.Set("Authorization", "Bearer secret")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "application/gzip" || len(file) == 0 {
+		t.Fatalf("download: %d", res.StatusCode)
+	}
+	// cancel the booking, then restore the stored backup → it is back
+	call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/cancel", "secret", nil, nil)
+	var out struct {
+		Restored     bool
+		SafetyBackup booking.BackupInfo
+	}
+	if code := call(t, "POST", base+"/backups/"+info.Name+"/restore", "secret", nil, &out); code != 200 || !out.Restored || out.SafetyBackup.Kind != "pre-restore" {
+		t.Fatalf("restore: %d %+v", code, out)
+	}
+	var d booking.Day
+	call(t, "GET", base+"/day?date=2026-12-05", "secret", nil, &d)
+	if len(d.Bookings) != 1 || d.Bookings[0].Status != store.Confirmed {
+		t.Fatalf("after restore: %+v", d.Bookings)
+	}
+	// upload a file: the downloaded one works, a random one is refused
+	upload := func(data []byte) int {
+		var buf bytes.Buffer
+		w := multipart.NewWriter(&buf)
+		fw, _ := w.CreateFormFile("file", "backup.json.gz")
+		_, _ = fw.Write(data)
+		_ = w.Close()
+		req, _ := http.NewRequest("POST", base+"/restore", &buf)
+		req.Header.Set("Content-Type", w.FormDataContentType())
+		req.Header.Set("Authorization", "Bearer secret")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if code := upload([]byte("nope")); code != 400 {
+		t.Fatalf("bad file: %d", code)
+	}
+	if code := upload(file); code != 200 {
+		t.Fatalf("upload restore: %d", code)
+	}
+	if code := call(t, "GET", base+"/backups/..%2F..%2Fattachments", "secret", nil, nil); code != 404 && code != 400 {
+		t.Fatalf("path in name: %d", code)
+	}
+	if code := call(t, "DELETE", base+"/backups/"+info.Name, "secret", nil, nil); code != 204 {
+		t.Fatalf("delete: %d", code)
+	}
+}

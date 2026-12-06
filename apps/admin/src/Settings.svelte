@@ -3,6 +3,7 @@
   import TimeInput from './TimeInput.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import Widget from '../../widget/src/Widget.svelte';
+  import Backups from './Backups.svelte';
   import brand from '../../../packages/brand/brand.json';
   import {
     windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError,
@@ -541,6 +542,8 @@
       {/each}
       <button onclick={addOffer}>+ {t('addOffer')}</button>
     </section>
+
+    <Backups {client} {lang} {t} tz={cfg.timeZone} {fmt} venueName={original?.name || cfg.name} onRestored={() => { load(); onSaved(); }} />
 
     <div class="savebar" role="status">
       <span class="state">

@@ -24,7 +24,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -84,6 +84,7 @@ schemas = {
                       "count": {"type": "integer", "minimum": 2, "maximum": 52}, "dryRun": B,
                       "seriesId": {**S, "description": "optional, makes retries safe"}}, ["everyWeeks", "count"])]},
     "SeriesResult": obj({"seriesId": S, "ok": I, "failed": I, "occurrences": arr(obj({"date": DATE, "start": DT, "bookingId": S, "error": S, "message": S}))}),
+    "BackupInfo": obj({"name": S, "kind": {**S, "enum": ["daily", "manual", "pre-restore"]}, "size": I, "created": DT}),
     "Attachment": obj({"id": S, "venue_id": S, "booking_id": S, "name": S, "content_type": S, "size": I, "file_key": S, "created_at": DT}),
     "Guest": obj({"key": S, "name": S, "email": S, "phone": S, "visits": I, "upcoming": I, "cancelled": I, "spent": CENTS,
                   "lastVisit": DT, "nextVisit": DT, "note": S}),
@@ -92,6 +93,7 @@ schemas = {
 P_VENUE = {"name": "venue", "in": "path", "required": True, "schema": S}
 P_ID = {"name": "id", "in": "path", "required": True, "schema": S}
 P_ATT = {"name": "att", "in": "path", "required": True, "schema": S}
+P_NAME = {"name": "name", "in": "path", "required": True, "schema": S, "description": "backup file name from the list"}
 P_KEY = {"name": "key", "in": "path", "required": True, "schema": S, "description": "guest key from the guest list"}
 def q(name, schema, req=False, desc=None):
     p = {"name": name, "in": "query", "required": req, "schema": schema}
@@ -149,6 +151,22 @@ paths = {
         ok(ref("Booking"), "201"), admin=True)},
     "/v1/admin/venues/{venue}/series": {"post": op("admin", "Recurring booking (every 1–4 weeks)", [P_VENUE], json_body(ref("SeriesRequest")),
         {**ok(ref("SeriesResult"), "201", "booked; conflicts listed per date"), **ok(ref("SeriesResult"), "200", "dry run")}, admin=True)},
+    "/v1/admin/venues/{venue}/backups": {
+        "get": op("admin", "Backups of the venue (newest first)", [P_VENUE], resp=ok(obj({"backups": arr(ref("BackupInfo")), "keepDays": I})), admin=True,
+            desc="Daily backups (and safety backups taken before a restore) are kept keepDays days; manual ones until deleted."),
+        "post": op("admin", "Back up now", [P_VENUE], resp=ok(ref("BackupInfo"), "201"), admin=True),
+    },
+    "/v1/admin/venues/{venue}/backups/{name}": {
+        "get": op("admin", "Download a backup (gzip'd JSON)", [P_VENUE, P_NAME],
+            resp={"200": {"description": "the backup file", "content": {"application/gzip": {"schema": {"type": "string", "format": "binary"}}}}}, admin=True),
+        "delete": op("admin", "Delete a backup", [P_VENUE, P_NAME], admin=True),
+    },
+    "/v1/admin/venues/{venue}/backups/{name}/restore": {"post": op("admin", "Restore a stored backup (replaces all of the venue's data)", [P_VENUE, P_NAME],
+        resp=ok(obj({"restored": B, "safetyBackup": ref("BackupInfo")})), admin=True,
+        desc="A safety backup of the current state is taken first (restore it to undo). If the restore stops halfway, run it again.")},
+    "/v1/admin/venues/{venue}/restore": {"post": op("admin", "Restore an uploaded backup file", [P_VENUE],
+        {"required": True, "content": {"multipart/form-data": {"schema": obj({"file": {"type": "string", "format": "binary"}}, ["file"])}}},
+        ok(obj({"restored": B, "safetyBackup": ref("BackupInfo")})), admin=True, desc="400 invalid_backup when the file is not a backup of this venue.")},
     "/v1/admin/venues/{venue}/guests": {"get": op("admin", "Guests (grouped by email or phone)", [P_VENUE, q("q", S), q("limit", I)],
         resp=ok(obj({"guests": arr(ref("Guest"))})), admin=True)},
     "/v1/admin/venues/{venue}/guests/{key}": {
