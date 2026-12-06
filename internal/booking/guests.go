@@ -334,6 +334,9 @@ type GuestExport struct {
 	Exported time.Time       `json:"exported"`
 	Guest    Guest           `json:"guest"`
 	Bookings []store.Booking `json:"bookings"`
+	// Attachments: the files kept with their bookings (download them in the
+	// admin; listed here so the export is complete)
+	Attachments []store.Attachment `json:"attachments"`
 }
 
 func (s *Service) ExportGuest(ctx context.Context, venueID, key string) (GuestExport, error) {
@@ -341,7 +344,15 @@ func (s *Service) ExportGuest(ctx context.Context, venueID, key string) (GuestEx
 	if err != nil {
 		return GuestExport{}, err
 	}
-	return GuestExport{Venue: venueID, Exported: s.Now(), Guest: g, Bookings: bs}, nil
+	atts := []store.Attachment{}
+	for _, b := range bs {
+		as, err := s.Store.Attachments(ctx, venueID, b.ID)
+		if err != nil {
+			return GuestExport{}, err
+		}
+		atts = append(atts, as...)
+	}
+	return GuestExport{Venue: venueID, Exported: s.Now(), Guest: g, Bookings: bs, Attachments: atts}, nil
 }
 
 // ForgetGuest erases a guest's personal data (GDPR art. 17) for this email
@@ -374,6 +385,9 @@ func (s *Service) ForgetGuest(ctx context.Context, venueID, key string) (int, er
 		return 0, err
 	}
 	for _, b := range bs {
+		if err := s.deleteAllAttachments(ctx, b); err != nil { // files about the guest
+			return 0, err
+		}
 		b.Name, b.Email, b.Phone, b.Notes, b.ManageToken = "", "", "", "", ""
 		b.GuestKey = GuestKey(b, "") // a key of its own: no longer this guest
 		if err := s.Store.UpdateBooking(ctx, b, "name", "email", "phone", "notes", "manage_token", "guest_key"); err != nil {

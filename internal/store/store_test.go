@@ -420,3 +420,53 @@ func TestStoreGuestNotes(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreFilesAndAttachments(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			data := []byte("%PDF-1.4 hello")
+			if err := s.PutFile(ctx, "attachments/v1/b1/a1", "application/pdf", data); err != nil {
+				t.Fatal(err)
+			}
+			got, ct, err := s.GetFile(ctx, "attachments/v1/b1/a1")
+			if err != nil || string(got) != string(data) || ct != "application/pdf" {
+				t.Fatalf("get: %q %q %v", got, ct, err)
+			}
+			if _, _, err := s.GetFile(ctx, "attachments/v1/b1/missing"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("missing: %v", err)
+			}
+			_ = s.PutFile(ctx, "backups/v1/2026-12-06.json.gz", "application/gzip", []byte("x"))
+			fs, err := s.ListFiles(ctx, "attachments/")
+			if err != nil || len(fs) != 1 || fs[0].Key != "attachments/v1/b1/a1" || fs[0].Size != int64(len(data)) {
+				t.Fatalf("list: %+v %v", fs, err)
+			}
+			if err := s.DeleteFile(ctx, "attachments/v1/b1/a1"); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.DeleteFile(ctx, "attachments/v1/b1/a1"); err != nil {
+				t.Fatalf("delete twice: %v", err)
+			}
+			_ = s.DeleteFile(ctx, "backups/v1/2026-12-06.json.gz")
+
+			a := store.Attachment{ID: "att1", VenueID: "v1", BookingID: "b1", Name: "Vertrag.pdf", ContentType: "application/pdf", Size: 14, FileKey: "attachments/v1/b1/att1", CreatedAt: at(10)}
+			if err := s.InsertAttachment(ctx, a); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.InsertAttachment(ctx, a); !errors.Is(err, store.ErrConflict) {
+				t.Fatalf("duplicate: %v", err)
+			}
+			as, err := s.Attachments(ctx, "v1", "b1")
+			if err != nil || len(as) != 1 || as[0].Name != "Vertrag.pdf" {
+				t.Fatalf("%+v %v", as, err)
+			}
+			if g, err := s.GetAttachment(ctx, "att1"); err != nil || g.FileKey != a.FileKey {
+				t.Fatalf("%+v %v", g, err)
+			}
+			_ = s.DeleteAttachment(ctx, "att1")
+			if _, err := s.GetAttachment(ctx, "att1"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatal("still there")
+			}
+		})
+	}
+}

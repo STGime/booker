@@ -9,7 +9,10 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
+	"mime"
 	"net"
 	"net/http"
 	"regexp"
@@ -78,6 +81,10 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}/export", a.admin(a.guestExport))
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/guests/{key}", a.admin(a.forgetGuest))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/restore", a.admin(a.restore))
+	m.HandleFunc("GET /v1/admin/bookings/{id}/attachments", a.admin(a.attachments))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/attachments", a.admin(a.addAttachment))
+	m.HandleFunc("GET /v1/admin/bookings/{id}/attachments/{att}", a.admin(a.downloadAttachment))
+	m.HandleFunc("DELETE /v1/admin/bookings/{id}/attachments/{att}", a.admin(a.deleteAttachment))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/blocks", a.admin(a.addBlock))
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/blocks/{id}", a.admin(a.removeBlock))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.admin(a.adminCancel))
@@ -155,7 +162,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 var statusOf = map[string]int{
 	"not_found": 404, "unknown_offer": 404, "unavailable": 409, "block_overlap": 409,
 	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400,
-	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "wrong_state": 409, "busy": 409, "too_late": 409,
+	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "file_type": 415, "wrong_state": 409, "busy": 409, "too_late": 409,
 }
 
 func fail(w http.ResponseWriter, err error) {
@@ -799,4 +806,66 @@ func (a *API) openapi(w http.ResponseWriter, r *http.Request) {
 func staffView(b store.Booking) store.Booking {
 	b.ManageToken = ""
 	return b
+}
+
+func (a *API) attachments(w http.ResponseWriter, r *http.Request) {
+	as, err := a.svc.BookingAttachments(r.Context(), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if as == nil {
+		as = []store.Attachment{}
+	}
+	writeJSON(w, 200, map[string]any{"attachments": as})
+}
+
+// addAttachment takes one file as multipart/form-data field "file".
+func (a *API) addAttachment(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, booking.MaxAttachmentSize+1<<20)
+	f, hdr, err := r.FormFile("file")
+	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeJSON(w, 413, apiError{Code: "invalid_request", Message: fmt.Sprintf("files can be at most %d MB", booking.MaxAttachmentSize>>20)})
+			return
+		}
+		bad(w, "send the file as multipart/form-data field \"file\"")
+		return
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, booking.MaxAttachmentSize+1))
+	if err != nil {
+		bad(w, "could not read the file")
+		return
+	}
+	at, err := a.svc.AddAttachment(r.Context(), r.PathValue("id"), hdr.Filename, data)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 201, at)
+}
+
+func (a *API) downloadAttachment(w http.ResponseWriter, r *http.Request) {
+	at, data, err := a.svc.AttachmentFile(r.Context(), r.PathValue("id"), r.PathValue("att"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	// always a download, never rendered in the admin's origin
+	w.Header().Set("Content-Type", at.ContentType)
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": at.Name}))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	w.Header().Set("Cache-Control", "private, no-store")
+	_, _ = w.Write(data)
+}
+
+func (a *API) deleteAttachment(w http.ResponseWriter, r *http.Request) {
+	if err := a.svc.DeleteAttachment(r.Context(), r.PathValue("id"), r.PathValue("att")); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

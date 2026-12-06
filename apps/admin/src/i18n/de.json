@@ -58,7 +58,7 @@
   "openingHours": "Öffnungszeiten",
   "closedDay": "Geschlossen",
   "addWindow": "Zeitfenster hinzufügen",
-  "remove": "Entfernen",
+  "remove": "Löschen",
   "specialDays": "Sondertage",
   "specialDaysHint": "Abweichende Zeiten an einem Datum, z. B. geschlossen am 24.12.",
   "addSpecialDay": "Sondertag hinzufügen",
@@ -265,5 +265,13 @@
   "forgotten": "Personendaten gelöscht.",
   "forgetHint": "Export: alles, was unter dieser E-Mail-Adresse bzw. Telefonnummer gespeichert ist (DSGVO-Auskunft). Löschen: entfernt Name, Kontaktdaten und Notizen aus diesen Buchungen; die Buchungen bleiben anonym für deine Zahlen. Nicht möglich, solange eine davon (auch eine stornierte) noch bevorsteht. Hat der Gast auch mit einer anderen E-Mail oder Nummer gebucht, auch danach suchen.",
   "err_future_bookings": "Dieser Gast hat noch anstehende Buchungen. Bitte zuerst stornieren.",
-  "guestHistory": "Gast-Historie"
+  "guestHistory": "Gast-Historie",
+  "attachments": "Dateien",
+  "noAttachments": "Noch keine Dateien.",
+  "addFiles": "Dateien hinzufügen",
+  "attachmentsHint": "PDF, Bilder, Office-Dokumente oder Text, je bis 20 MB. Gespeichert in der EU (Frankreich).",
+  "fileTooBig": "{name} ist größer als 20 MB.",
+  "err_file_type": "{name}: Dieser Dateityp ist nicht erlaubt.",
+  "confirmRemoveFile": "Die Datei {name} löschen?",
+  "removeFileNamed": "{name} löschen"
 }

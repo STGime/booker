@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -553,5 +555,68 @@ func TestManageTokenNotInURLNorStaffViews(t *testing.T) {
 	var sb store.Booking
 	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/change", "secret", map[string]any{"start": start.Add(time.Hour)}, &sb); code != 200 || sb.ManageToken != "" {
 		t.Fatalf("staff view leaks the token: %d %q", code, sb.ManageToken)
+	}
+}
+
+func TestAttachmentEndpoints(t *testing.T) {
+	ts, _ := server(t)
+	start := time.Date(2026, 12, 5, 16, 0, 0, 0, berlin)
+	var b store.Booking
+	call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/bookings", "secret", map[string]any{"offer": "bowling", "guests": 2,
+		"date": "2026-12-05", "duration": 60, "start": start, "name": "Anna"}, &b)
+	upload := func(name string, data []byte, token string) (*http.Response, store.Attachment) {
+		var buf bytes.Buffer
+		w := multipart.NewWriter(&buf)
+		fw, _ := w.CreateFormFile("file", name)
+		_, _ = fw.Write(data)
+		_ = w.Close()
+		req, _ := http.NewRequest("POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/attachments", &buf)
+		req.Header.Set("Content-Type", w.FormDataContentType())
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var a store.Attachment
+		_ = json.NewDecoder(res.Body).Decode(&a)
+		res.Body.Close()
+		return res, a
+	}
+	if res, _ := upload("v.pdf", []byte("%PDF-1.4 x"), ""); res.StatusCode != 401 {
+		t.Fatalf("needs admin: %d", res.StatusCode)
+	}
+	res, a := upload("Vertrag.pdf", []byte("%PDF-1.4 x"), "secret")
+	if res.StatusCode != 201 || a.ID == "" {
+		t.Fatalf("upload: %d", res.StatusCode)
+	}
+	if res, _ := upload("x.html", []byte("<html>"), "secret"); res.StatusCode != 415 {
+		t.Fatalf("html: %d", res.StatusCode)
+	}
+	if res, _ := upload("big.pdf", append([]byte("%PDF-"), make([]byte, 22<<20)...), "secret"); res.StatusCode != 413 && res.StatusCode != 400 {
+		t.Fatalf("too big: %d", res.StatusCode)
+	}
+	var list struct{ Attachments []store.Attachment }
+	if code := call(t, "GET", ts.URL+"/v1/admin/bookings/"+b.ID+"/attachments", "secret", nil, &list); code != 200 || len(list.Attachments) != 1 {
+		t.Fatalf("list: %d %+v", code, list)
+	}
+	req, _ := http.NewRequest("GET", ts.URL+"/v1/admin/bookings/"+b.ID+"/attachments/"+a.ID, nil)
+	req.Header.Set("Authorization", "Bearer secret")
+	dl, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(dl.Body)
+	dl.Body.Close()
+	if dl.StatusCode != 200 || string(body) != "%PDF-1.4 x" || !strings.HasPrefix(dl.Header.Get("Content-Disposition"), "attachment") ||
+		dl.Header.Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(dl.Header.Get("Content-Security-Policy"), "sandbox") {
+		t.Fatalf("download: %d %v", dl.StatusCode, dl.Header)
+	}
+	if code := call(t, "DELETE", ts.URL+"/v1/admin/bookings/"+b.ID+"/attachments/"+a.ID, "secret", nil, nil); code != 204 {
+		t.Fatalf("delete: %d", code)
+	}
+	if code := call(t, "GET", ts.URL+"/v1/admin/bookings/"+b.ID+"/attachments/"+a.ID, "secret", nil, nil); code != 404 {
+		t.Fatalf("gone: %d", code)
 	}
 }

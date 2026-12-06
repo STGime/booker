@@ -167,7 +167,53 @@
   // ---- details ----
   function openBar(b) {
     if (justDragged) return; // the click that ends a drag
-    panel = { kind: 'detail', bar: b, error: '' };
+    panel = { kind: 'detail', bar: b, error: '', files: null, fileMsg: '' };
+    if (b.kind === 'booking') loadFiles(panel);
+  }
+
+  // ---- attachments ----
+  async function loadFiles(p) {
+    try {
+      p.files = await c.attachments(p.bar.booking.id);
+    } catch (e) {
+      p.fileMsg = errText(e);
+    }
+  }
+  const fileSize = (n) => (n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  async function uploadFiles(p, list) {
+    p.fileMsg = '';
+    for (const f of list) {
+      if (f.size > 20 * 1024 * 1024) {
+        p.fileMsg = t('fileTooBig', { name: f.name });
+        continue;
+      }
+      try {
+        await c.attach(p.bar.booking.id, f);
+      } catch (e) {
+        p.fileMsg = e.code === 'file_type' ? t('err_file_type', { name: f.name }) : errText(e);
+      }
+    }
+    await loadFiles(p);
+  }
+  async function downloadFile(p, f) {
+    try {
+      const blob = await c.attachmentFile(p.bar.booking.id, f.id);
+      const url = URL.createObjectURL(blob);
+      const link = Object.assign(document.createElement('a'), { href: url, download: f.name });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      p.fileMsg = errText(e);
+    }
+  }
+  async function removeFile(p, f) {
+    if (!confirm(t('confirmRemoveFile', { name: f.name }))) return;
+    try {
+      await c.removeAttachment(p.bar.booking.id, f.id);
+    } catch (e) {
+      p.fileMsg = errText(e);
+    }
+    await loadFiles(p);
   }
 
   // ---- drag & drop: move a booking to another time or lane ----
@@ -597,6 +643,32 @@
             {/if}
           </dl>
           {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
+          {#if panel.bar.kind === 'booking'}
+            <section class="files" aria-label={t('attachments')}>
+              <h3>{t('attachments')}</h3>
+              {#if panel.files === null}
+                <p class="hint-text">{t('loading')}</p>
+              {:else}
+                {#if !panel.files.length}<p class="hint-text">{t('noAttachments')}</p>{/if}
+                <ul>
+                  {#each panel.files as f (f.id)}
+                    <li>
+                      <button class="linkish" onclick={() => downloadFile(panel, f)}>{f.name}</button>
+                      <span class="hint-text">{fileSize(f.size)}</span>
+                      <button class="linkish danger" aria-label={t('removeFileNamed', { name: f.name })} onclick={() => removeFile(panel, f)}>{t('remove')}</button>
+                    </li>
+                  {/each}
+                </ul>
+                <label class="upload">
+                  {t('addFiles')}
+                  <input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.heic,.txt,.csv,.doc,.docx,.xls,.xlsx,.odt,.ods"
+                    onchange={(e) => { const fs = [...e.currentTarget.files]; e.currentTarget.value = ''; uploadFiles(panel, fs); }} />
+                </label>
+                <p class="hint-text">{t('attachmentsHint')}</p>
+              {/if}
+              {#if panel.fileMsg}<p class="error" role="alert">{panel.fileMsg}</p>{/if}
+            </section>
+          {/if}
           <div class="buttons">
             <button onclick={() => (panel = null)}>{t('close')}</button>
             {#if bk.status !== 'cancelled'}<button disabled={busy} onclick={() => openChange(bk)}>{t('changeBooking')}</button>{/if}
@@ -670,6 +742,13 @@
   .occ { margin: 0; padding-left: 18px; font-size: 0.85rem; max-height: 240px; overflow-y: auto; font-variant-numeric: tabular-nums; }
   .occ li.bad { color: #c62828; }
   .lbl { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+  .files { margin-top: 10px; border-top: 1px solid #eceaf3; padding-top: 8px; }
+  .files h3 { font-size: 0.85rem; margin: 0 0 4px; }
+  .files ul { list-style: none; margin: 0 0 6px; padding: 0; font-size: 0.85rem; }
+  .files li { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
+  .linkish { background: none; border: 0; padding: 0; color: #3a26c9; cursor: pointer; font: inherit; text-align: left; overflow-wrap: anywhere; }
+  .linkish.danger { color: #c62828; margin-left: auto; }
+  .upload { display: inline-flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
   .hint-text { margin: 0 0 6px; font-size: 0.8rem; color: #6b6878; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

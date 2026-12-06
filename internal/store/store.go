@@ -160,6 +160,21 @@ type Store interface {
 	PutGuestNote(ctx context.Context, n GuestNote) error
 	DeleteGuestNote(ctx context.Context, venueID, key string) error
 
+	// Files: object storage (attachments, backups). Keys are paths like
+	// "attachments/<venue>/<booking>/<id>"; GetFile answers ErrNotFound for a
+	// missing key, DeleteFile ignores one.
+	PutFile(ctx context.Context, key, contentType string, data []byte) error
+	GetFile(ctx context.Context, key string) ([]byte, string, error)
+	DeleteFile(ctx context.Context, key string) error
+	ListFiles(ctx context.Context, prefix string) ([]FileInfo, error)
+
+	// Attachments: files staff attach to a booking (metadata; the bytes are
+	// a file under FileKey).
+	InsertAttachment(ctx context.Context, a Attachment) error
+	Attachments(ctx context.Context, venueID, bookingID string) ([]Attachment, error)
+	GetAttachment(ctx context.Context, id string) (Attachment, error)
+	DeleteAttachment(ctx context.Context, id string) error
+
 	// Lock takes a named lock shared by all instances until ttl passes or
 	// Unlock is called with the same token; ErrLocked if someone holds it.
 	Lock(ctx context.Context, key, token string, ttl time.Duration) error
@@ -206,3 +221,22 @@ type GuestNote struct {
 }
 
 func GuestNoteID(venueID, key string) string { return venueID + "-" + key }
+
+// FileInfo describes a stored file.
+type FileInfo struct {
+	Key      string    `json:"key"`
+	Size     int64     `json:"size"`
+	Modified time.Time `json:"last_modified"`
+}
+
+// Attachment is a file attached to a booking.
+type Attachment struct {
+	ID          string    `json:"id"`
+	VenueID     string    `json:"venue_id"`
+	BookingID   string    `json:"booking_id"`
+	Name        string    `json:"name"`
+	ContentType string    `json:"content_type"`
+	Size        int64     `json:"size"`
+	FileKey     string    `json:"file_key"`
+	CreatedAt   time.Time `json:"created_at"`
+}
