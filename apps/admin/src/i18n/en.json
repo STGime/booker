@@ -154,5 +154,15 @@
   "cfg_price_too_high": "{offer}: a price above €100,000 is not allowed.",
   "line_person": "Guests",
   "line_booking": "Per booking",
-  "cfg_negative_policy": "{offer}: change and cancellation deadlines cannot be negative."
+  "cfg_negative_policy": "{offer}: change and cancellation deadlines cannot be negative.",
+  "changeBooking": "Change / move",
+  "moveTo": "Move to",
+  "moveToHint": "Leave empty to keep the current lanes if they are free, otherwise pick free ones automatically.",
+  "refundDue": "Refund due",
+  "policy": "Changes & cancellation",
+  "policyHint": "Hours before the start until which guests can change or cancel online. Staff can always change or cancel.",
+  "changeUntil": "Change until (h before)",
+  "cancelUntil": "Cancel until (h before)",
+  "refundUntil": "Refund deposit until (h before)",
+  "noRefund": "Deposit is never refunded"
 }

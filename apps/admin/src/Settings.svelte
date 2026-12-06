@@ -39,6 +39,11 @@
       o.price.deposit ??= 0;
       o.price.categories ??= [];
       o.addOns ??= [];
+      o.policy ??= {};
+      o.policy.changeUntil ??= 0;
+      o.policy.cancelUntil ??= 0;
+      o.policy.refundUntil ??= 0;
+      o.policy.noRefund ??= false;
       for (const a of o.addOns) {
         a.perPerson ??= false;
         a.max ??= 0;
@@ -165,6 +170,8 @@
     type.pool = pool;
     for (const r of cfg.resources) if (r.typeId === type.id) r.capacity = pool ? Math.max(r.capacity, 10) : 1;
   }
+
+  const hoursToMin = (v) => Math.max(0, Math.round(Number(String(v).replace(',', '.')) * 60) || 0);
 
   // ---- offers ----
   function addOffer() {
@@ -378,6 +385,16 @@
               </div>
             {/each}
             <button class="link" onclick={() => addAddOn(o)}>+ {t('addAddOn')}</button>
+          </div>
+          <div class="field">
+            <span class="label">{t('policy')}</span>
+            <p class="hint">{t('policyHint')}</p>
+            <div class="part">
+              <label class="inline">{t('changeUntil')} <input class="num" type="number" min="0" step="1" value={o.policy.changeUntil / 60} onchange={(e) => (o.policy.changeUntil = hoursToMin(e.currentTarget.value))} /></label>
+              <label class="inline">{t('cancelUntil')} <input class="num" type="number" min="0" step="1" value={o.policy.cancelUntil / 60} onchange={(e) => (o.policy.cancelUntil = hoursToMin(e.currentTarget.value))} /></label>
+              <label class="check"><input type="checkbox" bind:checked={o.policy.noRefund} /> {t('noRefund')}</label>
+              {#if !o.policy.noRefund}<label class="inline">{t('refundUntil')} <input class="num" type="number" min="0" step="1" value={o.policy.refundUntil / 60} onchange={(e) => (o.policy.refundUntil = hoursToMin(e.currentTarget.value))} /></label>{/if}
+            </div>
           </div>
           <div class="field">
             <span class="label">{t('durations')}</span>

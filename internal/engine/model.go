@@ -125,6 +125,16 @@ type Price struct {
 	Categories []PriceCategory `json:"categories,omitempty"`
 }
 
+// Needs reports whether the offer books resources of this type.
+func (o Offer) Needs(typeID string) bool {
+	for _, r := range o.Requirements {
+		if r.TypeID == typeID {
+			return true
+		}
+	}
+	return false
+}
+
 // Policy says until when guests may change or cancel a booking themselves
 // and whether the deposit is refunded. Durations are before the start; 0
 // means "until the start". Staff can always change and cancel.

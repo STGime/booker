@@ -154,5 +154,15 @@
   "cfg_price_too_high": "{offer}: Preise über 100.000 € sind nicht erlaubt.",
   "line_person": "Personen",
   "line_booking": "Pro Buchung",
-  "cfg_negative_policy": "{offer}: Fristen für Änderung und Storno dürfen nicht negativ sein."
+  "cfg_negative_policy": "{offer}: Fristen für Änderung und Storno dürfen nicht negativ sein.",
+  "changeBooking": "Ändern / verschieben",
+  "moveTo": "Verschieben auf",
+  "moveToHint": "Leer lassen, um die bisherigen Bahnen zu behalten, wenn sie frei sind – sonst werden automatisch freie gewählt.",
+  "refundDue": "Zu erstatten",
+  "policy": "Änderung & Stornierung",
+  "policyHint": "Bis wie viele Stunden vor Beginn Gäste online ändern oder stornieren können. Mitarbeitende können immer ändern oder stornieren.",
+  "changeUntil": "Ändern bis (Std. vorher)",
+  "cancelUntil": "Stornieren bis (Std. vorher)",
+  "refundUntil": "Anzahlung erstatten bis (Std. vorher)",
+  "noRefund": "Anzahlung wird nie erstattet"
 }
