@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/fixture"
 )
 
 // Moving a booking to specific lanes: preferred resources are tried first.
@@ -93,5 +94,37 @@ func TestExactResourcesRaiseTheCount(t *testing.T) {
 	opt, _ = e.Check(q, at(sat, 16, 0), nil)
 	if len(opt.Allocations) != 3 || opt.Allocations[0].ResourceID != "lane-6" {
 		t.Fatalf("%+v", opt.Allocations)
+	}
+}
+
+func TestThemeValidation(t *testing.T) {
+	r := func(n int) *int { return &n }
+	ok := []engine.Theme{{}, {Mode: "dark", Primary: "#FFD23F", OnPrimary: "#121117", Radius: r(0), Font: "inherit"}, {Radius: r(24), Font: "rounded"}}
+	for _, th := range ok {
+		v := fixture.Schwarzlicht()
+		v.Theme = th
+		if err := v.Validate(); err != nil {
+			t.Fatalf("%+v: %v", th, err)
+		}
+	}
+	bad := map[string]engine.Theme{
+		"theme_mode":   {Mode: "neon"},
+		"theme_color":  {Primary: "red; background:url(x)"},
+		"theme_radius": {Radius: r(25)},
+		"theme_font":   {Font: "Comic Sans"},
+	}
+	for code, th := range bad {
+		v := fixture.Schwarzlicht()
+		v.Theme = th
+		var ce *engine.ConfigError
+		if err := v.Validate(); !errors.As(err, &ce) || ce.Code != code {
+			t.Fatalf("%s: %v", code, err)
+		}
+	}
+	if v := fixture.Schwarzlicht(); true {
+		v.Theme = engine.Theme{Line: "#12345"}
+		if err := v.Validate(); err == nil {
+			t.Fatal("short hex accepted")
+		}
 	}
 }
