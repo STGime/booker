@@ -75,8 +75,18 @@ export function describeError(err, venue, lang, t) {
   return t(`cfg_${err.code}`, a);
 }
 
+// Same content, whatever the key order (re-adding a removed key puts it
+// last) and ignoring undefined fields.
+function canonical(v) {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => [k, canonical(v[k])]));
+  }
+  return v;
+}
+
 export function isDirty(a, b) {
-  return JSON.stringify(a) !== JSON.stringify(b);
+  return JSON.stringify(canonical(a)) !== JSON.stringify(canonical(b));
 }
 
 export const DURATION_CHOICES = [15, 30, 45, 60, 90, 120, 150, 180, 240];

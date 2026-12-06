@@ -242,6 +242,7 @@ type PublicVenue struct {
 	TimeFormat  string                `json:"timeFormat"`
 	Offers      []engine.Offer        `json:"offers"`
 	Types       []engine.ResourceType `json:"resourceTypes"`
+	Theme       engine.Theme          `json:"theme"`
 }
 
 func (a *API) venue(w http.ResponseWriter, r *http.Request) {
@@ -251,7 +252,7 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := e.Venue()
-	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: v.Offers, Types: v.ResourceTypes})
+	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: v.Offers, Types: v.ResourceTypes, Theme: v.Theme})
 }
 
 func parseQuery(r *http.Request) (engine.Query, error) {

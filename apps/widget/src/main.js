@@ -2,9 +2,12 @@ import { mount, unmount } from 'svelte';
 import Widget from './Widget.svelte';
 import brand from '../../../packages/brand/brand.json';
 
-const ATTRS = ['api', 'venue', 'lang', 'offer', 'theme', 'booking', 'token'];
+const ATTRS = ['api', 'venue', 'lang', 'offer', 'offers', 'theme', 'booking', 'token'];
 
 // <booking-widget api="https://api…" venue="schwarzlicht-insel" lang="de" theme="dark">
+// offers="bowling,kids-party" shows only those offers. theme (light|dark)
+// overrides the venue's theme mode; CSS variables on the element override
+// the venue's colours (see README).
 // With booking="…" token="…" (or #booking=…&token=…&venue=… in the page URL) it
 // opens the guest's manage view for that booking instead.
 // The tag name comes from brand.json (widgetTag) so it changes with the product name.
@@ -28,7 +31,6 @@ export class BookingWidgetElement extends HTMLElement {
   #render() {
     if (this.#app) unmount(this.#app);
     const props = Object.fromEntries(ATTRS.map((a) => [a, this.getAttribute(a) || '']));
-    props.theme ||= 'light';
     this.#app = mount(Widget, { target: this, props });
   }
 }

@@ -5,7 +5,7 @@
   import { readLink, linkFor } from './lib/manage.js';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
 
-  let { api = '', venue = '', lang = '', offer: preselect = '', theme = 'light', booking: bookingAttr = '', token: tokenAttr = '', fetch: fetchImpl = undefined } = $props();
+  let { api = '', venue = '', lang = '', offer: preselect = '', offers: offerFilter = '', theme = '', booking: bookingAttr = '', token: tokenAttr = '', fetch: fetchImpl = undefined } = $props();
 
   const c = $derived(client(api, venue, fetchImpl));
 
@@ -46,6 +46,41 @@
   });
   const name = (i18n) => i18n?.[currentLang] || i18n?.en || Object.values(i18n || {})[0] || '';
 
+  // offers="a,b": only these offers (in the venue's order); unknown ids are
+  // ignored, and if none match, all offers are shown.
+  function limitOffers(venue, filter) {
+    const ids = String(filter || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const only = venue.offers.filter((o) => ids.includes(o.id));
+    // allOffers: the manage view needs the offer of any booking of the venue
+    return { ...venue, allOffers: venue.offers, offers: ids.length && only.length ? only : venue.offers };
+  }
+
+  // The venue's theme (from its settings) as CSS defaults; CSS variables set
+  // on the element by the page still win.
+  const FONTS = {
+    system: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+    inherit: 'inherit',
+    serif: "Georgia, 'Times New Roman', serif",
+    rounded: "ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif",
+    mono: "ui-monospace, 'SFMono-Regular', Menlo, monospace",
+  };
+  const hex = (c) => (/^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '');
+  const mode = $derived(theme || v?.theme?.mode || 'light');
+  const venueStyle = $derived.by(() => {
+    const th = v?.theme || {};
+    // the venue's colours were chosen for its mode: if the page forces the
+    // other mode, use that mode's defaults instead
+    const own = mode === (th.mode || 'light');
+    const col = (c) => (own ? hex(c) : '');
+    const vars = {
+      '--v-primary': col(th.primary), '--v-on-primary': col(th.onPrimary), '--v-bg': col(th.background),
+      '--v-fg': col(th.text), '--v-surface': col(th.surface), '--v-line': col(th.line),
+      '--v-radius': Number.isInteger(th.radius) && th.radius >= 0 && th.radius <= 24 ? `${th.radius}px` : '',
+      '--v-font': Object.hasOwn(FONTS, th.font || '') ? FONTS[th.font] : '',
+    };
+    return Object.entries(vars).filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join('; ');
+  });
+
   // The manage link: attributes, else #booking=…&token=… on the page.
   function manageParams() {
     if (bookingAttr && tokenAttr) return { id: bookingAttr, token: tokenAttr };
@@ -54,7 +89,7 @@
 
   async function load() {
     try {
-      v = await c.venue();
+      v = limitOffers(await c.venue(), offerFilter);
       currentLang = pickLang(lang, v.defaultLang);
       date = today(v.timeZone);
       const m = manageParams();
@@ -87,7 +122,7 @@
   let mQuote = $state(null); // price for the new choice
   let mStatus = $state(''); // announced after a change
   let confirmCancel = $state(false);
-  const mOffer = $derived(mb && v?.offers.find((o) => o.id === mb.offerId));
+  const mOffer = $derived(mb && (v?.allOffers || v?.offers || []).find((o) => o.id === mb.offerId));
   const future = (iso) => iso && new Date(iso) > new Date();
   const canChange = $derived(mb && mb.status !== 'cancelled' && future(mb.changeDeadline));
   const canCancel = $derived(mb && mb.status !== 'cancelled' && future(mb.cancelDeadline));
@@ -355,7 +390,7 @@
   });
 </script>
 
-<div class="w" class:dark={theme === 'dark'} lang={currentLang}>
+<div class="w" class:dark={mode === 'dark'} lang={currentLang} style={venueStyle}>
   {#if step === 'loading'}
     <p class="muted">{t('loading')}</p>
   {:else if step === 'error'}
@@ -624,15 +659,15 @@
 
 <style>
   .w {
-    --_primary: var(--w-primary, #5b3df5);
-    --_on-primary: var(--w-on-primary, #fff);
-    --_bg: var(--w-bg, #fff);
-    --_fg: var(--w-fg, #16151a);
+    --_primary: var(--w-primary, var(--v-primary, #5b3df5));
+    --_on-primary: var(--w-on-primary, var(--v-on-primary, #fff));
+    --_bg: var(--w-bg, var(--v-bg, #fff));
+    --_fg: var(--w-fg, var(--v-fg, #16151a));
     --_muted: var(--w-muted, #6b6878);
-    --_line: var(--w-line, #e4e2ea);
-    --_surface: var(--w-surface, #f6f5f9);
-    --_radius: var(--w-radius, 10px);
-    font-family: var(--w-font, system-ui, -apple-system, 'Segoe UI', sans-serif);
+    --_line: var(--w-line, var(--v-line, #e4e2ea));
+    --_surface: var(--w-surface, var(--v-surface, #f6f5f9));
+    --_radius: var(--w-radius, var(--v-radius, 10px));
+    font-family: var(--w-font, var(--v-font, system-ui, -apple-system, 'Segoe UI', sans-serif));
     color: var(--_fg);
     background: var(--_bg);
     border: 1px solid var(--_line);
@@ -643,13 +678,13 @@
     line-height: 1.4;
   }
   .w.dark {
-    --_bg: var(--w-bg, #121117);
-    --_fg: var(--w-fg, #f2f1f6);
+    --_bg: var(--w-bg, var(--v-bg, #121117));
+    --_fg: var(--w-fg, var(--v-fg, #f2f1f6));
     --_muted: var(--w-muted, #a19eaf);
-    --_line: var(--w-line, #2b2934);
-    --_surface: var(--w-surface, #1c1b23);
-    --_primary: var(--w-primary, #ffd23f);
-    --_on-primary: var(--w-on-primary, #121117);
+    --_line: var(--w-line, var(--v-line, #2b2934));
+    --_surface: var(--w-surface, var(--v-surface, #1c1b23));
+    --_primary: var(--w-primary, var(--v-primary, #ffd23f));
+    --_on-primary: var(--w-on-primary, var(--v-on-primary, #121117));
   }
   .w :global(*) { box-sizing: border-box; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }

@@ -2,12 +2,14 @@
   import { ApiError } from './lib/api.js';
   import TimeInput from './TimeInput.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
+  import Widget from '../../widget/src/Widget.svelte';
+  import brand from '../../../packages/brand/brand.json';
   import {
     windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError,
     weekdayName, isDirty, DURATION_CHOICES, STEP_CHOICES, WEEK,
   } from './lib/config.js';
 
-  let { client, lang, t, onSaved = () => {} } = $props();
+  let { client, lang, t, onSaved = () => {}, api = '', venueId = '' } = $props();
 
   let cfg = $state(null);
   let original = $state(null);
@@ -63,6 +65,8 @@
       c.hours ||= {};
       c.exceptions ||= {};
       c.onlineBlackouts ||= {};
+      c.theme ||= {};
+      if (c.theme.mode !== 'dark') c.theme.mode = ''; // the select's value for light
       normalize(c);
       cfg = c;
       original = structuredClone($state.snapshot(c));
@@ -73,6 +77,56 @@
     }
   }
   load();
+
+  // ---- widget look ----
+  // Colours the venue can set; empty = the widget's default for the mode.
+  const themeColors = [
+    ['primary', '#5b3df5', '#ffd23f'], ['onPrimary', '#ffffff', '#121117'], ['background', '#ffffff', '#121117'],
+    ['text', '#16151a', '#f2f1f6'], ['surface', '#f6f5f9', '#1c1b23'], ['line', '#e4e2ea', '#2b2934'],
+  ];
+  const cssVar = { primary: 'primary', onPrimary: 'on-primary', background: 'bg', text: 'fg', surface: 'surface', line: 'line' };
+  const FONTS = {
+    system: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+    inherit: 'inherit',
+    serif: "Georgia, 'Times New Roman', serif",
+    rounded: "ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif",
+    mono: "ui-monospace, 'SFMono-Regular', Menlo, monospace",
+  };
+  const dark = $derived(cfg?.theme?.mode === 'dark');
+  // The preview gets the draft as CSS variables, which win over the saved
+  // theme the widget loads: changes show at once, before saving.
+  // Every variable is set (defaults for unset ones), so the saved theme the
+  // widget loaded never shows through after "use default".
+  const previewStyle = $derived.by(() => {
+    const th = cfg?.theme || {};
+    const out = themeColors.map(([k, light, darkDefault]) => `--w-${cssVar[k]}: ${th[k] || (dark ? darkDefault : light)}`);
+    out.push(`--w-radius: ${Number.isInteger(th.radius) ? th.radius : 10}px`);
+    out.push(`--w-font: ${FONTS[th.font] || FONTS.system}`);
+    return out.join('; ');
+  });
+  // The preview is the real widget with real times, but read-only: it may
+  // look up times and prices, never book.
+  const previewFetch = (url, init = {}) => {
+    const m = (init.method || 'GET').toUpperCase();
+    if (m === 'GET' || (m === 'POST' && String(url).split('?')[0].endsWith('/quote'))) return fetch(url, init);
+    return Promise.resolve(new Response(JSON.stringify({ error: 'preview', message: t('previewNoBooking') }), { status: 403, headers: { 'Content-Type': 'application/json' } }));
+  };
+  const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  let previewOffers = $state([]);
+  // (the closing script tag is split so the Svelte script block stays intact)
+  const tag = (name) => `<${name}`;
+  const embed = $derived(
+    `${tag('script')} src="${t('widgetScriptUrl')}" defer></${'script'}>\n` +
+      `${tag(brand.widgetTag)} api="${attr(api)}" venue="${attr(venueId)}"${previewOffers.length ? ` offers="${attr(previewOffers.join(','))}"` : ''}></${brand.widgetTag}>`,
+  );
+  let copied = $state(false);
+  async function copyEmbed() {
+    try {
+      await navigator.clipboard.writeText(embed);
+      copied = true;
+      setTimeout(() => (copied = false), 2000);
+    } catch {}
+  }
 
   // Live validation through the API (same rules as saving), debounced.
   $effect(() => {
@@ -234,6 +288,58 @@
             <option value="12h">{t('time12')}</option>
           </select>
         </label>
+      </div>
+    </section>
+
+    <section>
+      <h2>{t('widgetLook')}</h2>
+      <p class="hint">{t('widgetLookHint')}</p>
+      <div class="look">
+        <div class="look-controls">
+          <label>{t('themeMode')}
+            <select bind:value={cfg.theme.mode}>
+              <option value="">{t('themeLight')}</option>
+              <option value="dark">{t('themeDark')}</option>
+            </select>
+          </label>
+          {#each themeColors as [k, light, darkDefault]}
+            <div class="color">
+              <label>{t(`themeColor_${k}`)}
+                <input type="color" value={cfg.theme[k] || (dark ? darkDefault : light)} oninput={(e) => (cfg.theme[k] = e.currentTarget.value)} />
+              </label>
+              {#if cfg.theme[k]}<button class="link" aria-label={t('themeResetOne', { what: t(`themeColor_${k}`) })} onclick={() => delete cfg.theme[k]}>{t('themeReset')}</button>{:else}<span class="hint">{t('themeDefault')}</span>{/if}
+            </div>
+          {/each}
+          <label>{t('themeRadius')} ({Number.isInteger(cfg.theme.radius) ? cfg.theme.radius : 10} px)
+            <input type="range" min="0" max="24" step="1" value={Number.isInteger(cfg.theme.radius) ? cfg.theme.radius : 10} oninput={(e) => (cfg.theme.radius = Number(e.currentTarget.value))} />
+          </label>
+          {#if Number.isInteger(cfg.theme.radius)}<button class="link" onclick={() => delete cfg.theme.radius}>{t('themeResetOne', { what: t('themeRadius') })}</button>{/if}
+          <label>{t('themeFont')}
+            <select value={cfg.theme.font || 'system'} onchange={(e) => { if (e.currentTarget.value === 'system') delete cfg.theme.font; else cfg.theme.font = e.currentTarget.value; }}>
+              {#each Object.keys(FONTS) as f}<option value={f}>{t(`themeFont_${f}`)}</option>{/each}
+            </select>
+          </label>
+          <fieldset>
+            <legend>{t('embedOffers')}</legend>
+            <p class="hint">{t('embedOffersHint')}</p>
+            {#each cfg.offers as o (o.id)}
+              <label class="check"><input type="checkbox" value={o.id} bind:group={previewOffers} /> {o.name?.[lang] || o.name?.en || o.id}</label>
+            {/each}
+          </fieldset>
+          <div class="embed">
+            <span class="label">{t('embedCode')}</span>
+            <pre>{embed}</pre>
+            <button onclick={copyEmbed}>{t('copyCode')}</button> <span aria-live="polite" class="hint">{copied ? t('copied') : ''}</span>
+            <p class="hint">{t('embedHint')}</p>
+          </div>
+        </div>
+        <div class="look-preview" style={previewStyle} role="region" aria-label={t('preview')}>
+          <span class="label">{t('preview')}{#if dirty} · {t('previewUnsaved')}{/if}</span>
+          <p class="hint">{t('previewNoBooking')}</p>
+          {#key `${previewOffers.join(',')}|${lang}`}
+            <Widget {api} venue={venueId} {lang} theme={cfg.theme.mode || 'light'} offers={previewOffers.join(',')} fetch={previewFetch} />
+          {/key}
+        </div>
       </div>
     </section>
 
@@ -501,4 +607,13 @@
   .error { color: #c62828; }
   .orphans { background: #fff4e5; border-radius: 8px; padding: 6px 10px; font-size: 0.85rem; display: flex; gap: 8px; align-items: center; }
   @media (max-width: 700px) { .dayrow { grid-template-columns: 1fr 1fr; } }
+  .look { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 20px; align-items: start; }
+  .look-controls { display: flex; flex-direction: column; gap: 10px; }
+  .color { display: grid; grid-template-columns: 1fr auto 8em; align-items: center; gap: 8px; }
+  .color label { display: flex; align-items: center; justify-content: space-between; gap: 8px; grid-column: 1 / 3; }
+  .color .hint, .color .link { justify-self: start; }
+  .color input[type='color'] { width: 48px; height: 32px; padding: 0; border: 1px solid #d6d3e0; border-radius: 6px; }
+  .look-preview { position: sticky; top: 10px; }
+  .embed pre { white-space: pre-wrap; word-break: break-all; background: #f6f5f9; border-radius: 8px; padding: 8px; font-size: 0.8rem; }
+  @media (max-width: 900px) { .look { grid-template-columns: 1fr; } }
 </style>
