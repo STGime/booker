@@ -123,7 +123,8 @@ upsert() {
 	local name=$1 image=$2 mem=$3 min=$4 max=$5 health=$6
 	shift 6
 	# Scaleway pairs CPU with memory: 70 mvCPU per 128 MB.
-	local args=(image="$image" memory-limit-bytes=$((mem * 1024 * 1024)) mvcpu-limit=$((mem * 70 / 128))
+	# the CLI takes sizes in GB only (512 MB = 0.512GB)
+	local args=(image="$image" memory-limit-bytes="$(printf '0.%03dGB' "$mem")" mvcpu-limit=$((mem * 70 / 128))
 		min-scale="$min" max-scale="$max" port=8080 privacy=public https-connections-only=true
 		startup-probe.http.path="$health" startup-probe.failure-threshold=30 startup-probe.interval=10s
 		liveness-probe.http.path="$health" liveness-probe.failure-threshold=3 liveness-probe.interval=30s
