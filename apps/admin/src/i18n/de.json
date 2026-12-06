@@ -199,6 +199,7 @@
   "confirmCancelFollowing": "Diesen und alle folgenden Termine der Serie stornieren?",
   "err_internal": "Bei uns ist etwas schiefgelaufen. Bitte erneut versuchen.",
   "moveBookingTitle": "Buchung verschieben?",
-  "moveBookingText": "{name} auf {time} verschieben – {resources}?",
-  "move": "Verschieben"
+  "moveBookingText": "{name} auf {date}, {time} verschieben – {resources}?",
+  "move": "Verschieben",
+  "moveBookingTime": "{name} auf {date}, {time} verschieben? Bahnen und Tische bleiben, wo möglich."
 }

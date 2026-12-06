@@ -199,6 +199,7 @@
   "confirmCancelFollowing": "Cancel this date and all following dates of the series?",
   "err_internal": "Something went wrong on our side. Please try again.",
   "moveBookingTitle": "Move booking?",
-  "moveBookingText": "Move {name} to {time} on {resources}?",
-  "move": "Move"
+  "moveBookingText": "Move {name} to {date}, {time} on {resources}?",
+  "move": "Move",
+  "moveBookingTime": "Move {name} to {date}, {time}? Lanes and tables stay where possible."
 }

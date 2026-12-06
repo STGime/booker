@@ -46,6 +46,7 @@
     status = t('loading');
     try {
       day = await c.day(date);
+      drag = null; // the dragged bar may be gone after a refresh
       connected = true;
       status = '';
     } catch (e) {
@@ -166,7 +167,9 @@
   const canDrag = (b) => b.kind === 'booking' && b.booking.status !== 'cancelled';
 
   function dragStart(e, b) {
-    if (e.button !== 0 || !canDrag(b)) return;
+    // touch: a swipe scrolls the timeline; tap → details → Change / move
+    if (e.button !== 0 || e.pointerType === 'touch' || !canDrag(b)) return;
+    e.preventDefault(); // no text selection while dragging
     const track = e.currentTarget.parentElement.getBoundingClientRect();
     drag = { bar: b, x0: e.clientX, y0: e.clientY, width: track.width, active: false, dxPx: 0, overId: b.resourceId, preview: null };
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -183,6 +186,14 @@
     drag.preview = moveTarget(venue, day, tz, drag.bar, (dx / drag.width) * (rng.to - rng.from), drag.overId);
   }
 
+  function cancelDrag() {
+    if (drag?.active) {
+      justDragged = true;
+      setTimeout(() => (justDragged = false), 0);
+    }
+    drag = null;
+  }
+
   function dragEnd() {
     if (!drag) return;
     const d = drag;
@@ -194,15 +205,22 @@
     panel = { kind: 'move', bar: d.bar, target: d.preview, following: false, error: '' };
   }
 
-  // where the ghost of the dragged booking is drawn
+  // where the ghost of the dragged part (this lane/table/course) is drawn:
+  // its own offset and length within the booking, clipped to the timeline
   const ghost = $derived.by(() => {
     if (!drag?.active || !drag.preview) return null;
-    const bk = drag.bar.booking;
-    const len = minuteOf(bk.end_at, tz, day.date) - minuteOf(bk.start_at, tz, day.date);
+    const b = drag.bar;
+    const old = minuteOf(b.booking.start_at, tz, day.date);
+    const s = drag.preview.start + (b.startMin - old);
+    const e = s + (b.endMin - b.startMin);
+    const from = Math.max(s, rng.from), to = Math.min(e, rng.to);
+    if (to <= from) return null;
     const span = rng.to - rng.from;
-    const row = drag.preview.resourceChanged ? drag.overId : drag.bar.resourceId;
-    return { row, left: ((drag.preview.start - rng.from) / span) * 100, width: (len / span) * 100, label: tf(drag.preview.start) };
+    const row = drag.preview.resourceChanged ? drag.overId : b.resourceId;
+    return { row, left: ((from - rng.from) / span) * 100, width: ((to - from) / span) * 100, label: tf(drag.preview.start) };
   });
+
+  const dateLabel = (d) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
 
   async function saveMove() {
     busy = true;
@@ -286,7 +304,7 @@
   }
 
   function clickRow(e, r) {
-    if (e.target !== e.currentTarget) return;
+    if (e.target !== e.currentTarget || justDragged) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const minute = rng.from + ((e.clientX - rect.left) / rect.width) * (rng.to - rng.from);
     newBooking(r.typeId, minute);
@@ -299,6 +317,8 @@
   const bookingFor = (id) => day?.bookings.find((b) => b.id === id);
   const conflictName = (c) => bookingFor(c.booking_id)?.name || c.booking_id;
 </script>
+
+<svelte:window onkeydown={(e) => e.key === 'Escape' && drag && cancelDrag()} />
 
 <div class="app">
   <header>
@@ -360,7 +380,7 @@
             {#each barList.filter((b) => b.resourceId === r.id) as b (b.id)}
               <button class="bar {b.kind} {b.booking?.status}" class:dragging={drag?.active && drag.bar.booking?.id === b.booking?.id && drag.bar.id === b.id}
                 style:left="{b.left}%" style:width="{b.width}%" onclick={() => openBar(b)}
-                onpointerdown={(e) => dragStart(e, b)} onpointermove={dragMove} onpointerup={dragEnd} onpointercancel={() => (drag = null)}
+                onpointerdown={(e) => dragStart(e, b)} onpointermove={dragMove} onpointerup={dragEnd} onpointercancel={cancelDrag} onlostpointercapture={() => drag && !drag.active && (drag = null)}
                 title={b.kind === 'block' ? b.block.reason : `${b.booking.name} · ${t('guestsCount', { n: b.booking.guests })}`}>
                 {#if b.kind === 'block'}{b.block.reason || t('blocked')}{:else}{b.booking.name}{#if r.type.pool}{` (${b.units})`}{:else}{` · ${b.booking.guests}`}{/if}{/if}
               </button>
@@ -439,7 +459,9 @@
       {:else if panel.kind === 'move'}
         {@const bk = panel.bar.booking}
         <h2>{t('moveBookingTitle')}</h2>
-        <p>{t('moveBookingText', { name: bk.name, time: tf(panel.target.start), resources: panel.target.resources.map(resName).join(', ') })}</p>
+        <p>{panel.target.resourceChanged
+          ? t('moveBookingText', { name: bk.name, date: dateLabel(day.date), time: tf(panel.target.start), resources: panel.target.resources.map(resName).join(', ') })
+          : t('moveBookingTime', { name: bk.name, date: dateLabel(day.date), time: tf(panel.target.start) })}</p>
         {#if bk.series_id}
           <label class="check"><input type="checkbox" bind:checked={panel.following} /> {t('applyFollowing')}</label>
         {/if}
@@ -608,7 +630,7 @@
   .track { position: relative; height: 34px; border-bottom: 1px solid #f0eef4; cursor: copy; }
   .grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid #f0eef4; pointer-events: none; }
   .bar { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; padding: 0 6px; font-size: 0.75rem; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 0; border: 0; color: #fff; background: #5b3df5; cursor: pointer; }
-  .bar.booking { touch-action: none; cursor: grab; }
+  @media (pointer: fine) { .bar.booking { touch-action: none; cursor: grab; } }
   .bar.dragging { opacity: 0.35; cursor: grabbing; }
   .ghost { position: absolute; top: 3px; bottom: 3px; border: 2px dashed #3a26c9; border-radius: 6px; background: rgba(91, 61, 245, 0.15); font-size: 0.75rem; padding: 0 6px; color: #3a26c9; pointer-events: none; display: flex; align-items: center; }
   .bar.pending_payment { background: #f0a020; }

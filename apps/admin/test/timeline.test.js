@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { minuteOf, isoAt, range, rows, bars, weekday, moveTarget } from '../src/lib/timeline.js';
+import { minuteOf, isoAt, range, rows, bars, weekday, moveTarget, snapStart } from '../src/lib/timeline.js';
 
 const tz = 'Europe/Berlin';
 const venue = {
@@ -71,13 +71,34 @@ describe('drag & drop target', () => {
     expect(moveTarget(v, day, tz, bar, 25, 'lane-1')).toMatchObject({ start: 16 * 60, moved: false });
     expect(moveTarget(v, day, tz, bar, 70, 'lane-1').startIso).toBe('2026-12-05T16:00:00.000Z');
   });
-  it('swaps the dragged lane and keeps the others', () => {
+  it('swaps the dragged lane and keeps the others; a time-only move sends no lanes', () => {
     expect(moveTarget(v, day, tz, bar, 0, 'lane-3')).toMatchObject({ resources: ['table-1', 'lane-3', 'lane-2'], moved: true, resourceChanged: true });
+    expect(moveTarget(v, day, tz, bar, 60, 'lane-1')).toMatchObject({ resources: [], moved: true, resourceChanged: false });
+  });
+  it('snaps so that every part of the offer is on its grid, offsets included', () => {
+    const types = (...g) => ({ resourceTypes: g.map((e, i) => ({ id: `t${i}`, rule: { startEvery: e } })) });
+    const offer = (...rs) => ({ requirements: rs.map(([i, offset]) => ({ typeId: `t${i}`, offset })) });
+    const aligned = (vv, o, s) => o.requirements.every((r) => (s + (r.offset || 0)) % vv.resourceTypes.find((t) => t.id === r.typeId).rule.startEvery === 0);
+    const cases = [
+      [types(10), offer([0, 0]), 970],            // grid 10: 16:10, not 16:15
+      [types(60, 45), offer([0, 0], [1, 0]), 1000], // 60 and 45 → multiples of 180
+      [types(30, 60), offer([0, 0], [1, 30]), 970], // lane 30 min after start on full hours → :30 starts
+      [types(5), offer([0, 0]), 963],
+      [types(60, 15), offer([0, 0], [1, 60], [1, 105]), 1010],
+    ];
+    for (const [vv, o, want] of cases) {
+      const s = snapStart(vv, o, want);
+      expect(aligned(vv, o, s), `${want} → ${s}`).toBe(true);
+      expect(Math.abs(s - want)).toBeLessThanOrEqual(Math.max(...vv.resourceTypes.map((t) => t.rule.startEvery)) * 3);
+    }
+    expect(snapStart(types(30, 60), offer([0, 0], [1, 30]), 970)).toBe(990); // 16:30
+    expect(snapStart(types(10), offer([0, 0]), 974)).toBe(970);
+    expect(snapStart(types(60, 45), offer([0, 0], [1, 0]), 1000)).toBe(1080);
   });
   it('ignores rows of another type, its own other lanes and pools', () => {
     expect(moveTarget(v, day, tz, bar, 0, 'table-1').moved).toBe(false);
     expect(moveTarget(v, day, tz, bar, 0, 'lane-2').moved).toBe(false);
     const g = { booking: { id: 'g', offer_id: 'golf', start_at: '2026-12-05T15:00:00Z' }, resourceId: 'golf' };
-    expect(moveTarget(v, { date: day.date, allocations: [{ booking_id: 'g', resource_id: 'golf' }] }, tz, g, 20, 'golf')).toMatchObject({ start: 16 * 60 + 15, resources: ['golf'] });
+    expect(moveTarget(v, { date: day.date, allocations: [{ booking_id: 'g', resource_id: 'golf' }] }, tz, g, 20, 'golf')).toMatchObject({ start: 16 * 60 + 15, resources: [], moved: true });
   });
 });
