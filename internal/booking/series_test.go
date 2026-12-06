@@ -1,6 +1,7 @@
 package booking_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -43,7 +44,7 @@ func TestSeriesBooksFreeDatesAndReportsConflicts(t *testing.T) {
 	dry := clubSeries(4, 1)
 	dry.DryRun = true
 	res, err := s.BookSeries(ctx, "schwarzlicht-insel", dry)
-	if err != nil || res.Booked != 0 || res.Failed != 1 || res.Occurrences[2].Error != "unavailable" || res.SeriesID != "" {
+	if err != nil || res.OK != 3 || res.Failed != 1 || res.Occurrences[2].Error != "unavailable" || res.SeriesID != "" {
 		t.Fatalf("dry run: %+v %v", res, err)
 	}
 	if bs, _ := mem.Bookings(ctx, "schwarzlicht-insel", tue(0, 0), tue(4, 0)); len(bs) != 0 {
@@ -51,7 +52,7 @@ func TestSeriesBooksFreeDatesAndReportsConflicts(t *testing.T) {
 	}
 
 	res, err = s.BookSeries(ctx, "schwarzlicht-insel", clubSeries(4, 1))
-	if err != nil || res.Booked != 3 || res.Failed != 1 || res.SeriesID == "" {
+	if err != nil || res.OK != 3 || res.Failed != 1 || res.SeriesID == "" {
 		t.Fatalf("series: %+v %v", res, err)
 	}
 	for i, o := range res.Occurrences {
@@ -88,7 +89,7 @@ func TestSeriesWithoutChosenLanesKeepsTheFirstDatesLanes(t *testing.T) {
 	r := clubSeries(3, 2)
 	r.Resources = nil
 	res, err := s.BookSeries(ctx, "schwarzlicht-insel", r)
-	if err != nil || res.Booked != 3 {
+	if err != nil || res.OK != 3 {
 		t.Fatalf("%+v %v", res, err)
 	}
 	first := lanesOf(t, mem, res.Occurrences[0].BookingID)
@@ -115,7 +116,7 @@ func TestSeriesKeepsWallClockAcrossDST(t *testing.T) {
 	r := clubSeries(2, 1)
 	r.Date, r.Start = "2027-03-23", time.Date(2027, 3, 23, 19, 0, 0, 0, berlin)
 	res, err := s.BookSeries(ctx, "schwarzlicht-insel", r)
-	if err != nil || res.Booked != 2 {
+	if err != nil || res.OK != 2 {
 		t.Fatalf("%+v %v", res, err)
 	}
 	if got := res.Occurrences[1].Start.In(berlin); got.Hour() != 19 || got.Day() != 30 {
@@ -130,10 +131,133 @@ func TestSeriesLimits(t *testing.T) {
 			t.Fatalf("count %d every %d: %v", r.Count, r.EveryWeeks, err)
 		}
 	}
+	// problems that don't depend on the date fail the whole request
 	r := clubSeries(2, 1)
 	r.Resources = []string{"table-1"}
-	if _, err := s.BookSeries(ctx, "schwarzlicht-insel", r); err != nil {
-		t.Fatal(err) // per-date errors are reported, not returned
+	if _, err := s.BookSeries(ctx, "schwarzlicht-insel", r); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("wrong lane type: %v", err)
+	}
+	r = clubSeries(2, 1)
+	r.OfferID, r.Resources = "kids-party", nil
+	r.Selection = engine.Selection{Categories: map[string]int{"kids": 3, "adults": 1}} // 4, not 8
+	for _, dry := range []bool{true, false} {
+		r.DryRun = dry
+		if _, err := s.BookSeries(ctx, "schwarzlicht-insel", r); !errors.Is(err, booking.ErrInvalid) || !errors.Is(err, engine.ErrSelection) {
+			t.Fatalf("selection (dry %v): %v", dry, err)
+		}
+	}
+	r = clubSeries(2, 1)
+	r.SeriesID = "bad id!"
+	if _, err := s.BookSeries(ctx, "schwarzlicht-insel", r); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("series id: %v", err)
+	}
+}
+
+// Staff may book more lanes than the party needs (the club wants 2 lanes).
+func TestSeriesWithMoreLanesThanNeeded(t *testing.T) {
+	s, mem, _ := setup(t)
+	r := clubSeries(2, 1)
+	r.Guests = 2
+	dry := r
+	dry.DryRun = true
+	if res, err := s.BookSeries(ctx, "schwarzlicht-insel", dry); err != nil || res.Failed != 0 {
+		t.Fatalf("dry: %+v %v", res, err)
+	}
+	res, err := s.BookSeries(ctx, "schwarzlicht-insel", r)
+	if err != nil || res.OK != 2 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if l := lanesOf(t, mem, res.Occurrences[1].BookingID); len(l) != 2 || !l["lane-1"] || !l["lane-2"] {
+		t.Fatalf("lanes %v", l)
+	}
+}
+
+func TestSeriesRetryWithSameIDDoesNotBookTwice(t *testing.T) {
+	s, mem, _ := setup(t)
+	r := clubSeries(3, 1)
+	r.Resources, r.SeriesID = nil, "client-chosen-1"
+	a, err := s.BookSeries(ctx, "schwarzlicht-insel", r)
+	if err != nil || a.OK != 3 || a.SeriesID != "client-chosen-1" {
+		t.Fatalf("%+v %v", a, err)
+	}
+	b, err := s.BookSeries(ctx, "schwarzlicht-insel", r)
+	if err != nil || b.OK != 3 || b.Occurrences[0].BookingID != a.Occurrences[0].BookingID {
+		t.Fatalf("retry: %+v %v", b, err)
+	}
+	if bs, _ := mem.Bookings(ctx, "schwarzlicht-insel", tue(0, 0), tue(4, 0)); len(bs) != 3 {
+		t.Fatalf("%d bookings after retry", len(bs))
+	}
+}
+
+func TestSeriesCompletesWhenClientGoesAway(t *testing.T) {
+	s, mem, _ := setup(t)
+	cctx, cancel := context.WithCancel(ctx)
+	n := 0
+	mem.BeforeInsertAllocations = func() {
+		if n++; n == 2 {
+			cancel() // the admin closed the tab after the first date
+		}
+	}
+	res, err := s.BookSeries(cctx, "schwarzlicht-insel", clubSeries(4, 1))
+	if err != nil || res.OK != 4 {
+		t.Fatalf("%+v %v", res, err)
+	}
+}
+
+func TestSeriesFollowingUsesSeriesOrder(t *testing.T) {
+	s, mem, _ := setup(t)
+	res, _ := s.BookSeries(ctx, "schwarzlicht-insel", clubSeries(3, 1))
+	ids := []string{res.Occurrences[0].BookingID, res.Occurrences[1].BookingID, res.Occurrences[2].BookingID}
+	// date 0 alone is moved to the Wednesday after date 1
+	if _, err := s.Change(ctx, ids[0], booking.ChangeRequest{Start: tue(1, 19).AddDate(0, 0, 1), Channel: engine.Staff}); err != nil {
+		t.Fatal(err)
+	}
+	cs, err := s.CancelSeries(ctx, ids[1])
+	if err != nil || cs.OK != 2 {
+		t.Fatalf("%+v %v", cs, err)
+	}
+	if b, _ := mem.GetBooking(ctx, ids[0]); b.Status == store.Cancelled {
+		t.Fatal("an earlier date of the series was cancelled")
+	}
+	// from a cancelled date there is nothing to follow
+	if _, err := s.CancelSeries(ctx, ids[1]); !errors.Is(err, booking.ErrWrongState) {
+		t.Fatalf("from cancelled: %v", err)
+	}
+	if _, err := s.ChangeSeries(ctx, ids[1], booking.ChangeRequest{Start: tue(1, 18)}); !errors.Is(err, booking.ErrWrongState) {
+		t.Fatalf("change from cancelled: %v", err)
+	}
+}
+
+func TestSeriesMoveOneWeekLaterKeepsLanes(t *testing.T) {
+	s, mem, _ := setup(t)
+	res, _ := s.BookSeries(ctx, "schwarzlicht-insel", clubSeries(3, 1))
+	cr, err := s.ChangeSeries(ctx, res.Occurrences[0].BookingID, booking.ChangeRequest{Start: tue(1, 19), Resources: []string{"lane-1", "lane-2"}})
+	if err != nil || cr.OK != 3 || cr.Failed != 0 {
+		t.Fatalf("%+v %v", cr, err)
+	}
+	for i, o := range cr.Occurrences {
+		if !o.Start.Equal(tue(i+1, 19)) {
+			t.Fatalf("date %d at %v", i, o.Start)
+		}
+		if l := lanesOf(t, mem, o.BookingID); !l["lane-1"] || !l["lane-2"] {
+			t.Fatalf("date %d lanes %v", i, l)
+		}
+	}
+	// without chosen lanes the dates keep theirs too
+	res2, _ := s.BookSeries(ctx, "schwarzlicht-insel", booking.SeriesRequest{Request: booking.Request{OfferID: "bowling", Guests: 8,
+		Date: "2026-12-09", Duration: 120, Start: tue(0, 19).AddDate(0, 0, 1), Name: "Wed club"}, EveryWeeks: 1, Count: 2}) // 24 Dec is closed
+	first := lanesOf(t, mem, res2.Occurrences[0].BookingID)
+	cr, _ = s.ChangeSeries(ctx, res2.Occurrences[0].BookingID, booking.ChangeRequest{Start: tue(1, 19).AddDate(0, 0, 1)})
+	if cr.OK != 2 {
+		t.Fatalf("%+v", cr)
+	}
+	for i, o := range cr.Occurrences {
+		l := lanesOf(t, mem, o.BookingID)
+		for id := range first {
+			if !l[id] {
+				t.Fatalf("date %d lanes %v, want %v", i, l, first)
+			}
+		}
 	}
 }
 
@@ -151,7 +275,7 @@ func TestSeriesChangeAndCancelFollowing(t *testing.T) {
 	}
 	// from the second date on: 18:00 on lanes 3+4
 	cr, err := s.ChangeSeries(ctx, ids[1], booking.ChangeRequest{Start: tue(1, 18), Resources: []string{"lane-3", "lane-4"}})
-	if err != nil || cr.Booked != 3 || cr.Failed != 0 {
+	if err != nil || cr.OK != 3 || cr.Failed != 0 {
 		t.Fatalf("change following: %+v %v", cr, err)
 	}
 	want := []int{17, 18, 18, 18}
@@ -168,7 +292,7 @@ func TestSeriesChangeAndCancelFollowing(t *testing.T) {
 	}
 	// cancel from the third date on
 	cs, err := s.CancelSeries(ctx, ids[2])
-	if err != nil || cs.Booked != 2 {
+	if err != nil || cs.OK != 2 {
 		t.Fatalf("cancel following: %+v %v", cs, err)
 	}
 	for i, id := range ids {
@@ -179,7 +303,7 @@ func TestSeriesChangeAndCancelFollowing(t *testing.T) {
 	}
 	// a single booking (no series): "following" is just itself
 	one, _ := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0)))
-	if cs, err := s.CancelSeries(ctx, one.ID); err != nil || cs.Booked != 1 {
+	if cs, err := s.CancelSeries(ctx, one.ID); err != nil || cs.OK != 1 {
 		t.Fatalf("single: %+v %v", cs, err)
 	}
 }
@@ -193,7 +317,7 @@ func TestSeriesChangeReportsDatesThatDontFit(t *testing.T) {
 		t.Fatal(err)
 	}
 	cr, _ := s.ChangeSeries(ctx, res.Occurrences[0].BookingID, booking.ChangeRequest{Start: tue(0, 18), Resources: []string{"lane-3", "lane-4"}})
-	if cr.Booked != 2 || cr.Failed != 1 || cr.Occurrences[2].Error != "unavailable" || !cr.Occurrences[2].Start.Equal(tue(2, 19)) {
+	if cr.OK != 2 || cr.Failed != 1 || cr.Occurrences[2].Error != "unavailable" || !cr.Occurrences[2].Start.Equal(tue(2, 19)) {
 		t.Fatalf("%+v", cr)
 	}
 }

@@ -267,6 +267,7 @@ type Request struct {
 	// prefer: resources to try first (recurring bookings keep their lanes).
 	prefer   []string
 	seriesID string
+	seriesNo int
 }
 
 func (r *Request) validate() error {
@@ -342,7 +343,7 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	if len(prefer) == 0 {
 		prefer = r.prefer
 	}
-	q := engine.Query{OfferID: r.OfferID, Guests: r.Guests, Date: r.Date, Duration: r.Duration, Channel: r.Channel, Prefer: prefer}
+	q := engine.Query{OfferID: r.OfferID, Guests: r.Guests, Date: r.Date, Duration: r.Duration, Channel: r.Channel, Prefer: prefer, Exact: r.Resources}
 
 	unlock := s.lock(venueID)
 	defer unlock()
@@ -374,7 +375,7 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 		Name: r.Name, Email: r.Email, Phone: r.Phone, Notes: r.Notes, Lang: r.Lang,
 		Price: quote.Total, Deposit: quote.Deposit, Lines: quote.Lines, Selection: quote.Selection,
 		ManageToken: newID() + newID(), CreatedAt: now,
-		Status: store.Confirmed, SeriesID: r.seriesID,
+		Status: store.Confirmed, SeriesID: r.seriesID, SeriesNo: r.seriesNo,
 	}
 	var expires *time.Time
 	switch {
@@ -753,7 +754,7 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	if err != nil {
 		return b, err
 	}
-	q := engine.Query{OfferID: b.OfferID, Guests: guests, Date: date, Duration: dur, Channel: r.Channel, Now: now, Prefer: prefer}
+	q := engine.Query{OfferID: b.OfferID, Guests: guests, Date: date, Duration: dur, Channel: r.Channel, Now: now, Prefer: prefer, Exact: r.Resources}
 	opt, err := e.Check(q, start, occ)
 	if err != nil {
 		return b, err

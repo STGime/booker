@@ -142,35 +142,18 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// statusOf maps the service's error codes (booking.ErrorCode) to HTTP.
+var statusOf = map[string]int{
+	"not_found": 404, "unknown_offer": 404, "unavailable": 409, "block_overlap": 409,
+	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400,
+	"invalid_request": 400, "forbidden": 403, "wrong_state": 409, "busy": 409, "too_late": 409,
+}
+
 func fail(w http.ResponseWriter, err error) {
-	status, code := http.StatusInternalServerError, "internal"
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-		status, code = 404, "not_found"
-	case errors.Is(err, engine.ErrUnknownOffer):
-		status, code = 404, "unknown_offer"
-	case errors.Is(err, engine.ErrUnavailable):
-		status, code = 409, "unavailable"
-	case errors.Is(err, booking.ErrBlockOverlap):
-		status, code = 409, "block_overlap"
-	case errors.Is(err, engine.ErrGuests):
-		status, code = 400, "invalid_guests"
-	case errors.Is(err, engine.ErrDuration):
-		status, code = 400, "invalid_duration"
-	case errors.Is(err, engine.ErrDate):
-		status, code = 400, "invalid_date"
-	case errors.Is(err, engine.ErrSelection):
-		status, code = 400, "invalid_selection"
-	case errors.Is(err, booking.ErrInvalid):
-		status, code = 400, "invalid_request"
-	case errors.Is(err, booking.ErrForbidden):
-		status, code = 403, "forbidden"
-	case errors.Is(err, booking.ErrWrongState):
-		status, code = 409, "wrong_state"
-	case errors.Is(err, booking.ErrBusy):
-		status, code = 409, "busy"
-	case errors.Is(err, booking.ErrTooLate):
-		status, code = 409, "too_late"
+	code := booking.ErrorCode(err)
+	status, ok := statusOf[code]
+	if !ok {
+		status, code = http.StatusInternalServerError, "internal"
 	}
 	var ce *engine.ConfigError
 	if errors.As(err, &ce) {

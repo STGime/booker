@@ -351,24 +351,24 @@ func TestSeriesEndpoints(t *testing.T) {
 	body := map[string]any{"offer": "bowling", "guests": 8, "date": "2026-12-08", "duration": 120, "start": start,
 		"name": "Kegelclub", "resources": []string{"lane-1", "lane-2"}, "everyWeeks": 1, "count": 3, "dryRun": true}
 	var res booking.SeriesResult
-	if code := call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/series", "secret", body, &res); code != 200 || len(res.Occurrences) != 3 || res.Booked != 0 {
+	if code := call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/series", "secret", body, &res); code != 200 || len(res.Occurrences) != 3 || res.OK != 3 {
 		t.Fatalf("dry run: %d %+v", code, res)
 	}
 	body["dryRun"] = false
 	if code := call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/series", "", body, nil); code != 401 {
 		t.Fatalf("needs admin: %d", code)
 	}
-	if code := call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/series", "secret", body, &res); code != 201 || res.Booked != 3 {
+	if code := call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/series", "secret", body, &res); code != 201 || res.OK != 3 {
 		t.Fatalf("book: %d %+v", code, res)
 	}
 	second := res.Occurrences[1].BookingID
 	var ch booking.SeriesResult
 	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+second+"/change?scope=following", "secret",
-		map[string]any{"start": start.AddDate(0, 0, 7).Add(-time.Hour)}, &ch); code != 200 || ch.Booked != 2 {
+		map[string]any{"start": start.AddDate(0, 0, 7).Add(-time.Hour)}, &ch); code != 200 || ch.OK != 2 {
 		t.Fatalf("change following: %d %+v", code, ch)
 	}
 	var cn booking.SeriesResult
-	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+second+"/cancel?scope=following", "secret", nil, &cn); code != 200 || cn.Booked != 2 {
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+second+"/cancel?scope=following", "secret", nil, &cn); code != 200 || cn.OK != 2 {
 		t.Fatalf("cancel following: %d %+v", code, cn)
 	}
 	var d booking.Day

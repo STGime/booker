@@ -214,7 +214,7 @@ func (m *Memory) SeriesBookings(_ context.Context, venueID, seriesID string) ([]
 			out = append(out, b)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
+	sort.Slice(out, func(i, j int) bool { return out[i].SeriesNo < out[j].SeriesNo })
 	return out, nil
 }
 

@@ -115,7 +115,8 @@ func (s *Eurobase) schema() map[string][]col {
 			txt("payment_id"), ts("created_at"), {Name: "lines", Type: "jsonb", Nullable: true, Added: true},
 			{Name: "selection", Type: "jsonb", Nullable: true, Added: true},
 			{Name: "refund_due", Type: "bigint", Nullable: true, Added: true},
-			{Name: "series_id", Type: "text", Nullable: true, Added: true}, owner},
+			{Name: "series_id", Type: "text", Nullable: true, Added: true},
+			{Name: "series_no", Type: "bigint", Nullable: true, Added: true}, owner},
 		s.t("allocations"): {id, txt("venue_id"), txt("booking_id"), txt("block_id"), txt("resource_id"),
 			ts("start_at"), ts("end_at"), num("units"), tsN("expires_at"), ts("created_at"), owner},
 		s.t("blocks"): {id, txt("venue_id"), {Name: "resource_ids", Type: "jsonb"}, ts("start_at"), ts("end_at"),
@@ -366,7 +367,7 @@ func (s *Eurobase) SeriesBookings(ctx context.Context, venueID, seriesID string)
 	if seriesID == "" {
 		return nil, nil
 	}
-	q := url.Values{"venue_id": eq(venueID), "series_id": eq(seriesID), "order": {"start_at.asc"}}
+	q := url.Values{"venue_id": eq(venueID), "series_id": eq(seriesID), "order": {"series_no.asc"}}
 	return list[Booking](ctx, s, s.t("bookings"), q)
 }
 

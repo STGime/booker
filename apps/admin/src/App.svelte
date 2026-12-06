@@ -87,11 +87,12 @@
     const type = venue.resourceTypes.find((x) => x.id === (typeId || offer.requirements[0].typeId));
     const step = type?.rule.startEvery || 15;
     const start = minute == null ? rng.from : Math.floor(minute / step) * step;
-    panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', resources: [], repeat: 0, count: 10, check: null, error: '' };
+    panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', resources: [], repeat: 0, count: 10, check: null, seriesId: crypto.randomUUID?.() || `s${Date.now()}${Math.random().toString(36).slice(2)}`, error: '' };
   }
 
   const bookingBody = (p) => ({ offer: p.offer, guests: Number(p.guests), duration: Number(p.duration), date, start: isoAt(date, p.start, tz), name: p.name, phone: p.phone, email: p.email, notes: p.notes, lang, resources: p.resources });
-  const seriesBody = (p, dryRun) => ({ ...bookingBody(p), everyWeeks: Number(p.repeat), count: Number(p.count), dryRun });
+  // seriesId makes "Book series" safe to retry after a network error
+  const seriesBody = (p, dryRun) => ({ ...bookingBody(p), everyWeeks: Number(p.repeat), count: Number(p.count), dryRun, ...(dryRun ? {} : { seriesId: p.seriesId }) });
 
   async function saveBooking(e) {
     e.preventDefault();
@@ -100,7 +101,7 @@
     try {
       if (Number(p.repeat) > 0) {
         const res = await c.series(seriesBody(p, false));
-        panel = { kind: 'report', title: t('seriesBooked', { n: res.booked, total: res.occurrences.length }), res };
+        panel = { kind: 'report', title: t('seriesBooked', { n: res.ok, total: res.occurrences.length }), res };
       } else {
         await c.book(bookingBody(p));
         panel = null;
@@ -127,8 +128,9 @@
   }
 
   // one line of a series report: "Tue 22.12. 19:00 – lanes taken"
-  const occDate = (iso) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: tz }).format(new Date(iso));
-  const occTime = (iso) => tf(minuteOf(iso, tz, new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(iso))));
+  // the business date (a 01:00 start after a Saturday night stays Saturday)
+  const occDate = (d) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+  const occTime = (o) => tf(minuteOf(o.start, tz, o.date));
 
   // ---- block ----
   function newBlock(resourceId) {
@@ -189,7 +191,7 @@
       }
       if (p.following) {
         const res = await c.change(p.id, body, true);
-        panel = { kind: 'report', title: t('seriesChanged', { n: res.booked, total: res.occurrences.length }), res };
+        panel = { kind: 'report', title: t('seriesChanged', { n: res.ok, total: res.occurrences.length }), res };
       } else {
         await c.change(p.id, body);
         panel = null;
@@ -351,7 +353,7 @@
               <p class="hint-text">{t('seriesFree', { n: panel.check.occurrences.length - panel.check.failed, total: panel.check.occurrences.length })}</p>
               <ul class="occ">
                 {#each panel.check.occurrences as o}
-                  <li class:bad={o.error}>{occDate(o.start)} {occTime(o.start)} {#if o.error}– {errText({ code: o.error, message: o.message })}{:else}✓{/if}</li>
+                  <li class:bad={o.error}>{occDate(o.date)} {occTime(o)} {#if o.error}– {errText({ code: o.error, message: o.message })}{:else}✓{/if}</li>
                 {/each}
               </ul>
             {/if}
@@ -367,7 +369,7 @@
         {#if panel.res.failed}<p class="hint-text">{t('seriesConflictsHint')}</p>{/if}
         <ul class="occ">
           {#each panel.res.occurrences as o}
-            <li class:bad={o.error}>{occDate(o.start)} {occTime(o.start)} {#if o.error}– {errText({ code: o.error, message: o.message })}{:else}✓{/if}</li>
+            <li class:bad={o.error}>{occDate(o.date)} {occTime(o)} {#if o.error}– {errText({ code: o.error, message: o.message })}{:else}✓{/if}</li>
           {/each}
         </ul>
         <div class="buttons"><button class="primary" onclick={() => (panel = null)}>{t('close')}</button></div>
@@ -478,8 +480,8 @@
             <button onclick={() => (panel = null)}>{t('close')}</button>
             {#if bk.status !== 'cancelled'}<button disabled={busy} onclick={() => openChange(bk)}>{t('changeBooking')}</button>{/if}
             {#if bk.status === 'requested'}<button class="primary" disabled={busy} onclick={() => act(() => c.confirm(bk.id))}>{t('confirmRequest')}</button>{/if}
-            <button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id))}>{bk.series_id ? t('cancelThisDate') : t('cancelBooking')}</button>
-            {#if bk.series_id}<button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancelFollowing')) && act(() => c.cancel(bk.id, true))}>{t('cancelFollowing')}</button>{/if}
+            <button class="danger" disabled={busy || bk.status === 'cancelled'} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id))}>{bk.series_id ? t('cancelThisDate') : t('cancelBooking')}</button>
+            {#if bk.series_id && bk.status !== 'cancelled'}<button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancelFollowing')) && act(() => c.cancel(bk.id, true))}>{t('cancelFollowing')}</button>{/if}
           </div>
         {/if}
       {/if}

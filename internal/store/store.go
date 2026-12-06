@@ -68,7 +68,10 @@ type Booking struct {
 	// through the payment provider).
 	RefundDue int64 `json:"refund_due"`
 	// SeriesID links the occurrences of a recurring booking.
-	SeriesID    string     `json:"series_id"`
+	SeriesID string `json:"series_id"`
+	// SeriesNo is the date's position in its series (0, 1, …); it stays
+	// when a single date is moved.
+	SeriesNo    int        `json:"series_no"`
 	HoldExpires *time.Time `json:"hold_expires_at"`
 	ManageToken string     `json:"manage_token"`
 	PaymentID   string     `json:"payment_id"`
@@ -138,7 +141,7 @@ type Store interface {
 	UpdateBooking(ctx context.Context, b Booking, fields ...string) error
 	// Bookings starting in [from, to).
 	Bookings(ctx context.Context, venueID string, from, to time.Time) ([]Booking, error)
-	// SeriesBookings lists all occurrences of a recurring booking by start.
+	// SeriesBookings lists all occurrences of a recurring booking.
 	SeriesBookings(ctx context.Context, venueID, seriesID string) ([]Booking, error)
 
 	InsertBlock(ctx context.Context, b Block) error

@@ -339,3 +339,34 @@ func TestStorePartialUpdateDeleteByIDAndLock(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreSeriesBookings(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			for i, h := range []int{19, 17, 18} { // inserted out of order
+				b := store.Booking{ID: fmt.Sprintf("sr%d", i), VenueID: "srv", Status: store.Confirmed, Guests: 2, Date: "2026-12-05",
+					Start: at(h), End: at(h + 1), CreatedAt: at(10), SeriesID: "s1", SeriesNo: 2 - i}
+				if err := s.InsertBooking(ctx, b); err != nil {
+					t.Fatal(err)
+				}
+			}
+			other := store.Booking{ID: "sr-x", VenueID: "srv", Status: store.Confirmed, Guests: 2, Date: "2026-12-05", Start: at(12), End: at(13), CreatedAt: at(10)}
+			if err := s.InsertBooking(ctx, other); err != nil {
+				t.Fatal(err)
+			}
+			bs, err := s.SeriesBookings(ctx, "srv", "s1")
+			if err != nil || len(bs) != 3 {
+				t.Fatalf("%d %v", len(bs), err)
+			}
+			for i, b := range bs {
+				if b.SeriesNo != i || b.SeriesID != "s1" {
+					t.Fatalf("order by series_no: %d → %+v", i, b)
+				}
+			}
+			if bs, _ := s.SeriesBookings(ctx, "srv", ""); len(bs) != 0 {
+				t.Fatal("empty series id must match nothing")
+			}
+		})
+	}
+}
