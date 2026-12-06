@@ -179,9 +179,14 @@ describe('manage booking (guest)', () => {
       calls.push([url, init]);
       const u = new URL(url);
       if (u.pathname === '/v1/venues/v') return { ok: true, status: 200, json: async () => venue };
-      if (u.pathname.endsWith('/availability')) return { ok: true, status: 200, json: async () => ({ slots: [slot(15), slot(18)] }) };
+      if (u.pathname.endsWith('/availability')) {
+        // the guest's own booking is excluded when the token is sent
+        const own = u.searchParams.get('booking') === 'b1' && init.headers?.['X-Manage-Token'] === 'tok';
+        return { ok: true, status: 200, json: async () => ({ slots: own ? [slot(15), slot(16), slot(18)] : [slot(15), slot(18)] }) };
+      }
       if (u.pathname.endsWith('/quote')) return { ok: true, status: 200, json: async () => ({ lines: [], total: 7500, deposit: 0 }) };
-      if (u.searchParams.get('token') !== 'tok') return { ok: false, status: 403, json: async () => ({ error: 'forbidden' }) };
+      if (u.searchParams.has('token')) throw new Error('token must not be in the URL');
+      if (init.headers?.['X-Manage-Token'] !== 'tok') return { ok: false, status: 403, json: async () => ({ error: 'forbidden' }) };
       if (u.pathname === '/v1/bookings/b1' && init.method === 'GET') return { ok: true, status: 200, json: async () => booking };
       if (u.pathname === '/v1/bookings/b1' && init.method === 'PATCH') {
         if (over.changeFails) return { ok: false, status: 409, json: async () => ({ error: over.changeFails }) };
@@ -208,27 +213,37 @@ describe('manage booking (guest)', () => {
     expect(target.querySelector('.deadlines').textContent).not.toMatch(/AM|PM/);
     btn(target, en.changeBooking).click();
     await settle();
-    expect([...target.querySelectorAll('.slot')].map((b) => b.textContent)).toEqual(['15:00', '18:00']);
-    [...target.querySelectorAll('.slot')][1].click();
+    // its own time is offered too
+    expect([...target.querySelectorAll('.slot')].map((b) => b.textContent)).toEqual(['15:00', '16:00', '18:00']);
+    [...target.querySelectorAll('.slot')][2].click();
+    await settle();
+    expect(target.textContent).toContain(en.newTotal);
     await settle();
     [...target.querySelectorAll('button')].find((b) => b.textContent.startsWith('Move to')).click();
     await settle();
     const patch = calls.find(([, i]) => i.method === 'PATCH');
     expect(JSON.parse(patch[1].body)).toMatchObject({ start: slot(18).start, duration: 120, guests: 6 });
     expect(target.querySelector('.summary').textContent).toContain('18:00');
+    expect(target.textContent).toContain('Moved to');
   });
 
   it('cancels and shows the refund', async () => {
-    const { f } = manageApi({ booking: { deposit: 5000 }, refund: 5000 });
-    vi.stubGlobal('confirm', () => true);
+    const { f, calls } = manageApi({ booking: { deposit: 5000 }, refund: 5000 });
     const target = document.body;
     mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', booking: 'b1', token: 'tok', fetch: f } });
     await settle();
     btn(target, en.cancelBooking).click();
     await settle();
+    // asks inside the widget first; "keep" does nothing
+    btn(target, en.keepBooking).click();
+    await settle();
+    expect(calls.some(([u]) => u.includes('/cancel'))).toBe(false);
+    btn(target, en.cancelBooking).click();
+    await settle();
+    btn(target, en.yesCancel).click();
+    await settle();
     expect(target.textContent).toContain(en.cancelledText);
     expect(target.textContent).toContain('50.00');
-    vi.unstubAllGlobals();
   });
 
   it('disables change and cancel after the deadlines', async () => {
@@ -243,7 +258,7 @@ describe('manage booking (guest)', () => {
   });
 
   it('explains a too-late change from the server', async () => {
-    const { f } = manageApi({ changeFails: 'too_late' });
+    const { f, calls } = manageApi({ changeFails: 'too_late' });
     const target = document.body;
     mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', booking: 'b1', token: 'tok', fetch: f } });
     await settle();
@@ -254,6 +269,8 @@ describe('manage booking (guest)', () => {
     [...target.querySelectorAll('button')].find((b) => b.textContent.startsWith('Move to')).click();
     await settle();
     expect(target.textContent).toContain(en.tooLate);
+    // and it re-reads the booking from the server
+    expect(calls.filter(([u, i]) => u.endsWith('/v1/bookings/b1') && i.method === 'GET').length).toBe(2);
   });
 
   it('rejects a wrong link', async () => {
@@ -262,5 +279,41 @@ describe('manage booking (guest)', () => {
     mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', booking: 'b1', token: 'nope', fetch: f } });
     await settle();
     expect(target.textContent).toContain(en.manageNotFound);
+  });
+});
+
+describe('manage link', () => {
+  it('lives in the fragment, is claimed by one widget of its venue and removed from the address bar', async () => {
+    const { readLink, linkFor, _reset } = await import('../src/lib/manage.js');
+    _reset();
+    const link = linkFor('b1', 'sec', 'v', { href: 'https://venue.example/book?x=1' });
+    expect(link).toBe('https://venue.example/book?x=1#booking=b1&token=sec&venue=v');
+    const loc = { hash: '#booking=b1&token=sec&venue=v', pathname: '/book', search: '?x=1' };
+    const replaced = [];
+    const hist = { state: null, replaceState: (_s, _t, url) => replaced.push(url) };
+    expect(readLink('other-venue', loc, hist)).toBe(null); // another venue's widget
+    expect(readLink('v', loc, hist)).toEqual({ id: 'b1', token: 'sec', venue: 'v' });
+    expect(replaced).toEqual(['/book?x=1']);
+    expect(readLink('v', loc, hist)).toBe(null); // a second widget of the same venue
+    _reset();
+  });
+
+  it('keeps the manage link after paying the deposit', async () => {
+    const { f } = api();
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: f } });
+    await settle();
+    [...target.querySelectorAll('.slot')][1].click();
+    await settle();
+    target.querySelector('input[autocomplete=name]').value = 'Pat';
+    target.querySelector('input[autocomplete=name]').dispatchEvent(new Event('input'));
+    target.querySelector('input[type=email]').value = 'pat@example.com';
+    target.querySelector('input[type=email]').dispatchEvent(new Event('input'));
+    target.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+    btn(target, en.payNow).click();
+    await settle();
+    expect(target.textContent).toContain(en.confirmedTitle);
+    expect(target.querySelector('.keep a')?.getAttribute('href')).toContain('#booking=b1&token=tok');
   });
 });

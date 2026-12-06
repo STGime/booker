@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/httpapi"
 	"github.com/STGime/booker/internal/store"
@@ -407,5 +408,46 @@ func TestCORSPreflightAllowsWidgetMethods(t *testing.T) {
 		if !strings.Contains(res.Header.Get("Access-Control-Allow-Methods"), m) {
 			t.Fatalf("%s not allowed: %q", m, res.Header.Get("Access-Control-Allow-Methods"))
 		}
+	}
+}
+
+// A guest at a full venue can still change party size at their own time.
+func TestAvailabilityForOwnBooking(t *testing.T) {
+	ts, _ := server(t)
+	start := time.Date(2026, 12, 5, 16, 0, 0, 0, berlin)
+	var mine httpapi.GuestBooking
+	call(t, "POST", ts.URL+v+"/bookings", "", map[string]any{"offer": "bowling", "guests": 4, "date": "2026-12-05", "duration": 60, "start": start, "name": "A", "email": "a@example.com"}, &mine)
+	// the other 5 lanes are taken
+	call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/bookings", "secret", map[string]any{"offer": "bowling", "guests": 30, "date": "2026-12-05", "duration": 60, "start": start, "name": "Big"}, nil)
+	has16 := func(extra string, token string) (int, bool) {
+		req, _ := http.NewRequest("GET", ts.URL+v+"/availability?offer=bowling&guests=5&date=2026-12-05&duration=60"+extra, nil)
+		if token != "" {
+			req.Header.Set("X-Manage-Token", token)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var out struct{ Slots []engine.Option }
+		_ = json.NewDecoder(res.Body).Decode(&out)
+		for _, s := range out.Slots {
+			if s.Start.Equal(start) {
+				return res.StatusCode, true
+			}
+		}
+		return res.StatusCode, false
+	}
+	if _, ok := has16("", ""); ok {
+		t.Fatal("16:00 is full for everyone else")
+	}
+	if code, ok := has16("&booking="+mine.ID, mine.ManageToken); code != 200 || !ok {
+		t.Fatalf("own slot must be offered: %d %v", code, ok)
+	}
+	if code, _ := has16("&booking="+mine.ID, "wrong"); code != 403 {
+		t.Fatalf("wrong token: %d", code)
+	}
+	if mine.Date != "2026-12-05" {
+		t.Fatalf("guest view date %q", mine.Date)
 	}
 }

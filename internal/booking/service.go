@@ -214,6 +214,12 @@ func (s *Service) Quote(ctx context.Context, venueID, offerID string, guests int
 
 // Availability lists bookable starts for a query.
 func (s *Service) Availability(ctx context.Context, venueID string, q engine.Query) ([]engine.Option, error) {
+	return s.AvailabilityFor(ctx, venueID, q, "")
+}
+
+// AvailabilityFor lists bookable starts as if the booking `exclude` were not
+// there: the times it could be changed to (its own slot stays bookable).
+func (s *Service) AvailabilityFor(ctx context.Context, venueID string, q engine.Query, exclude string) ([]engine.Option, error) {
 	e, err := s.Engine(ctx, venueID)
 	if err != nil {
 		return nil, err
@@ -223,7 +229,7 @@ func (s *Service) Availability(ctx context.Context, venueID string, q engine.Que
 		return nil, err
 	}
 	q.Now = s.Now()
-	occ, err := s.occupancy(ctx, venueID, from, to, "")
+	occ, err := s.occupancy(ctx, venueID, from, to, exclude)
 	if err != nil {
 		return nil, err
 	}

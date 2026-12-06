@@ -286,7 +286,18 @@ func (a *API) availability(w http.ResponseWriter, r *http.Request) {
 		bad(w, err.Error())
 		return
 	}
-	opts, err := a.svc.Availability(r.Context(), r.PathValue("venue"), q)
+	// ?booking=<id> with the guest's X-Manage-Token: the times that booking
+	// can move to, its own slot included.
+	exclude := ""
+	if id := r.URL.Query().Get("booking"); id != "" {
+		b, err := a.svc.GetByToken(r.Context(), id, r.Header.Get("X-Manage-Token"))
+		if err != nil || b.VenueID != r.PathValue("venue") || b.OfferID != q.OfferID {
+			fail(w, booking.ErrForbidden)
+			return
+		}
+		exclude = b.ID
+	}
+	opts, err := a.svc.AvailabilityFor(r.Context(), r.PathValue("venue"), q, exclude)
 	if err != nil {
 		fail(w, err)
 		return
@@ -333,6 +344,8 @@ type GuestBooking struct {
 	Selection   engine.Selection `json:"selection"`
 	HoldExpires *time.Time       `json:"holdExpires,omitempty"`
 	RefundDue   int64            `json:"refundDue,omitempty"`
+	// Date: the business date (a 00:30 start can belong to the day before).
+	Date string `json:"date"`
 	// Until when the guest can change or cancel online.
 	ChangeDeadline *time.Time `json:"changeDeadline,omitempty"`
 	CancelDeadline *time.Time `json:"cancelDeadline,omitempty"`
@@ -351,7 +364,7 @@ func (a *API) guestView(ctx context.Context, b store.Booking, withToken bool) Gu
 }
 
 func guestView(b store.Booking, withToken bool) GuestBooking {
-	g := GuestBooking{RefundDue: b.RefundDue, ID: b.ID, VenueID: b.VenueID, OfferID: b.OfferID, Status: b.Status, Guests: b.Guests,
+	g := GuestBooking{RefundDue: b.RefundDue, Date: b.Date, ID: b.ID, VenueID: b.VenueID, OfferID: b.OfferID, Status: b.Status, Guests: b.Guests,
 		Start: b.Start, End: b.End, Duration: b.Duration, Name: b.Name, Email: b.Email, Lang: b.Lang,
 		Price: b.Price, Deposit: b.Deposit, Lines: b.Lines, Selection: b.Selection, HoldExpires: b.HoldExpires}
 	if withToken {

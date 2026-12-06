@@ -2,6 +2,7 @@
   import { client, ApiError } from './lib/api.js';
   import { pickLang, t as translate, languages } from './lib/i18n.js';
   import { money, time, day, today, durationKey } from './lib/format.js';
+  import { readLink, linkFor } from './lib/manage.js';
 
   let { api = '', venue = '', lang = '', offer: preselect = '', theme = 'light', booking: bookingAttr = '', token: tokenAttr = '', fetch: fetchImpl = undefined } = $props();
 
@@ -43,14 +44,10 @@
   });
   const name = (i18n) => i18n?.[currentLang] || i18n?.en || Object.values(i18n || {})[0] || '';
 
-  // The manage link: attributes, else ?booking=…&token=… on the page.
+  // The manage link: attributes, else #booking=…&token=… on the page.
   function manageParams() {
     if (bookingAttr && tokenAttr) return { id: bookingAttr, token: tokenAttr };
-    try {
-      const q = new URLSearchParams(globalThis.location?.search || '');
-      if (q.get('booking') && q.get('token')) return { id: q.get('booking'), token: q.get('token') };
-    } catch {}
-    return null;
+    return readLink(venue);
   }
 
   async function load() {
@@ -58,14 +55,18 @@
       v = await c.venue();
       currentLang = pickLang(lang, v.defaultLang);
       date = today(v.timeZone);
-      const first = v.offers.find((o) => o.id === preselect) || v.offers[0];
-      selectOffer(first.id);
       const m = manageParams();
       if (m) await openManage(m.id, m.token);
-      else step = 'pick';
+      else startBooking();
     } catch (e) {
       step = 'error';
     }
+  }
+
+  function startBooking() {
+    const first = v.offers.find((o) => o.id === preselect) || v.offers[0];
+    selectOffer(first.id);
+    step = 'pick';
   }
 
   // ---- manage an existing booking (guest) ----
@@ -81,6 +82,9 @@
   let mError = $state('');
   let mBusy = $state(false);
   let mSeq = 0;
+  let mQuote = $state(null); // price for the new choice
+  let mStatus = $state(''); // announced after a change
+  let confirmCancel = $state(false);
   const mOffer = $derived(mb && v?.offers.find((o) => o.id === mb.offerId));
   const future = (iso) => iso && new Date(iso) > new Date();
   const canChange = $derived(mb && mb.status !== 'cancelled' && future(mb.changeDeadline));
@@ -106,17 +110,15 @@
     }
   }
 
-  // the link guests keep (until confirmation emails deliver it)
-  const manageLink = (b, token) => {
+  // after a refused change/cancel: show what the server has now
+  async function reloadBooking() {
     try {
-      const u = new URL(globalThis.location.href);
-      u.searchParams.set('booking', b.id);
-      u.searchParams.set('token', token);
-      return u.toString();
-    } catch {
-      return '';
-    }
-  };
+      mb = await c.booking(mb.id, mToken);
+    } catch {}
+  }
+
+  // the link guests keep (until confirmation emails deliver it)
+  const manageLink = (b, token) => linkFor(b.id, token, v.id);
   let copied = $state(false);
   async function copyLink(link) {
     try {
@@ -127,8 +129,9 @@
 
   function startChange() {
     mMode = 'change';
-    const own = today(v.timeZone, new Date(mb.start)); // the booking's local date
-    mDate = own > today(v.timeZone) ? own : today(v.timeZone);
+    mDate = mb.date > today(v.timeZone) ? mb.date : mb.date || today(v.timeZone); // business date
+    mStatus = '';
+    mQuote = null;
     mDuration = mb.duration;
     mGuests = mb.guests;
     mChosen = null;
@@ -141,7 +144,7 @@
     mLoading = true;
     mChosen = null;
     try {
-      const s = await c.availability({ offer: mb.offerId, guests: mGuests, date: mDate, duration: mDuration });
+      const s = await c.availability({ offer: mb.offerId, guests: mGuests, date: mDate, duration: mDuration, booking: mb.id }, mToken);
       if (seq === mSeq) mSlots = s;
     } catch {
       if (seq === mSeq) mSlots = [];
@@ -152,29 +155,56 @@
 
   const hasCategories = $derived(!!mOffer?.price.categories?.length);
 
+  async function pickManageSlot(sl) {
+    mChosen = sl;
+    mQuote = null;
+    try {
+      mQuote = await c.quote({ offer: mb.offerId, guests: hasCategories ? mb.guests : mGuests, duration: mDuration, selection: mb.selection || {} });
+    } catch {}
+  }
+
   async function saveChange() {
     mBusy = true;
     mError = '';
     try {
       const body = { date: mDate, start: mChosen.start, duration: mDuration };
       if (!hasCategories) body.guests = mGuests;
+      const before = mb.status;
       mb = await c.change(mb.id, mToken, body);
       mMode = 'view';
+      mStatus = mb.status === 'requested' && before !== 'requested' ? t('changeNeedsApproval') : t('changed', { when: when(mb.start) });
     } catch (err) {
       mError = manageError(err);
       if (err instanceof ApiError && err.code === 'unavailable') loadManageSlots();
+      else reloadBooking();
     } finally {
       mBusy = false;
     }
   }
 
+  // two-step cancel inside the widget (window.confirm is blocked in
+  // sandboxed iframes)
   async function cancelBooking() {
-    if (!globalThis.confirm?.(t('cancelConfirm'))) return;
+    confirmCancel = false;
     mBusy = true;
     mError = '';
+    mStatus = '';
     try {
       mb = await c.cancel(mb.id, mToken);
       mMode = 'cancelled';
+    } catch (err) {
+      mError = manageError(err);
+      reloadBooking();
+    } finally {
+      mBusy = false;
+    }
+  }
+
+  const holdOpen = $derived(mb?.status === 'pending_payment' && future(mb.holdExpires));
+  async function payManaged() {
+    mBusy = true;
+    try {
+      mb = await c.pay(mb.id, mToken);
     } catch (err) {
       mError = manageError(err);
     } finally {
@@ -293,7 +323,8 @@
 
   async function pay() {
     try {
-      result = await c.pay(result.id, result.manageToken);
+      const token = result.manageToken;
+      result = { ...(await c.pay(result.id, token)), manageToken: token }; // keep the manage link
     } catch {
       formError = t('error');
     }
@@ -302,6 +333,10 @@
   function restart() {
     result = null;
     chosen = null;
+    copied = false;
+    mb = null;
+    confirmCancel = false;
+    if (!offerId) startBooking();
     form = { name: '', email: '', phone: '', notes: '' };
     step = 'pick';
     refresh();
@@ -353,7 +388,7 @@
           {#each categories as cat}
             <div class="field">
               <span class="label" id="cat-{cat.id}">{name(cat.name)} · {money(cat.perPerson, currentLang)}</span>
-              <div class="stepper" aria-labelledby="cat-{cat.id}">
+              <div class="stepper" role="group" aria-labelledby="cat-{cat.id}">
                 <button type="button" aria-label={t('fewer')} onclick={() => changeCat(cat.id, -1)} disabled={!(cats[cat.id] > 0) || guests <= offer.minGuests}>−</button>
                 <output>{cats[cat.id] || 0}</output>
                 <button type="button" aria-label={t('more')} onclick={() => changeCat(cat.id, 1)} disabled={guests >= offer.maxGuests}>+</button>
@@ -363,7 +398,7 @@
         {:else}
         <div class="field">
           <span class="label" id="guests-label">{t('guests')}</span>
-          <div class="stepper" aria-labelledby="guests-label">
+          <div class="stepper" role="group" aria-labelledby="guests-label">
             <button type="button" aria-label={t('fewer')} onclick={() => changeGuests(-1)} disabled={guests <= offer.minGuests}>−</button>
             <output>{guests}</output>
             <button type="button" aria-label={t('more')} onclick={() => changeGuests(1)} disabled={guests >= offer.maxGuests}>+</button>
@@ -376,7 +411,7 @@
             <div class="chips">
               {#each offer.durations as d}
                 {@const [k, vars] = durationKey(d)}
-                <button type="button" class="chip" class:active={d === duration} onclick={() => { duration = d; refresh(); }}>{t(k, vars)}</button>
+                <button type="button" class="chip" class:active={d === duration} aria-pressed={d === duration} onclick={() => { duration = d; refresh(); }}>{t(k, vars)}</button>
               {/each}
             </div>
           </div>
@@ -514,7 +549,7 @@
               {#if !hasCategories}
                 <div class="field">
                   <span class="label" id="m-guests">{t('guests')}</span>
-                  <div class="stepper" aria-labelledby="m-guests">
+                  <div class="stepper" role="group" aria-labelledby="m-guests">
                     <button type="button" aria-label={t('fewer')} onclick={() => { mGuests = Math.max(mGuests - 1, mOffer.minGuests); loadManageSlots(); }} disabled={mGuests <= mOffer.minGuests}>−</button>
                     <output>{mGuests}</output>
                     <button type="button" aria-label={t('more')} onclick={() => { mGuests = Math.min(mGuests + 1, mOffer.maxGuests); loadManageSlots(); }} disabled={mGuests >= mOffer.maxGuests}>+</button>
@@ -527,14 +562,14 @@
                   <div class="chips">
                     {#each mOffer.durations as d}
                       {@const [k, vars] = durationKey(d)}
-                      <button type="button" class="chip" class:active={d === mDuration} onclick={() => { mDuration = d; loadManageSlots(); }}>{t(k, vars)}</button>
+                      <button type="button" class="chip" class:active={d === mDuration} aria-pressed={d === mDuration} onclick={() => { mDuration = d; loadManageSlots(); }}>{t(k, vars)}</button>
                     {/each}
                   </div>
                 </div>
               {/if}
               <label class="field">
                 <span class="label">{t('date')}</span>
-                <input type="date" bind:value={mDate} min={today(v.timeZone)} onchange={loadManageSlots} />
+                <input type="date" bind:value={mDate} min={mb.date && mb.date < today(v.timeZone) ? mb.date : today(v.timeZone)} onchange={loadManageSlots} />
               </label>
             </div>
             {#if mLoading}
@@ -542,24 +577,40 @@
             {:else if mSlots.length}
               <div class="slots">
                 {#each mSlots as sl}
-                  <button type="button" class="slot" class:picked={mChosen?.start === sl.start} aria-pressed={mChosen?.start === sl.start} onclick={() => (mChosen = sl)}>{time(sl.start, v.timeZone, currentLang, v.timeFormat)}</button>
+                  <button type="button" class="slot" class:picked={mChosen?.start === sl.start} aria-pressed={mChosen?.start === sl.start} onclick={() => pickManageSlot(sl)}>{time(sl.start, v.timeZone, currentLang, v.timeFormat)}</button>
                 {/each}
               </div>
             {:else}
               <p class="muted">{t('noSlots')}</p>
             {/if}
+            {#if mChosen && mQuote}<p class="total">{t('newTotal')}: <strong>{money(mQuote.total, currentLang)}</strong></p>{/if}
             {#if mError}<p class="error" role="alert">{mError}</p>{/if}
             <div class="actions">
               <button type="button" class="ghost" onclick={() => { mMode = 'view'; mError = ''; }}>{t('back')}</button>
               <button type="button" class="primary" disabled={!mChosen || mBusy} onclick={saveChange}>{mChosen ? t('moveTo', { when: when(mChosen.start) }) : t('pickNewTime')}</button>
             </div>
           {:else}
+            <p class="sr" role="status">{mStatus}</p>
+            {#if mStatus}<p class="notice">{mStatus}</p>{/if}
             {#if mError}<p class="error" role="alert">{mError}</p>{/if}
+            {#if holdOpen}
+              <button type="button" class="primary" disabled={mBusy} onclick={payManaged}>{t('payNow')}</button>
+            {/if}
             {#if mb.status !== 'cancelled'}
-              <div class="actions">
-                <button type="button" class="ghost" disabled={!canCancel || mBusy} onclick={cancelBooking}>{t('cancelBooking')}</button>
-                <button type="button" class="primary" disabled={!canChange || mBusy} onclick={startChange}>{t('changeBooking')}</button>
-              </div>
+              {#if confirmCancel}
+                <div class="confirm" role="group" aria-label={t('cancelConfirm')}>
+                  <p>{t('cancelConfirm')}</p>
+                  <div class="actions">
+                    <button type="button" class="ghost" onclick={() => (confirmCancel = false)}>{t('keepBooking')}</button>
+                    <button type="button" class="primary danger" disabled={mBusy} onclick={cancelBooking}>{t('yesCancel')}</button>
+                  </div>
+                </div>
+              {:else}
+                <div class="actions">
+                  <button type="button" class="ghost" disabled={!canCancel || mBusy} onclick={() => (confirmCancel = true)}>{t('cancelBooking')}</button>
+                  <button type="button" class="primary" disabled={!canChange || mBusy} onclick={startChange}>{t('changeBooking')}</button>
+                </div>
+              {/if}
             {/if}
           {/if}
         {/if}
@@ -649,6 +700,9 @@
   .linkrow a { color: var(--_primary); font-weight: 600; }
   .ghost.small { min-height: 34px; padding: 4px 10px; font-size: 0.85rem; }
   .deadlines { margin: 6px 0 10px; padding-left: 18px; font-size: 0.9rem; }
+  .confirm { background: var(--_surface); border-radius: var(--_radius); padding: 10px; margin-top: 8px; }
+  .confirm p { margin: 0 0 6px; font-size: 0.92rem; }
+  .primary.danger { background: #c62828; color: #fff; }
   .slot.picked { background: var(--_primary); color: var(--_on-primary); border-color: var(--_primary); }
   .lang select { min-height: 32px; padding: 4px 6px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

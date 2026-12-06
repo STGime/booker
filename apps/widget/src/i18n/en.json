@@ -67,5 +67,10 @@
   "status_confirmed": "Confirmed",
   "status_pending_payment": "Waiting for payment",
   "status_requested": "Requested – waiting for the venue",
-  "status_cancelled": "Cancelled"
+  "status_cancelled": "Cancelled",
+  "changeNeedsApproval": "Your change was sent to the venue. They will confirm it.",
+  "changed": "Moved to {when}.",
+  "newTotal": "New total",
+  "keepBooking": "Keep booking",
+  "yesCancel": "Yes, cancel"
 }

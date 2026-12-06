@@ -10,11 +10,14 @@ export class ApiError extends Error {
 export function client(base, venue, fetchImpl = globalThis.fetch.bind(globalThis)) {
   const root = base.replace(/\/$/, '');
   const v = `${root}/v1/venues/${encodeURIComponent(venue)}`;
-  async function req(method, url, body) {
+  async function req(method, url, body, token) {
+    const headers = body ? { 'Content-Type': 'application/json' } : {};
+    if (token) headers['X-Manage-Token'] = token; // never in the URL
     const res = await fetchImpl(url, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : {},
+      headers,
       body: body ? JSON.stringify(body) : undefined,
+      referrerPolicy: 'no-referrer',
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new ApiError(res.status, data);
@@ -23,13 +26,13 @@ export function client(base, venue, fetchImpl = globalThis.fetch.bind(globalThis
   const qs = (p) => new URLSearchParams(Object.entries(p).map(([k, x]) => [k, String(x)])).toString();
   return {
     venue: () => req('GET', v),
-    availability: (p) => req('GET', `${v}/availability?${qs(p)}`).then((d) => d.slots),
+    availability: (p, token) => req('GET', `${v}/availability?${qs(p)}`, undefined, token).then((d) => d.slots),
     suggest: (p, start) => req('GET', `${v}/suggest?${qs({ ...p, start })}`).then((d) => d.slots),
     book: (body) => req('POST', `${v}/bookings`, body),
     quote: (body) => req('POST', `${v}/quote`, body),
-    booking: (id, token) => req('GET', `${root}/v1/bookings/${encodeURIComponent(id)}?${qs({ token })}`),
-    change: (id, token, body) => req('PATCH', `${root}/v1/bookings/${encodeURIComponent(id)}?${qs({ token })}`, body),
-    cancel: (id, token) => req('POST', `${root}/v1/bookings/${encodeURIComponent(id)}/cancel?${qs({ token })}`),
-    pay: (id, token) => req('POST', `${root}/v1/bookings/${encodeURIComponent(id)}/pay?${qs({ token })}`),
+    booking: (id, token) => req('GET', `${root}/v1/bookings/${encodeURIComponent(id)}`, undefined, token),
+    change: (id, token, body) => req('PATCH', `${root}/v1/bookings/${encodeURIComponent(id)}`, body, token),
+    cancel: (id, token) => req('POST', `${root}/v1/bookings/${encodeURIComponent(id)}/cancel`, undefined, token),
+    pay: (id, token) => req('POST', `${root}/v1/bookings/${encodeURIComponent(id)}/pay`, undefined, token),
   };
 }

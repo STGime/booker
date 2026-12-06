@@ -5,7 +5,7 @@ import brand from '../../../packages/brand/brand.json';
 const ATTRS = ['api', 'venue', 'lang', 'offer', 'theme', 'booking', 'token'];
 
 // <booking-widget api="https://api…" venue="schwarzlicht-insel" lang="de" theme="dark">
-// With booking="…" token="…" (or ?booking=…&token=… in the page URL) it
+// With booking="…" token="…" (or #booking=…&token=…&venue=… in the page URL) it
 // opens the guest's manage view for that booking instead.
 // The tag name comes from brand.json (widgetTag) so it changes with the product name.
 export class BookingWidgetElement extends HTMLElement {

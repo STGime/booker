@@ -67,5 +67,10 @@
   "status_confirmed": "Bestätigt",
   "status_pending_payment": "Zahlung ausstehend",
   "status_requested": "Angefragt – die Location bestätigt noch",
-  "status_cancelled": "Storniert"
+  "status_cancelled": "Storniert",
+  "changeNeedsApproval": "Deine Änderung wurde an die Location geschickt. Sie bestätigt sie noch.",
+  "changed": "Verschoben auf {when}.",
+  "newTotal": "Neuer Gesamtpreis",
+  "keepBooking": "Buchung behalten",
+  "yesCancel": "Ja, stornieren"
 }
