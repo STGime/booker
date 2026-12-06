@@ -543,3 +543,13 @@ func TestConfigErrorsAreCodedAndTranslated(t *testing.T) {
 		}
 	}
 }
+
+func TestTimeFormatOptions(t *testing.T) {
+	for _, f := range []string{"", "24h", "12h"} {
+		v := fixture.Schwarzlicht()
+		v.TimeFormat = f
+		if _, err := engine.New(v); err != nil {
+			t.Errorf("%q: %v", f, err)
+		}
+	}
+}

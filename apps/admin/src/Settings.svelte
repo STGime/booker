@@ -1,7 +1,8 @@
 <script>
   import { ApiError } from './lib/api.js';
+  import TimeInput from './TimeInput.svelte';
   import {
-    minToTime, windowFromTimes, eurosToCents, centsToEuros, uniqueId, describeError,
+    windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError,
     weekdayName, isDirty, DURATION_CHOICES, STEP_CHOICES, WEEK,
   } from './lib/config.js';
 
@@ -24,12 +25,33 @@
   const errorText = $derived(cfgError && cfg ? describeError(cfgError, cfg, lang, t) : '');
   const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['Europe/Berlin'];
 
+  // Fill in fields the API omits when empty, so binding a checkbox or select
+  // doesn't count as an unsaved change.
+  function normalize(c) {
+    c.timeFormat ||= '24h';
+    for (const ty of c.resourceTypes) ty.pool ??= false;
+    for (const o of c.offers) {
+      o.requestOnly ??= false;
+      o.leadTime ??= 0;
+      o.price.perPerson ??= 0;
+      o.price.perBooking ??= 0;
+      o.price.perHour ??= false;
+      o.price.deposit ??= 0;
+      for (const rq of o.requirements) {
+        rq.offset ??= 0;
+        rq.duration ??= 0;
+        rq.count ??= { fixed: 1 };
+      }
+    }
+  }
+
   async function load() {
     try {
       const c = await client.config();
       c.hours ||= {};
       c.exceptions ||= {};
       c.onlineBlackouts ||= {};
+      normalize(c);
       cfg = c;
       original = structuredClone($state.snapshot(c));
       message = '';
@@ -90,9 +112,10 @@
   }
   function setWindow(map, key, i, from, to) {
     const ws = [...windowsOf(map, key)];
-    ws[i] = windowFromTimes(from, to);
+    ws[i] = windowFromMinutes(from, to);
     map[key] = ws;
   }
+  const fmt = $derived(cfg?.timeFormat === '12h' ? '12h' : '24h');
   function addWindow(map, key) {
     const ws = windowsOf(map, key);
     const last = ws[ws.length - 1];
@@ -183,6 +206,12 @@
         <label>{t('defaultLang')}
           <select bind:value={cfg.defaultLang}><option value="en">English</option><option value="de">Deutsch</option></select>
         </label>
+        <label>{t('timeFormat')}
+          <select value={fmt} onchange={(e) => (cfg.timeFormat = e.currentTarget.value)}>
+            <option value="24h">{t('time24')}</option>
+            <option value="12h">{t('time12')}</option>
+          </select>
+        </label>
       </div>
     </section>
 
@@ -197,9 +226,9 @@
           <div class="windows">
             {#each ws as w, i}
               <span class="window">
-                <input type="time" step="300" value={minToTime(w.from)} onchange={(e) => setWindow(cfg.hours, d, i, e.currentTarget.value, minToTime(w.to))} aria-label={t('start')} />
+                <TimeInput value={w.from} {fmt} label={t('start')} invalidText={t('invalidTime')} onchange={(v) => setWindow(cfg.hours, d, i, v, w.to)} />
                 –
-                <input type="time" step="300" value={minToTime(w.to)} onchange={(e) => setWindow(cfg.hours, d, i, minToTime(w.from), e.currentTarget.value)} aria-label={t('end')} />
+                <TimeInput value={w.to} {fmt} label={t('end')} invalidText={t('invalidTime')} onchange={(v) => setWindow(cfg.hours, d, i, w.from, v)} />
                 {#if ws.length > 1}<button class="x" onclick={() => removeWindow(cfg.hours, d, i)} aria-label={t('remove')}>×</button>{/if}
               </span>
             {/each}
@@ -220,9 +249,9 @@
           <div class="windows">
             {#each ws as w, i}
               <span class="window">
-                <input type="time" step="300" value={minToTime(w.from)} onchange={(e) => setWindow(cfg.exceptions, date, i, e.currentTarget.value, minToTime(w.to))} aria-label={t('start')} />
+                <TimeInput value={w.from} {fmt} label={t('start')} invalidText={t('invalidTime')} onchange={(v) => setWindow(cfg.exceptions, date, i, v, w.to)} />
                 –
-                <input type="time" step="300" value={minToTime(w.to)} onchange={(e) => setWindow(cfg.exceptions, date, i, minToTime(w.from), e.currentTarget.value)} aria-label={t('end')} />
+                <TimeInput value={w.to} {fmt} label={t('end')} invalidText={t('invalidTime')} onchange={(v) => setWindow(cfg.exceptions, date, i, w.from, v)} />
               </span>
             {/each}
           </div>
@@ -245,9 +274,9 @@
           <div class="windows">
             {#each ws as w, i}
               <span class="window">
-                <input type="time" step="300" value={minToTime(w.from)} onchange={(e) => setWindow(cfg.onlineBlackouts, d, i, e.currentTarget.value, minToTime(w.to))} aria-label={t('start')} />
+                <TimeInput value={w.from} {fmt} label={t('start')} invalidText={t('invalidTime')} onchange={(v) => setWindow(cfg.onlineBlackouts, d, i, v, w.to)} />
                 –
-                <input type="time" step="300" value={minToTime(w.to)} onchange={(e) => setWindow(cfg.onlineBlackouts, d, i, minToTime(w.from), e.currentTarget.value)} aria-label={t('end')} />
+                <TimeInput value={w.to} {fmt} label={t('end')} invalidText={t('invalidTime')} onchange={(v) => setWindow(cfg.onlineBlackouts, d, i, w.from, v)} />
                 <button class="x" onclick={() => removeWindow(cfg.onlineBlackouts, d, i)} aria-label={t('remove')}>×</button>
               </span>
             {/each}

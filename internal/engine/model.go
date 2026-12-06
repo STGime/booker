@@ -145,10 +145,12 @@ func (t I18n) Get(lang string) string {
 
 // Venue is a tenant's full configuration.
 type Venue struct {
-	ID            string         `json:"id"`
-	Name          string         `json:"name"`
-	TimeZone      string         `json:"timeZone"`
-	DefaultLang   string         `json:"defaultLang"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	TimeZone    string `json:"timeZone"`
+	DefaultLang string `json:"defaultLang"`
+	// TimeFormat for guests and staff: "24h" (default, also when empty) or "12h".
+	TimeFormat    string         `json:"timeFormat,omitempty"`
 	ResourceTypes []ResourceType `json:"resourceTypes"`
 	Resources     []Resource     `json:"resources"`
 	Offers        []Offer        `json:"offers"`
@@ -200,7 +202,7 @@ func (e *ConfigError) Error() string {
 }
 
 // ConfigErrorCodes lists every code Validate can return.
-var ConfigErrorCodes = []string{"time_zone", "invalid_window", "exception_date", "type_rule", "duplicate_type",
+var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "exception_date", "type_rule", "duplicate_type",
 	"duplicate_resource", "resource_unknown_type", "pool_capacity", "duplicate_offer", "no_durations", "bad_duration",
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align"}
@@ -212,6 +214,9 @@ func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: a
 func (v *Venue) Validate() error {
 	if _, err := time.LoadLocation(v.TimeZone); err != nil {
 		return cfgErr("time_zone", A{"zone": v.TimeZone})
+	}
+	if v.TimeFormat != "" && v.TimeFormat != "24h" && v.TimeFormat != "12h" {
+		return cfgErr("time_format", A{"format": v.TimeFormat})
 	}
 	checkWindows := func(kind string, day any, ws []Window) error {
 		for _, w := range ws {
