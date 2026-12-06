@@ -4,7 +4,7 @@
 # components instead (CLAUDE.md rule 3).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if git grep -n -E 'type="(date|time|datetime-local)"' -- 'apps/*/src' 'packages'; then
+if git grep -n -E "type=[\"'](date|time|datetime-local)[\"']" -- apps packages ':!*/node_modules/*' ':!*/dist/*'; then
   echo "ERROR: use DateInput/TimeInput instead of browser date/time inputs" >&2
   exit 1
 fi

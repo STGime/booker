@@ -82,6 +82,7 @@ export function bars(day, tz, rng) {
     if (a.booking_id && !booking) continue; // e.g. a booking of another date
     out.push({
       id: a.id, resourceId: a.resource_id, units: a.units,
+      startMin: minuteOf(a.start_at, tz, day.date), endMin: minuteOf(a.end_at, tz, day.date),
       left: ((s - rng.from) / span) * 100, width: ((e - s) / span) * 100,
       kind: block ? 'block' : 'booking', booking, block,
     });
@@ -103,4 +104,53 @@ export function todayIn(tz, now = new Date()) {
   } catch {
     return now.toISOString().slice(0, 10);
   }
+}
+
+// snapStart: the start nearest to `want` (5-minute steps) at which every
+// part of the offer sits on its resource type's start grid, offsets
+// included: the same rule the engine checks, so the preview never offers a
+// time the server would refuse.
+export function snapStart(venue, offer, want) {
+  const types = Object.fromEntries(venue.resourceTypes.map((t) => [t.id, t]));
+  const reqs = offer?.requirements?.length ? offer.requirements : [];
+  const ok = (s) => reqs.every((r) => {
+    const g = types[r.typeId]?.rule?.startEvery || 5;
+    return (((s + (r.offset || 0)) % g) + g) % g === 0;
+  });
+  const base = Math.round(want / 5) * 5;
+  for (let d = 0; d <= 1440; d += 5) {
+    const lo = ok(base - d), hi = ok(base + d);
+    if (lo && hi) return want - (base - d) <= base + d - want ? base - d : base + d;
+    if (lo) return base - d;
+    if (hi) return base + d;
+  }
+  return null;
+}
+
+// Where a booking bar lands when dragged: dxMinutes along the time axis
+// (snapped, see snapStart) and, for exclusive resources, onto the row
+// targetId of the same type. A time-only move sends no resources (the
+// server keeps each date's lanes where it can); a lane change sends the
+// booking's resources with the dragged one swapped (exact).
+export function moveTarget(venue, day, tz, bar, dxMinutes, targetId) {
+  const bk = bar.booking;
+  const offer = venue.offers.find((o) => o.id === bk.offer_id);
+  const types = Object.fromEntries(venue.resourceTypes.map((t) => [t.id, t]));
+  const old = minuteOf(bk.start_at, tz, day.date);
+  const start = snapStart(venue, offer, old + dxMinutes) ?? old;
+
+  const own = [...new Set((day.allocations || []).filter((a) => a.booking_id === bk.id).map((a) => a.resource_id))];
+  const res = Object.fromEntries(venue.resources.map((r) => [r.id, r]));
+  const from = res[bar.resourceId];
+  const to = res[targetId];
+  let swapped = own;
+  if (to && from && to.typeId === from.typeId && to.id !== from.id && !types[from.typeId]?.pool && !own.includes(to.id)) {
+    swapped = own.map((id) => (id === from.id ? to.id : id));
+  }
+  const resourceChanged = swapped.join() !== own.join();
+  return {
+    start, startIso: isoAt(day.date, start, tz),
+    resources: resourceChanged ? swapped : [],
+    moved: start !== old || resourceChanged, resourceChanged,
+  };
 }

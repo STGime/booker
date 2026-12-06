@@ -47,7 +47,7 @@
   "bookings": "{n} bookings · {g} guests",
   "language": "Language",
   "blocked": "Blocked",
-  "hint": "Click a free spot to add a booking there.",
+  "hint": "Click a free spot to add a booking there. Drag a booking to move it.",
   "minutes": "{n} min",
   "tabDay": "Day plan",
   "tabSettings": "Settings",
@@ -201,5 +201,9 @@
   "chooseDate": "Choose date",
   "prevMonth": "Previous month",
   "nextMonth": "Next month",
-  "invalidDate": "Please enter a valid date"
+  "invalidDate": "Please enter a valid date",
+  "moveBookingTitle": "Move booking?",
+  "moveBookingText": "Move {name} to {date}, {time} on {resources}?",
+  "move": "Move",
+  "moveBookingTime": "Move {name} to {date}, {time}? Lanes and tables stay where possible."
 }

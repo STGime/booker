@@ -71,3 +71,76 @@ describe('DateInput', () => {
     expect(document.body.querySelector('.di-pop')).toBeNull();
   });
 });
+
+describe('DateInput review fixes', () => {
+  const type = (input, s) => {
+    input.value = '';
+    for (const ch of s) {
+      input.value += ch;
+      input.dispatchEvent(new Event('input'));
+      flushSync(); // effects run between keystrokes
+    }
+  };
+
+  it('keeps what the user types, key by key', () => {
+    const { input, changes } = setup({ value: '2026-12-05' });
+    type(input, '24.12.2026');
+    expect(input.value).toBe('24.12.2026');
+    input.dispatchEvent(new Event('blur'));
+    flushSync();
+    expect(changes).toEqual(['2026-12-24']);
+  });
+
+  it('blocks form submit while the text is not a valid date', () => {
+    const { input } = setup({ value: '2026-12-05', required: true });
+    type(input, '31.11.2026');
+    input.dispatchEvent(new Event('blur'));
+    flushSync();
+    expect(input.validity.valid).toBe(false);
+    expect(input.getAttribute('aria-describedby')).toMatch(/^di-err-/);
+    type(input, '30.11.2026');
+    input.dispatchEvent(new Event('blur'));
+    flushSync();
+    expect(input.validity.valid).toBe(true);
+  });
+
+  it('short dates: next one for guests (future), this year for staff', () => {
+    const g = setup({ value: '2026-12-10', future: true });
+    type(g.input, '5.1.');
+    g.input.dispatchEvent(new Event('blur'));
+    flushSync();
+    expect(g.changes).toEqual(['2027-01-05']);
+    unmount(app);
+    app = null;
+    document.body.innerHTML = '';
+    const s = setup({ value: '2026-12-10' });
+    type(s.input, '5.12.');
+    s.input.dispatchEvent(new Event('blur'));
+    flushSync();
+    expect(s.changes).toEqual(['2026-12-05']);
+  });
+
+  it('reformats when the language changes', async () => {
+    const props = $state({ value: '2026-12-05', lang: 'de', today: '2026-12-05' });
+    document.body.innerHTML = '';
+    app = mount(DateInput, { target: document.body, props });
+    flushSync();
+    props.lang = 'en';
+    flushSync();
+    expect(document.body.querySelector('input').value).toBe('05/12/2026');
+  });
+
+  it('closes on a click outside; keyboard focus never lands on a disabled day', () => {
+    setup({ value: '2026-12-05', min: '2026-12-05' });
+    document.body.querySelector('.di-open').click();
+    flushSync();
+    const focused = () => document.body.querySelector('[data-focus="1"]');
+    focused().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    flushSync();
+    expect(focused().disabled).toBe(false);
+    expect(focused().textContent).toBe('5');
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    flushSync();
+    expect(document.body.querySelector('.di-pop')).toBeNull();
+  });
+});

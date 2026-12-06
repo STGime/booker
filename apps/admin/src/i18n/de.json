@@ -47,7 +47,7 @@
   "bookings": "{n} Buchungen · {g} Personen",
   "language": "Sprache",
   "blocked": "Gesperrt",
-  "hint": "Auf einen freien Platz klicken, um dort zu buchen.",
+  "hint": "Auf einen freien Platz klicken, um dort zu buchen. Buchungen zum Verschieben ziehen.",
   "minutes": "{n} Min.",
   "tabDay": "Tagesplan",
   "tabSettings": "Einstellungen",
@@ -201,5 +201,9 @@
   "chooseDate": "Datum wählen",
   "prevMonth": "Vorheriger Monat",
   "nextMonth": "Nächster Monat",
-  "invalidDate": "Bitte ein gültiges Datum eingeben"
+  "invalidDate": "Bitte ein gültiges Datum eingeben",
+  "moveBookingTitle": "Buchung verschieben?",
+  "moveBookingText": "{name} auf {date}, {time} verschieben – {resources}?",
+  "move": "Verschieben",
+  "moveBookingTime": "{name} auf {date}, {time} verschieben? Bahnen und Tische bleiben, wo möglich."
 }

@@ -281,7 +281,7 @@
         </div>
       {/each}
       <div class="add">
-        <DateInput bind:value={newDay} label={t('date')} {lang} labels={{ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') }} />
+        <DateInput bind:value={newDay} label={t('date')} {lang} today={new Intl.DateTimeFormat('en-CA', { timeZone: cfg.timeZone || undefined }).format(new Date())} future labels={{ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') }} />
         <button onclick={addSpecialDay} disabled={!newDay}>{t('addSpecialDay')}</button>
       </div>
     </section>
