@@ -14,6 +14,9 @@ import (
 // ErrNotFound is returned when a record does not exist.
 var ErrNotFound = errors.New("not found")
 
+// ErrConflict is returned when inserting a record whose id already exists.
+var ErrConflict = errors.New("already exists")
+
 // Status of a booking.
 type Status string
 
