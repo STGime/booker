@@ -43,3 +43,64 @@ jobs:
           cache-dependency-path: apps/admin/package-lock.json
       - run: npm ci
       - run: npm run check
+  images:
+    name: images (build, smoke test, push on main)
+    needs: [go, widget, admin]
+    runs-on: ubuntu-latest
+    env:
+      # Scaleway Container Registry, Paris. Set the repo variable
+      # SCW_REGISTRY_NAMESPACE and the secret SCW_SECRET_KEY to push on main.
+      REGISTRY: rg.fr-par.scw.cloud
+      NAMESPACE: ${{ vars.SCW_REGISTRY_NAMESPACE }}
+      PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.SCW_REGISTRY_NAMESPACE != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/api.Dockerfile
+          load: true
+          tags: api:ci
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/web.Dockerfile
+          load: true
+          tags: web:ci
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Smoke test (staging login, widget, /v1 through nginx)
+        run: |
+          set -eux
+          docker network create t
+          hash=$(printf 'pw' | openssl passwd -apr1 -stdin)
+          docker run -d --name api2 --network t -e STORE=memory -e SEED_FIXTURE=1 -e PROXY_SECRET=ps api:ci
+          docker run -d --name web --network t -p 8080:8080 -e API_UPSTREAM=http://api2:8080 -e PROXY_SECRET=ps -e "BASIC_AUTH_HTPASSWD=test:$hash" web:ci
+          for i in $(seq 30); do curl -fs localhost:8080/healthz && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/)" = 401           # admin behind the login
+          test "$(curl -s -o /dev/null -w '%{http_code}' -u test:pw localhost:8080/)" = 200
+          curl -fs localhost:8080/widget.js | head -c 100 >/dev/null                       # widget without login
+          curl -fs localhost:8080/v1/venues/schwarzlicht-insel | grep -q '"id"'             # API through nginx, no login
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/v1/me)" = 401       # API's own sign-in
+          test "$(curl -s -o /dev/null -w '%{http_code}' -XPOST localhost:8080/v1/me/venues)" = 401
+          # rate limits count per guest behind the proxy, not per proxy
+          for i in $(seq 25); do curl -s -o /dev/null -XPOST -H 'X-Forwarded-For: 10.0.0.1' -H 'Content-Type: application/json' -d '{}' localhost:8080/v1/venues/schwarzlicht-insel/bookings; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' -XPOST -H 'X-Forwarded-For: 10.0.0.1' -H 'Content-Type: application/json' -d '{}' localhost:8080/v1/venues/schwarzlicht-insel/bookings)" = 429
+          test "$(curl -s -o /dev/null -w '%{http_code}' -XPOST -H 'X-Forwarded-For: 10.0.0.2' -H 'Content-Type: application/json' -d '{}' localhost:8080/v1/venues/schwarzlicht-insel/bookings)" = 400
+      - name: Logs
+        if: failure()
+        run: docker logs api2; docker logs web
+      - name: Push
+        if: env.PUSH == 'true'
+        env:
+          SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+        run: |
+          printf '%s' "$SCW_SECRET_KEY" | docker login "$REGISTRY" -u nologin --password-stdin
+          tag=$(git rev-parse --short HEAD)
+          for s in api web; do
+            docker tag $s:ci "$REGISTRY/$NAMESPACE/$s:$tag"
+            docker push "$REGISTRY/$NAMESPACE/$s:$tag"
+          done

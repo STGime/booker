@@ -117,7 +117,7 @@
   // (the closing script tag is split so the Svelte script block stays intact)
   const tag = (name) => `<${name}`;
   const embed = $derived(
-    `${tag('script')} src="${t('widgetScriptUrl')}" defer></${'script'}>\n` +
+    `${tag('script')} src="${attr(api.replace(/\/$/, ''))}/widget.js" defer></${'script'}>\n` +
       `${tag(brand.widgetTag)} api="${attr(api)}" venue="${attr(venueId)}"${previewOffers.length ? ` offers="${attr(previewOffers.join(','))}"` : ''}></${brand.widgetTag}>`,
   );
   let copied = $state(false);

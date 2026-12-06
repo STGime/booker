@@ -1,0 +1,54 @@
+package httpapi
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"time"
+)
+
+// Scheduled jobs for a server that isn't always running (Scaleway
+// Serverless Containers scale to zero): a CRON trigger POSTs
+// {"job": "...", "secret": "..."} to "/". Without CronSecret there is no
+// such endpoint.
+//
+// Jobs:
+//
+//	daily-backups  each venue's nightly backup (once per day, after
+//	               CronBackupHour venue time; call it hourly)
+func (a *API) cron(w http.ResponseWriter, r *http.Request) {
+	if a.cfg.CronSecret == "" {
+		writeJSON(w, 404, apiError{Code: "not_found", Message: "not found"})
+		return
+	}
+	var in struct {
+		Job    string `json:"job"`
+		Secret string `json:"secret"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil ||
+		subtle.ConstantTimeCompare([]byte(in.Secret), []byte(a.cfg.CronSecret)) != 1 {
+		writeJSON(w, 401, apiError{Code: "unauthorized", Message: "unauthorized"})
+		return
+	}
+	switch in.Job {
+	case "daily-backups":
+		// finish even if the trigger gives up waiting
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 14*time.Minute)
+		defer cancel()
+		errs := a.svc.DailyBackups(ctx, a.cfg.CronBackupHour)
+		msgs := make([]string, len(errs))
+		for i, err := range errs {
+			msgs[i] = err.Error()
+			slog.Error("backup", "err", err)
+		}
+		status := 200
+		if len(errs) > 0 {
+			status = 500
+		}
+		writeJSON(w, status, map[string]any{"job": in.Job, "errors": msgs})
+	default:
+		writeJSON(w, 400, apiError{Code: "invalid_request", Message: "unknown job"})
+	}
+}

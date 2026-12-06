@@ -643,6 +643,73 @@
     "description": "Only when the server runs with SIMULATE_PAYMENTS; real payments will go through Mollie."
    }
   },
+  "/": {
+   "post": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Scheduled job (Scaleway CRON trigger); only when the server has CRON_SECRET",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "job": {
+           "type": "string"
+          },
+          "errors": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "job": {
+          "type": "string",
+          "enum": [
+           "daily-backups"
+          ]
+         },
+         "secret": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "job",
+         "secret"
+        ]
+       }
+      }
+     }
+    },
+    "description": "401 with a wrong secret; 404 when scheduled jobs are off. daily-backups: call it hourly, each venue is backed up once per day after BACKUP_HOUR venue time."
+   }
+  },
   "/v1/auth/config": {
    "get": {
     "tags": [

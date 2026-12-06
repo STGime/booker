@@ -20,7 +20,8 @@
     try { sessionStorage.setItem(k, v); } catch {}
   };
 
-  let apiUrl = $state(saved('admin.api', 'http://localhost:8080'));
+  // deployed, the admin app and the API share one address (nginx forwards /v1)
+  let apiUrl = $state(saved('admin.api', import.meta.env.DEV ? 'http://localhost:8080' : location.origin));
   let venueId = $state(saved('admin.venue', 'schwarzlicht-insel'));
   try { sessionStorage.removeItem('admin.token'); } catch {} // replaced by sign-in
   let lang = $state(saved('admin.lang', navigator.language?.startsWith('de') ? 'de' : 'en'));

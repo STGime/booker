@@ -1,0 +1,90 @@
+# The admin app, the widget script and the API on one domain: /v1/ goes to
+# the api container (API_UPSTREAM), so the admin app needs no CORS.
+# Filled in by envsubst when nginx starts.
+# The guest's address as Scaleway's ingress saw it: the last entry it added
+# to X-Forwarded-For (earlier entries come from the client and can be made
+# up). Passed to the API with PROXY_SECRET for its rate limits.
+map $http_x_forwarded_for $client_ip {
+    "~(?:^|,)\s*([0-9a-fA-F.:]+)\s*$" $1;
+    default $remote_addr;
+}
+
+server {
+    listen 8080;
+    root /usr/share/nginx/html;
+
+    # Staging asks for a login (deploy/README.md, "Staging login"); "off"
+    # everywhere else. BASIC_AUTH comes from 15-basic-auth.envsh.
+    auth_basic "${BASIC_AUTH}";
+    auth_basic_user_file /etc/nginx/conf.d/htpasswd;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    # Scaleway's health check, which has no login.
+    location = /healthz {
+        auth_basic off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # The API has its own sign-in (a Bearer token in the same Authorization
+    # header a login would use), and the widget on venues' sites calls it:
+    # outside the staging login.
+    location /v1/ {
+        auth_basic off;
+        proxy_pass ${API_UPSTREAM};
+        proxy_ssl_server_name on;            # https upstream: send its name (SNI)
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Client-IP $client_ip;
+        proxy_set_header X-Proxy-Secret "${PROXY_SECRET}";
+        proxy_read_timeout 15m;              # restores of large backups
+        client_max_body_size 110m;           # backups up to 100 MB, files up to 20 MB
+    }
+
+    # The booking widget, embedded on venues' own sites: no login, short cache.
+    location ~ ^/widget(\.es)?\.js$ {
+        auth_basic off;
+        add_header Access-Control-Allow-Origin "*";
+        add_header Cache-Control "public, max-age=300";
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        try_files $uri =404;
+    }
+
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 512;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+
+    # Hashed build files can be cached forever.
+    location ^~ /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        try_files $uri =404;
+    }
+
+    # Fetched by the browser without the staging login.
+    location = /manifest.webmanifest {
+        auth_basic off;
+        default_type application/manifest+json;
+        add_header Cache-Control "public, max-age=86400";
+        try_files $uri =404;
+    }
+
+    # The admin app (one page; the email links come back with ?a=…&token=…).
+    location / {
+        add_header Cache-Control "no-cache";
+        add_header X-Robots-Tag "noindex";
+        add_header Content-Security-Policy "default-src 'self'; connect-src 'self' https://*.eurobase.app; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        try_files $uri /index.html;
+    }
+}
