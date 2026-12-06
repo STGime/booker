@@ -3,6 +3,7 @@
   import { t as translate, languages } from './lib/i18n.js';
   import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget, todayIn } from './lib/timeline.js';
   import Settings from './Settings.svelte';
+  import Guests from './Guests.svelte';
   import TimeInput from './TimeInput.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
@@ -26,6 +27,7 @@
   let panel = $state(null); // {kind:'booking'|'block'|'detail', ...}
   let busy = $state(false);
   let tab = $state('day');
+  let guestQuery = $state(''); // opens the Guests tab searching for a booking's guest
 
   const t = (k, v) => translate(lang, k, v);
   const c = $derived(adminClient(apiUrl, venueId, token));
@@ -330,10 +332,11 @@
 
 <div class="app">
   <header>
-    <h1>{tab === 'settings' && connected ? t('tabSettings') : t('title')}</h1>
+    <h1>{tab === 'settings' && connected ? t('tabSettings') : tab === 'guests' && connected ? t('tabGuests') : t('title')}</h1>
     {#if connected}
       <nav class="tabs" aria-label="tabs">
         <button class:active={tab === 'day'} aria-current={tab === 'day'} onclick={() => { tab = 'day'; load(); }}>{t('tabDay')}</button>
+        <button class:active={tab === 'guests'} aria-current={tab === 'guests'} onclick={() => { guestQuery = ''; tab = 'guests'; }}>{t('tabGuests')}</button>
         <button class:active={tab === 'settings'} aria-current={tab === 'settings'} onclick={() => (tab = 'settings')}>{t('tabSettings')}</button>
       </nav>
     {/if}
@@ -364,6 +367,10 @@
       <button class="primary">{t('connect')}</button>
       {#if status}<p class="status">{status}</p>{/if}
     </form>
+  {:else if tab === 'guests'}
+    {#key guestQuery}
+      <Guests client={c} {lang} {t} {tz} {tf} {errText} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
+    {/key}
   {:else if tab === 'settings'}
     <Settings client={c} {lang} {t} onSaved={load} api={apiUrl} {venueId} />
   {:else if day && rng}
@@ -593,6 +600,7 @@
           <div class="buttons">
             <button onclick={() => (panel = null)}>{t('close')}</button>
             {#if bk.status !== 'cancelled'}<button disabled={busy} onclick={() => openChange(bk)}>{t('changeBooking')}</button>{/if}
+            {#if bk.email || bk.phone || bk.name}<button disabled={busy} onclick={() => { guestQuery = bk.email || bk.phone || bk.name; panel = null; tab = 'guests'; }}>{t('guestHistory')}</button>{/if}
             {#if bk.status === 'requested'}<button class="primary" disabled={busy} onclick={() => act(() => c.confirm(bk.id))}>{t('confirmRequest')}</button>{/if}
             <button class="danger" disabled={busy || bk.status === 'cancelled'} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id))}>{bk.series_id ? t('cancelThisDate') : t('cancelBooking')}</button>
             {#if bk.series_id && bk.status !== 'cancelled'}<button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancelFollowing')) && act(() => c.cancel(bk.id, true))}>{t('cancelFollowing')}</button>{/if}

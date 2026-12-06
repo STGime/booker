@@ -34,5 +34,11 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     series: (body) => req('POST', `${v}/series`, body),
     change: (id, body, following = false) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/change${following ? '?scope=following' : ''}`, body),
     confirm: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/confirm`),
+    restore: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/restore`),
+    guests: (q = '') => req('GET', `${v}/guests?q=${encodeURIComponent(q)}`).then((d) => d.guests),
+    guest: (key) => req('GET', `${v}/guests/${encodeURIComponent(key)}`),
+    guestNote: (key, note) => req('PUT', `${v}/guests/${encodeURIComponent(key)}/note`, { note }),
+    guestExport: (key) => req('GET', `${v}/guests/${encodeURIComponent(key)}/export`),
+    forgetGuest: (key) => req('DELETE', `${v}/guests/${encodeURIComponent(key)}`),
   };
 }

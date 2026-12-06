@@ -367,6 +367,56 @@ func TestStoreSeriesBookings(t *testing.T) {
 			if bs, _ := s.SeriesBookings(ctx, "srv", ""); len(bs) != 0 {
 				t.Fatal("empty series id must match nothing")
 			}
+			// guest keys: any date (also far ahead), only this venue
+			far := store.Booking{ID: "sr-far", VenueID: "srv", Status: store.Confirmed, Guests: 2, Date: "2031-01-01",
+				Start: at(12).AddDate(5, 0, 0), End: at(13).AddDate(5, 0, 0), CreatedAt: at(10), GuestKey: "g1"}
+			near := far
+			near.ID, near.Start, near.End, near.Date = "sr-near", at(14), at(15), "2026-12-05"
+			for _, b := range []store.Booking{far, near} {
+				if err := s.InsertBooking(ctx, b); err != nil {
+					t.Fatal(err)
+				}
+			}
+			gb, err := s.GuestBookings(ctx, "srv", "g1")
+			if err != nil || len(gb) != 2 || gb[0].ID != "sr-far" {
+				t.Fatalf("guest bookings: %+v %v", gb, err)
+			}
+			if gb, _ := s.GuestBookings(ctx, "other", "g1"); len(gb) != 0 {
+				t.Fatal("per venue")
+			}
+		})
+	}
+}
+
+func TestStoreGuestNotes(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			if _, err := s.GetGuestNote(ctx, "gv", "k1"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("missing note: %v", err)
+			}
+			if err := s.PutGuestNote(ctx, store.GuestNote{VenueID: "gv", Key: "k1", Note: "VIP, allergic to nuts", UpdatedAt: at(10)}); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.PutGuestNote(ctx, store.GuestNote{VenueID: "gv", Key: "k1", Note: "VIP", UpdatedAt: at(11)}); err != nil {
+				t.Fatal(err) // second put updates
+			}
+			n, err := s.GetGuestNote(ctx, "gv", "k1")
+			if err != nil || n.Note != "VIP" || n.Key != "k1" {
+				t.Fatalf("%+v %v", n, err)
+			}
+			if _, err := s.GetGuestNote(ctx, "other", "k1"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatal("notes are per venue")
+			}
+			if err := s.DeleteGuestNote(ctx, "gv", "k1"); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.DeleteGuestNote(ctx, "gv", "k1"); err != nil {
+				t.Fatalf("deleting twice: %v", err)
+			}
+			if _, err := s.GetGuestNote(ctx, "gv", "k1"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatal("note still there")
+			}
 		})
 	}
 }

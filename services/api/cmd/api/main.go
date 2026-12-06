@@ -10,6 +10,7 @@
 //	ADMIN_TOKEN          bearer token for /v1/admin (admin disabled if empty)
 //	ALLOWED_ORIGINS      comma-separated CORS origins, * for any (default *)
 //	SEED_FIXTURE         1 = store the Schwarzlicht-Insel demo venue if missing
+//	BACKFILL_GUEST_KEYS  venue ids: set guest keys on bookings written before them
 //	SIMULATE_PAYMENTS    1 = enable the dev payment endpoint
 package main
 
@@ -64,6 +65,13 @@ func main() {
 		if err := httpapi.Seed(ctx, svc, fixture.Schwarzlicht()); err != nil {
 			log.Error("seed", "err", err)
 			os.Exit(1)
+		}
+	}
+	// BACKFILL_GUEST_KEYS=venue-a,venue-b: give older bookings their guest key
+	for _, id := range strings.Split(env("BACKFILL_GUEST_KEYS", ""), ",") {
+		if id = strings.TrimSpace(id); id != "" {
+			n, err := svc.BackfillGuestKeys(ctx, id)
+			log.Info("guest keys backfilled", "venue", id, "bookings", n, "err", err)
 		}
 	}
 	api := httpapi.New(svc, httpapi.Config{
