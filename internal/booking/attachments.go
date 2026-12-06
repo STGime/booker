@@ -91,6 +91,9 @@ func (s *Service) AddAttachment(ctx context.Context, bookingID, name string, dat
 		return store.Attachment{}, err
 	}
 	defer endWrite()
+	if b, err = s.Store.GetBooking(ctx, bookingID); err != nil { // a restore may have run meanwhile
+		return store.Attachment{}, err
+	}
 	if len(data) == 0 || len(data) > MaxAttachmentSize {
 		return store.Attachment{}, fmt.Errorf("%w: files must be 1 byte to %d MB", ErrInvalid, MaxAttachmentSize>>20)
 	}
@@ -157,6 +160,9 @@ func (s *Service) DeleteAttachment(ctx context.Context, bookingID, id string) er
 		return err
 	}
 	defer endWrite()
+	if a, err = s.Store.GetAttachment(ctx, id); err != nil { // a restore may have run meanwhile
+		return err
+	}
 	if a.BookingID != bookingID {
 		return store.ErrNotFound
 	}

@@ -310,3 +310,30 @@ func TestRestoreWaitsForRunningWrites(t *testing.T) {
 		t.Fatalf("backup of a half-restored venue: %v", err)
 	}
 }
+
+func TestRetryThatGivesUpKeepsFailedRestoreClosed(t *testing.T) {
+	s, mem, _ := setup(t)
+	info, _ := s.CreateBackup(ctx, "schwarzlicht-insel", "manual")
+	data, _ := s.BackupFile(ctx, "schwarzlicht-insel", info.Name)
+	old := booking.QuiesceTimeout
+	defer func() { booking.QuiesceTimeout = old }()
+	booking.QuiesceTimeout = 100 * time.Millisecond
+
+	// a restore failed halfway (marker kept) and a crashed writer left a lease
+	_ = mem.Lock(ctx, "quiet-schwarzlicht-insel", "restore", time.Minute)
+	_ = mem.PutLease(ctx, "w-schwarzlicht-insel", "crashed", time.Minute)
+	if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", data); !errors.Is(err, booking.ErrBusy) {
+		t.Fatalf("retry: %v", err)
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", staffReq("Ben", "ben@example.com", "", at(16, 0))); !errors.Is(err, booking.ErrBusy) {
+		t.Fatalf("half-restored venue reopened: %v", err)
+	}
+	// once the lease is gone, the retry completes and opens the venue again
+	_ = mem.DeleteLease(ctx, "crashed")
+	if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", data); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", staffReq("Ben", "ben@example.com", "", at(16, 0))); err != nil {
+		t.Fatal(err)
+	}
+}

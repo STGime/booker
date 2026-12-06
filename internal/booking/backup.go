@@ -202,7 +202,8 @@ func (s *Service) CreateBackup(ctx context.Context, venueID, kind string) (Backu
 	}
 	defer release()
 	// writes pause only while the venue is read (seconds), not for the upload
-	quiet, err := s.quiesce(ctx, venueID, newID(), 30*time.Minute)
+	// short marker: a crash mid-snapshot must not block writes for long
+	quiet, err := s.quiesce(ctx, venueID, newID(), QuiesceTimeout+5*time.Minute)
 	if err != nil {
 		return BackupInfo{}, err
 	}
@@ -387,13 +388,16 @@ func (s *Service) lockVenue(ctx context.Context, venueID string, ttl time.Durati
 // lease is left (quiesce). A writer registers its lease before it looks
 // for the marker, and the quiescer sets the marker before it counts
 // leases, so of the two at least one sees the other: no write runs while
-// a venue is read or replaced.
+// a venue is read or replaced. This needs read-after-write consistency
+// across requests, which a single Postgres primary (Eurobase) gives.
 
 // writeLeaseTTL: longer than the slowest write (an attachment upload);
 // a crashed writer holds up restores at most this long.
 const writeLeaseTTL = 10 * time.Minute
 
 // QuiesceTimeout: how long a restore or backup waits for running writes.
+// (A writer that crashed leaves its lease until writeLeaseTTL: until then
+// restores answer busy, and the daily backup retries on its next run.)
 var QuiesceTimeout = 2 * time.Minute
 
 func (s *Service) beginWrite(ctx context.Context, venueID string) (func(), error) {
@@ -418,10 +422,26 @@ func (s *Service) beginWrite(ctx context.Context, venueID string) (func(), error
 // done. The returned func lifts the stop again, unless keep is true.
 func (s *Service) quiesce(ctx context.Context, venueID, token string, ttl time.Duration) (func(keep bool), error) {
 	mark := "quiet-" + venueID
+	// A failed restore's marker (token "restore") is taken over by the next
+	// restore — and kept if that one gives up too: the venue is still
+	// half restored and must stay closed to writes.
+	leftover := false
 	if token == "restore" {
-		_ = s.Store.Unlock(ctx, mark, token) // take over a failed restore's marker
+		held, err := s.Store.Locked(ctx, mark)
+		if err != nil {
+			return nil, err
+		}
+		if held {
+			if err := s.Store.Unlock(ctx, mark, token); err != nil {
+				return nil, err
+			}
+			leftover = true
+		}
 	}
 	if err := s.Store.Lock(ctx, mark, token, ttl); err != nil {
+		if leftover { // put the failed restore's marker back
+			_ = s.Store.Lock(context.WithoutCancel(ctx), mark, token, ttl)
+		}
 		if errors.Is(err, store.ErrLocked) {
 			return nil, ErrBusy
 		}
@@ -432,24 +452,25 @@ func (s *Service) quiesce(ctx context.Context, venueID, token string, ttl time.D
 			_ = s.Store.Unlock(context.WithoutCancel(ctx), mark, token)
 		}
 	}
+	giveUp := func() { lift(leftover) }
 	deadline := time.Now().Add(QuiesceTimeout)
 	for wait := 20 * time.Millisecond; ; wait = min(wait*2, time.Second) {
 		n, err := s.Store.Leases(ctx, "w-"+venueID)
 		if err != nil {
-			lift(false)
+			giveUp()
 			return nil, err
 		}
 		if n == 0 {
 			return lift, nil
 		}
 		if time.Now().After(deadline) {
-			lift(false)
+			giveUp()
 			return nil, ErrBusy
 		}
 		select {
 		case <-time.After(wait):
 		case <-ctx.Done():
-			lift(false)
+			giveUp()
 			return nil, ctx.Err()
 		}
 	}
