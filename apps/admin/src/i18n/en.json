@@ -197,5 +197,9 @@
   "cancelThisDate": "Cancel this date",
   "cancelFollowing": "Cancel this and following",
   "confirmCancelFollowing": "Cancel this date and all following dates of the series?",
-  "err_internal": "Something went wrong on our side. Please try again."
+  "err_internal": "Something went wrong on our side. Please try again.",
+  "chooseDate": "Choose date",
+  "prevMonth": "Previous month",
+  "nextMonth": "Next month",
+  "invalidDate": "Please enter a valid date"
 }

@@ -1,6 +1,7 @@
 <script>
   import { ApiError } from './lib/api.js';
   import TimeInput from './TimeInput.svelte';
+  import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import {
     windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError,
     weekdayName, isDirty, DURATION_CHOICES, STEP_CHOICES, WEEK,
@@ -280,7 +281,7 @@
         </div>
       {/each}
       <div class="add">
-        <input type="date" bind:value={newDay} aria-label={t('date')} />
+        <DateInput bind:value={newDay} label={t('date')} {lang} labels={{ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') }} />
         <button onclick={addSpecialDay} disabled={!newDay}>{t('addSpecialDay')}</button>
       </div>
     </section>

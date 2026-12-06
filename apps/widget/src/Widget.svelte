@@ -3,6 +3,7 @@
   import { pickLang, t as translate, languages } from './lib/i18n.js';
   import { money, time, day, today, durationKey } from './lib/format.js';
   import { readLink, linkFor } from './lib/manage.js';
+  import DateInput from '../../../packages/dateinput/DateInput.svelte';
 
   let { api = '', venue = '', lang = '', offer: preselect = '', theme = 'light', booking: bookingAttr = '', token: tokenAttr = '', fetch: fetchImpl = undefined } = $props();
 
@@ -36,6 +37,7 @@
   let reqSeq = 0;
 
   const t = (key, vars) => translate(currentLang, key, vars);
+  const dateLabels = $derived({ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') });
   const offer = $derived(v?.offers.find((o) => o.id === offerId));
   const categories = $derived(offer?.price.categories || []);
   const selection = () => ({
@@ -416,10 +418,10 @@
             </div>
           </div>
         {/if}
-        <label class="field">
+        <div class="field">
           <span class="label">{t('date')}</span>
-          <input type="date" bind:value={date} min={today(v.timeZone)} onchange={refresh} />
-        </label>
+          <DateInput bind:value={date} min={today(v.timeZone)} today={today(v.timeZone)} onchange={refresh} lang={currentLang} label={t('date')} labels={dateLabels} />
+        </div>
       </section>
 
       {#if offer.addOns?.length}
@@ -567,10 +569,10 @@
                   </div>
                 </div>
               {/if}
-              <label class="field">
+              <div class="field">
                 <span class="label">{t('date')}</span>
-                <input type="date" bind:value={mDate} min={mb.date && mb.date < today(v.timeZone) ? mb.date : today(v.timeZone)} onchange={loadManageSlots} />
-              </label>
+                <DateInput bind:value={mDate} min={mb.date && mb.date < today(v.timeZone) ? mb.date : today(v.timeZone)} today={today(v.timeZone)} onchange={loadManageSlots} lang={currentLang} label={t('date')} labels={dateLabels} />
+              </div>
             </div>
             {#if mLoading}
               <p class="muted">{t('loading')}</p>
@@ -667,6 +669,7 @@
   .offer.active { border-color: var(--_primary); }
   .oname { font-weight: 600; font-size: 0.92rem; }
   .row { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; }
+  .field { --di-accent: var(--_primary); --di-on-accent: var(--_on-primary, #fff); --di-bg: var(--_bg); --di-fg: var(--_fg); --di-border: var(--_border, #d6d3e0); }
   .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
   .label { font-size: 0.8rem; color: var(--_muted); }
   input, textarea, select { font: inherit; color: var(--_fg); background: var(--_bg); border: 1px solid var(--_line); border-radius: var(--_radius); padding: 8px 10px; min-height: 40px; }

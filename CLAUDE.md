@@ -16,6 +16,8 @@ Pilot venue fixture: Schwarzlicht-Insel (Berlin).
    (AM/PM) only when the venue sets `timeFormat: "12h"`. Never use `<input type="time">` or
    locale-default time formatting (they follow the browser and show AM/PM in en-US): use
    `TimeInput.svelte` / `lib/time.js` in admin and `format.time()` in the widget.
+   Dates likewise: never `<input type="date">` (mm/dd/yyyy in en-US); use
+   `packages/dateinput/DateInput.svelte` (dd.mm.yyyy de, dd/mm/yyyy en). `scripts/check-inputs.sh` runs in CI.
 4. **TDD.** Write the test from the use case's acceptance criteria first. Every PR keeps
    `make check` green. The availability engine needs exhaustive table tests.
 5. **One booking = one guest intent.** A package may need several resources (table +

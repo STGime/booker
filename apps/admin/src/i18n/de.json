@@ -197,5 +197,9 @@
   "cancelThisDate": "Diesen Termin stornieren",
   "cancelFollowing": "Diesen und folgende stornieren",
   "confirmCancelFollowing": "Diesen und alle folgenden Termine der Serie stornieren?",
-  "err_internal": "Bei uns ist etwas schiefgelaufen. Bitte erneut versuchen."
+  "err_internal": "Bei uns ist etwas schiefgelaufen. Bitte erneut versuchen.",
+  "chooseDate": "Datum wählen",
+  "prevMonth": "Vorheriger Monat",
+  "nextMonth": "Nächster Monat",
+  "invalidDate": "Bitte ein gültiges Datum eingeben"
 }

@@ -94,3 +94,13 @@ export function hoursLabels(rng, fmt = '24h') {
   for (let m = rng.from; m < rng.to; m += 60) out.push({ min: m, label: hourLabel(m, fmt), left: ((m - rng.from) / (rng.to - rng.from)) * 100 });
   return out;
 }
+
+// Today's date (YYYY-MM-DD) in the venue's time zone (not UTC: before 01:00
+// in Berlin UTC is still yesterday).
+export function todayIn(tz, now = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
