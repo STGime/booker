@@ -194,3 +194,39 @@ func TestStorePagingStable(t *testing.T) {
 		})
 	}
 }
+
+// Inserting an existing id must fail with ErrConflict and leave one row
+// (Eurobase enforces primary keys since Dec 2026).
+func TestStoreRejectsDuplicateIDs(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			b := store.Booking{ID: "dup1", VenueID: "dupv", Status: store.Confirmed, Guests: 2, Date: "2026-12-05",
+				Start: at(16), End: at(17), CreatedAt: at(10)}
+			if err := s.InsertBooking(ctx, b); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.InsertBooking(ctx, b); !errors.Is(err, store.ErrConflict) {
+				t.Fatalf("duplicate booking: want ErrConflict, got %v", err)
+			}
+			a := store.Allocation{ID: "dupa", VenueID: "dupv", BookingID: "dup1", ResourceID: "lane-1", Start: at(16), End: at(17), Units: 1, CreatedAt: at(10)}
+			if err := s.InsertAllocations(ctx, []store.Allocation{a}); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.InsertAllocations(ctx, []store.Allocation{a}); !errors.Is(err, store.ErrConflict) {
+				t.Fatalf("duplicate allocation: want ErrConflict, got %v", err)
+			}
+			as, _ := s.Allocations(ctx, "dupv", at(0), at(23))
+			if len(as) != 1 {
+				t.Fatalf("want 1 allocation row, got %d", len(as))
+			}
+			bl := store.Block{ID: "dupb", VenueID: "dupv", ResourceIDs: []string{"lane-2"}, Start: at(16), End: at(17), CreatedAt: at(10)}
+			if err := s.InsertBlock(ctx, bl); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.InsertBlock(ctx, bl); !errors.Is(err, store.ErrConflict) {
+				t.Fatalf("duplicate block: want ErrConflict, got %v", err)
+			}
+		})
+	}
+}

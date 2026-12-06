@@ -67,6 +67,13 @@ func (m *Memory) InsertAllocations(_ context.Context, as []Allocation) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	for _, a := range as {
+		for _, x := range m.allocs {
+			if x.ID == a.ID {
+				return ErrConflict
+			}
+		}
+	}
 	m.allocs = append(m.allocs, as...)
 	return nil
 }
@@ -113,6 +120,9 @@ func (m *Memory) ClearExpiry(_ context.Context, bookingID string) error {
 func (m *Memory) InsertBooking(_ context.Context, b Booking) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if _, ok := m.bookings[b.ID]; ok {
+		return ErrConflict
+	}
 	m.bookings[b.ID] = b
 	return nil
 }
@@ -153,6 +163,9 @@ func (m *Memory) Bookings(_ context.Context, venueID string, from, to time.Time)
 func (m *Memory) InsertBlock(_ context.Context, b Block) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if _, ok := m.blocks[b.ID]; ok {
+		return ErrConflict
+	}
 	m.blocks[b.ID] = b
 	return nil
 }

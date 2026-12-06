@@ -39,12 +39,14 @@ Pilot venue fixture: Schwarzlicht-Insel (Berlin).
 - Raw SQL endpoint is SELECT-only; DDL via `/v1/db/schema/tables/`.
 - Tables need an RLS preset; we use `owner_access` with a nullable `user_id` column so only
   the service (secret key) can read/write.
-- **The REST insert does not report primary-key conflicts and ignores `unique`.** The
-  database therefore cannot guard against double booking on the shared plan. The booking
-  service serializes writes per venue in-process and **verifies after write: a writer that
-  sees any conflicting active allocation rolls back** (safe across instances; two writers
-  that see each other both back off). A Postgres store with exclusion constraints replaces
-  this on a dedicated instance.
+- Primary keys and `unique` columns are enforced (fixed in Eurobase Dec 2026): a duplicate
+  insert returns **409**. Tables created before the fix had no constraints and were
+  recreated in newtek on 2026-12-06. If an older project still has such tables, recreate them.
+- Keys do not prevent *time overlaps* and there are no transactions, so double booking is
+  still guarded by the service: per-venue lock in-process and **verify after write — a
+  writer that sees any conflicting active allocation rolls back** (safe across instances;
+  two writers that see each other both back off). A Postgres store with exclusion
+  constraints can replace this on a dedicated instance.
 - List queries always order by `…,id.asc` and page until `count` rows are read.
 - Never touch any Eurobase project other than the one configured in `EUROBASE_PROJECT`.
 
