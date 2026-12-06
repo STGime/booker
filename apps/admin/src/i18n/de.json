@@ -238,5 +238,7 @@
   "cfg_theme_mode": "Der Widget-Modus muss hell oder dunkel sein.",
   "cfg_theme_color": "„{color}“ ist keine Farbe (bitte #rrggbb).",
   "cfg_theme_radius": "Der Eckenradius muss zwischen 0 und 24 px liegen.",
-  "cfg_theme_font": "Unbekannte Schrift „{font}“."
+  "cfg_theme_font": "Unbekannte Schrift „{font}“.",
+  "themeResetOne": "Standard für {what} verwenden",
+  "previewNoBooking": "Hier ausprobieren – Buchen ist in der Vorschau ausgeschaltet."
 }

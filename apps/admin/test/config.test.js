@@ -52,3 +52,13 @@ describe('config helpers', () => {
     expect(isDirty({ a: [1, 2] }, { a: [2, 1] })).toBe(true);
   });
 });
+
+describe('unsaved changes', () => {
+  it('ignores key order and undefined fields', async () => {
+    const { isDirty } = await import('../src/lib/config.js');
+    expect(isDirty({ theme: { primary: '#ff0000', font: 'serif' } }, { theme: { font: 'serif', primary: '#ff0000' } })).toBe(false);
+    expect(isDirty({ theme: { mode: '', font: undefined } }, { theme: { mode: '' } })).toBe(false);
+    expect(isDirty({ theme: { primary: '#ff0000' } }, { theme: {} })).toBe(true);
+    expect(isDirty({ a: [1, 2] }, { a: [2, 1] })).toBe(true);
+  });
+});

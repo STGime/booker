@@ -51,7 +51,8 @@
   function limitOffers(venue, filter) {
     const ids = String(filter || '').split(',').map((x) => x.trim()).filter(Boolean);
     const only = venue.offers.filter((o) => ids.includes(o.id));
-    return ids.length && only.length ? { ...venue, offers: only } : venue;
+    // allOffers: the manage view needs the offer of any booking of the venue
+    return { ...venue, allOffers: venue.offers, offers: ids.length && only.length ? only : venue.offers };
   }
 
   // The venue's theme (from its settings) as CSS defaults; CSS variables set
@@ -67,11 +68,15 @@
   const mode = $derived(theme || v?.theme?.mode || 'light');
   const venueStyle = $derived.by(() => {
     const th = v?.theme || {};
+    // the venue's colours were chosen for its mode: if the page forces the
+    // other mode, use that mode's defaults instead
+    const own = mode === (th.mode || 'light');
+    const col = (c) => (own ? hex(c) : '');
     const vars = {
-      '--v-primary': hex(th.primary), '--v-on-primary': hex(th.onPrimary), '--v-bg': hex(th.background),
-      '--v-fg': hex(th.text), '--v-surface': hex(th.surface), '--v-line': hex(th.line),
+      '--v-primary': col(th.primary), '--v-on-primary': col(th.onPrimary), '--v-bg': col(th.background),
+      '--v-fg': col(th.text), '--v-surface': col(th.surface), '--v-line': col(th.line),
       '--v-radius': Number.isInteger(th.radius) && th.radius >= 0 && th.radius <= 24 ? `${th.radius}px` : '',
-      '--v-font': FONTS[th.font] || '',
+      '--v-font': Object.hasOwn(FONTS, th.font || '') ? FONTS[th.font] : '',
     };
     return Object.entries(vars).filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join('; ');
   });
@@ -117,7 +122,7 @@
   let mQuote = $state(null); // price for the new choice
   let mStatus = $state(''); // announced after a change
   let confirmCancel = $state(false);
-  const mOffer = $derived(mb && v?.offers.find((o) => o.id === mb.offerId));
+  const mOffer = $derived(mb && (v?.allOffers || v?.offers || []).find((o) => o.id === mb.offerId));
   const future = (iso) => iso && new Date(iso) > new Date();
   const canChange = $derived(mb && mb.status !== 'cancelled' && future(mb.changeDeadline));
   const canCancel = $derived(mb && mb.status !== 'cancelled' && future(mb.cancelDeadline));

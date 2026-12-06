@@ -238,5 +238,7 @@
   "cfg_theme_mode": "Widget mode must be light or dark.",
   "cfg_theme_color": "\"{color}\" is not a colour (use #rrggbb).",
   "cfg_theme_radius": "Corner radius must be between 0 and 24 px.",
-  "cfg_theme_font": "Unknown font \"{font}\"."
+  "cfg_theme_font": "Unknown font \"{font}\".",
+  "themeResetOne": "Use default for {what}",
+  "previewNoBooking": "Try it out here — booking is switched off in the preview."
 }

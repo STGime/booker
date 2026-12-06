@@ -364,5 +364,26 @@ describe('offers filter and venue theme', () => {
     mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', theme: 'light', fetch: f } });
     await settle();
     expect(target.querySelector('.w').classList.contains('dark')).toBe(false);
+    // dark colours are not used in the forced light mode (radius and font are)
+    expect(target.querySelector('.w').getAttribute('style')).not.toContain('--v-primary');
+    expect(target.querySelector('.w').getAttribute('style')).toContain('--v-radius: 4px');
+  });
+
+  it('manages a booking whose offer is filtered out of this widget', async () => {
+    const booking = { id: 'b1', venueId: 'v', offerId: 'kids-party', status: 'confirmed', guests: 6, start: slot(16).start, end: slot(16).end,
+      duration: 120, price: 7500, deposit: 0, date: '2026-12-05', changeDeadline: new Date(Date.now() + 864e5).toISOString(), cancelDeadline: new Date(Date.now() + 864e5).toISOString() };
+    const f = vi.fn(async (url) => {
+      const u = new URL(url);
+      if (u.pathname === '/v1/venues/v') return { ok: true, status: 200, json: async () => two };
+      if (u.pathname === '/v1/bookings/b1') return { ok: true, status: 200, json: async () => booking };
+      return { ok: true, status: 200, json: async () => ({ slots: [slot(15)], lines: [], total: 0, deposit: 0 }) };
+    });
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', offers: 'bowling', booking: 'b1', token: 'tok', fetch: f } });
+    await settle();
+    expect(target.querySelector('.summary').textContent).toContain("Kids' party");
+    btn(target, en.changeBooking).click();
+    await settle();
+    expect(target.querySelectorAll('.slot').length).toBe(1);
   });
 });

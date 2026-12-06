@@ -451,3 +451,23 @@ func TestAvailabilityForOwnBooking(t *testing.T) {
 		t.Fatalf("guest view date %q", mine.Date)
 	}
 }
+
+func TestPublicVenueCarriesTheme(t *testing.T) {
+	ts, _ := server(t)
+	var cfg map[string]any
+	call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/config", "secret", nil, &cfg)
+	cfg["theme"] = map[string]any{"mode": "dark", "primary": "#ff4d8d", "radius": 0}
+	if code := call(t, "PUT", ts.URL+"/v1/admin/venues/schwarzlicht-insel/config", "secret", cfg, nil); code != 200 {
+		t.Fatalf("save: %d", code)
+	}
+	var pv struct{ Theme engine.Theme }
+	call(t, "GET", ts.URL+v, "", nil, &pv)
+	if pv.Theme.Mode != "dark" || pv.Theme.Primary != "#ff4d8d" || pv.Theme.Radius == nil || *pv.Theme.Radius != 0 {
+		t.Fatalf("%+v", pv.Theme)
+	}
+	cfg["theme"] = map[string]any{"primary": "url(x)"}
+	var e map[string]any
+	if code := call(t, "PUT", ts.URL+"/v1/admin/venues/schwarzlicht-insel/config", "secret", cfg, &e); code != 400 {
+		t.Fatalf("bad colour: %d %v", code, e)
+	}
+}
