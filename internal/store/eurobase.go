@@ -92,6 +92,9 @@ type col struct {
 	Type     string `json:"type"`
 	Primary  bool   `json:"primary_key,omitempty"`
 	Nullable bool   `json:"nullable,omitempty"`
+	// Added marks a column introduced after the table's first version; it
+	// must be nullable so it can be added to existing tables.
+	Added bool `json:"-"`
 }
 
 // Schema lists the tables this store needs. Every table has a nullable
@@ -109,7 +112,8 @@ func (s *Eurobase) schema() map[string][]col {
 		s.t("bookings"): {id, txt("venue_id"), txt("offer_id"), txt("status"), txt("channel"), num("guests"),
 			txt("date"), num("duration"), ts("start_at"), ts("end_at"), txt("name"), txt("email"), txt("phone"),
 			txt("notes"), txt("lang"), num("price"), num("deposit"), tsN("hold_expires_at"), txt("manage_token"),
-			txt("payment_id"), ts("created_at"), owner},
+			txt("payment_id"), ts("created_at"), {Name: "lines", Type: "jsonb", Nullable: true, Added: true},
+			{Name: "selection", Type: "jsonb", Nullable: true, Added: true}, owner},
 		s.t("allocations"): {id, txt("venue_id"), txt("booking_id"), txt("block_id"), txt("resource_id"),
 			ts("start_at"), ts("end_at"), num("units"), tsN("expires_at"), ts("created_at"), owner},
 		s.t("blocks"): {id, txt("venue_id"), {Name: "resource_ids", Type: "jsonb"}, ts("start_at"), ts("end_at"),
@@ -117,11 +121,26 @@ func (s *Eurobase) schema() map[string][]col {
 	}
 }
 
-// Migrate creates missing tables.
+// Migrate creates missing tables. For existing tables it adds the columns
+// that were introduced later (marked Added). Eurobase has no column listing
+// and no information_schema access, so it simply tries to add them and
+// treats "already exists" (SQLSTATE 42701) as done.
 func (s *Eurobase) Migrate(ctx context.Context) error {
 	for name, cols := range s.schema() {
 		err := s.do(ctx, http.MethodGet, "/v1/db/"+name, url.Values{"limit": {"1"}}, nil, nil)
 		if err == nil {
+			for _, c := range cols {
+				if !c.Added {
+					continue
+				}
+				err := s.do(ctx, http.MethodPost, "/v1/db/schema/tables/"+name+"/columns", nil, c, nil)
+				var apiErr *APIError
+				exists := errors.As(err, &apiErr) && (apiErr.Status == http.StatusBadRequest || apiErr.Status == http.StatusConflict) &&
+					(strings.Contains(apiErr.Body, "42701") || strings.Contains(apiErr.Body, "already exists"))
+				if err != nil && !exists {
+					return fmt.Errorf("add column %s.%s: %w", name, c.Name, err)
+				}
+			}
 			continue
 		}
 		var apiErr *APIError

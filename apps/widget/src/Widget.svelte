@@ -12,6 +12,15 @@
   let step = $state('loading'); // loading | pick | details | done | error
   let offerId = $state('');
   let guests = $state(2);
+  let cats = $state({}); // guests per price category (kids, adults)
+  let addons = $state({}); // quantity per add-on
+  let quote = $state(null);
+  let quotePending = $state(false);
+  let quoteError = $state(false);
+  let quoteSeq = 0;
+  // Times can only be chosen and booked once the price for the current
+  // choice is known: never show or book against a stale or missing price.
+  const priceReady = $derived(!quotePending && !quoteError && quote !== null);
   let duration = $state(60);
   let date = $state('');
   let slots = $state([]);
@@ -27,6 +36,11 @@
 
   const t = (key, vars) => translate(currentLang, key, vars);
   const offer = $derived(v?.offers.find((o) => o.id === offerId));
+  const categories = $derived(offer?.price.categories || []);
+  const selection = () => ({
+    ...(categories.length ? { categories: { ...cats } } : {}),
+    addOns: Object.fromEntries(Object.entries(addons).filter(([, n]) => n > 0)),
+  });
   const name = (i18n) => i18n?.[currentLang] || i18n?.en || Object.values(i18n || {})[0] || '';
 
   async function load() {
@@ -47,6 +61,8 @@
     const o = v.offers.find((x) => x.id === id);
     guests = Math.min(Math.max(guests, o.minGuests), o.maxGuests);
     if (!o.durations.includes(duration)) duration = o.durations[0];
+    cats = o.price.categories?.length ? { [o.price.categories[0].id]: guests } : {};
+    addons = {};
     chosen = null;
     refresh();
   }
@@ -55,8 +71,22 @@
     return { offer: offerId, guests, date, duration };
   }
 
+  async function requote() {
+    const my = ++quoteSeq;
+    quotePending = true;
+    try {
+      const q = await c.quote({ offer: offerId, guests, duration, selection: selection() });
+      if (my === quoteSeq) { quote = q; quoteError = false; }
+    } catch {
+      if (my === quoteSeq) { quote = null; quoteError = true; }
+    } finally {
+      if (my === quoteSeq) quotePending = false;
+    }
+  }
+
   async function refresh() {
     if (!offerId || !date) return;
+    requote();
     const seq = ++reqSeq;
     slotsLoading = true;
     chosen = null;
@@ -82,6 +112,22 @@
     refresh();
   }
 
+  // With categories the party size is the sum of the category counts.
+  function changeCat(id, d) {
+    const next = (cats[id] || 0) + d;
+    const total = guests + d;
+    if (next < 0 || total < offer.minGuests || total > offer.maxGuests) return;
+    cats = { ...cats, [id]: next };
+    guests = total;
+    refresh();
+  }
+
+  function setAddon(a, n) {
+    const max = a.perPerson ? 1 : a.max || 99;
+    addons = { ...addons, [a.id]: Math.min(Math.max(n, 0), max) };
+    requote();
+  }
+
   function choose(slot) {
     chosen = slot;
     takenNotice = false;
@@ -99,7 +145,7 @@
     formError = '';
     submitting = true;
     try {
-      result = await c.book({ ...params(), start: chosen.start, ...form, lang: currentLang });
+      result = await c.book({ ...params(), start: chosen.start, ...form, lang: currentLang, selection: selection() });
       step = 'done';
     } catch (err) {
       if (err instanceof ApiError && err.code === 'unavailable') {
@@ -169,13 +215,26 @@
           {#each v.offers as o}
             <button type="button" role="radio" aria-checked={o.id === offerId} class="offer" class:active={o.id === offerId} onclick={() => selectOffer(o.id)}>
               <span class="oname">{name(o.name)}</span>
-              {#if o.price.perPerson}<span class="muted">{t('pricePerPerson', { price: money(o.price.perPerson, currentLang) })}</span>{/if}
+              {#if o.price.categories?.length}<span class="muted">{t('fromPerPerson', { price: money(Math.min(...o.price.categories.map((c) => c.perPerson)), currentLang) })}</span>
+              {:else if o.price.perPerson}<span class="muted">{t('pricePerPerson', { price: money(o.price.perPerson, currentLang) })}</span>{/if}
             </button>
           {/each}
         </div>
       </section>
 
       <section class="row">
+        {#if categories.length}
+          {#each categories as cat}
+            <div class="field">
+              <span class="label" id="cat-{cat.id}">{name(cat.name)} · {money(cat.perPerson, currentLang)}</span>
+              <div class="stepper" aria-labelledby="cat-{cat.id}">
+                <button type="button" aria-label={t('fewer')} onclick={() => changeCat(cat.id, -1)} disabled={!(cats[cat.id] > 0) || guests <= offer.minGuests}>−</button>
+                <output>{cats[cat.id] || 0}</output>
+                <button type="button" aria-label={t('more')} onclick={() => changeCat(cat.id, 1)} disabled={guests >= offer.maxGuests}>+</button>
+              </div>
+            </div>
+          {/each}
+        {:else}
         <div class="field">
           <span class="label" id="guests-label">{t('guests')}</span>
           <div class="stepper" aria-labelledby="guests-label">
@@ -184,6 +243,7 @@
             <button type="button" aria-label={t('more')} onclick={() => changeGuests(1)} disabled={guests >= offer.maxGuests}>+</button>
           </div>
         </div>
+        {/if}
         {#if offer.durations.length > 1}
           <div class="field">
             <span class="label">{t('duration')}</span>
@@ -201,6 +261,28 @@
         </label>
       </section>
 
+      {#if offer.addOns?.length}
+        <section>
+          <h3>{t('addOns')}</h3>
+          <div class="addons">
+            {#each offer.addOns as a}
+              <div class="addon">
+                <span>{name(a.name)} <span class="muted">· {a.perPerson ? `${money(a.price, currentLang)} × ${guests}` : t('each', { price: money(a.price, currentLang) })}</span></span>
+                {#if a.perPerson}
+                  <label class="check"><input type="checkbox" checked={addons[a.id] > 0} onchange={(e) => setAddon(a, e.currentTarget.checked ? 1 : 0)} /> {t('forEveryone')}</label>
+                {:else}
+                  <div class="stepper small">
+                    <button type="button" aria-label={t('fewer')} onclick={() => setAddon(a, (addons[a.id] || 0) - 1)} disabled={!(addons[a.id] > 0)}>−</button>
+                    <output>{addons[a.id] || 0}</output>
+                    <button type="button" aria-label={t('more')} onclick={() => setAddon(a, (addons[a.id] || 0) + 1)} disabled={a.max > 0 && addons[a.id] >= a.max}>+</button>
+                  </div>
+                {/if}
+              </div>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
       <section>
         <h3>{t('chooseTime')}</h3>
         {#if takenNotice}<p class="notice">{t('taken')}</p>{/if}
@@ -209,11 +291,15 @@
         {:else if slots.length}
           <div class="slots">
             {#each slots as s}
-              <button type="button" class="slot" onclick={() => choose(s)}>{time(s.start, v.timeZone, currentLang, v.timeFormat)}</button>
+              <button type="button" class="slot" disabled={!priceReady} onclick={() => choose(s)}>{time(s.start, v.timeZone, currentLang, v.timeFormat)}</button>
             {/each}
           </div>
-          <p class="total">{t('total')}: <strong>{money(slots[0].price, currentLang)}</strong>
-            {#if slots[0].deposit}· {t('deposit')}: {money(slots[0].deposit, currentLang)}{/if}</p>
+          {#if quoteError}
+            <p class="error" role="alert">{t('priceUnavailable')}</p>
+          {:else}
+            <p class="total">{t('total')}: <strong>{priceReady ? money(quote.total, currentLang) : '…'}</strong>
+              {#if priceReady && quote.deposit}· {t('deposit')}: {money(quote.deposit, currentLang)}{/if}</p>
+          {/if}
         {:else}
           <p class="muted">{t('noSlots')}</p>
           {#if alternatives.length}
@@ -229,8 +315,17 @@
     {:else if step === 'details'}
       <section>
         <p class="summary">{t('summary', { offer: name(offer.name), guests, date: day(chosen.start, v.timeZone, currentLang), start: time(chosen.start, v.timeZone, currentLang, v.timeFormat), end: time(chosen.end, v.timeZone, currentLang, v.timeFormat) })}</p>
-        <p class="total">{t('total')}: <strong>{money(chosen.price, currentLang)}</strong>
-          {#if chosen.deposit}· {t('deposit')}: {money(chosen.deposit, currentLang)}{/if}</p>
+        {#if quote?.lines?.length}
+          <table class="lines" aria-label={t('priceDetails')}>
+            <tbody>
+              {#each quote.lines as l}
+                <tr><td>{l.quantity} × {l.name ? name(l.name) : t(`line_${l.kind}`)}</td><td class="num">{money(l.amount, currentLang)}</td></tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+        <p class="total">{t('total')}: <strong>{priceReady ? money(quote.total, currentLang) : '…'}</strong>
+          {#if priceReady && quote.deposit}· {t('deposit')}: {money(quote.deposit, currentLang)}{/if}</p>
         <h3>{t('yourDetails')}</h3>
         <form onsubmit={submit} novalidate>
           <label class="field"><span class="label">{t('name')}</span><input autocomplete="name" bind:value={form.name} required /></label>
@@ -240,7 +335,7 @@
           {#if formError}<p class="error" role="alert">{formError}</p>{/if}
           <div class="actions">
             <button type="button" class="ghost" onclick={() => (step = 'pick')}>{t('back')}</button>
-            <button type="submit" class="primary" disabled={submitting}>{chosen.deposit ? t('bookAndPay') : t('book')}</button>
+            <button type="submit" class="primary" disabled={submitting || !priceReady}>{chosen.deposit ? t('bookAndPay') : t('book')}</button>
           </div>
         </form>
       </section>
@@ -318,12 +413,19 @@
   .stepper { display: flex; align-items: center; border: 1px solid var(--_line); border-radius: var(--_radius); }
   .stepper button { background: none; border: 0; width: 40px; height: 40px; font-size: 1.2rem; }
   .stepper output { min-width: 32px; text-align: center; font-weight: 600; }
+  .stepper.small button { width: 34px; height: 34px; }
+  .addons { display: flex; flex-direction: column; gap: 6px; }
+  .addon { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--_surface); border-radius: var(--_radius); padding: 6px 10px; font-size: 0.92rem; }
+  .check { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; }
+  .lines { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 6px; }
+  .lines td { padding: 3px 0; border-bottom: 1px dashed var(--_line); }
+  .lines .num { text-align: right; font-variant-numeric: tabular-nums; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip { border: 1px solid var(--_line); background: var(--_bg); border-radius: 999px; padding: 8px 14px; min-height: 40px; }
   .chip.active { background: var(--_primary); color: var(--_on-primary); border-color: var(--_primary); }
   .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
   .slot { border: 1px solid var(--_line); background: var(--_bg); border-radius: var(--_radius); padding: 10px 0; font-variant-numeric: tabular-nums; font-weight: 600; }
-  .slot:hover { border-color: var(--_primary); }
+  .slot:hover:not(:disabled) { border-color: var(--_primary); }
   .slot.wide { grid-column: span 2; }
   .total { font-size: 0.9rem; margin: 10px 0 0; }
   .summary { font-weight: 600; }

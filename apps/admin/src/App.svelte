@@ -311,6 +311,14 @@
             {#if bk.email}<dt>{t('email')}</dt><dd><a href="mailto:{bk.email}">{bk.email}</a></dd>{/if}
             {#if bk.notes}<dt>{t('notes')}</dt><dd>{bk.notes}</dd>{/if}
             <dt>{t('price')}</dt><dd>{money(bk.price)}{#if bk.deposit} · {t('deposit')} {money(bk.deposit)}{/if}</dd>
+            {#if bk.lines?.length}
+              <dt>{t('lines')}</dt>
+              <dd>
+                {#each bk.lines as l}
+                  <div class="line"><span>{l.quantity} × {l.name ? name(l.name) : t(`line_${l.kind}`)}</span><span>{money(l.amount)}</span></div>
+                {/each}
+              </dd>
+            {/if}
           </dl>
           {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
           <div class="buttons">
@@ -374,6 +382,7 @@
   dl { display: grid; grid-template-columns: 100px 1fr; gap: 6px; font-size: 0.9rem; }
   dt { color: #6b6878; }
   dd { margin: 0; }
+  .line { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
   .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #eeebfe; color: #3a26c9; font-size: 0.8rem; }
   .pill.pending_payment { background: #fff0d6; color: #8a5a00; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

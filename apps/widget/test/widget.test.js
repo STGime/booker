@@ -21,6 +21,15 @@ function api(over = {}) {
     if (path === '/v1/venues/v') body = venue;
     else if (path.endsWith('/availability')) body = { slots: over.slots ?? [slot(15), slot(16)] };
     else if (path.endsWith('/suggest')) body = { slots: [slot(18)] };
+    else if (path.endsWith('/quote') && over.quoteFails) return { ok: false, status: 500, json: async () => ({ error: 'internal' }) };
+    else if (path.endsWith('/quote') && !init.body.includes('categories')) body = { lines: [], total: 22500, deposit: 5000 };
+    else if (path.endsWith('/quote')) {
+      const q = JSON.parse(init.body);
+      const kids = q.selection.categories?.kids ?? 0, adults = q.selection.categories?.adults ?? 0;
+      const lines = [{ kind: 'category', id: 'kids', name: { en: 'Kids' }, quantity: kids, amount: kids * 1250 }, { kind: 'category', id: 'adults', name: { en: 'Adults' }, quantity: adults, amount: adults * 1590 }];
+      if (q.selection.addOns?.snacks) lines.push({ kind: 'addon', id: 'snacks', name: { en: 'Snacks' }, quantity: q.selection.addOns.snacks, amount: q.selection.addOns.snacks * 1490 });
+      body = { lines, total: lines.reduce((a, l) => a + l.amount, 0), deposit: 5000 };
+    }
     else if (path.endsWith('/bookings')) {
       if (over.bookConflict) return { ok: false, status: 409, json: async () => ({ error: 'unavailable', details: { alternatives: [slot(18)] } }) };
       const b = JSON.parse(init.body);
@@ -99,6 +108,63 @@ describe('widget', () => {
     document.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
     await settle();
     expect(document.body.textContent).toContain(en.required);
+    expect(calls.some(([u]) => u.endsWith('/bookings'))).toBe(false);
+  });
+});
+
+describe('kids/adult prices and add-ons', () => {
+  it('counts kids and adults, orders add-ons and sends the selection', async () => {
+    const catVenue = structuredClone(venue);
+    catVenue.offers[0].price.categories = [
+      { id: 'kids', name: { en: 'Kids' }, perPerson: 1250 },
+      { id: 'adults', name: { en: 'Adults' }, perPerson: 1590 },
+    ];
+    catVenue.offers[0].addOns = [
+      { id: 'snacks', name: { en: 'Snack platter' }, price: 1490, max: 3 },
+      { id: 'drinks', name: { en: 'Soft drink' }, price: 290, perPerson: true },
+    ];
+    const { f, calls } = api();
+    const f2 = vi.fn((url, init) => (new URL(url).pathname === '/v1/venues/v' ? Promise.resolve({ ok: true, status: 200, json: async () => catVenue }) : f(url, init)));
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: f2 } });
+    await settle();
+    // starts with all guests as kids (min 4)
+    const steppers = [...target.querySelectorAll('.stepper')];
+    expect(steppers[0].querySelector('output').textContent).toBe('4');
+    for (let i = 0; i < 3; i++) steppers[0].querySelector(`button[aria-label="${en.more}"]`).click(); // 7 kids
+    for (let i = 0; i < 2; i++) steppers[1].querySelector(`button[aria-label="${en.more}"]`).click(); // 2 adults
+    await settle();
+    const addonStepper = target.querySelector('.addon .stepper');
+    addonStepper.querySelector(`button[aria-label="${en.more}"]`).click();
+    await settle();
+    expect(target.textContent).toContain('€134.20'); // 7×12.50 + 2×15.90 + 14.90
+    btn(target, '15:00').click();
+    await settle();
+    expect(target.querySelector('.lines').textContent).toContain('1 × Snacks');
+    target.querySelector('input[autocomplete="name"]').value = 'Stefan';
+    target.querySelector('input[autocomplete="name"]').dispatchEvent(new Event('input'));
+    target.querySelector('input[type="email"]').value = 'g@example.com';
+    target.querySelector('input[type="email"]').dispatchEvent(new Event('input'));
+    target.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+    const sent = JSON.parse(calls.find(([u]) => u.endsWith('/bookings'))[1].body);
+    expect(sent.guests).toBe(9);
+    expect(sent.selection).toEqual({ categories: { kids: 7, adults: 2 }, addOns: { snacks: 1 } });
+  });
+});
+
+describe('price safety', () => {
+  it('does not let the guest pick a time while the price is unknown', async () => {
+    const { f, calls } = api({ quoteFails: true });
+    mount(Widget, { target: document.body, props: { api: 'https://api.example', venue: 'v', fetch: f } });
+    await settle();
+    expect(document.body.textContent).toContain(en.priceUnavailable);
+    const slots = [...document.querySelectorAll('.slot')];
+    expect(slots.length).toBeGreaterThan(0);
+    expect(slots.every((b) => b.disabled)).toBe(true);
+    slots[0].click();
+    await settle();
+    expect(document.querySelector('form')).toBe(null);
     expect(calls.some(([u]) => u.endsWith('/bookings'))).toBe(false);
   });
 });

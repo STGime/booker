@@ -87,7 +87,8 @@ func TestPublicVenueAndAvailability(t *testing.T) {
 func TestBookPayManageCancel(t *testing.T) {
 	ts, _ := server(t)
 	body := map[string]any{"offer": "kids-party", "guests": 9, "date": "2026-12-05", "duration": 120,
-		"start": time.Date(2026, 12, 5, 16, 0, 0, 0, berlin), "name": "Stefan", "email": "stefan@example.com", "lang": "de"}
+		"start": time.Date(2026, 12, 5, 16, 0, 0, 0, berlin), "name": "Stefan", "email": "stefan@example.com", "lang": "de",
+		"selection": map[string]any{"categories": map[string]int{"kids": 9}}}
 	var b httpapi.GuestBooking
 	if code := call(t, "POST", ts.URL+v+"/bookings", "", body, &b); code != 201 || b.Status != store.PendingPayment || b.ManageToken == "" {
 		t.Fatalf("book: %d %+v", code, b)
@@ -263,5 +264,41 @@ func TestConfigEndpoints(t *testing.T) {
 	}
 	if code := call(t, "GET", ts.URL+cfg, "", nil, nil); code != 401 {
 		t.Fatalf("config needs admin: %d", code)
+	}
+}
+
+func TestQuoteEndpoint(t *testing.T) {
+	ts, _ := server(t)
+	var q struct {
+		Total   int64
+		Deposit int64
+		Lines   []map[string]any
+	}
+	body := map[string]any{"offer": "kids-party", "guests": 9, "duration": 120,
+		"selection": map[string]any{"categories": map[string]int{"kids": 7, "adults": 2}, "addOns": map[string]int{"drinks": 1}}}
+	if code := call(t, "POST", ts.URL+v+"/quote", "", body, &q); code != 200 || q.Total != (7*1250+2*1590)*2+9*290 || len(q.Lines) != 3 {
+		t.Fatalf("quote: %d %+v", code, q)
+	}
+	var e map[string]any
+	body["selection"] = map[string]any{"categories": map[string]int{"kids": 3}}
+	if code := call(t, "POST", ts.URL+v+"/quote", "", body, &e); code != 400 || e["error"] != "invalid_selection" {
+		t.Fatalf("bad selection: %d %v", code, e)
+	}
+}
+
+func TestQuoteEndpointValidatesAndLimits(t *testing.T) {
+	ts, _ := server(t)
+	var e map[string]any
+	body := map[string]any{"offer": "kids-party", "guests": -4, "duration": -60}
+	if code := call(t, "POST", ts.URL+v+"/quote", "", body, &e); code != 400 || e["error"] != "invalid_guests" {
+		t.Fatalf("negative guests: %d %v", code, e)
+	}
+	body = map[string]any{"offer": "kids-party", "guests": 9, "duration": 90}
+	if code := call(t, "POST", ts.URL+v+"/quote", "", body, &e); code != 400 || e["error"] != "invalid_duration" {
+		t.Fatalf("duration not offered: %d %v", code, e)
+	}
+	body = map[string]any{"offer": "kids-party", "guests": 9, "duration": 120, "selection": map[string]any{"addOns": map[string]any{"snacks": 1 << 62}}}
+	if code := call(t, "POST", ts.URL+v+"/quote", "", body, &e); code != 400 || e["error"] != "invalid_selection" {
+		t.Fatalf("huge add-on quantity: %d %v", code, e)
 	}
 }

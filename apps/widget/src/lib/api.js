@@ -26,6 +26,7 @@ export function client(base, venue, fetchImpl = globalThis.fetch.bind(globalThis
     availability: (p) => req('GET', `${v}/availability?${qs(p)}`).then((d) => d.slots),
     suggest: (p, start) => req('GET', `${v}/suggest?${qs({ ...p, start })}`).then((d) => d.slots),
     book: (body) => req('POST', `${v}/bookings`, body),
+    quote: (body) => req('POST', `${v}/quote`, body),
     pay: (id, token) => req('POST', `${root}/v1/bookings/${encodeURIComponent(id)}/pay?${qs({ token })}`),
   };
 }

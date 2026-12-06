@@ -188,6 +188,29 @@ func (s *Service) occupancy(ctx context.Context, venueID string, from, to time.T
 	return out, nil
 }
 
+// Quote prices an offer for a party and selection without booking it.
+func (s *Service) Quote(ctx context.Context, venueID, offerID string, guests int, d engine.Minutes, sel engine.Selection) (engine.Quote, error) {
+	e, err := s.Engine(ctx, venueID)
+	if err != nil {
+		return engine.Quote{}, err
+	}
+	o, ok := e.Offer(offerID)
+	if !ok {
+		return engine.Quote{}, engine.ErrUnknownOffer
+	}
+	if guests < o.MinGuests || guests > o.MaxGuests {
+		return engine.Quote{}, fmt.Errorf("%w (%d–%d)", engine.ErrGuests, o.MinGuests, o.MaxGuests)
+	}
+	okDur := false
+	for _, x := range o.Durations {
+		okDur = okDur || x == d
+	}
+	if !okDur {
+		return engine.Quote{}, engine.ErrDuration
+	}
+	return o.Quote(guests, d, sel)
+}
+
 // Availability lists bookable starts for a query.
 func (s *Service) Availability(ctx context.Context, venueID string, q engine.Query) ([]engine.Option, error) {
 	e, err := s.Engine(ctx, venueID)
@@ -226,17 +249,18 @@ func (s *Service) Suggest(ctx context.Context, venueID string, q engine.Query, d
 
 // Request is a booking request from the widget or staff.
 type Request struct {
-	OfferID  string         `json:"offer"`
-	Guests   int            `json:"guests"`
-	Date     string         `json:"date"`
-	Duration engine.Minutes `json:"duration"`
-	Start    time.Time      `json:"start"`
-	Name     string         `json:"name"`
-	Email    string         `json:"email"`
-	Phone    string         `json:"phone"`
-	Notes    string         `json:"notes"`
-	Lang     string         `json:"lang"`
-	Channel  engine.Channel `json:"-"`
+	OfferID   string           `json:"offer"`
+	Guests    int              `json:"guests"`
+	Date      string           `json:"date"`
+	Duration  engine.Minutes   `json:"duration"`
+	Start     time.Time        `json:"start"`
+	Name      string           `json:"name"`
+	Email     string           `json:"email"`
+	Phone     string           `json:"phone"`
+	Notes     string           `json:"notes"`
+	Lang      string           `json:"lang"`
+	Selection engine.Selection `json:"selection"`
+	Channel   engine.Channel   `json:"-"`
 }
 
 func (r *Request) validate() error {
@@ -291,19 +315,27 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	if err != nil {
 		return store.Booking{}, err
 	}
+	if r.Channel != engine.Staff && len(offer.Price.Categories) > 0 && len(r.Selection.Categories) == 0 {
+		return store.Booking{}, fmt.Errorf("%w: %w: say how many guests are in each category", ErrInvalid, engine.ErrSelection)
+	}
+	quote, err := offer.Quote(r.Guests, r.Duration, r.Selection)
+	if err != nil {
+		return store.Booking{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
 
 	b := store.Booking{
 		ID: newID(), VenueID: venueID, OfferID: r.OfferID, Channel: r.Channel,
 		Guests: r.Guests, Date: r.Date, Duration: r.Duration, Start: opt.Start, End: opt.End,
 		Name: r.Name, Email: r.Email, Phone: r.Phone, Notes: r.Notes, Lang: r.Lang,
-		Price: opt.Price, Deposit: opt.Deposit, ManageToken: newID() + newID(), CreatedAt: now,
+		Price: quote.Total, Deposit: quote.Deposit, Lines: quote.Lines, Selection: quote.Selection,
+		ManageToken: newID() + newID(), CreatedAt: now,
 		Status: store.Confirmed,
 	}
 	var expires *time.Time
 	switch {
 	case r.Channel == engine.Staff:
 		b.Deposit = 0 // staff collect on site
-	case opt.Deposit > 0:
+	case quote.Deposit > 0:
 		b.Status = store.PendingPayment
 		t := now.Add(s.HoldTTL)
 		expires, b.HoldExpires = &t, &t
