@@ -74,10 +74,12 @@ export function createSession({ apiUrl, storage = globalThis.localStorage, tab =
     return true;
   }
 
-  // the page the emails link back to (?a=verify|reset&token=…)
+  // the pages the emails link back to: /verify?token=… and /reset?token=…
+  // (allowed redirect URLs in the Eurobase project's auth settings)
   const back = (a) => {
     const u = new URL(globalThis.location?.href || 'http://localhost/');
-    u.search = `?a=${a}`;
+    u.pathname = `/${a}`;
+    u.search = '';
     u.hash = '';
     return u.toString();
   };

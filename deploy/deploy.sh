@@ -3,7 +3,8 @@
 #
 #   deploy/deploy.sh staging        (or: make deploy-staging)
 #
-# Needs: scw (logged in with `scw init`), docker with buildx, jq, openssl,
+# Needs: scw (logged in with `scw init`, or SCW_ACCESS_KEY/SCW_SECRET_KEY/
+# SCW_DEFAULT_PROJECT_ID in the environment), docker with buildx, jq, openssl,
 # and deploy/<env>.env (from deploy/env.example). Builds and pushes the
 # images tagged with the git commit, then creates or updates, in the
 # namespace <slug>-<env>:
@@ -78,7 +79,7 @@ if [[ ${SKIP_BUILD:-} != 1 ]]; then
 	say "build and push $TAG"
 	scw registry namespace list name="$SCW_REGISTRY_NAMESPACE" region=$REGION -o json | jq -e 'length > 0' >/dev/null ||
 		scw registry namespace create name="$SCW_REGISTRY_NAMESPACE" region=$REGION is-public=false >/dev/null
-	scw config get secret-key | docker login "rg.$REGION.scw.cloud" -u nologin --password-stdin >/dev/null
+	printf '%s' "${SCW_SECRET_KEY:-$(scw config get secret-key)}" | docker login "rg.$REGION.scw.cloud" -u nologin --password-stdin >/dev/null
 	docker buildx build --platform linux/amd64 --push -f deploy/docker/api.Dockerfile -t "$REGISTRY/api:$TAG" .
 	docker buildx build --platform linux/amd64 --push -f deploy/docker/web.Dockerfile -t "$REGISTRY/web:$TAG" .
 fi
@@ -163,7 +164,9 @@ read -r WEB_ID WEB_HOST <<<"$WEB"
 if [[ -n ${WEB_DOMAIN:-} ]]; then
 	if ! scw container domain list container-id="$WEB_ID" region=$REGION -o json | jq -e --arg h "$WEB_DOMAIN" 'any(.[]; .hostname == $h)' >/dev/null; then
 		say "domain $WEB_DOMAIN (its CNAME must point to $WEB_HOST)"
-		scw container domain create container-id="$WEB_ID" hostname="$WEB_DOMAIN" region=$REGION >/dev/null
+		# fails until the CNAME is visible: the rest of the deploy still counts
+		scw container domain create container-id="$WEB_ID" hostname="$WEB_DOMAIN" region=$REGION >/dev/null ||
+			echo "warning: $WEB_DOMAIN not attached yet: set its CNAME to $WEB_HOST and deploy again" >&2
 	fi
 fi
 

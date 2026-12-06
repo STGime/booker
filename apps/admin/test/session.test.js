@@ -105,3 +105,20 @@ describe('session across tabs', () => {
     expect(await s.token()).toBe('dev');
   });
 });
+
+describe('email links', () => {
+  it('sign-up and reset links come back to /verify and /reset', async () => {
+    const bodies = [];
+    const fetchImpl = async (url, init = {}) => {
+      if (url.endsWith('/v1/auth/config')) return json(200, { enabled: true, url: 'https://p.eb', publicKey: 'eb_pk_1' });
+      bodies.push(JSON.parse(init.body));
+      return json(200, { confirmation_required: true });
+    };
+    globalThis.location = new URL('https://staging.example/some/page?x=1#h');
+    const s = createSession({ apiUrl: 'http://api', storage: mem(), tab: mem(), fetchImpl });
+    await s.signUp('a@x.test', 'pw123456', 'de');
+    await s.forgot('a@x.test', 'de');
+    expect(bodies.map((b) => b.email_redirect_to)).toEqual(['https://staging.example/verify', 'https://staging.example/reset']);
+    delete globalThis.location;
+  });
+});

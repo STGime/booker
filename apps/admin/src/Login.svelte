@@ -1,11 +1,13 @@
 <script>
   // Sign in, create an account, forgotten password, and the pages the
-  // emails link back to (?a=verify|reset&token=…).
+  // emails link back to (/verify?token=…, /reset?token=…).
   let { session, t, lang, apiUrl = $bindable(), onDone = () => {} } = $props();
 
   const params = new URLSearchParams(location.search);
   const linkToken = params.get('token') || '';
-  let mode = $state(params.get('a') === 'reset' && linkToken ? 'reset' : 'signin'); // signin | signup | forgot | reset | sent
+  // /verify?token=… and /reset?token=… (older links: ?a=verify|reset&token=…)
+  const action = location.pathname.replace(/\/+$/, '').split('/').pop() || params.get('a') || '';
+  let mode = $state(action === 'reset' && linkToken ? 'reset' : 'signin'); // signin | signup | forgot | reset | sent
   let email = $state('');
   let password = $state('');
   let devToken = $state('');
@@ -14,8 +16,8 @@
   let busy = $state(false);
   let enabled = $state(true);
 
-  const clearLink = () => history.replaceState(null, '', location.pathname);
-  if (linkToken && params.get('a') === 'reset') clearLink(); // kept in memory, not in the address bar
+  const clearLink = () => history.replaceState(null, '', '/');
+  if (linkToken && action === 'reset') clearLink(); // kept in memory, not in the address bar
   const errText = (e) => {
     const k = `auth_${e?.code}`;
     const x = t(k);
@@ -38,7 +40,7 @@
   session.config().then((c) => (enabled = !!c.enabled)).catch(() => (enabled = false));
 
   // the email confirmation link signs in right away
-  if (params.get('a') === 'verify' && linkToken) {
+  if (action === 'verify' && linkToken) {
     run(async () => {
       await session.verify(linkToken);
       clearLink();

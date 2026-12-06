@@ -37,6 +37,24 @@ is off there (`BACKUPS=0`).
 5. Open the admin, create an account with the email listed in `SUPERUSERS`,
    confirm it, sign in.
 
+## From GitHub (no Docker or scw needed locally)
+
+Actions → **deploy-staging** → Run workflow. It builds, pushes and runs
+`deploy/deploy.sh staging` with these repo secrets:
+
+- `SCW_ACCESS_KEY`, `SCW_SECRET_KEY`, `SCW_DEFAULT_PROJECT_ID`,
+  `SCW_DEFAULT_ORGANIZATION_ID`: an IAM API key (Scaleway console → IAM →
+  API keys) whose policy allows Serverless Containers and Container
+  Registry in the project. A container's own token (Security & tokens on a
+  container) is only for calling that container and can't deploy.
+- `STAGING_ENV`: the whole content of `deploy/staging.env`.
+
+With the repo variable `DEPLOY_STAGING_ON_MAIN=true` it deploys every push
+to main.
+
+The container host names are `<namespace prefix>-<name>.functions.fnc.fr-par.scw.cloud`,
+so the CNAME for `WEB_DOMAIN` can be set before the first deploy.
+
 ## Every deploy
 
 ```sh
