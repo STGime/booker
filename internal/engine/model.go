@@ -5,6 +5,7 @@ package engine
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -249,6 +250,58 @@ type Venue struct {
 	// OnlineBlackouts: windows per weekday in which online bookings may not
 	// start (staff can still book).
 	OnlineBlackouts map[time.Weekday][]Window `json:"onlineBlackouts,omitempty"`
+	// Theme: how the booking widget looks on the venue's site (CSS on the
+	// page can still override each value).
+	Theme Theme `json:"theme"`
+}
+
+// Theme for the booking widget. Empty fields use the widget defaults.
+type Theme struct {
+	Mode       string `json:"mode,omitempty"` // "light" (default) or "dark"
+	Primary    string `json:"primary,omitempty"`
+	OnPrimary  string `json:"onPrimary,omitempty"`
+	Background string `json:"background,omitempty"`
+	Text       string `json:"text,omitempty"`
+	Surface    string `json:"surface,omitempty"`
+	Line       string `json:"line,omitempty"`
+	// Radius of corners in px (0–24); nil = default.
+	Radius *int `json:"radius,omitempty"`
+	// Font: one of ThemeFonts; "inherit" uses the venue site's font.
+	Font string `json:"font,omitempty"`
+}
+
+// ThemeFonts are the font choices (no web fonts loaded: system stacks only).
+var ThemeFonts = []string{"system", "inherit", "serif", "rounded", "mono"}
+
+func (t Theme) validate() error {
+	if t.Mode != "" && t.Mode != "light" && t.Mode != "dark" {
+		return cfgErr("theme_mode", A{"mode": t.Mode})
+	}
+	for _, c := range []string{t.Primary, t.OnPrimary, t.Background, t.Text, t.Surface, t.Line} {
+		if c != "" && !hexColor(c) {
+			return cfgErr("theme_color", A{"color": c})
+		}
+	}
+	if t.Radius != nil && (*t.Radius < 0 || *t.Radius > 24) {
+		return cfgErr("theme_radius", A{"radius": *t.Radius})
+	}
+	if t.Font != "" && !slices.Contains(ThemeFonts, t.Font) {
+		return cfgErr("theme_font", A{"font": t.Font})
+	}
+	return nil
+}
+
+// hexColor: "#rrggbb" only, so the value is safe to put into CSS.
+func hexColor(c string) bool {
+	if len(c) != 7 || c[0] != '#' {
+		return false
+	}
+	for _, r := range c[1:] {
+		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F') {
+			return false
+		}
+	}
+	return true
 }
 
 // Allocation is a booking's (or block's) claim on a resource.
@@ -294,7 +347,8 @@ var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "e
 	"duplicate_resource", "resource_unknown_type", "pool_capacity", "duplicate_offer", "no_durations", "bad_duration",
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
-	"negative_price", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy"}
+	"negative_price", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy",
+	"theme_mode", "theme_color", "theme_radius", "theme_font"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
 
@@ -303,6 +357,9 @@ func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: a
 func (v *Venue) Validate() error {
 	if _, err := time.LoadLocation(v.TimeZone); err != nil {
 		return cfgErr("time_zone", A{"zone": v.TimeZone})
+	}
+	if err := v.Theme.validate(); err != nil {
+		return err
 	}
 	if v.TimeFormat != "" && v.TimeFormat != "24h" && v.TimeFormat != "12h" {
 		return cfgErr("time_format", A{"format": v.TimeFormat})

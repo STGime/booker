@@ -365,7 +365,7 @@
       {#if status}<p class="status">{status}</p>{/if}
     </form>
   {:else if tab === 'settings'}
-    <Settings client={c} {lang} {t} onSaved={load} />
+    <Settings client={c} {lang} {t} onSaved={load} api={apiUrl} {venueId} />
   {:else if day && rng}
     <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{t('hint')}</span></p>
     {#if status}<p class="status">{status}</p>{/if}
