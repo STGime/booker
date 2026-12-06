@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      # the Scaleway organization (an identifier, not a secret)
+      SCW_DEFAULT_ORGANIZATION_ID: 8da99d9a-ed5b-4c48-9750-d35db66db9ef
       SCW_DEFAULT_REGION: fr-par
       SCW_DEFAULT_ZONE: fr-par-1
     steps:
