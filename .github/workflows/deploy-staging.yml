@@ -35,19 +35,26 @@ jobs:
         run: |
           test -n "$STAGING_ENV" || { echo "secret STAGING_ENV is missing"; exit 1; }
           umask 077
-          # Windows line endings and a trailing blank don't matter
-          printf '%s\n' "$STAGING_ENV" | tr -d '\r' > deploy/staging.env
-          # every line must be empty, a # comment or NAME=value (shown by
-          # number only: the content is secret)
-          bad=$(grep -nvE '^[[:space:]]*($|#|[A-Z][A-Z0-9_]*=)' deploy/staging.env | cut -d: -f1 | paste -sd, -)
+          # Windows line endings, a byte-order mark and no-break spaces from
+          # copy and paste don't matter
+          printf '%s\n' "$STAGING_ENV" | tr -d '\r' | sed -e '1s/^\xEF\xBB\xBF//' -e 's/\xC2\xA0/ /g' > deploy/raw.env
+          # The shape only (the content is secret): lines, and setting names.
+          echo "STAGING_ENV: $(wc -l < deploy/raw.env) line(s); settings found: $(grep -oE '^[[:space:]]*[A-Z][A-Z0-9_]*=' deploy/raw.env | tr -d ' =' | paste -sd' ' -)"
+          bad=$(grep -nvE '^[[:space:]]*($|#|[A-Z][A-Z0-9_]*=)' deploy/raw.env | cut -d: -f1 | paste -sd, - || true)
           if [ -n "$bad" ]; then
             echo "::warning::STAGING_ENV line(s) $bad are not 'NAME=value' or a '# comment' and are skipped"
-            grep -E '^[[:space:]]*($|#|[A-Z][A-Z0-9_]*=)' deploy/staging.env > deploy/staging.env.ok
-            mv deploy/staging.env.ok deploy/staging.env
           fi
-          for v in SCW_ACCESS_KEY SCW_SECRET_KEY SCW_DEFAULT_PROJECT_ID SUPERUSERS; do
-            grep -qE "^$v=.+" deploy/staging.env || { echo "::error::STAGING_ENV: $v is missing or empty"; exit 1; }
+          grep -E '^[[:space:]]*($|#|[A-Z][A-Z0-9_]*=)' deploy/raw.env > deploy/staging.env || true
+          rm deploy/raw.env
+          missing=""
+          for v in SCW_ACCESS_KEY SCW_SECRET_KEY SCW_DEFAULT_PROJECT_ID EUROBASE_API_KEY EUROBASE_PUBLIC_KEY EUROBASE_PROJECT_ID SUPERUSERS; do
+            grep -qE "^$v=.+" deploy/staging.env || missing="$missing $v"
           done
+          if [ -n "$missing" ]; then
+            echo "::error::STAGING_ENV is missing or has empty:$missing. Each setting must be on its own line as NAME=value."
+            exit 1
+          fi
           if grep -q 'YOUR-' deploy/staging.env; then echo "::error::STAGING_ENV still has a YOUR-… placeholder"; exit 1; fi
+
       - name: Deploy
         run: deploy/deploy.sh staging
