@@ -25,6 +25,13 @@ describe('format', () => {
   it('shows times in the venue time zone, 24h', () => {
     expect(time('2026-12-05T15:00:00Z', 'Europe/Berlin', 'en')).toBe('16:00');
     expect(time('2026-12-05T15:00:00Z', 'Europe/Berlin', 'de')).toBe('16:00');
+    // 24h even where the language would default to 12h, and midnight as 00:00
+    expect(time('2026-12-05T23:00:00Z', 'Europe/Berlin', 'en', '24h')).toBe('00:00');
+  });
+  it('can show 12-hour time when the venue asks for it', () => {
+    expect(time('2026-12-05T15:30:00Z', 'Europe/Berlin', 'en', '12h')).toBe('4:30 PM');
+    expect(time('2026-12-05T15:30:00Z', 'Europe/Berlin', 'de', '12h')).toBe('4:30 PM');
+    expect(time('2026-12-05T23:15:00Z', 'Europe/Berlin', 'en', '12h')).toBe('12:15 AM');
   });
   it('computes today in the venue time zone', () => {
     // 23:30 UTC on 5 Dec is already 6 Dec in Berlin

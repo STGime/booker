@@ -128,5 +128,10 @@
   "cfg_too_few_resources": "{offer}: {max} guests need {needed} × {type}, but there are only {have}.",
   "cfg_count_max_too_low": "{offer}: at most {count} × {type} is not enough for {max} guests.",
   "cfg_duration_unit": "{offer}: {duration} min is not a whole number of {type} units ({unit} min).",
-  "cfg_offsets_never_align": "{offer}: the parts never line up with their start times — adjust the start offsets."
+  "cfg_offsets_never_align": "{offer}: the parts never line up with their start times — adjust the start offsets.",
+  "cfg_time_format": "“{format}” is not a valid time format.",
+  "timeFormat": "Time format",
+  "time24": "24-hour (16:30)",
+  "time12": "12-hour (4:30 PM)",
+  "invalidTime": "Enter a time like 16:30"
 }

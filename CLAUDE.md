@@ -12,16 +12,20 @@ Pilot venue fixture: Schwarzlicht-Insel (Berlin).
 2. **No hard-coded UI text.** All user-facing strings go through translation files.
    English (`en`) is the default language, German (`de`) must always be complete.
    Venues choose their default language.
-3. **TDD.** Write the test from the use case's acceptance criteria first. Every PR keeps
+3. **24-hour time everywhere (Europe).** Show and accept times as `16:30` by default; 12-hour
+   (AM/PM) only when the venue sets `timeFormat: "12h"`. Never use `<input type="time">` or
+   locale-default time formatting (they follow the browser and show AM/PM in en-US): use
+   `TimeInput.svelte` / `lib/time.js` in admin and `format.time()` in the widget.
+4. **TDD.** Write the test from the use case's acceptance criteria first. Every PR keeps
    `make check` green. The availability engine needs exhaustive table tests.
-4. **One booking = one guest intent.** A package may need several resources (table +
+5. **One booking = one guest intent.** A package may need several resources (table +
    lanes) for several hours; it is booked all-or-nothing with one confirmation.
-5. **Only show what is bookable.** Start times come from each resource type's slot grid
+6. **Only show what is bookable.** Start times come from each resource type's slot grid
    (lanes: full hours; minigolf: 15 min). Never offer a time that would fail.
-6. **EU-only data.** Backend data lives on Eurobase. Production LLM: Mistral via Scaleway;
+7. **EU-only data.** Backend data lives on Eurobase. Production LLM: Mistral via Scaleway;
    development: Mistral via fal.ai with fixture data only. Payments: Mollie Connect,
    deposits go directly to the venue's own Mollie account.
-7. Small PRs, few dependencies between tasks. Conventional commit messages.
+8. Small PRs, few dependencies between tasks. Conventional commit messages.
 
 ## Layout
 

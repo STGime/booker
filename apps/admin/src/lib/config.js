@@ -1,3 +1,5 @@
+import { formatMinutes } from './time.js';
+
 // Helpers for the venue settings screen (tested in test/config.test.js).
 
 export function minToTime(m) {
@@ -11,11 +13,15 @@ export function timeToMin(s) {
 }
 
 // A closing time at or before the opening time is on the next day.
-export function windowFromTimes(from, to) {
-  const f = timeToMin(from);
-  let t = timeToMin(to);
+export function windowFromMinutes(from, to) {
+  const f = ((from % 1440) + 1440) % 1440;
+  let t = ((to % 1440) + 1440) % 1440;
   if (t <= f) t += 1440;
   return { from: f, to: t };
+}
+
+export function windowFromTimes(from, to) {
+  return windowFromMinutes(timeToMin(from), timeToMin(to));
 }
 
 export function eurosToCents(s) {
@@ -63,8 +69,8 @@ export function describeError(err, venue, lang, t) {
   if (err.code === 'invalid_window') {
     const day = typeof a.day === 'number' ? weekdayName(a.day, lang) : a.day;
     a.where = t({ hours: 'hoursWhere', exception: 'specialWhere', blackout: 'pauseWhere' }[a.kind] || 'hoursWhere', { day });
-    a.from = minToTime(a.from);
-    a.to = minToTime(a.to);
+    a.from = formatMinutes(a.from, venue.timeFormat);
+    a.to = formatMinutes(a.to, venue.timeFormat);
   }
   return t(`cfg_${err.code}`, a);
 }

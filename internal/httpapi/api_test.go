@@ -62,7 +62,7 @@ const v_ = v
 func TestPublicVenueAndAvailability(t *testing.T) {
 	ts, _ := server(t)
 	var pv httpapi.PublicVenue
-	if code := call(t, "GET", ts.URL+v, "", nil, &pv); code != 200 || len(pv.Offers) == 0 || pv.DefaultLang != "de" {
+	if code := call(t, "GET", ts.URL+v, "", nil, &pv); code != 200 || len(pv.Offers) == 0 || pv.DefaultLang != "de" || pv.TimeFormat != "24h" {
 		t.Fatalf("venue: %d %+v", code, pv)
 	}
 	var av struct{ Slots []httpapi.Slot }

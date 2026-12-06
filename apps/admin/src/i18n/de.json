@@ -128,5 +128,10 @@
   "cfg_too_few_resources": "{offer}: {max} Personen brauchen {needed} × {type}, es gibt aber nur {have}.",
   "cfg_count_max_too_low": "{offer}: Höchstens {count} × {type} reicht nicht für {max} Personen.",
   "cfg_duration_unit": "{offer}: {duration} Min. ist kein Vielfaches der {type}-Einheit ({unit} Min.).",
-  "cfg_offsets_never_align": "{offer}: Die Teile passen nie zu ihren Startzeiten – passe den Startversatz an."
+  "cfg_offsets_never_align": "{offer}: Die Teile passen nie zu ihren Startzeiten – passe den Startversatz an.",
+  "cfg_time_format": "„{format}“ ist kein gültiges Zeitformat.",
+  "timeFormat": "Zeitformat",
+  "time24": "24 Stunden (16:30)",
+  "time12": "12 Stunden (4:30 PM)",
+  "invalidTime": "Uhrzeit wie 16:30 eingeben"
 }

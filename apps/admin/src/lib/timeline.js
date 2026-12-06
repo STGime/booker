@@ -1,3 +1,5 @@
+import { hourLabel } from './time.js';
+
 // Pure helpers for the admin day timeline (tested in test/timeline.test.js).
 
 function parts(iso, tz) {
@@ -87,8 +89,8 @@ export function bars(day, tz, rng) {
   return out;
 }
 
-export function hoursLabels(rng) {
+export function hoursLabels(rng, fmt = '24h') {
   const out = [];
-  for (let m = rng.from; m < rng.to; m += 60) out.push({ min: m, label: `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:00`, left: ((m - rng.from) / (rng.to - rng.from)) * 100 });
+  for (let m = rng.from; m < rng.to; m += 60) out.push({ min: m, label: hourLabel(m, fmt), left: ((m - rng.from) / (rng.to - rng.from)) * 100 });
   return out;
 }

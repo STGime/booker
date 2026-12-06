@@ -242,6 +242,7 @@ type PublicVenue struct {
 	Name        string                `json:"name"`
 	TimeZone    string                `json:"timeZone"`
 	DefaultLang string                `json:"defaultLang"`
+	TimeFormat  string                `json:"timeFormat"`
 	Offers      []engine.Offer        `json:"offers"`
 	Types       []engine.ResourceType `json:"resourceTypes"`
 }
@@ -253,7 +254,7 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := e.Venue()
-	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, Offers: v.Offers, Types: v.ResourceTypes})
+	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: v.Offers, Types: v.ResourceTypes})
 }
 
 func parseQuery(r *http.Request) (engine.Query, error) {
@@ -569,4 +570,12 @@ func Seed(ctx context.Context, svc *booking.Service, v engine.Venue) error {
 		return err
 	}
 	return svc.SetVenue(ctx, v)
+}
+
+// timeFormat defaults to 24-hour time (Europe).
+func timeFormat(f string) string {
+	if f == "12h" {
+		return "12h"
+	}
+	return "24h"
 }

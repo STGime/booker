@@ -3,6 +3,8 @@
   import { t as translate, languages } from './lib/i18n.js';
   import { range, rows, bars, hoursLabels, isoAt, minuteOf } from './lib/timeline.js';
   import Settings from './Settings.svelte';
+  import TimeInput from './TimeInput.svelte';
+  import { formatMinutes } from './lib/time.js';
 
   const saved = (k, d) => {
     try { return sessionStorage.getItem(k) ?? d; } catch { return d; }
@@ -30,10 +32,10 @@
   const rng = $derived(venue ? range(venue, date) : null);
   const resourceRows = $derived(venue ? rows(venue) : []);
   const barList = $derived(day && rng ? bars(day, tz, rng) : []);
-  const labels = $derived(rng ? hoursLabels(rng) : []);
+  const fmt = $derived(venue?.timeFormat === '12h' ? '12h' : '24h');
+  const labels = $derived(rng ? hoursLabels(rng, fmt) : []);
+  const tf = (min) => formatMinutes(min, fmt);
   const name = (i18n) => i18n?.[lang] || i18n?.en || Object.values(i18n || {})[0] || '';
-  const hhmm = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-  const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
   const money = (cents) => new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-GB', { style: 'currency', currency: 'EUR' }).format(cents / 100);
   const totals = $derived({
     n: day?.bookings?.length || 0,
@@ -85,7 +87,7 @@
     const type = venue.resourceTypes.find((x) => x.id === (typeId || offer.requirements[0].typeId));
     const step = type?.rule.startEvery || 15;
     const start = minute == null ? rng.from : Math.floor(minute / step) * step;
-    panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start: hhmm(start), name: '', phone: '', email: '', notes: '', error: '' };
+    panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', error: '' };
   }
 
   async function saveBooking(e) {
@@ -93,7 +95,7 @@
     busy = true;
     const p = panel;
     try {
-      await c.book({ offer: p.offer, guests: Number(p.guests), duration: Number(p.duration), date, start: isoAt(date, toMin(p.start), tz), name: p.name, phone: p.phone, email: p.email, notes: p.notes, lang });
+      await c.book({ offer: p.offer, guests: Number(p.guests), duration: Number(p.duration), date, start: isoAt(date, p.start, tz), name: p.name, phone: p.phone, email: p.email, notes: p.notes, lang });
       panel = null;
       await load();
     } catch (err) {
@@ -105,7 +107,7 @@
 
   // ---- block ----
   function newBlock(resourceId) {
-    panel = { kind: 'block', resources: resourceId ? [resourceId] : [], from: hhmm(rng.from + 360 >= rng.to ? rng.from : rng.from + 360), to: hhmm(Math.min(rng.from + 420, rng.to)), reason: '', conflicts: [], error: '' };
+    panel = { kind: 'block', resources: resourceId ? [resourceId] : [], from: rng.from + 360 >= rng.to ? rng.from : rng.from + 360, to: Math.min(rng.from + 420, rng.to), reason: '', conflicts: [], error: '' };
   }
 
   async function saveBlock(e, force = false) {
@@ -113,7 +115,7 @@
     busy = true;
     const p = panel;
     try {
-      await c.block({ resource_ids: p.resources, start: isoAt(date, toMin(p.from), tz), end: isoAt(date, toMin(p.to), tz), reason: p.reason, force });
+      await c.block({ resource_ids: p.resources, start: isoAt(date, p.from, tz), end: isoAt(date, p.to > p.from ? p.to : p.to + 1440, tz), reason: p.reason, force });
       panel = null;
       await load();
     } catch (err) {
@@ -246,7 +248,7 @@
               </select>
             </label>
           </div>
-          <label>{t('start')} <input type="time" step="900" bind:value={panel.start} /></label>
+          <label>{t('start')} <TimeInput bind:value={panel.start} {fmt} label={t('start')} invalidText={t('invalidTime')} /></label>
           <label>{t('name')} <input bind:value={panel.name} required /></label>
           <label>{t('phone')} <input type="tel" bind:value={panel.phone} /></label>
           <label>{t('email')} <input type="email" bind:value={panel.email} /></label>
@@ -269,14 +271,14 @@
             </div>
           </fieldset>
           <div class="two">
-            <label>{t('start')} <input type="time" step="900" bind:value={panel.from} /></label>
-            <label>{t('end')} <input type="time" step="900" bind:value={panel.to} /></label>
+            <label>{t('start')} <TimeInput bind:value={panel.from} {fmt} label={t('start')} invalidText={t('invalidTime')} /></label>
+            <label>{t('end')} <TimeInput bind:value={panel.to} {fmt} label={t('end')} invalidText={t('invalidTime')} /></label>
           </div>
           <label>{t('reason')} <input bind:value={panel.reason} /></label>
           {#if panel.conflicts.length}
             <div class="conflicts" role="alert">
               <p>{t('conflicts')}</p>
-              <ul>{#each panel.conflicts as cf}<li>{conflictName(cf)} · {resName(cf.resource_id)} · {hhmm(minuteOf(cf.start, tz, date))}–{hhmm(minuteOf(cf.end, tz, date))}</li>{/each}</ul>
+              <ul>{#each panel.conflicts as cf}<li>{conflictName(cf)} · {resName(cf.resource_id)} · {tf(minuteOf(cf.start, tz, date))}–{tf(minuteOf(cf.end, tz, date))}</li>{/each}</ul>
               <button type="button" class="danger" onclick={(e) => saveBlock(e, true)}>{t('blockAnyway')}</button>
             </div>
           {/if}
@@ -290,7 +292,7 @@
         {@const b = panel.bar}
         {#if b.kind === 'block'}
           <h2>{b.block.reason || t('blocked')}</h2>
-          <p>{b.block.resource_ids.map(resName).join(', ')} · {hhmm(minuteOf(b.block.start_at, tz, date))}–{hhmm(minuteOf(b.block.end_at, tz, date))}</p>
+          <p>{b.block.resource_ids.map(resName).join(', ')} · {tf(minuteOf(b.block.start_at, tz, date))}–{tf(minuteOf(b.block.end_at, tz, date))}</p>
           <div class="buttons">
             <button onclick={() => (panel = null)}>{t('close')}</button>
             <button class="danger" disabled={busy} onclick={() => act(() => c.removeBlock(b.block.id))}>{t('removeBlock')}</button>
@@ -303,7 +305,7 @@
           <dl>
             <dt>{t('offer')}</dt><dd>{name(offer?.name)}</dd>
             <dt>{t('guests')}</dt><dd>{bk.guests}</dd>
-            <dt>{t('start')}</dt><dd>{hhmm(minuteOf(bk.start_at, tz, date))}–{hhmm(minuteOf(bk.end_at, tz, date))}</dd>
+            <dt>{t('start')}</dt><dd>{tf(minuteOf(bk.start_at, tz, date))}–{tf(minuteOf(bk.end_at, tz, date))}</dd>
             <dt>{t('resources')}</dt><dd>{day.allocations.filter((a) => a.booking_id === bk.id).map((a) => resName(a.resource_id)).join(', ')}</dd>
             {#if bk.phone}<dt>{t('phone')}</dt><dd><a href="tel:{bk.phone}">{bk.phone}</a></dd>{/if}
             {#if bk.email}<dt>{t('email')}</dt><dd><a href="mailto:{bk.email}">{bk.email}</a></dd>{/if}

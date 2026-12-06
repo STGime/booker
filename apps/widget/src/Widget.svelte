@@ -209,7 +209,7 @@
         {:else if slots.length}
           <div class="slots">
             {#each slots as s}
-              <button type="button" class="slot" onclick={() => choose(s)}>{time(s.start, v.timeZone, currentLang)}</button>
+              <button type="button" class="slot" onclick={() => choose(s)}>{time(s.start, v.timeZone, currentLang, v.timeFormat)}</button>
             {/each}
           </div>
           <p class="total">{t('total')}: <strong>{money(slots[0].price, currentLang)}</strong>
@@ -220,7 +220,7 @@
             <h4>{t('alternatives')}</h4>
             <div class="slots">
               {#each alternatives as s}
-                <button type="button" class="slot wide" onclick={() => pickAlternative(s)}>{day(s.start, v.timeZone, currentLang)} {time(s.start, v.timeZone, currentLang)}</button>
+                <button type="button" class="slot wide" onclick={() => pickAlternative(s)}>{day(s.start, v.timeZone, currentLang)} {time(s.start, v.timeZone, currentLang, v.timeFormat)}</button>
               {/each}
             </div>
           {/if}
@@ -228,7 +228,7 @@
       </section>
     {:else if step === 'details'}
       <section>
-        <p class="summary">{t('summary', { offer: name(offer.name), guests, date: day(chosen.start, v.timeZone, currentLang), start: time(chosen.start, v.timeZone, currentLang), end: time(chosen.end, v.timeZone, currentLang) })}</p>
+        <p class="summary">{t('summary', { offer: name(offer.name), guests, date: day(chosen.start, v.timeZone, currentLang), start: time(chosen.start, v.timeZone, currentLang, v.timeFormat), end: time(chosen.end, v.timeZone, currentLang, v.timeFormat) })}</p>
         <p class="total">{t('total')}: <strong>{money(chosen.price, currentLang)}</strong>
           {#if chosen.deposit}· {t('deposit')}: {money(chosen.deposit, currentLang)}{/if}</p>
         <h3>{t('yourDetails')}</h3>
@@ -258,7 +258,7 @@
           <h3>{t('confirmedTitle')}</h3>
           <p>{t('confirmedText', { email: result.email })}</p>
         {/if}
-        <p class="summary">{t('summary', { offer: name(offer.name), guests: result.guests, date: day(result.start, v.timeZone, currentLang), start: time(result.start, v.timeZone, currentLang), end: time(result.end, v.timeZone, currentLang) })}</p>
+        <p class="summary">{t('summary', { offer: name(offer.name), guests: result.guests, date: day(result.start, v.timeZone, currentLang), start: time(result.start, v.timeZone, currentLang, v.timeFormat), end: time(result.end, v.timeZone, currentLang, v.timeFormat) })}</p>
         <button type="button" class="ghost" onclick={restart}>{t('bookAnother')}</button>
       </section>
     {/if}

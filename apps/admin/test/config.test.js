@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { minToTime, timeToMin, windowFromTimes, eurosToCents, centsToEuros, uniqueId, describeError, weekdayName, isDirty } from '../src/lib/config.js';
+import { minToTime, timeToMin, windowFromTimes, windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError, weekdayName, isDirty } from '../src/lib/config.js';
 import { t } from '../src/lib/i18n.js';
 
 describe('config helpers', () => {
@@ -14,6 +14,8 @@ describe('config helpers', () => {
     expect(windowFromTimes('11:00', '00:00')).toEqual({ from: 660, to: 1440 });
     expect(windowFromTimes('18:00', '02:00')).toEqual({ from: 1080, to: 1560 });
     expect(windowFromTimes('14:00', '22:00')).toEqual({ from: 840, to: 1320 });
+    expect(windowFromMinutes(1080, 120)).toEqual({ from: 1080, to: 1560 });
+    expect(windowFromMinutes(660, 1440)).toEqual({ from: 660, to: 1440 });
   });
   it('converts euros and cents both ways, accepting comma', () => {
     expect(eurosToCents('31,90')).toBe(3190);
