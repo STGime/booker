@@ -3,6 +3,7 @@
 package httpapi
 
 import (
+	"crypto/subtle"
 	"bytes"
 	"context"
 	_ "embed"
@@ -44,6 +45,13 @@ type Config struct {
 	// AuthURL and AuthPublicKey: where the admin app signs in (Eurobase
 	// project URL and its public key), served at /v1/auth/config.
 	AuthURL, AuthPublicKey string
+	// CronSecret enables POST / for scheduled jobs (see cron.go);
+	// CronBackupHour: venue-local hour after which the daily backup runs.
+	CronSecret     string
+	CronBackupHour int
+	// ProxySecret: requests carrying it in X-Proxy-Secret (our own nginx)
+	// are trusted for the client address in X-Client-IP, for rate limits.
+	ProxySecret string
 }
 
 // API is the HTTP handler.
@@ -78,6 +86,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("PATCH /v1/bookings/{id}", a.limited(a.changeBooking))
 	m.HandleFunc("POST /v1/bookings/{id}/pay", a.simulatePay)
 
+	m.HandleFunc("POST /{$}", a.cron)
 	m.HandleFunc("GET /v1/auth/config", a.authConfig)
 	m.HandleFunc("GET /v1/me", a.signedIn(a.me))
 	m.HandleFunc("POST /v1/me/venues", a.signedIn(a.createVenue))
@@ -228,13 +237,25 @@ func bad(w http.ResponseWriter, msg string) {
 
 func (a *API) limited(h http.HandlerFunc) http.HandlerFunc { return a.limitedBy(a.lim, h) }
 
+// clientIP: the address rate limits count per. Behind our nginx every
+// request comes from the proxy, which passes the guest's address with
+// the shared secret; any other caller is counted by its own address.
+func (a *API) clientIP(r *http.Request) string {
+	if a.cfg.ProxySecret != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Proxy-Secret")), []byte(a.cfg.ProxySecret)) == 1 {
+		if ip := strings.TrimSpace(r.Header.Get("X-Client-IP")); net.ParseIP(ip) != nil {
+			return ip
+		}
+	}
+	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return ip
+}
+
 func (a *API) limitedBy(lim *limiter, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ip, _, err := net.SplitHostPort(r.RemoteAddr)
-		if err != nil {
-			ip = r.RemoteAddr
-		}
-		if !lim.allow(ip) {
+		if !lim.allow(a.clientIP(r)) {
 			writeJSON(w, 429, apiError{Code: "rate_limited", Message: "too many requests"})
 			return
 		}

@@ -46,6 +46,9 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 	for p, ops := range spec.Paths {
 		for m := range ops {
 			if methods[m] {
+				if p == "/" {
+					p = "/{$}" // the mux pattern for exactly "/"
+				}
 				documented[m+" "+p] = true
 			}
 		}
