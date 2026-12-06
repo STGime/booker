@@ -126,8 +126,8 @@ upsert() {
 	# the CLI takes sizes in GB only (512 MB = 0.512GB)
 	local args=(image="$image" memory-limit-bytes="$(printf '0.%03dGB' "$mem")" mvcpu-limit=$((mem * 70 / 128))
 		min-scale="$min" max-scale="$max" port=8080 privacy=public https-connections-only=true
-		startup-probe.http.path="$health" startup-probe.failure-threshold=30 startup-probe.interval=10s
-		liveness-probe.http.path="$health" liveness-probe.failure-threshold=3 liveness-probe.interval=30s
+		startup-probe.http.path="$health" startup-probe.failure-threshold=30 startup-probe.interval=10s startup-probe.timeout=5s
+		liveness-probe.http.path="$health" liveness-probe.failure-threshold=3 liveness-probe.interval=30s liveness-probe.timeout=5s
 		region=$REGION "$@")
 	local id out
 	id=$(scw container container list namespace-id="$NS_ID" name="$name" region=$REGION -o json | jq -r '.[0].id // empty')
