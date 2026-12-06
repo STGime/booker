@@ -38,10 +38,6 @@ type Service struct {
 	// EngineTTL: how long a venue config is cached before it is reloaded, so
 	// config changes made through another instance take effect.
 	EngineTTL time.Duration
-	// RestoreGrace: how long a restore waits after stopping writes, so
-	// writes on other instances that already started can finish. Only
-	// needed with several instances on a shared store.
-	RestoreGrace time.Duration
 
 	mu      sync.Mutex
 	locks   map[string]*sync.Mutex
@@ -138,11 +134,13 @@ func (s *Service) UpdateVenue(ctx context.Context, v engine.Venue, force bool) (
 	if _, err := engine.New(v); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	unlock := s.lock(v.ID)
-	defer unlock()
-	if err := s.notRestoring(ctx, v.ID); err != nil {
+	endWrite, err := s.beginWrite(ctx, v.ID)
+	if err != nil {
 		return nil, err
 	}
+	defer endWrite()
+	unlock := s.lock(v.ID)
+	defer unlock()
 	keep := map[string]bool{}
 	for _, r := range v.Resources {
 		keep[r.ID] = true
@@ -368,11 +366,13 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	}
 	q := engine.Query{OfferID: r.OfferID, Guests: r.Guests, Date: r.Date, Duration: r.Duration, Channel: r.Channel, Prefer: prefer, Exact: r.Resources}
 
-	unlock := s.lock(venueID)
-	defer unlock()
-	if err := s.notRestoring(ctx, venueID); err != nil {
+	endWrite, err := s.beginWrite(ctx, venueID)
+	if err != nil {
 		return store.Booking{}, err
 	}
+	defer endWrite()
+	unlock := s.lock(venueID)
+	defer unlock()
 
 	now := s.Now()
 	q.Now = now
@@ -437,19 +437,10 @@ func (s *Service) writeAllocations(ctx context.Context, e *engine.Engine, venueI
 		allocs[i] = store.Allocation{ID: newID(), VenueID: venueID, BookingID: owner, ResourceID: a.ResourceID,
 			Start: a.Start, End: a.End, Units: a.Units, ExpiresAt: expires, CreatedAt: stamp}
 	}
-	if err := s.notRestoring(ctx, venueID); err != nil {
-		return err
-	}
 	if err := s.Store.InsertAllocations(ctx, allocs); err != nil {
 		return err
 	}
-	if err := s.verify(ctx, e, venueID, owner, ignore, from, to); err != nil {
-		return err
-	}
-	// A restore that started meanwhile may have snapshotted the venue
-	// without these rows: back off (the caller rolls back). A writer that
-	// still sees no restore here finished before the restore's snapshot.
-	return s.notRestoring(ctx, venueID)
+	return s.verify(ctx, e, venueID, owner, ignore, from, to)
 }
 
 // rollback must finish even if the request was cancelled.
@@ -550,11 +541,13 @@ func (s *Service) ConfirmPayment(ctx context.Context, bookingID, paymentID strin
 	if err != nil {
 		return b, err
 	}
-	unlock := s.lock(b.VenueID)
-	defer unlock()
-	if err := s.notRestoring(ctx, b.VenueID); err != nil {
+	endWrite, err := s.beginWrite(ctx, b.VenueID)
+	if err != nil {
 		return store.Booking{}, err
 	}
+	defer endWrite()
+	unlock := s.lock(b.VenueID)
+	defer unlock()
 	release, err := s.lockBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
@@ -606,11 +599,13 @@ func (s *Service) ConfirmRequest(ctx context.Context, bookingID string) (store.B
 	if err != nil {
 		return b, err
 	}
-	unlock := s.lock(b.VenueID)
-	defer unlock()
-	if err := s.notRestoring(ctx, b.VenueID); err != nil {
+	endWrite, err := s.beginWrite(ctx, b.VenueID)
+	if err != nil {
 		return store.Booking{}, err
 	}
+	defer endWrite()
+	unlock := s.lock(b.VenueID)
+	defer unlock()
 	release, err := s.lockBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
@@ -662,11 +657,13 @@ func (s *Service) CancelAs(ctx context.Context, bookingID string, ch engine.Chan
 	if err != nil {
 		return b, err
 	}
-	unlock := s.lock(b.VenueID)
-	defer unlock()
-	if err := s.notRestoring(ctx, b.VenueID); err != nil {
+	endWrite, err := s.beginWrite(ctx, b.VenueID)
+	if err != nil {
 		return store.Booking{}, err
 	}
+	defer endWrite()
+	unlock := s.lock(b.VenueID)
+	defer unlock()
 	release, err := s.lockBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
@@ -731,11 +728,13 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	if err != nil {
 		return b, err
 	}
-	unlock := s.lock(b.VenueID)
-	defer unlock()
-	if err := s.notRestoring(ctx, b.VenueID); err != nil {
+	endWrite, err := s.beginWrite(ctx, b.VenueID)
+	if err != nil {
 		return store.Booking{}, err
 	}
+	defer endWrite()
+	unlock := s.lock(b.VenueID)
+	defer unlock()
 	release, err := s.lockBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
@@ -1017,11 +1016,13 @@ func (s *Service) AddBlock(ctx context.Context, venueID string, r BlockRequest) 
 			return store.Block{}, nil, fmt.Errorf("%w: unknown resource %s", ErrInvalid, id)
 		}
 	}
-	unlock := s.lock(venueID)
-	defer unlock()
-	if err := s.notRestoring(ctx, venueID); err != nil {
+	endWrite, err := s.beginWrite(ctx, venueID)
+	if err != nil {
 		return store.Block{}, nil, err
 	}
+	defer endWrite()
+	unlock := s.lock(venueID)
+	defer unlock()
 	as, err := s.Store.Allocations(ctx, venueID, r.Start, r.End)
 	if err != nil {
 		return store.Block{}, nil, err
@@ -1066,11 +1067,13 @@ func (s *Service) AddBlock(ctx context.Context, venueID string, r BlockRequest) 
 
 // RemoveBlock deletes a block and frees its resources.
 func (s *Service) RemoveBlock(ctx context.Context, venueID, blockID string) error {
-	unlock := s.lock(venueID)
-	defer unlock()
-	if err := s.notRestoring(ctx, venueID); err != nil {
+	endWrite, err := s.beginWrite(ctx, venueID)
+	if err != nil {
 		return err
 	}
+	defer endWrite()
+	unlock := s.lock(venueID)
+	defer unlock()
 	bl, err := s.Store.GetBlock(ctx, blockID)
 	if err != nil {
 		return err

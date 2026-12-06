@@ -469,6 +469,28 @@ func (s *Eurobase) Lock(ctx context.Context, key, token string, ttl time.Duratio
 	return nil
 }
 
+// Leases live in the locks table: id lease-<id>, key lease-<scope>.
+func (s *Eurobase) PutLease(ctx context.Context, scope, id string, ttl time.Duration) error {
+	if !lockKeyOK(scope) || !lockKeyOK(id) {
+		return fmt.Errorf("store: bad lease %q/%q", scope, id)
+	}
+	row := LockRow{ID: "lease-" + id, Key: "lease-" + scope, Token: id, ExpiresAt: time.Now().Add(ttl).UTC()}
+	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("locks"), nil, row, nil)
+}
+
+func (s *Eurobase) DeleteLease(ctx context.Context, id string) error {
+	err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("locks")+"/"+url.PathEscape("lease-"+id), nil, nil, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+func (s *Eurobase) Leases(ctx context.Context, scope string) (int, error) {
+	rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"key": eq("lease-" + scope), "expires_at": {"gt." + ts(time.Now())}})
+	return len(rows), err
+}
+
 func (s *Eurobase) Locked(ctx context.Context, key string) (bool, error) {
 	rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"key": eq(key), "expires_at": {"gt." + ts(time.Now())}})
 	if err != nil {

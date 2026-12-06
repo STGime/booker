@@ -64,9 +64,6 @@ func main() {
 		st = store.NewMemory()
 	}
 	svc := booking.New(st)
-	if env("STORE", "memory") == "eurobase" { // several instances may share it
-		svc.RestoreGrace = 5 * time.Second
-	}
 	if env("SEED_FIXTURE", "") == "1" {
 		if err := httpapi.Seed(ctx, svc, fixture.Schwarzlicht()); err != nil {
 			log.Error("seed", "err", err)

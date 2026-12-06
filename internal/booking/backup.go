@@ -201,17 +201,30 @@ func (s *Service) CreateBackup(ctx context.Context, venueID, kind string) (Backu
 		return BackupInfo{}, err
 	}
 	defer release()
-	unlock := s.lock(venueID) // no writes from this instance during the snapshot
-	defer unlock()
-	return s.writeBackup(ctx, venueID, kind)
+	// writes pause only while the venue is read (seconds), not for the upload
+	quiet, err := s.quiesce(ctx, venueID, newID(), 30*time.Minute)
+	if err != nil {
+		return BackupInfo{}, err
+	}
+	b, err := s.snapshot(ctx, venueID, kind)
+	quiet(false)
+	if err != nil {
+		return BackupInfo{}, err
+	}
+	return s.storeBackup(ctx, b)
 }
 
-// writeBackup: the caller holds the venue locks.
+// writeBackup: the caller holds the venue lock and has quiesced the venue.
 func (s *Service) writeBackup(ctx context.Context, venueID, kind string) (BackupInfo, error) {
 	b, err := s.snapshot(ctx, venueID, kind)
 	if err != nil {
 		return BackupInfo{}, err
 	}
+	return s.storeBackup(ctx, b)
+}
+
+func (s *Service) storeBackup(ctx context.Context, b Backup) (BackupInfo, error) {
+	venueID, kind := b.VenueID, b.Kind
 	data, err := encodeBackup(b)
 	if err != nil {
 		return BackupInfo{}, err
@@ -275,7 +288,7 @@ func (s *Service) DeleteBackup(ctx context.Context, venueID, name string) error 
 // one by name, or an uploaded file). A safety backup of the current state is
 // taken first; its name is returned so the restore can be undone. While it
 // runs, every write to the venue — on any instance — fails with ErrBusy
-// (see notRestoring). Not atomic (the store has no transactions): if it
+// (see beginWrite). Not atomic (the store has no transactions): if it
 // fails halfway, writes stay refused until it is run again (it starts from
 // scratch) or the marker expires.
 func (s *Service) RestoreBackup(ctx context.Context, venueID string, data []byte) (BackupInfo, error) {
@@ -298,36 +311,15 @@ func (s *Service) RestoreBackup(ctx context.Context, venueID string, data []byte
 		return BackupInfo{}, err
 	}
 	defer release()
-	unlock := s.lock(venueID)
-	defer unlock()
-	// The marker makes writers on other instances back off. A writer that
-	// checked before it appeared has finished its write (it checks again
-	// afterwards) or finishes within the grace time, so it is in the
-	// safety backup.
 	// One fixed token: a marker left by a failed restore (kept so writes
-	// stay out of the half-restored venue) is taken over by the next one,
-	// which holds the venue lock, so no other restore runs.
-	mark, tok := "restore-"+venueID, "restore"
-	_ = s.Store.Unlock(ctx, mark, tok)
-	if err := s.Store.Lock(ctx, mark, tok, ttl); err != nil {
-		if errors.Is(err, store.ErrLocked) {
-			return BackupInfo{}, ErrBusy
-		}
+	// stay out of the half-restored venue) is taken over by the next
+	// restore, which holds the venue lock, so no other restore runs.
+	quiet, err := s.quiesce(ctx, venueID, "restore", ttl)
+	if err != nil {
 		return BackupInfo{}, err
 	}
 	keepMark := false
-	defer func() {
-		if !keepMark {
-			_ = s.Store.Unlock(context.WithoutCancel(ctx), mark, tok)
-		}
-	}()
-	if s.RestoreGrace > 0 {
-		select {
-		case <-time.After(s.RestoreGrace):
-		case <-ctx.Done():
-			return BackupInfo{}, ctx.Err()
-		}
-	}
+	defer func() { quiet(keepMark) }()
 
 	safety, err := s.writeBackup(ctx, venueID, "pre-restore")
 	if err != nil {
@@ -389,17 +381,78 @@ func (s *Service) lockVenue(ctx context.Context, venueID string, ttl time.Durati
 	return func() { _ = s.Store.Unlock(context.WithoutCancel(ctx), key, tok) }, nil
 }
 
-// notRestoring fails with ErrBusy while a restore of the venue runs (or
-// one failed halfway). Every write path calls it.
-func (s *Service) notRestoring(ctx context.Context, venueID string) error {
-	held, err := s.Store.Locked(ctx, "restore-"+venueID)
+// Writes and restores across instances (the store has no transactions):
+// every write to a venue holds a lease (beginWrite) while it writes; a
+// restore or backup sets the venue's quiet marker and then waits until no
+// lease is left (quiesce). A writer registers its lease before it looks
+// for the marker, and the quiescer sets the marker before it counts
+// leases, so of the two at least one sees the other: no write runs while
+// a venue is read or replaced.
+
+// writeLeaseTTL: longer than the slowest write (an attachment upload);
+// a crashed writer holds up restores at most this long.
+const writeLeaseTTL = 10 * time.Minute
+
+// QuiesceTimeout: how long a restore or backup waits for running writes.
+var QuiesceTimeout = 2 * time.Minute
+
+func (s *Service) beginWrite(ctx context.Context, venueID string) (func(), error) {
+	id := newID()
+	if err := s.Store.PutLease(ctx, "w-"+venueID, id, writeLeaseTTL); err != nil {
+		return nil, err
+	}
+	end := func() { _ = s.Store.DeleteLease(context.WithoutCancel(ctx), id) }
+	held, err := s.Store.Locked(ctx, "quiet-"+venueID)
 	if err != nil {
-		return err
+		end()
+		return nil, err
 	}
 	if held {
-		return ErrBusy
+		end()
+		return nil, ErrBusy
 	}
-	return nil
+	return end, nil
+}
+
+// quiesce stops new writes to the venue and waits until running ones are
+// done. The returned func lifts the stop again, unless keep is true.
+func (s *Service) quiesce(ctx context.Context, venueID, token string, ttl time.Duration) (func(keep bool), error) {
+	mark := "quiet-" + venueID
+	if token == "restore" {
+		_ = s.Store.Unlock(ctx, mark, token) // take over a failed restore's marker
+	}
+	if err := s.Store.Lock(ctx, mark, token, ttl); err != nil {
+		if errors.Is(err, store.ErrLocked) {
+			return nil, ErrBusy
+		}
+		return nil, err
+	}
+	lift := func(keep bool) {
+		if !keep {
+			_ = s.Store.Unlock(context.WithoutCancel(ctx), mark, token)
+		}
+	}
+	deadline := time.Now().Add(QuiesceTimeout)
+	for wait := 20 * time.Millisecond; ; wait = min(wait*2, time.Second) {
+		n, err := s.Store.Leases(ctx, "w-"+venueID)
+		if err != nil {
+			lift(false)
+			return nil, err
+		}
+		if n == 0 {
+			return lift, nil
+		}
+		if time.Now().After(deadline) {
+			lift(false)
+			return nil, ErrBusy
+		}
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+			lift(false)
+			return nil, ctx.Err()
+		}
+	}
 }
 
 // DailyBackups takes today's backup of every venue that has none yet (after

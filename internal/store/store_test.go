@@ -325,6 +325,25 @@ func TestStorePartialUpdateDeleteByIDAndLock(t *testing.T) {
 			if held, _ := s.Locked(ctx, "booking-pu1"); held {
 				t.Fatal("locked after unlock")
 			}
+			if err := s.PutLease(ctx, "w-puv", "l1", time.Minute); err != nil {
+				t.Fatal(err)
+			}
+			_ = s.PutLease(ctx, "w-puv", "l2", time.Minute)
+			_ = s.PutLease(ctx, "w-puv", "l3", -time.Second) // expired
+			_ = s.PutLease(ctx, "w-other", "l4", time.Minute)
+			if n, err := s.Leases(ctx, "w-puv"); err != nil || n != 2 {
+				t.Fatalf("leases: %d %v", n, err)
+			}
+			_ = s.DeleteLease(ctx, "l1")
+			_ = s.DeleteLease(ctx, "l2")
+			_ = s.DeleteLease(ctx, "l3")
+			_ = s.DeleteLease(ctx, "l4")
+			if err := s.DeleteLease(ctx, "l1"); err != nil {
+				t.Fatalf("deleting a gone lease: %v", err)
+			}
+			if n, _ := s.Leases(ctx, "w-puv"); n != 0 {
+				t.Fatalf("leases after delete: %d", n)
+			}
 			if err := s.Lock(ctx, "booking-pu1", "t2", -time.Second); err != nil {
 				t.Fatalf("lock after unlock: %v", err)
 			}

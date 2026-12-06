@@ -189,6 +189,11 @@ type Store interface {
 	Unlock(ctx context.Context, key, token string) error
 	// Locked reports whether someone currently holds the lock.
 	Locked(ctx context.Context, key string) (bool, error)
+	// Leases are shared, many at a time: PutLease registers one under a
+	// scope until ttl or DeleteLease; Leases counts the unexpired ones.
+	PutLease(ctx context.Context, scope, id string, ttl time.Duration) error
+	DeleteLease(ctx context.Context, id string) error
+	Leases(ctx context.Context, scope string) (int, error)
 }
 
 // Groups of booking fields for partial updates.

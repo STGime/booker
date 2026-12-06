@@ -290,6 +290,32 @@ func (m *Memory) Lock(_ context.Context, key, token string, ttl time.Duration) e
 	return nil
 }
 
+func (m *Memory) PutLease(_ context.Context, scope, id string, ttl time.Duration) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.locks["lease-"+id] = LockRow{ID: "lease-" + id, Key: "lease-" + scope, Token: id, ExpiresAt: time.Now().Add(ttl)}
+	return nil
+}
+
+func (m *Memory) DeleteLease(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.locks, "lease-"+id)
+	return nil
+}
+
+func (m *Memory) Leases(_ context.Context, scope string) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for _, l := range m.locks {
+		if l.Key == "lease-"+scope && time.Now().Before(l.ExpiresAt) {
+			n++
+		}
+	}
+	return n, nil
+}
+
 func (m *Memory) Locked(_ context.Context, key string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

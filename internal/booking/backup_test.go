@@ -214,7 +214,7 @@ func TestWritesRefusedWhileRestoring(t *testing.T) {
 	data, _ := s.BackupFile(ctx, "schwarzlicht-insel", info.Name)
 
 	// another instance is restoring (or a restore failed halfway)
-	if err := mem.Lock(ctx, "restore-schwarzlicht-insel", "restore", time.Minute); err != nil {
+	if err := mem.Lock(ctx, "quiet-schwarzlicht-insel", "restore", time.Minute); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Book(ctx, "schwarzlicht-insel", staffReq("Ben", "ben@example.com", "", at(16, 0))); !errors.Is(err, booking.ErrBusy) {
@@ -271,5 +271,42 @@ func TestSnapshotDropsStrayRows(t *testing.T) {
 		if a.ID == "stray" {
 			t.Fatal("stray allocation kept")
 		}
+	}
+}
+
+func TestRestoreWaitsForRunningWrites(t *testing.T) {
+	s, mem, _ := setup(t)
+	_, _ = s.Book(ctx, "schwarzlicht-insel", staffReq("Anna", "anna@example.com", "", at(14, 0)))
+	info, _ := s.CreateBackup(ctx, "schwarzlicht-insel", "manual")
+	data, _ := s.BackupFile(ctx, "schwarzlicht-insel", info.Name)
+	old := booking.QuiesceTimeout
+	defer func() { booking.QuiesceTimeout = old }()
+
+	// a write on another instance is running (holds its lease)
+	_ = mem.PutLease(ctx, "w-schwarzlicht-insel", "other", time.Minute)
+	booking.QuiesceTimeout = 100 * time.Millisecond
+	if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", data); !errors.Is(err, booking.ErrBusy) {
+		t.Fatalf("restore must wait for the write and give up: %v", err)
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", staffReq("Ben", "ben@example.com", "", at(16, 0))); err != nil {
+		t.Fatalf("a restore that gave up must not block writes: %v", err)
+	}
+	// the write finishes while the restore waits: the restore goes ahead
+	booking.QuiesceTimeout = 5 * time.Second
+	go func() { time.Sleep(150 * time.Millisecond); _ = mem.DeleteLease(ctx, "other") }()
+	start := time.Now()
+	if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", data); err != nil {
+		t.Fatal(err)
+	}
+	if time.Since(start) < 150*time.Millisecond {
+		t.Fatal("restore did not wait for the running write")
+	}
+	if n, _ := mem.Leases(ctx, "w-schwarzlicht-insel"); n != 0 {
+		t.Fatalf("leases left behind: %d", n)
+	}
+	// a backup while a failed restore's marker is still there is refused
+	_ = mem.Lock(ctx, "quiet-schwarzlicht-insel", "restore", time.Minute)
+	if _, err := s.CreateBackup(ctx, "schwarzlicht-insel", "manual"); !errors.Is(err, booking.ErrBusy) {
+		t.Fatalf("backup of a half-restored venue: %v", err)
 	}
 }

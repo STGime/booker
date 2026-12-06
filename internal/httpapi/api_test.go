@@ -709,3 +709,33 @@ func TestBackupEndpoints(t *testing.T) {
 		t.Fatalf("delete: %d", code)
 	}
 }
+
+func TestRestoreUploadTooLarge(t *testing.T) {
+	ts, _ := server(t)
+	pr, pw := io.Pipe()
+	mw := multipart.NewWriter(pw)
+	go func() {
+		fw, _ := mw.CreateFormFile("file", "big.json.gz")
+		_, _ = io.CopyN(fw, zeroReader{}, booking.MaxBackupSize+(4<<20))
+		_ = mw.Close()
+		_ = pw.Close()
+	}()
+	req, _ := http.NewRequest("POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/restore", pr)
+	req.Header.Set("Authorization", "Bearer secret")
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 413 {
+		t.Fatalf("want 413, got %d", res.StatusCode)
+	}
+}
+
+type zeroReader struct{}
+
+func (zeroReader) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
+}
