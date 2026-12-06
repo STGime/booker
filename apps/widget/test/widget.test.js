@@ -168,3 +168,99 @@ describe('price safety', () => {
     expect(calls.some(([u]) => u.endsWith('/bookings'))).toBe(false);
   });
 });
+
+describe('manage booking (guest)', () => {
+  const later = (h) => new Date(Date.now() + h * 3600e3).toISOString();
+  function manageApi(over = {}) {
+    const calls = [];
+    let booking = { id: 'b1', venueId: 'v', offerId: 'kids-party', status: 'confirmed', guests: 6, start: slot(16).start, end: slot(16).end,
+      duration: 120, price: 7500, deposit: 0, changeDeadline: later(48), cancelDeadline: later(24), ...over.booking };
+    const f = vi.fn(async (url, init = {}) => {
+      calls.push([url, init]);
+      const u = new URL(url);
+      if (u.pathname === '/v1/venues/v') return { ok: true, status: 200, json: async () => venue };
+      if (u.pathname.endsWith('/availability')) return { ok: true, status: 200, json: async () => ({ slots: [slot(15), slot(18)] }) };
+      if (u.pathname.endsWith('/quote')) return { ok: true, status: 200, json: async () => ({ lines: [], total: 7500, deposit: 0 }) };
+      if (u.searchParams.get('token') !== 'tok') return { ok: false, status: 403, json: async () => ({ error: 'forbidden' }) };
+      if (u.pathname === '/v1/bookings/b1' && init.method === 'GET') return { ok: true, status: 200, json: async () => booking };
+      if (u.pathname === '/v1/bookings/b1' && init.method === 'PATCH') {
+        if (over.changeFails) return { ok: false, status: 409, json: async () => ({ error: over.changeFails }) };
+        const b = JSON.parse(init.body);
+        booking = { ...booking, start: b.start, end: slot(18).end, guests: b.guests ?? booking.guests };
+        return { ok: true, status: 200, json: async () => booking };
+      }
+      if (u.pathname === '/v1/bookings/b1/cancel') {
+        booking = { ...booking, status: 'cancelled', refundDue: over.refund || 0 };
+        return { ok: true, status: 200, json: async () => booking };
+      }
+      throw new Error(`unexpected ${init.method} ${url}`);
+    });
+    return { f, calls };
+  }
+
+  it('shows the booking, deadlines and moves it to a new time', async () => {
+    const { f, calls } = manageApi();
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', booking: 'b1', token: 'tok', fetch: f } });
+    await settle();
+    expect(target.textContent).toContain(en.yourBooking);
+    expect(target.textContent).toContain('16:00');
+    expect(target.querySelector('.deadlines').textContent).not.toMatch(/AM|PM/);
+    btn(target, en.changeBooking).click();
+    await settle();
+    expect([...target.querySelectorAll('.slot')].map((b) => b.textContent)).toEqual(['15:00', '18:00']);
+    [...target.querySelectorAll('.slot')][1].click();
+    await settle();
+    [...target.querySelectorAll('button')].find((b) => b.textContent.startsWith('Move to')).click();
+    await settle();
+    const patch = calls.find(([, i]) => i.method === 'PATCH');
+    expect(JSON.parse(patch[1].body)).toMatchObject({ start: slot(18).start, duration: 120, guests: 6 });
+    expect(target.querySelector('.summary').textContent).toContain('18:00');
+  });
+
+  it('cancels and shows the refund', async () => {
+    const { f } = manageApi({ booking: { deposit: 5000 }, refund: 5000 });
+    vi.stubGlobal('confirm', () => true);
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', booking: 'b1', token: 'tok', fetch: f } });
+    await settle();
+    btn(target, en.cancelBooking).click();
+    await settle();
+    expect(target.textContent).toContain(en.cancelledText);
+    expect(target.textContent).toContain('50.00');
+    vi.unstubAllGlobals();
+  });
+
+  it('disables change and cancel after the deadlines', async () => {
+    const past = new Date(Date.now() - 3600e3).toISOString();
+    const { f } = manageApi({ booking: { changeDeadline: past, cancelDeadline: past } });
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', booking: 'b1', token: 'tok', fetch: f } });
+    await settle();
+    expect(btn(target, en.changeBooking).disabled).toBe(true);
+    expect(btn(target, en.cancelBooking).disabled).toBe(true);
+    expect(target.textContent).toContain(en.changeClosed);
+  });
+
+  it('explains a too-late change from the server', async () => {
+    const { f } = manageApi({ changeFails: 'too_late' });
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', booking: 'b1', token: 'tok', fetch: f } });
+    await settle();
+    btn(target, en.changeBooking).click();
+    await settle();
+    [...target.querySelectorAll('.slot')][0].click();
+    await settle();
+    [...target.querySelectorAll('button')].find((b) => b.textContent.startsWith('Move to')).click();
+    await settle();
+    expect(target.textContent).toContain(en.tooLate);
+  });
+
+  it('rejects a wrong link', async () => {
+    const { f } = manageApi();
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', booking: 'b1', token: 'nope', fetch: f } });
+    await settle();
+    expect(target.textContent).toContain(en.manageNotFound);
+  });
+});

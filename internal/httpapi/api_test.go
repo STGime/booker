@@ -344,3 +344,22 @@ func TestGuestChangeAndStaffMove(t *testing.T) {
 		t.Fatalf("off-grid move: %d %v", code, e)
 	}
 }
+
+// The widget runs on the venue's site: every method it uses must pass the
+// CORS preflight (PATCH is the guest's change).
+func TestCORSPreflightAllowsWidgetMethods(t *testing.T) {
+	ts, _ := server(t)
+	for _, m := range []string{"GET", "POST", "PATCH"} {
+		req, _ := http.NewRequest("OPTIONS", ts.URL+"/v1/bookings/x", nil)
+		req.Header.Set("Origin", "https://venue.example")
+		req.Header.Set("Access-Control-Request-Method", m)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if !strings.Contains(res.Header.Get("Access-Control-Allow-Methods"), m) {
+			t.Fatalf("%s not allowed: %q", m, res.Header.Get("Access-Control-Allow-Methods"))
+		}
+	}
+}
