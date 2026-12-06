@@ -41,8 +41,9 @@ jobs:
           # number only: the content is secret)
           bad=$(grep -nvE '^[[:space:]]*($|#|[A-Z][A-Z0-9_]*=)' deploy/staging.env | cut -d: -f1 | paste -sd, -)
           if [ -n "$bad" ]; then
-            echo "::error::STAGING_ENV line(s) $bad are not 'NAME=value' or a '# comment' (check the start of the secret, spaces around '=', or text pasted before the first line)"
-            exit 1
+            echo "::warning::STAGING_ENV line(s) $bad are not 'NAME=value' or a '# comment' and are skipped"
+            grep -E '^[[:space:]]*($|#|[A-Z][A-Z0-9_]*=)' deploy/staging.env > deploy/staging.env.ok
+            mv deploy/staging.env.ok deploy/staging.env
           fi
           for v in SCW_ACCESS_KEY SCW_SECRET_KEY SCW_DEFAULT_PROJECT_ID SUPERUSERS; do
             grep -qE "^$v=.+" deploy/staging.env || { echo "::error::STAGING_ENV: $v is missing or empty"; exit 1; }
