@@ -5,6 +5,8 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -246,9 +248,15 @@ type GuestNote struct {
 
 func GuestNoteID(venueID, key string) string { return venueID + "-" + key }
 
+// MembershipID can't collide across venues (venue ids may contain "-").
+func MembershipID(venueID, userID string) string {
+	h := sha256.Sum256([]byte(venueID + "\x00" + userID))
+	return "m" + hex.EncodeToString(h[:16])
+}
+
 // Membership gives a signed-in user (Eurobase Auth) a role at a venue.
 type Membership struct {
-	ID        string    `json:"id"` // venue id + "-" + user id
+	ID        string    `json:"id"` // MembershipID
 	VenueID   string    `json:"venue_id"`
 	UserID    string    `json:"user_id"`
 	Email     string    `json:"email"`

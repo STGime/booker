@@ -57,8 +57,10 @@ type Eurobase struct {
 	Now       func() time.Time
 
 	mu      sync.Mutex
+	fetchMu sync.Mutex // one key-set fetch at a time
 	keys    map[string]*ecdsa.PublicKey
 	fetched time.Time
+	failed  time.Time
 	users   map[string]cachedUser
 }
 
@@ -170,8 +172,26 @@ func (e *Eurobase) key(ctx context.Context, kid string) (*ecdsa.PublicKey, error
 	if !ok && recent && e.keys != nil {
 		return nil, ErrToken
 	}
+	e.fetchMu.Lock()
+	defer e.fetchMu.Unlock()
+	e.mu.Lock()
+	if k2, ok2 := e.keys[kid]; ok2 && e.now().Sub(e.fetched) <= time.Hour { // fetched meanwhile
+		e.mu.Unlock()
+		return k2, nil
+	}
+	backoff := e.now().Sub(e.failed) < 10*time.Second
+	e.mu.Unlock()
+	if backoff {
+		if ok {
+			return k, nil
+		}
+		return nil, errors.New("auth: key set unavailable")
+	}
 	keys, err := e.fetchKeys(ctx)
 	if err != nil {
+		e.mu.Lock()
+		e.failed = e.now()
+		e.mu.Unlock()
 		if ok { // keep using the known key if the fetch fails
 			return k, nil
 		}
@@ -270,17 +290,24 @@ func (e *Eurobase) Users(ctx context.Context, page, perPage int, search string) 
 
 // UserByEmail finds an account by its exact email (ErrNoUser if none).
 func (e *Eurobase) UserByEmail(ctx context.Context, email string) (User, error) {
-	q := url.Values{"email": {strings.ToLower(strings.TrimSpace(email))}, "per_page": {"1"}}
+	email = strings.TrimSpace(email)
+	if email == "" {
+		return User{}, ErrNoUser
+	}
+	q := url.Values{"email": {strings.ToLower(email)}, "per_page": {"20"}}
 	var r struct {
 		Users []User `json:"users"`
 	}
 	if err := e.call(ctx, http.MethodGet, "/v1/auth/admin/users?"+q.Encode(), true, nil, &r); err != nil {
 		return User{}, err
 	}
-	if len(r.Users) == 0 {
-		return User{}, ErrNoUser
+	// only an exact match counts, whatever the filter does
+	for _, u := range r.Users {
+		if strings.EqualFold(strings.TrimSpace(u.Email), email) {
+			return u, nil
+		}
 	}
-	return r.Users[0], nil
+	return User{}, ErrNoUser
 }
 
 // Suspend blocks sign-ins and revokes refresh tokens (on=false lifts it).

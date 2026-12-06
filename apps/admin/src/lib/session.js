@@ -3,12 +3,20 @@
 // The developer admin token is a session too ({ dev: '…' }).
 
 const KEY = 'admin.session';
+const DEV = 'admin.dev'; // the developer token stays in this tab only
 
-function read(storage) {
-  try { return JSON.parse(storage.getItem(KEY) || 'null'); } catch { return null; }
+function read(storage, tab) {
+  try {
+    const dev = tab?.getItem(DEV);
+    return dev ? { dev } : JSON.parse(storage.getItem(KEY) || 'null');
+  } catch { return null; }
 }
-function write(storage, s) {
-  try { s ? storage.setItem(KEY, JSON.stringify(s)) : storage.removeItem(KEY); } catch {}
+function write(storage, tab, s) {
+  try {
+    tab?.removeItem(DEV);
+    if (s?.dev) { tab?.setItem(DEV, s.dev); storage.removeItem(KEY); return; }
+    s ? storage.setItem(KEY, JSON.stringify(s)) : storage.removeItem(KEY);
+  } catch {}
 }
 
 export class AuthError extends Error {
@@ -27,12 +35,12 @@ function expiresIn(jwt, now) {
   } catch { return 0; }
 }
 
-export function createSession({ apiUrl, storage = globalThis.localStorage, fetchImpl = globalThis.fetch.bind(globalThis), now = Date.now } = {}) {
+export function createSession({ apiUrl, storage = globalThis.localStorage, tab = globalThis.sessionStorage, fetchImpl = globalThis.fetch.bind(globalThis), now = Date.now } = {}) {
   let cfg = null;
   let refreshing = null;
   const listeners = new Set();
   const changed = () => listeners.forEach((f) => f(current()));
-  const current = () => read(storage);
+  const current = () => read(storage, tab);
 
   async function config() {
     if (cfg) return cfg;
@@ -56,7 +64,7 @@ export function createSession({ apiUrl, storage = globalThis.localStorage, fetch
 
   function keep(data) {
     if (!data?.access_token) return false;
-    write(storage, { access: data.access_token, refresh: data.refresh_token });
+    write(storage, tab, { access: data.access_token, refresh: data.refresh_token });
     changed();
     return true;
   }
@@ -82,10 +90,10 @@ export function createSession({ apiUrl, storage = globalThis.localStorage, fetch
     async verify(token) { keep(await eb('/v1/auth/verify-email', { token })); },
     async forgot(email, locale) { await eb('/v1/auth/forgot-password', { email, email_redirect_to: back('reset'), locale }); },
     async reset(token, password) { await eb('/v1/auth/reset-password', { token, password }); },
-    useDevToken(token) { write(storage, { dev: token }); changed(); },
+    useDevToken(token) { write(storage, tab, { dev: token }); changed(); },
     signOut() {
       const s = current();
-      write(storage, null);
+      write(storage, tab, null);
       changed();
       if (s?.refresh) eb('/v1/auth/signout', { refresh_token: s.refresh }).catch(() => {});
     },
@@ -97,7 +105,14 @@ export function createSession({ apiUrl, storage = globalThis.localStorage, fetch
       if (!force && expiresIn(s.access, now) > 300) return s.access;
       refreshing ||= eb('/v1/auth/refresh', { refresh_token: s.refresh })
         .then((d) => keep(d))
-        .catch((e) => { if (e.status === 401 || e.status === 403 || e.status === 400) { write(storage, null); changed(); } })
+        .catch((e) => {
+          // another tab may have refreshed (and rotated the token) meanwhile:
+          // only a session that is still the refused one is dropped
+          if ((e.status === 401 || e.status === 403 || e.status === 400) && current()?.refresh === s.refresh) {
+            write(storage, tab, null);
+            changed();
+          }
+        })
         .finally(() => { refreshing = null; });
       await refreshing;
       return current()?.access || current()?.dev || '';

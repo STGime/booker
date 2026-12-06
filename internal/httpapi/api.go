@@ -153,7 +153,7 @@ var idRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 // validIDs rejects path ids that are not plain identifiers before they reach
 // storage filters.
 func validIDs(w http.ResponseWriter, r *http.Request) bool {
-	for _, k := range []string{"venue", "id"} {
+	for _, k := range []string{"venue", "id", "user"} {
 		if v := r.PathValue(k); v != "" && !idRe.MatchString(v) {
 			writeJSON(w, 404, apiError{Code: "not_found", Message: "not found"})
 			return false
@@ -198,7 +198,7 @@ var statusOf = map[string]int{
 	"not_found": 404, "unknown_offer": 404, "unavailable": 409, "block_overlap": 409,
 	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400,
 	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "file_type": 415, "invalid_backup": 400, "wrong_state": 409, "busy": 409, "too_late": 409,
-	"last_owner": 409, "too_many_venues": 409, "no_account": 404, "unauthorized": 401, "account_suspended": 403,
+	"last_owner": 409, "too_many_venues": 409, "no_account": 404, "unauthorized": 401, "account_suspended": 403, "email_not_confirmed": 403,
 }
 
 func fail(w http.ResponseWriter, err error) {

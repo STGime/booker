@@ -295,7 +295,7 @@ func (m *Memory) Lock(_ context.Context, key, token string, ttl time.Duration) e
 func (m *Memory) PutMembership(_ context.Context, x Membership) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	x.ID = GuestNoteID(x.VenueID, x.UserID)
+	x.ID = MembershipID(x.VenueID, x.UserID)
 	m.members[x.ID] = x
 	return nil
 }
@@ -303,7 +303,7 @@ func (m *Memory) PutMembership(_ context.Context, x Membership) error {
 func (m *Memory) DeleteMembership(_ context.Context, venueID, userID string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	delete(m.members, GuestNoteID(venueID, userID))
+	delete(m.members, MembershipID(venueID, userID))
 	return nil
 }
 
@@ -324,7 +324,12 @@ func (m *Memory) memberships(keep func(Membership) bool) []Membership {
 			out = append(out, x)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].VenueID != out[j].VenueID {
+			return out[i].VenueID < out[j].VenueID
+		}
+		return out[i].UserID < out[j].UserID
+	})
 	return out
 }
 

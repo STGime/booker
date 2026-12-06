@@ -51,6 +51,7 @@ func accountsServer(t *testing.T) (string, fakeAuth, *booking.Service) {
 		"other": {ID: "other", Email: "other@x.test", EmailConfirmedAt: &now},
 		"boss":  {ID: "boss", Email: "Boss@x.test", EmailConfirmedAt: &now},
 		"fake":  {ID: "fake", Email: "boss2@x.test"}, // superuser email, not confirmed
+		"evil":  {ID: "evil", Email: "evil@x.test", EmailConfirmedAt: &now},
 	}}
 	svc := booking.New(store.NewMemory())
 	svc.Now = func() time.Time { return time.Date(2026, 12, 4, 10, 0, 0, 0, berlin) }
@@ -158,11 +159,42 @@ func TestAccountsAndRoles(t *testing.T) {
 	if code := call(t, "GET", base+"/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-05", "tok-fake", nil, nil); code != 403 {
 		t.Fatalf("unconfirmed superuser email: %d", code)
 	}
+	if code := call(t, "GET", base+"/v1/me", "tok-fake", nil, nil); code != 403 {
+		t.Fatalf("unconfirmed accounts get nothing: %d", code)
+	}
+	if code := call(t, "POST", vb+"/members", "tok-owner", map[string]any{"email": "boss2@x.test", "role": "owner"}, nil); code != 404 {
+		t.Fatalf("adding an unconfirmed account: %d", code)
+	}
 
 	// suspended accounts are refused at once, even with a valid token
 	now := time.Now()
 	fa.users["owner"].BannedAt = &now
 	if code := call(t, "GET", vb+"/day?date=2026-12-05", "tok-owner", nil, nil); code != 403 {
 		t.Fatalf("suspended: %d", code)
+	}
+}
+
+// An owner of venue "kugel" must not reach the team of venue "kugel-bahn"
+// by choosing a user id that makes the two ids look alike.
+func TestNoCrossVenueTeamChanges(t *testing.T) {
+	base, _, svc := accountsServer(t)
+	var victim, mine booking.MyVenue
+	call(t, "POST", base+"/v1/me/venues", "tok-owner", map[string]any{"name": "Kugel Bahn", "timeZone": "Europe/Berlin"}, &victim)
+	call(t, "POST", base+"/v1/me/venues", "tok-evil", map[string]any{"name": "Kugel", "timeZone": "Europe/Berlin"}, &mine)
+	if victim.ID != "kugel-bahn" || mine.ID != "kugel" {
+		t.Fatalf("%+v %+v", victim, mine)
+	}
+	vb := base + "/v1/admin/venues/kugel"
+	for _, u := range []string{"bahn-owner", "owner"} {
+		if code := call(t, "DELETE", vb+"/members/"+u, "tok-evil", nil, nil); code != 404 {
+			t.Errorf("delete %s: %d", u, code)
+		}
+		if code := call(t, "PATCH", vb+"/members/"+u, "tok-evil", map[string]any{"role": "staff"}, nil); code != 404 {
+			t.Errorf("patch %s: %d", u, code)
+		}
+	}
+	ms, _ := svc.Members(context.Background(), "kugel-bahn")
+	if len(ms) != 1 || ms[0].UserID != "owner" || ms[0].Role != "owner" {
+		t.Fatalf("victim team changed: %+v", ms)
 	}
 }

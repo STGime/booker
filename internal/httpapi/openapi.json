@@ -2641,6 +2641,7 @@
        "no_account",
        "unauthorized",
        "account_suspended",
+       "email_not_confirmed",
        "internal"
       ],
       "description": "machine-readable code (translate this, not the message)"

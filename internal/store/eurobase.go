@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -484,7 +485,7 @@ type membershipRow struct {
 }
 
 func (s *Eurobase) PutMembership(ctx context.Context, m Membership) error {
-	m.ID = GuestNoteID(m.VenueID, m.UserID)
+	m.ID = MembershipID(m.VenueID, m.UserID)
 	row := membershipRow{m.ID, m.VenueID, m.UserID, m.Email, m.Role, m.CreatedAt}
 	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("memberships"), nil, row, nil)
 	if errors.Is(err, ErrConflict) {
@@ -495,7 +496,7 @@ func (s *Eurobase) PutMembership(ctx context.Context, m Membership) error {
 }
 
 func (s *Eurobase) DeleteMembership(ctx context.Context, venueID, userID string) error {
-	err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("memberships")+"/"+url.PathEscape(GuestNoteID(venueID, userID)), nil, nil, nil)
+	err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("memberships")+"/"+url.PathEscape(MembershipID(venueID, userID)), nil, nil, nil)
 	if errors.Is(err, ErrNotFound) {
 		return nil
 	}
@@ -516,6 +517,12 @@ func (s *Eurobase) memberships(ctx context.Context, q url.Values) ([]Membership,
 	for i, r := range rows {
 		out[i] = Membership{r.ID, r.VenueID, r.MemberID, r.Email, r.Role, r.CreatedAt}
 	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].VenueID != out[j].VenueID {
+			return out[i].VenueID < out[j].VenueID
+		}
+		return out[i].UserID < out[j].UserID
+	})
 	return out, err
 }
 

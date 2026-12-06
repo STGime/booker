@@ -94,6 +94,15 @@ func (s *Service) CreateVenue(ctx context.Context, userID, email, name, timeZone
 	if lang != "de" && lang != "en" {
 		lang = "en"
 	}
+	// one signup per account at a time, so the cap holds
+	utok := newID()
+	if err := s.Store.Lock(ctx, "signup-"+userID, utok, time.Minute); err != nil {
+		if errors.Is(err, store.ErrLocked) {
+			return engine.Venue{}, ErrBusy
+		}
+		return engine.Venue{}, err
+	}
+	defer func() { _ = s.Store.Unlock(context.WithoutCancel(ctx), "signup-"+userID, utok) }()
 	ms, err := s.Store.UserMemberships(ctx, userID)
 	if err != nil {
 		return engine.Venue{}, err
@@ -133,18 +142,28 @@ func (s *Service) CreateVenue(ctx context.Context, userID, email, name, timeZone
 
 var errTaken = errors.New("taken")
 
+// reservedIDs can't be taken by self-service signup (pilot venues, and
+// words that would look official in a URL).
+var reservedIDs = map[string]bool{"schwarzlicht-insel": true, "admin": true, "api": true, "www": true, "app": true,
+	"support": true, "help": true, "status": true, "billing": true, "platform": true, "demo": true, "test": true}
+
 func (s *Service) createVenue(ctx context.Context, id, userID, email, name, tz, lang string) (engine.Venue, error) {
+	if reservedIDs[id] {
+		return engine.Venue{}, errTaken
+	}
 	if _, err := s.Store.GetVenue(ctx, id); err == nil {
 		return engine.Venue{}, errTaken
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return engine.Venue{}, err
 	}
-	v := fixture.Starter(id, name, tz, lang)
-	if err := s.SetVenue(ctx, v); err != nil {
-		return engine.Venue{}, err
-	}
+	// the owner first: a venue nobody can open must never exist
 	m := store.Membership{VenueID: id, UserID: userID, Email: strings.ToLower(email), Role: RoleOwner, CreatedAt: s.Now().UTC()}
 	if err := s.Store.PutMembership(ctx, m); err != nil {
+		return engine.Venue{}, err
+	}
+	v := fixture.Starter(id, name, tz, lang)
+	if err := s.SetVenue(ctx, v); err != nil {
+		_ = s.Store.DeleteMembership(context.WithoutCancel(ctx), id, userID)
 		return engine.Venue{}, err
 	}
 	return v, nil
@@ -198,11 +217,28 @@ func (s *Service) Members(ctx context.Context, venueID string) ([]store.Membersh
 	return s.Store.VenueMembers(ctx, venueID)
 }
 
+// teamLock: one team change per venue at a time, across instances.
+func (s *Service) teamLock(ctx context.Context, venueID string) (func(), error) {
+	key, tok := "team-"+venueID, newID()
+	if err := s.Store.Lock(ctx, key, tok, time.Minute); err != nil {
+		if errors.Is(err, store.ErrLocked) {
+			return nil, ErrBusy
+		}
+		return nil, err
+	}
+	return func() { _ = s.Store.Unlock(context.WithoutCancel(ctx), key, tok) }, nil
+}
+
 // SetMember adds a user to the venue's team or changes their role.
 func (s *Service) SetMember(ctx context.Context, venueID, userID, email, role string) (store.Membership, error) {
 	if role != RoleOwner && role != RoleStaff {
 		return store.Membership{}, ErrBadRole
 	}
+	release, err := s.teamLock(ctx, venueID)
+	if err != nil {
+		return store.Membership{}, err
+	}
+	defer release()
 	ms, err := s.Store.VenueMembers(ctx, venueID)
 	if err != nil {
 		return store.Membership{}, err
@@ -211,24 +247,73 @@ func (s *Service) SetMember(ctx context.Context, venueID, userID, email, role st
 		return store.Membership{}, ErrLastOwner
 	}
 	m := store.Membership{VenueID: venueID, UserID: userID, Email: strings.ToLower(email), Role: role, CreatedAt: s.Now().UTC()}
+	var before *store.Membership
 	for _, x := range ms {
 		if x.UserID == userID {
 			m.CreatedAt = x.CreatedAt
+			before = &x
 		}
 	}
-	return m, s.Store.PutMembership(ctx, m)
+	if err := s.Store.PutMembership(ctx, m); err != nil {
+		return store.Membership{}, err
+	}
+	if err := s.keepAnOwner(ctx, venueID, func() error {
+		if before != nil {
+			return s.Store.PutMembership(context.WithoutCancel(ctx), *before)
+		}
+		return s.Store.DeleteMembership(context.WithoutCancel(ctx), venueID, userID)
+	}); err != nil {
+		return store.Membership{}, err
+	}
+	return m, nil
 }
 
-// RemoveMember takes a user off the venue's team.
+// RemoveMember takes a user off the venue's team (ErrNotFound if they
+// are not on it).
 func (s *Service) RemoveMember(ctx context.Context, venueID, userID string) error {
+	release, err := s.teamLock(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	defer release()
 	ms, err := s.Store.VenueMembers(ctx, venueID)
 	if err != nil {
 		return err
 	}
+	var gone *store.Membership
+	for _, x := range ms {
+		if x.UserID == userID {
+			gone = &x
+		}
+	}
+	if gone == nil {
+		return store.ErrNotFound
+	}
 	if lastOwner(ms, userID) {
 		return ErrLastOwner
 	}
-	return s.Store.DeleteMembership(ctx, venueID, userID)
+	if err := s.Store.DeleteMembership(ctx, venueID, userID); err != nil {
+		return err
+	}
+	return s.keepAnOwner(ctx, venueID, func() error { return s.Store.PutMembership(context.WithoutCancel(ctx), *gone) })
+}
+
+// keepAnOwner checks after a team change that the venue still has an
+// owner (a lock that expired, say); if not, undo puts the change back.
+func (s *Service) keepAnOwner(ctx context.Context, venueID string, undo func() error) error {
+	ms, err := s.Store.VenueMembers(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	for _, m := range ms {
+		if m.Role == RoleOwner {
+			return nil
+		}
+	}
+	if err := undo(); err != nil {
+		return err
+	}
+	return ErrLastOwner
 }
 
 // lastOwner: userID is the venue's only owner.

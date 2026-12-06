@@ -77,3 +77,31 @@ describe('admin client', () => {
     expect(seen).toEqual(['Bearer stale', 'Bearer fresh']);
   });
 });
+
+describe('session across tabs', () => {
+  it("a refused refresh doesn't drop a session another tab already renewed", async () => {
+    const storage = mem();
+    let call = 0;
+    const fetchImpl = async (url) => {
+      if (url.endsWith('/v1/auth/config')) return json(200, { enabled: true, url: 'https://p.eb', publicKey: 'eb_pk_1' });
+      // while this tab refreshes with the old token, the other tab stores a new session
+      call++;
+      storage.setItem('admin.session', JSON.stringify({ access: jwt(Date.now() / 1000 + 3600), refresh: 'renewed' }));
+      return json(401, {});
+    };
+    const s = createSession({ apiUrl: 'http://api', storage, tab: mem(), fetchImpl });
+    storage.setItem('admin.session', JSON.stringify({ access: jwt(1), refresh: 'old' }));
+    await s.token();
+    expect(call).toBe(1);
+    expect(s.current().refresh).toBe('renewed');
+  });
+
+  it('keeps the dev token in the tab only', async () => {
+    const storage = mem();
+    const tab = mem();
+    const s = createSession({ apiUrl: 'http://api', storage, tab, fetchImpl: fakeEurobase([]) });
+    s.useDevToken('dev');
+    expect(storage.getItem('admin.session')).toBeNull();
+    expect(await s.token()).toBe('dev');
+  });
+});

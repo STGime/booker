@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/store"
 )
 
 func TestCreateVenueAndTeam(t *testing.T) {
@@ -65,6 +66,13 @@ func TestCreateVenueAndTeam(t *testing.T) {
 	ms, _ := mem.VenueMembers(ctx, v.ID)
 	if len(ms) != 1 || ms[0].UserID != "u2" {
 		t.Fatalf("team: %+v", ms)
+	}
+	if err := s.RemoveMember(ctx, v.ID, "u1"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("removing a non-member: %v", err)
+	}
+	// reserved ids are never handed out
+	if r, err := s.CreateVenue(ctx, "u3", "x@x.test", "Schwarzlicht-Insel", "Europe/Berlin", "de"); err != nil || r.ID != "schwarzlicht-insel-2" {
+		t.Fatalf("reserved: %+v %v", r, err)
 	}
 	// a limit on self-made venues
 	for i := 0; i < booking.MaxOwnVenues; i++ {

@@ -15,6 +15,7 @@
   let enabled = $state(true);
 
   const clearLink = () => history.replaceState(null, '', location.pathname);
+  if (linkToken && params.get('a') === 'reset') clearLink(); // kept in memory, not in the address bar
   const errText = (e) => {
     const k = `auth_${e?.code}`;
     const x = t(k);

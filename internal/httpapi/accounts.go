@@ -78,8 +78,13 @@ func (a *API) authenticate(w http.ResponseWriter, r *http.Request) (principal, b
 		writeJSON(w, 403, apiError{Code: "account_suspended", Message: "this account is suspended"})
 		return principal{}, false
 	}
+	// an unconfirmed address may belong to someone else: no access at all
+	if u.EmailConfirmedAt == nil {
+		writeJSON(w, 403, apiError{Code: "email_not_confirmed", Message: "please confirm your email first"})
+		return principal{}, false
+	}
 	email := strings.ToLower(u.Email)
-	super := u.EmailConfirmedAt != nil && slices.ContainsFunc(a.cfg.Superusers, func(s string) bool {
+	super := slices.ContainsFunc(a.cfg.Superusers, func(s string) bool {
 		return strings.EqualFold(strings.TrimSpace(s), email)
 	})
 	return principal{UserID: u.ID, Email: email, Super: super}, true
@@ -240,6 +245,10 @@ func (a *API) addMember(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		fail(w, err)
+		return
+	}
+	if u.EmailConfirmedAt == nil || u.BannedAt != nil {
+		writeJSON(w, 404, apiError{Code: "no_account", Message: "no confirmed account with this email: ask them to sign up and confirm it first"})
 		return
 	}
 	m, err := a.svc.SetMember(r.Context(), r.PathValue("venue"), u.ID, u.Email, in.Role)

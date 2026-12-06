@@ -38,6 +38,15 @@ func newFake(t *testing.T) (*fake, *auth.Eurobase) {
 			b := func(n []byte) string { return base64.RawURLEncoding.EncodeToString(n) }
 			_ = json.NewEncoder(w).Encode(map[string]any{"keys": []any{map[string]string{"kid": f.kid, "kty": "EC", "crv": "P-256",
 				"x": b(f.key.X.FillBytes(make([]byte, 32))), "y": b(f.key.Y.FillBytes(make([]byte, 32)))}}})
+		case r.URL.Path == "/v1/auth/admin/users":
+			// like a fuzzy search: everything that contains the text
+			var out []auth.User
+			for _, u := range f.users {
+				if strings.Contains(u.Email, r.URL.Query().Get("email")) {
+					out = append(out, *u)
+				}
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"users": out, "total": len(out)})
 		case strings.HasPrefix(r.URL.Path, "/v1/auth/admin/users/"):
 			if r.Header.Get("apikey") != "eb_sk_test" {
 				w.WriteHeader(401)
@@ -152,5 +161,17 @@ func TestUserCacheAndSuspend(t *testing.T) {
 	}
 	if u, _ := e.User(ctx, "u1"); u.BannedAt != nil {
 		t.Fatal("unsuspend not seen")
+	}
+}
+
+func TestUserByEmailExactOnly(t *testing.T) {
+	f, e := newFake(t)
+	f.users["u1"] = &auth.User{ID: "u1", Email: "max@x.de"}
+	f.users["u2"] = &auth.User{ID: "u2", Email: "max@x.de.evil"}
+	if u, err := e.UserByEmail(ctx, " MAX@x.de "); err != nil || u.ID != "u1" {
+		t.Fatalf("%+v %v", u, err)
+	}
+	if _, err := e.UserByEmail(ctx, "ax@x.de"); !errors.Is(err, auth.ErrNoUser) {
+		t.Fatalf("partial match accepted: %v", err)
 	}
 }

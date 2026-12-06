@@ -106,8 +106,8 @@ func main() {
 	// turns it off; with STORE=memory set AUTH=eurobase to use it).
 	if a := env("AUTH", map[bool]string{true: "eurobase", false: "0"}[env("STORE", "memory") == "eurobase"]); a == "eurobase" {
 		project, key := os.Getenv("EUROBASE_PROJECT"), os.Getenv("EUROBASE_API_KEY")
-		if project == "" || key == "" {
-			log.Error("AUTH=eurobase needs EUROBASE_PROJECT and EUROBASE_API_KEY")
+		if project == "" || key == "" || os.Getenv("EUROBASE_PROJECT_ID") == "" {
+			log.Error("AUTH=eurobase needs EUROBASE_PROJECT, EUROBASE_API_KEY and EUROBASE_PROJECT_ID (the token audience)")
 			os.Exit(1)
 		}
 		base := env("EUROBASE_URL", "https://"+project+".eurobase.app")
