@@ -1,0 +1,2621 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "{{PRODUCT_NAME}} API",
+  "version": "1",
+  "description": "Reservation API: availability and booking for the widget, guest manage links, and the venue admin. Times are RFC 3339 with offset; dates are the venue's business dates; money is in euro cents."
+ },
+ "servers": [
+  {
+   "url": "/"
+  }
+ ],
+ "tags": [
+  {
+   "name": "widget"
+  },
+  {
+   "name": "guest"
+  },
+  {
+   "name": "admin"
+  },
+  {
+   "name": "system"
+  }
+ ],
+ "paths": {
+  "/healthz": {
+   "get": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Health check",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/openapi.json": {
+   "get": {
+    "tags": [
+     "system"
+    ],
+    "summary": "This document",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/venues/{venue}": {
+   "get": {
+    "tags": [
+     "widget"
+    ],
+    "summary": "Venue, offers and widget theme",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Venue"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/venues/{venue}/availability": {
+   "get": {
+    "tags": [
+     "widget"
+    ],
+    "summary": "Bookable start times for a day",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "slots": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Slot"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "offer",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "guests",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "date",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "example": "2026-12-05"
+      }
+     },
+     {
+      "name": "duration",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "booking",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "with X-Manage-Token: the times this booking can move to (its own slot included)"
+     },
+     {
+      "name": "X-Manage-Token",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "the booking's manage token (with ?booking=)"
+     }
+    ]
+   }
+  },
+  "/v1/venues/{venue}/suggest": {
+   "get": {
+    "tags": [
+     "widget"
+    ],
+    "summary": "Nearest alternatives when a time is taken",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "slots": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Slot"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "offer",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "guests",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "date",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "example": "2026-12-05"
+      }
+     },
+     {
+      "name": "duration",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date-time"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/venues/{venue}/quote": {
+   "post": {
+    "tags": [
+     "widget"
+    ],
+    "summary": "Price for offer, party size, duration and selection",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Quote"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "offer": {
+          "type": "string"
+         },
+         "guests": {
+          "type": "integer"
+         },
+         "duration": {
+          "type": "integer"
+         },
+         "selection": {
+          "$ref": "#/components/schemas/Selection"
+         }
+        },
+        "required": [
+         "offer",
+         "guests",
+         "duration"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/venues/{venue}/bookings": {
+   "post": {
+    "tags": [
+     "widget"
+    ],
+    "summary": "Book (guest)",
+    "responses": {
+     "201": {
+      "description": "booked; with a deposit the status is pending_payment until paid",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GuestBooking"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GuestBookingRequest"
+       }
+      }
+     }
+    },
+    "description": "All-or-nothing: every resource the offer needs is booked at once, or nothing (409 unavailable, with details.alternatives)."
+   }
+  },
+  "/v1/bookings/{id}": {
+   "get": {
+    "tags": [
+     "guest"
+    ],
+    "summary": "The guest's booking (manage link)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GuestBooking"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "X-Manage-Token",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "the booking's manage token"
+     }
+    ]
+   },
+   "patch": {
+    "tags": [
+     "guest"
+    ],
+    "summary": "Change the booking (guest)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GuestBooking"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "X-Manage-Token",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "the booking's manage token"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeRequest"
+       }
+      }
+     }
+    },
+    "description": "Until the change deadline of the offer's policy (409 too_late). All-or-nothing: if the new time doesn't fit, the booking stays."
+   }
+  },
+  "/v1/bookings/{id}/cancel": {
+   "post": {
+    "tags": [
+     "guest"
+    ],
+    "summary": "Cancel (guest)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GuestBooking"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "X-Manage-Token",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "the booking's manage token"
+     }
+    ],
+    "description": "Until the cancel deadline (409 too_late); refundDue says what is refunded."
+   }
+  },
+  "/v1/bookings/{id}/pay": {
+   "post": {
+    "tags": [
+     "guest"
+    ],
+    "summary": "Pay the deposit (test mode only)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GuestBooking"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "X-Manage-Token",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "the booking's manage token"
+     }
+    ],
+    "description": "Only when the server runs with SIMULATE_PAYMENTS; real payments will go through Mollie."
+   }
+  },
+  "/v1/admin/venues/{venue}/day": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Day plan: bookings, allocations and blocks",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Day"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "date",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "example": "2026-12-05"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/config": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Venue configuration",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Save venue configuration",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "force",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "1: save although resources with future bookings are removed"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "description": "400 invalid_config (details: {code, args}); 409 config_conflict when removed resources have future bookings (details.orphans)",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/config/validate": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Check a configuration without saving",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "valid": {
+           "type": "boolean"
+          },
+          "error": {
+           "type": "object",
+           "properties": {
+            "code": {
+             "type": "string"
+            },
+            "args": {
+             "type": "object"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/bookings": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Book (staff; may choose exact resources)",
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Booking"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BookingRequest"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/series": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Recurring booking (every 1–4 weeks)",
+    "responses": {
+     "201": {
+      "description": "booked; conflicts listed per date",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SeriesResult"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "dry run",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SeriesResult"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SeriesRequest"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/guests": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Guests (grouped by email or phone)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "guests": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Guest"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/guests/{key}": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Guest with all bookings",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "guest": {
+           "$ref": "#/components/schemas/Guest"
+          },
+          "bookings": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Booking"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "guest key from the guest list"
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Delete the guest's personal data (GDPR)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "anonymised": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "guest key from the guest list"
+     }
+    ],
+    "description": "Refused while the guest has upcoming bookings (409 future_bookings).",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/guests/{key}/note": {
+   "put": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Staff note about a guest",
+    "responses": {
+     "204": {
+      "description": "done"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "guest key from the guest list"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "note": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/guests/{key}/export": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Everything stored about a guest (GDPR)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "guest key from the guest list"
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/blocks": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Block resources (e.g. private event)",
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "block": {
+           "$ref": "#/components/schemas/Block"
+          },
+          "conflicts": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Allocation"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BlockRequest"
+       }
+      }
+     }
+    },
+    "description": "409 block_overlap (details.conflicts) when bookings overlap and force is not set.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/blocks/{id}": {
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Remove a block",
+    "responses": {
+     "204": {
+      "description": "done"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/bookings/{id}/cancel": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Cancel (staff)",
+    "responses": {
+     "200": {
+      "description": "the booking; with scope=following a SeriesResult",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "$ref": "#/components/schemas/Booking"
+          },
+          {
+           "$ref": "#/components/schemas/SeriesResult"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "following"
+       ]
+      },
+      "description": "this and all following dates of a series"
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/bookings/{id}/confirm": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Confirm a requested booking",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Booking"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/bookings/{id}/change": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Change or move a booking (staff)",
+    "responses": {
+     "200": {
+      "description": "the booking; with scope=following a SeriesResult",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "$ref": "#/components/schemas/Booking"
+          },
+          {
+           "$ref": "#/components/schemas/SeriesResult"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "scope",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "following"
+       ]
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeRequest"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/bookings/{id}/restore": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Restore a cancelled future booking",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Booking"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "type": "string",
+      "enum": [
+       "unauthorized",
+       "rate_limited",
+       "not_found",
+       "unknown_offer",
+       "unavailable",
+       "invalid_guests",
+       "invalid_duration",
+       "invalid_date",
+       "invalid_selection",
+       "invalid_request",
+       "invalid_config",
+       "config_conflict",
+       "block_overlap",
+       "forbidden",
+       "wrong_state",
+       "busy",
+       "too_late",
+       "future_bookings",
+       "internal"
+      ],
+      "description": "machine-readable code (translate this, not the message)"
+     },
+     "message": {
+      "type": "string"
+     },
+     "details": {
+      "type": "object",
+      "description": "unavailable: {alternatives: Slot[]}; block_overlap: {conflicts}; config_conflict: {orphans}; invalid_config: {code, args}"
+     }
+    },
+    "required": [
+     "error"
+    ]
+   },
+   "Selection": {
+    "type": "object",
+    "properties": {
+     "categories": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "guests per price category (must add up to guests)"
+     },
+     "addOns": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "quantity per add-on"
+     }
+    }
+   },
+   "Line": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "person",
+       "category",
+       "booking",
+       "addon"
+      ]
+     },
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "example": {
+       "en": "Bowling lane",
+       "de": "Bowlingbahn"
+      }
+     },
+     "quantity": {
+      "type": "integer"
+     },
+     "unit": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     },
+     "amount": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     }
+    }
+   },
+   "Quote": {
+    "type": "object",
+    "properties": {
+     "lines": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Line"
+      }
+     },
+     "total": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     },
+     "deposit": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     },
+     "selection": {
+      "$ref": "#/components/schemas/Selection"
+     }
+    }
+   },
+   "Theme": {
+    "type": "object",
+    "properties": {
+     "mode": {
+      "type": "string",
+      "enum": [
+       "light",
+       "dark"
+      ]
+     },
+     "primary": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+     },
+     "onPrimary": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+     },
+     "background": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+     },
+     "text": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+     },
+     "surface": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+     },
+     "line": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+     },
+     "radius": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 24
+     },
+     "font": {
+      "type": "string",
+      "enum": [
+       "system",
+       "inherit",
+       "serif",
+       "rounded",
+       "mono"
+      ]
+     }
+    }
+   },
+   "Offer": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "example": {
+       "en": "Bowling lane",
+       "de": "Bowlingbahn"
+      }
+     },
+     "description": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "example": {
+       "en": "Bowling lane",
+       "de": "Bowlingbahn"
+      }
+     },
+     "requirements": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "typeId": {
+         "type": "string"
+        },
+        "count": {
+         "type": "object",
+         "description": "fixed count or per guests"
+        },
+        "offset": {
+         "type": "integer",
+         "description": "minutes after the booking start"
+        },
+        "duration": {
+         "type": "integer",
+         "description": "0 = the booking's duration"
+        }
+       }
+      }
+     },
+     "durations": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     },
+     "minGuests": {
+      "type": "integer"
+     },
+     "maxGuests": {
+      "type": "integer"
+     },
+     "leadTime": {
+      "type": "integer",
+      "description": "minutes"
+     },
+     "requestOnly": {
+      "type": "boolean"
+     },
+     "price": {
+      "type": "object",
+      "properties": {
+       "perPerson": {
+        "type": "integer",
+        "description": "amount in euro cents"
+       },
+       "perBooking": {
+        "type": "integer",
+        "description": "amount in euro cents"
+       },
+       "perHour": {
+        "type": "boolean"
+       },
+       "deposit": {
+        "type": "integer",
+        "description": "amount in euro cents"
+       },
+       "categories": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "name": {
+           "type": "object",
+           "additionalProperties": {
+            "type": "string"
+           },
+           "example": {
+            "en": "Bowling lane",
+            "de": "Bowlingbahn"
+           }
+          },
+          "perPerson": {
+           "type": "integer",
+           "description": "amount in euro cents"
+          }
+         }
+        }
+       }
+      }
+     },
+     "addOns": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "name": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         },
+         "example": {
+          "en": "Bowling lane",
+          "de": "Bowlingbahn"
+         }
+        },
+        "price": {
+         "type": "integer",
+         "description": "amount in euro cents"
+        },
+        "perPerson": {
+         "type": "boolean"
+        },
+        "max": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "policy": {
+      "type": "object",
+      "properties": {
+       "changeUntil": {
+        "type": "integer"
+       },
+       "cancelUntil": {
+        "type": "integer"
+       },
+       "refundUntil": {
+        "type": "integer"
+       },
+       "noRefund": {
+        "type": "boolean"
+       }
+      },
+      "description": "minutes before the start until which guests may change / cancel / get the deposit back"
+     }
+    }
+   },
+   "Venue": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "timeZone": {
+      "type": "string",
+      "example": "Europe/Berlin"
+     },
+     "defaultLang": {
+      "type": "string",
+      "enum": [
+       "en",
+       "de"
+      ]
+     },
+     "timeFormat": {
+      "type": "string",
+      "enum": [
+       "24h",
+       "12h"
+      ]
+     },
+     "offers": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Offer"
+      }
+     },
+     "resourceTypes": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "theme": {
+      "$ref": "#/components/schemas/Theme"
+     }
+    }
+   },
+   "Slot": {
+    "type": "object",
+    "properties": {
+     "start": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "price": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     },
+     "deposit": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     }
+    },
+    "description": "a bookable start; only times that can really be booked are returned"
+   },
+   "GuestBookingRequest": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/BookingRequest"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "email": {
+        "type": "string",
+        "format": "email"
+       }
+      },
+      "required": [
+       "email"
+      ]
+     }
+    ],
+    "description": "a guest booking needs a valid email; resources are ignored"
+   },
+   "BookingRequest": {
+    "type": "object",
+    "properties": {
+     "offer": {
+      "type": "string"
+     },
+     "guests": {
+      "type": "integer"
+     },
+     "date": {
+      "type": "string",
+      "format": "date",
+      "example": "2026-12-05",
+      "description": "business date (a 00:30 start can belong to the day before)"
+     },
+     "duration": {
+      "type": "integer",
+      "description": "minutes"
+     },
+     "start": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "name": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "phone": {
+      "type": "string"
+     },
+     "notes": {
+      "type": "string"
+     },
+     "lang": {
+      "type": "string",
+      "enum": [
+       "en",
+       "de"
+      ]
+     },
+     "selection": {
+      "$ref": "#/components/schemas/Selection"
+     },
+     "resources": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "staff only: these resources are booked (even more than needed)"
+     }
+    },
+    "required": [
+     "offer",
+     "guests",
+     "date",
+     "duration",
+     "start",
+     "name"
+    ]
+   },
+   "GuestBooking": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "venueId": {
+      "type": "string"
+     },
+     "offerId": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "confirmed",
+       "pending_payment",
+       "requested",
+       "cancelled"
+      ]
+     },
+     "guests": {
+      "type": "integer"
+     },
+     "date": {
+      "type": "string",
+      "format": "date",
+      "example": "2026-12-05"
+     },
+     "start": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "duration": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "lang": {
+      "type": "string"
+     },
+     "price": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     },
+     "deposit": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Line"
+      }
+     },
+     "selection": {
+      "$ref": "#/components/schemas/Selection"
+     },
+     "holdExpires": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "refundDue": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     },
+     "changeDeadline": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "cancelDeadline": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "manageToken": {
+      "type": "string",
+      "description": "only in the response to creating the booking; keep it secret"
+     }
+    }
+   },
+   "ChangeRequest": {
+    "type": "object",
+    "properties": {
+     "start": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "date": {
+      "type": "string",
+      "format": "date",
+      "example": "2026-12-05"
+     },
+     "duration": {
+      "type": "integer"
+     },
+     "guests": {
+      "type": "integer"
+     },
+     "selection": {
+      "$ref": "#/components/schemas/Selection"
+     },
+     "resources": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "staff only"
+     }
+    },
+    "description": "fields left out keep their value"
+   },
+   "Booking": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "venue_id": {
+      "type": "string"
+     },
+     "offer_id": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "confirmed",
+       "pending_payment",
+       "requested",
+       "cancelled"
+      ]
+     },
+     "channel": {
+      "type": "string",
+      "enum": [
+       "online",
+       "staff"
+      ]
+     },
+     "guests": {
+      "type": "integer"
+     },
+     "date": {
+      "type": "string",
+      "format": "date",
+      "example": "2026-12-05"
+     },
+     "start_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "duration": {
+      "type": "integer"
+     },
+     "name": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "phone": {
+      "type": "string"
+     },
+     "notes": {
+      "type": "string"
+     },
+     "lang": {
+      "type": "string"
+     },
+     "price": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     },
+     "deposit": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     },
+     "refund_due": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Line"
+      }
+     },
+     "selection": {
+      "$ref": "#/components/schemas/Selection"
+     },
+     "hold_expires_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "payment_id": {
+      "type": "string"
+     },
+     "series_id": {
+      "type": "string"
+     },
+     "series_no": {
+      "type": "integer"
+     },
+     "guest_key": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "description": "staff view of a booking (the guest's manage token is never included)"
+   },
+   "Block": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "venue_id": {
+      "type": "string"
+     },
+     "resource_ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "start_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "Allocation": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "venue_id": {
+      "type": "string"
+     },
+     "booking_id": {
+      "type": "string"
+     },
+     "block_id": {
+      "type": "string"
+     },
+     "resource_id": {
+      "type": "string"
+     },
+     "start_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "units": {
+      "type": "integer"
+     },
+     "expires_at": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "Day": {
+    "type": "object",
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date",
+      "example": "2026-12-05"
+     },
+     "venue": {
+      "type": "object",
+      "description": "the venue configuration"
+     },
+     "bookings": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Booking"
+      }
+     },
+     "blocks": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Block"
+      }
+     },
+     "allocations": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Allocation"
+      }
+     }
+    }
+   },
+   "BlockRequest": {
+    "type": "object",
+    "properties": {
+     "resource_ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "start": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "force": {
+      "type": "boolean",
+      "description": "create it even if bookings overlap (otherwise 409 block_overlap)"
+     }
+    },
+    "required": [
+     "resource_ids",
+     "start",
+     "end"
+    ]
+   },
+   "SeriesRequest": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/BookingRequest"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "everyWeeks": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4
+       },
+       "count": {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 52
+       },
+       "dryRun": {
+        "type": "boolean"
+       },
+       "seriesId": {
+        "type": "string",
+        "description": "optional, makes retries safe"
+       }
+      },
+      "required": [
+       "everyWeeks",
+       "count"
+      ]
+     }
+    ]
+   },
+   "SeriesResult": {
+    "type": "object",
+    "properties": {
+     "seriesId": {
+      "type": "string"
+     },
+     "ok": {
+      "type": "integer"
+     },
+     "failed": {
+      "type": "integer"
+     },
+     "occurrences": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "date": {
+         "type": "string",
+         "format": "date",
+         "example": "2026-12-05"
+        },
+        "start": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "bookingId": {
+         "type": "string"
+        },
+        "error": {
+         "type": "string"
+        },
+        "message": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   },
+   "Guest": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "phone": {
+      "type": "string"
+     },
+     "visits": {
+      "type": "integer"
+     },
+     "upcoming": {
+      "type": "integer"
+     },
+     "cancelled": {
+      "type": "integer"
+     },
+     "spent": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     },
+     "lastVisit": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "nextVisit": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "note": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "securitySchemes": {
+   "admin": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "admin token"
+   }
+  }
+ }
+}

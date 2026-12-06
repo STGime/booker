@@ -41,6 +41,13 @@ func call(t *testing.T, method, url, token string, body any, out any) int {
 		rd = bytes.NewReader(nil)
 	}
 	req, _ := http.NewRequest(method, url, rd)
+	// "?token=…" in tests means the guest's manage token, which the API
+	// only takes as a header
+	if q := req.URL.Query(); q.Has("token") {
+		req.Header.Set("X-Manage-Token", q.Get("token"))
+		q.Del("token")
+		req.URL.RawQuery = q.Encode()
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", "https://schwarzlicht-insel.de")
 	if token != "" {
@@ -526,5 +533,25 @@ func TestGuestEndpoints(t *testing.T) {
 	}
 	if code := call(t, "GET", g, "secret", nil, nil); code != 404 {
 		t.Fatalf("gone: %d", code)
+	}
+}
+
+func TestManageTokenNotInURLNorStaffViews(t *testing.T) {
+	ts, _ := server(t)
+	start := time.Date(2026, 12, 5, 16, 0, 0, 0, berlin)
+	var b httpapi.GuestBooking
+	call(t, "POST", ts.URL+v+"/bookings", "", map[string]any{"offer": "bowling", "guests": 2, "date": "2026-12-05", "duration": 60, "start": start, "name": "A", "email": "a@example.com"}, &b)
+	// a token in the query string is not accepted
+	res, err := http.Get(ts.URL + "/v1/bookings/" + b.ID + "?token=" + b.ManageToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 403 {
+		t.Fatalf("query token: %d", res.StatusCode)
+	}
+	var sb store.Booking
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/change", "secret", map[string]any{"start": start.Add(time.Hour)}, &sb); code != 200 || sb.ManageToken != "" {
+		t.Fatalf("staff view leaks the token: %d %q", code, sb.ManageToken)
 	}
 }
