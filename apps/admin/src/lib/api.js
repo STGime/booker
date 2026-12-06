@@ -30,8 +30,9 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     book: (body) => req('POST', `${v}/bookings`, body),
     block: (body) => req('POST', `${v}/blocks`, body),
     removeBlock: (id) => req('DELETE', `${v}/blocks/${encodeURIComponent(id)}`),
-    cancel: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/cancel`),
-    change: (id, body) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/change`, body),
+    cancel: (id, following = false) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/cancel${following ? '?scope=following' : ''}`),
+    series: (body) => req('POST', `${v}/series`, body),
+    change: (id, body, following = false) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/change${following ? '?scope=following' : ''}`, body),
     confirm: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/confirm`),
   };
 }

@@ -345,6 +345,52 @@ func TestGuestChangeAndStaffMove(t *testing.T) {
 	}
 }
 
+func TestSeriesEndpoints(t *testing.T) {
+	ts, _ := server(t)
+	start := time.Date(2026, 12, 8, 19, 0, 0, 0, berlin)
+	body := map[string]any{"offer": "bowling", "guests": 8, "date": "2026-12-08", "duration": 120, "start": start,
+		"name": "Kegelclub", "resources": []string{"lane-1", "lane-2"}, "everyWeeks": 1, "count": 3, "dryRun": true}
+	var res booking.SeriesResult
+	if code := call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/series", "secret", body, &res); code != 200 || len(res.Occurrences) != 3 || res.OK != 3 {
+		t.Fatalf("dry run: %d %+v", code, res)
+	}
+	body["dryRun"] = false
+	if code := call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/series", "", body, nil); code != 401 {
+		t.Fatalf("needs admin: %d", code)
+	}
+	if code := call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/series", "secret", body, &res); code != 201 || res.OK != 3 {
+		t.Fatalf("book: %d %+v", code, res)
+	}
+	second := res.Occurrences[1].BookingID
+	var ch booking.SeriesResult
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+second+"/change?scope=following", "secret",
+		map[string]any{"start": start.AddDate(0, 0, 7).Add(-time.Hour)}, &ch); code != 200 || ch.OK != 2 {
+		t.Fatalf("change following: %d %+v", code, ch)
+	}
+	var cn booking.SeriesResult
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+second+"/cancel?scope=following", "secret", nil, &cn); code != 200 || cn.OK != 2 {
+		t.Fatalf("cancel following: %d %+v", code, cn)
+	}
+	var d booking.Day
+	call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-08", "secret", nil, &d)
+	if len(d.Bookings) != 1 || d.Bookings[0].SeriesID != res.SeriesID {
+		t.Fatalf("first date stays: %+v", d.Bookings)
+	}
+	// the public booking endpoint ignores lane choices
+	pub := map[string]any{"offer": "bowling", "guests": 2, "date": "2026-12-08", "duration": 60, "start": start.Add(-3 * time.Hour),
+		"name": "G", "email": "g@example.com", "resources": []string{"lane-6"}}
+	var gb httpapi.GuestBooking
+	if code := call(t, "POST", ts.URL+v+"/bookings", "", pub, &gb); code != 201 {
+		t.Fatalf("public: %d", code)
+	}
+	call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-08", "secret", nil, &d)
+	for _, a := range d.Allocations {
+		if a.BookingID == gb.ID && a.ResourceID == "lane-6" {
+			t.Fatal("guest picked a lane")
+		}
+	}
+}
+
 // The widget runs on the venue's site: every method it uses must pass the
 // CORS preflight (PATCH is the guest's change).
 func TestCORSPreflightAllowsWidgetMethods(t *testing.T) {

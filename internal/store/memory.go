@@ -205,6 +205,19 @@ func (m *Memory) Bookings(_ context.Context, venueID string, from, to time.Time)
 	return out, nil
 }
 
+func (m *Memory) SeriesBookings(_ context.Context, venueID, seriesID string) ([]Booking, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Booking
+	for _, b := range m.bookings {
+		if seriesID != "" && b.VenueID == venueID && b.SeriesID == seriesID {
+			out = append(out, b)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].SeriesNo < out[j].SeriesNo })
+	return out, nil
+}
+
 func (m *Memory) InsertBlock(_ context.Context, b Block) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
