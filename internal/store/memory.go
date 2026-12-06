@@ -18,13 +18,14 @@ type Memory struct {
 	bookings map[string]Booking
 	blocks   map[string]Block
 	locks    map[string]LockRow
+	notes    map[string]GuestNote
 	// BeforeInsertAllocations lets tests simulate a concurrent writer.
 	BeforeInsertAllocations func()
 }
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -277,5 +278,30 @@ func (m *Memory) Unlock(_ context.Context, key, token string) error {
 	if l, ok := m.locks[key]; ok && l.Token == token {
 		delete(m.locks, key)
 	}
+	return nil
+}
+
+func (m *Memory) GetGuestNote(_ context.Context, venueID, key string) (GuestNote, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n, ok := m.notes[GuestNoteID(venueID, key)]
+	if !ok {
+		return GuestNote{}, ErrNotFound
+	}
+	return n, nil
+}
+
+func (m *Memory) PutGuestNote(_ context.Context, n GuestNote) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n.ID = GuestNoteID(n.VenueID, n.Key)
+	m.notes[n.ID] = n
+	return nil
+}
+
+func (m *Memory) DeleteGuestNote(_ context.Context, venueID, key string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.notes, GuestNoteID(venueID, key))
 	return nil
 }

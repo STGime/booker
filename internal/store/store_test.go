@@ -370,3 +370,36 @@ func TestStoreSeriesBookings(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreGuestNotes(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			if _, err := s.GetGuestNote(ctx, "gv", "k1"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("missing note: %v", err)
+			}
+			if err := s.PutGuestNote(ctx, store.GuestNote{VenueID: "gv", Key: "k1", Note: "VIP, allergic to nuts", UpdatedAt: at(10)}); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.PutGuestNote(ctx, store.GuestNote{VenueID: "gv", Key: "k1", Note: "VIP", UpdatedAt: at(11)}); err != nil {
+				t.Fatal(err) // second put updates
+			}
+			n, err := s.GetGuestNote(ctx, "gv", "k1")
+			if err != nil || n.Note != "VIP" || n.Key != "k1" {
+				t.Fatalf("%+v %v", n, err)
+			}
+			if _, err := s.GetGuestNote(ctx, "other", "k1"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatal("notes are per venue")
+			}
+			if err := s.DeleteGuestNote(ctx, "gv", "k1"); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.DeleteGuestNote(ctx, "gv", "k1"); err != nil {
+				t.Fatalf("deleting twice: %v", err)
+			}
+			if _, err := s.GetGuestNote(ctx, "gv", "k1"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatal("note still there")
+			}
+		})
+	}
+}

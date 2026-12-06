@@ -149,6 +149,12 @@ type Store interface {
 	DeleteBlock(ctx context.Context, id string) error
 	Blocks(ctx context.Context, venueID string, from, to time.Time) ([]Block, error)
 
+	// Guest notes: staff notes about a guest (by guest key, see
+	// booking.GuestKey). GetGuestNote returns ErrNotFound if there is none.
+	GetGuestNote(ctx context.Context, venueID, key string) (GuestNote, error)
+	PutGuestNote(ctx context.Context, n GuestNote) error
+	DeleteGuestNote(ctx context.Context, venueID, key string) error
+
 	// Lock takes a named lock shared by all instances until ttl passes or
 	// Unlock is called with the same token; ErrLocked if someone holds it.
 	Lock(ctx context.Context, key, token string, ttl time.Duration) error
@@ -184,3 +190,14 @@ func BookingFields(b Booking, only ...string) (map[string]any, error) {
 	}
 	return out, nil
 }
+
+// GuestNote is the staff's note about one guest of a venue.
+type GuestNote struct {
+	ID        string    `json:"id"` // venue id + "-" + guest key
+	VenueID   string    `json:"venue_id"`
+	Key       string    `json:"guest_key"`
+	Note      string    `json:"note"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func GuestNoteID(venueID, key string) string { return venueID + "-" + key }

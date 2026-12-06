@@ -46,7 +46,8 @@ type APIError struct {
 func (e *APIError) Error() string { return fmt.Sprintf("eurobase: HTTP %d: %s", e.Status, e.Body) }
 
 func (e *APIError) Is(target error) bool {
-	return target == ErrConflict && e.Status == http.StatusConflict
+	return target == ErrConflict && e.Status == http.StatusConflict ||
+		target == ErrNotFound && e.Status == http.StatusNotFound
 }
 
 func (s *Eurobase) do(ctx context.Context, method, path string, q url.Values, body, out any) error {
@@ -121,6 +122,7 @@ func (s *Eurobase) schema() map[string][]col {
 			ts("start_at"), ts("end_at"), num("units"), tsN("expires_at"), ts("created_at"), owner},
 		s.t("blocks"): {id, txt("venue_id"), {Name: "resource_ids", Type: "jsonb"}, ts("start_at"), ts("end_at"),
 			txt("reason"), ts("created_at"), owner},
+		s.t("guest_notes"): {id, txt("venue_id"), txt("guest_key"), {Name: "note", Type: "text", Nullable: true}, ts("updated_at"), owner},
 		s.t("locks"): {id, txt("token"), ts("expires_at"), owner,
 			{Name: "key", Type: "text", Nullable: true, Added: true}, {Name: "gen", Type: "bigint", Nullable: true, Added: true}},
 	}
@@ -471,4 +473,34 @@ func lockKeyOK(k string) bool {
 		}
 	}
 	return true
+}
+
+func (s *Eurobase) GetGuestNote(ctx context.Context, venueID, key string) (GuestNote, error) {
+	rows, err := list[GuestNote](ctx, s, s.t("guest_notes"), url.Values{"id": eq(GuestNoteID(venueID, key))})
+	if err != nil {
+		return GuestNote{}, err
+	}
+	if len(rows) == 0 {
+		return GuestNote{}, ErrNotFound
+	}
+	return rows[0], nil
+}
+
+// PutGuestNote inserts the note, or updates it if it exists (409).
+func (s *Eurobase) PutGuestNote(ctx context.Context, n GuestNote) error {
+	n.ID = GuestNoteID(n.VenueID, n.Key)
+	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("guest_notes"), nil, n, nil)
+	if errors.Is(err, ErrConflict) {
+		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("guest_notes")+"/"+url.PathEscape(n.ID), nil,
+			map[string]any{"note": n.Note, "updated_at": n.UpdatedAt}, nil)
+	}
+	return err
+}
+
+func (s *Eurobase) DeleteGuestNote(ctx context.Context, venueID, key string) error {
+	err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("guest_notes")+"/"+url.PathEscape(GuestNoteID(venueID, key)), nil, nil, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
 }
