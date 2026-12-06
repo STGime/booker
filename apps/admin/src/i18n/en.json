@@ -277,7 +277,7 @@
   "deleteFile": "Delete",
   "uploading": "Uploading…",
   "backups": "Backups",
-  "backupsHint": "Your data (settings, bookings, blocks, guest notes, list of files) is backed up every night and kept {days} days. Back up by hand before big changes; those backups stay until you delete them. Files themselves are stored separately and are not part of a backup.",
+  "backupsHint": "Your data (settings, bookings, blocks, guest notes, list of files) is backed up every night and kept {days} days. Back up by hand before big changes; those backups stay until you delete them. Files themselves are stored separately and are not part of a backup. Guests whose data you deleted stay deleted when you restore an older backup.",
   "backupNow": "Back up now",
   "backupDone": "Backup created.",
   "restoreFromFile": "Restore from a file",
