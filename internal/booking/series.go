@@ -95,6 +95,8 @@ func ErrorCode(err error) string {
 		return "busy"
 	case errors.Is(err, ErrTooLate):
 		return "too_late"
+	case errors.Is(err, ErrFileType):
+		return "file_type"
 	case errors.Is(err, ErrFutureBookings):
 		return "future_bookings"
 	}

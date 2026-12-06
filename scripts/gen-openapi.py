@@ -24,7 +24,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -84,12 +84,14 @@ schemas = {
                       "count": {"type": "integer", "minimum": 2, "maximum": 52}, "dryRun": B,
                       "seriesId": {**S, "description": "optional, makes retries safe"}}, ["everyWeeks", "count"])]},
     "SeriesResult": obj({"seriesId": S, "ok": I, "failed": I, "occurrences": arr(obj({"date": DATE, "start": DT, "bookingId": S, "error": S, "message": S}))}),
+    "Attachment": obj({"id": S, "venue_id": S, "booking_id": S, "name": S, "content_type": S, "size": I, "file_key": S, "created_at": DT}),
     "Guest": obj({"key": S, "name": S, "email": S, "phone": S, "visits": I, "upcoming": I, "cancelled": I, "spent": CENTS,
                   "lastVisit": DT, "nextVisit": DT, "note": S}),
 }
 
 P_VENUE = {"name": "venue", "in": "path", "required": True, "schema": S}
 P_ID = {"name": "id", "in": "path", "required": True, "schema": S}
+P_ATT = {"name": "att", "in": "path", "required": True, "schema": S}
 P_KEY = {"name": "key", "in": "path", "required": True, "schema": S, "description": "guest key from the guest list"}
 def q(name, schema, req=False, desc=None):
     p = {"name": name, "in": "query", "required": req, "schema": schema}
@@ -165,6 +167,17 @@ paths = {
     "/v1/admin/bookings/{id}/confirm": {"post": op("admin", "Confirm a requested booking", [P_ID], resp=ok(ref("Booking")), admin=True)},
     "/v1/admin/bookings/{id}/change": {"post": op("admin", "Change or move a booking (staff)", [P_ID, q("scope", {**S, "enum": ["following"]})],
         json_body(ref("ChangeRequest")), ok({"oneOf": [ref("Booking"), ref("SeriesResult")]}, desc="the booking; with scope=following a SeriesResult"), admin=True)},
+    "/v1/admin/bookings/{id}/attachments": {
+        "get": op("admin", "Files kept with a booking", [P_ID], resp=ok(obj({"attachments": arr(ref("Attachment"))})), admin=True),
+        "post": op("admin", "Attach a file (max 20 MB; PDF, pictures, office documents, text)", [P_ID],
+            {"required": True, "content": {"multipart/form-data": {"schema": obj({"file": {"type": "string", "format": "binary"}}, ["file"])}}},
+            ok(ref("Attachment"), "201"), admin=True, desc="415 file_type for other types (also when the content doesn't match the name); 413 when too large; at most 20 files per booking."),
+    },
+    "/v1/admin/bookings/{id}/attachments/{att}": {
+        "get": op("admin", "Download a file (always as an attachment)", [P_ID, P_ATT],
+            resp={"200": {"description": "the file", "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}}}, admin=True),
+        "delete": op("admin", "Delete a file", [P_ID, P_ATT], admin=True),
+    },
     "/v1/admin/bookings/{id}/restore": {"post": op("admin", "Restore a cancelled future booking", [P_ID], resp=ok(ref("Booking")), admin=True)},
 }
 

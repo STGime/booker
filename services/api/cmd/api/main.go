@@ -79,7 +79,8 @@ func main() {
 		AllowedOrigins:   origins(env("ALLOWED_ORIGINS", "*")),
 		SimulatePayments: env("SIMULATE_PAYMENTS", "") == "1",
 	})
-	srv := &http.Server{Addr: ":" + env("PORT", "8080"), Handler: api, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: ":" + env("PORT", "8080"), Handler: api, ReadTimeout: 5 * time.Minute, // uploads of up to 20 MB on slow lines
+		ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

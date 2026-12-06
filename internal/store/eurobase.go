@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"strings"
 	"time"
@@ -123,6 +125,7 @@ func (s *Eurobase) schema() map[string][]col {
 			ts("start_at"), ts("end_at"), num("units"), tsN("expires_at"), ts("created_at"), owner},
 		s.t("blocks"): {id, txt("venue_id"), {Name: "resource_ids", Type: "jsonb"}, ts("start_at"), ts("end_at"),
 			txt("reason"), ts("created_at"), owner},
+		s.t("attachments"): {id, txt("venue_id"), txt("booking_id"), txt("name"), txt("content_type"), num("size"), txt("file_key"), ts("created_at"), owner},
 		s.t("guest_notes"): {id, txt("venue_id"), txt("guest_key"), {Name: "note", Type: "text", Nullable: true}, ts("updated_at"), owner},
 		s.t("locks"): {id, txt("token"), ts("expires_at"), owner,
 			{Name: "key", Type: "text", Nullable: true, Added: true}, {Name: "gen", Type: "bigint", Nullable: true, Added: true}},
@@ -167,6 +170,16 @@ func (s *Eurobase) Migrate(ctx context.Context) error {
 func (s *Eurobase) DropAll(ctx context.Context) error {
 	for name := range s.schema() {
 		_ = s.do(ctx, http.MethodDelete, "/v1/db/schema/tables/"+name, nil, nil, nil)
+	}
+	// and this store's files — only for throwaway test prefixes, never a
+	// real deployment's attachments and backups
+	if !strings.HasPrefix(s.Prefix, "zt") {
+		return nil
+	}
+	if fs, err := s.ListFiles(ctx, ""); err == nil {
+		for _, f := range fs {
+			_ = s.DeleteFile(ctx, f.Key)
+		}
 	}
 	return nil
 }
@@ -508,6 +521,151 @@ func (s *Eurobase) PutGuestNote(ctx context.Context, n GuestNote) error {
 
 func (s *Eurobase) DeleteGuestNote(ctx context.Context, venueID, key string) error {
 	err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("guest_notes")+"/"+url.PathEscape(GuestNoteID(venueID, key)), nil, nil, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+// ---- files: Eurobase storage (/v1/storage, Scaleway Object Storage, France)
+
+// fileKey puts this store's files in a folder of their own (like the table
+// prefix), e.g. "bk/attachments/…".
+func (s *Eurobase) fileKey(key string) string {
+	return strings.TrimSuffix(s.Prefix, "_") + "/" + key
+}
+
+func storagePath(key string) string {
+	parts := strings.Split(key, "/")
+	for i, p := range parts {
+		parts[i] = url.PathEscape(p)
+	}
+	return "/v1/storage/" + strings.Join(parts, "/")
+}
+
+// files can be large: a longer timeout than table calls
+var fileHTTP = &http.Client{Timeout: 3 * time.Minute}
+
+func (s *Eurobase) PutFile(ctx context.Context, key, ct string, data []byte) error {
+	var body bytes.Buffer
+	w := multipart.NewWriter(&body)
+	// the key before the file: streaming parsers read fields in order
+	if err := w.WriteField("key", s.fileKey(key)); err != nil {
+		return err
+	}
+	h := textproto.MIMEHeader{}
+	h.Set("Content-Disposition", `form-data; name="file"; filename="upload"`)
+	h.Set("Content-Type", ct)
+	part, err := w.CreatePart(h)
+	if err != nil {
+		return err
+	}
+	if _, err := part.Write(data); err != nil {
+		return err
+	}
+	if err := w.Close(); err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.BaseURL+"/v1/storage/upload", &body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("apikey", s.Key)
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	res, err := fileHTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		b, _ := io.ReadAll(io.LimitReader(res.Body, 4<<10))
+		return &APIError{res.StatusCode, strings.TrimSpace(string(b))}
+	}
+	return nil
+}
+
+func (s *Eurobase) GetFile(ctx context.Context, key string) ([]byte, string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.BaseURL+storagePath(s.fileKey(key)), nil)
+	if err != nil {
+		return nil, "", err
+	}
+	req.Header.Set("apikey", s.Key)
+	res, err := fileHTTP.Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	defer res.Body.Close()
+	if res.StatusCode == http.StatusNotFound {
+		return nil, "", ErrNotFound
+	}
+	if res.StatusCode/100 != 2 {
+		b, _ := io.ReadAll(io.LimitReader(res.Body, 4<<10))
+		return nil, "", &APIError{res.StatusCode, strings.TrimSpace(string(b))}
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, 256<<20))
+	return data, res.Header.Get("Content-Type"), err
+}
+
+func (s *Eurobase) DeleteFile(ctx context.Context, key string) error {
+	err := s.do(ctx, http.MethodDelete, storagePath(s.fileKey(key)), nil, nil, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+func (s *Eurobase) ListFiles(ctx context.Context, prefix string) ([]FileInfo, error) {
+	folder := s.fileKey("")
+	var out []FileInfo
+	cursor := ""
+	for {
+		q := url.Values{"prefix": {s.fileKey(prefix)}, "limit": {"1000"}}
+		if cursor != "" {
+			q.Set("cursor", cursor)
+		}
+		var page struct {
+			Objects    []FileInfo `json:"objects"`
+			NextCursor string     `json:"next_cursor"`
+			HasMore    bool       `json:"has_more"`
+		}
+		if err := s.do(ctx, http.MethodGet, "/v1/storage", q, nil, &page); err != nil {
+			return nil, err
+		}
+		for _, f := range page.Objects {
+			f.Key = strings.TrimPrefix(f.Key, folder)
+			out = append(out, f)
+		}
+		if !page.HasMore || page.NextCursor == "" {
+			return out, nil
+		}
+		cursor = page.NextCursor
+	}
+}
+
+// ---- attachments (metadata)
+
+func (s *Eurobase) InsertAttachment(ctx context.Context, a Attachment) error {
+	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("attachments"), nil, a, nil)
+}
+
+func (s *Eurobase) Attachments(ctx context.Context, venueID, bookingID string) ([]Attachment, error) {
+	q := url.Values{"venue_id": eq(venueID), "booking_id": eq(bookingID), "order": {"created_at.asc"}}
+	return list[Attachment](ctx, s, s.t("attachments"), q)
+}
+
+func (s *Eurobase) GetAttachment(ctx context.Context, id string) (Attachment, error) {
+	rows, err := list[Attachment](ctx, s, s.t("attachments"), url.Values{"id": eq(id)})
+	if err != nil {
+		return Attachment{}, err
+	}
+	if len(rows) == 0 {
+		return Attachment{}, ErrNotFound
+	}
+	return rows[0], nil
+}
+
+func (s *Eurobase) DeleteAttachment(ctx context.Context, id string) error {
+	err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("attachments")+"/"+url.PathEscape(id), nil, nil, nil)
 	if errors.Is(err, ErrNotFound) {
 		return nil
 	}

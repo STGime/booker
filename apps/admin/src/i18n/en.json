@@ -265,5 +265,15 @@
   "forgotten": "Personal data deleted.",
   "forgetHint": "Export: everything stored under this email or phone number (GDPR right of access). Delete: removes name, contact details and notes from those bookings; the bookings stay, anonymous, for your figures. Not possible while any of them (also a cancelled one) is still to come. If the guest also booked with another email or phone, search for that too.",
   "err_future_bookings": "This guest still has upcoming bookings. Cancel them first.",
-  "guestHistory": "Guest history"
+  "guestHistory": "Guest history",
+  "attachments": "Files",
+  "noAttachments": "No files yet.",
+  "addFiles": "Add files",
+  "attachmentsHint": "PDF, pictures, office documents or text, up to 20 MB each. Stored in the EU (France).",
+  "fileTooBig": "{name} is larger than 20 MB.",
+  "err_file_type": "{name}: this file type is not allowed.",
+  "confirmRemoveFile": "Delete the file {name}?",
+  "removeFileNamed": "Delete {name}",
+  "deleteFile": "Delete",
+  "uploading": "Uploading…"
 }

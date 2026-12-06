@@ -34,6 +34,22 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     series: (body) => req('POST', `${v}/series`, body),
     change: (id, body, following = false) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/change${following ? '?scope=following' : ''}`, body),
     confirm: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/confirm`),
+    attachments: (id) => req('GET', `${a}/bookings/${encodeURIComponent(id)}/attachments`).then((d) => d.attachments),
+    attach: async (id, file) => {
+      const fd = new FormData();
+      fd.append('file', file, file.name);
+      const res = await fetchImpl(`${a}/bookings/${encodeURIComponent(id)}/attachments`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(res.status, data);
+      return data;
+    },
+    // the file as a Blob (downloads need the admin token, so no plain link)
+    attachmentFile: async (id, att) => {
+      const res = await fetchImpl(`${a}/bookings/${encodeURIComponent(id)}/attachments/${encodeURIComponent(att)}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
+      return res.blob();
+    },
+    removeAttachment: (id, att) => req('DELETE', `${a}/bookings/${encodeURIComponent(id)}/attachments/${encodeURIComponent(att)}`),
     restore: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/restore`),
     guests: (q = '') => req('GET', `${v}/guests?q=${encodeURIComponent(q)}`).then((d) => d.guests),
     guest: (key) => req('GET', `${v}/guests/${encodeURIComponent(key)}`),

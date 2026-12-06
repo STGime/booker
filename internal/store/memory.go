@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,13 +20,15 @@ type Memory struct {
 	blocks   map[string]Block
 	locks    map[string]LockRow
 	notes    map[string]GuestNote
+	files    map[string]memFile
+	atts     map[string]Attachment
 	// BeforeInsertAllocations lets tests simulate a concurrent writer.
 	BeforeInsertAllocations func()
 }
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -318,5 +321,90 @@ func (m *Memory) DeleteGuestNote(_ context.Context, venueID, key string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.notes, GuestNoteID(venueID, key))
+	return nil
+}
+
+type memFile struct {
+	data []byte
+	ct   string
+	at   time.Time
+}
+
+func (m *Memory) PutFile(_ context.Context, key, ct string, data []byte) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.files[key] = memFile{append([]byte(nil), data...), ct, time.Now()}
+	return nil
+}
+
+func (m *Memory) GetFile(_ context.Context, key string) ([]byte, string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	f, ok := m.files[key]
+	if !ok {
+		return nil, "", ErrNotFound
+	}
+	return append([]byte(nil), f.data...), f.ct, nil
+}
+
+func (m *Memory) DeleteFile(_ context.Context, key string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.files, key)
+	return nil
+}
+
+func (m *Memory) ListFiles(_ context.Context, prefix string) ([]FileInfo, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []FileInfo
+	for k, f := range m.files {
+		if strings.HasPrefix(k, prefix) {
+			out = append(out, FileInfo{Key: k, Size: int64(len(f.data)), Modified: f.at})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+	return out, nil
+}
+
+func (m *Memory) InsertAttachment(_ context.Context, a Attachment) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.atts[a.ID]; ok {
+		return ErrConflict
+	}
+	m.atts[a.ID] = a
+	return nil
+}
+
+func (m *Memory) Attachments(_ context.Context, venueID, bookingID string) ([]Attachment, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Attachment
+	for _, a := range m.atts {
+		if a.VenueID == venueID && a.BookingID == bookingID {
+			out = append(out, a)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].CreatedAt.Before(out[j].CreatedAt) || out[i].CreatedAt.Equal(out[j].CreatedAt) && out[i].ID < out[j].ID
+	})
+	return out, nil
+}
+
+func (m *Memory) GetAttachment(_ context.Context, id string) (Attachment, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	a, ok := m.atts[id]
+	if !ok {
+		return a, ErrNotFound
+	}
+	return a, nil
+}
+
+func (m *Memory) DeleteAttachment(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.atts, id)
 	return nil
 }
