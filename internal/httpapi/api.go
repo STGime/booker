@@ -69,6 +69,12 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/venues/{venue}/config/validate", a.admin(a.validateConfig))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/bookings", a.admin(a.staffBooking))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/series", a.admin(a.bookSeries))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/guests", a.admin(a.guests))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}", a.admin(a.guest))
+	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/note", a.admin(a.guestNote))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}/export", a.admin(a.guestExport))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/guests/{key}", a.admin(a.forgetGuest))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/restore", a.admin(a.restore))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/blocks", a.admin(a.addBlock))
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/blocks/{id}", a.admin(a.removeBlock))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.admin(a.adminCancel))
@@ -146,7 +152,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 var statusOf = map[string]int{
 	"not_found": 404, "unknown_offer": 404, "unavailable": 409, "block_overlap": 409,
 	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400,
-	"invalid_request": 400, "forbidden": 403, "wrong_state": 409, "busy": 409, "too_late": 409,
+	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "wrong_state": 409, "busy": 409, "too_late": 409,
 }
 
 func fail(w http.ResponseWriter, err error) {
@@ -701,4 +707,72 @@ func timeFormat(f string) string {
 		return "12h"
 	}
 	return "24h"
+}
+
+func (a *API) guests(w http.ResponseWriter, r *http.Request) {
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	if limit <= 0 || limit > 500 {
+		limit = 200
+	}
+	gs, err := a.svc.Guests(r.Context(), r.PathValue("venue"), r.URL.Query().Get("q"), limit)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if gs == nil {
+		gs = []booking.Guest{}
+	}
+	writeJSON(w, 200, map[string]any{"guests": gs})
+}
+
+func (a *API) guest(w http.ResponseWriter, r *http.Request) {
+	g, bs, err := a.svc.GuestDetail(r.Context(), r.PathValue("venue"), r.PathValue("key"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"guest": g, "bookings": bs})
+}
+
+func (a *API) guestNote(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Note string `json:"note"`
+	}
+	if err := decode(r, &body); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	if err := a.svc.SetGuestNote(r.Context(), r.PathValue("venue"), r.PathValue("key"), body.Note); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) guestExport(w http.ResponseWriter, r *http.Request) {
+	ex, err := a.svc.ExportGuest(r.Context(), r.PathValue("venue"), r.PathValue("key"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="guest-`+r.PathValue("key")+`.json"`)
+	writeJSON(w, 200, ex)
+}
+
+func (a *API) forgetGuest(w http.ResponseWriter, r *http.Request) {
+	n, err := a.svc.ForgetGuest(r.Context(), r.PathValue("venue"), r.PathValue("key"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"anonymised": n})
+}
+
+func (a *API) restore(w http.ResponseWriter, r *http.Request) {
+	b, err := a.svc.Restore(r.Context(), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, b)
 }

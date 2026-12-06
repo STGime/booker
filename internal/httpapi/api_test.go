@@ -471,3 +471,55 @@ func TestPublicVenueCarriesTheme(t *testing.T) {
 		t.Fatalf("bad colour: %d %v", code, e)
 	}
 }
+
+func TestGuestEndpoints(t *testing.T) {
+	ts, _ := server(t)
+	start := time.Date(2026, 12, 5, 16, 0, 0, 0, berlin)
+	var b store.Booking
+	call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/bookings", "secret", map[string]any{"offer": "bowling", "guests": 2,
+		"date": "2026-12-05", "duration": 60, "start": start, "name": "Anna", "email": "anna@example.com"}, &b)
+	var list struct{ Guests []booking.Guest }
+	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/guests?q=ann", "secret", nil, &list); code != 200 || len(list.Guests) != 1 {
+		t.Fatalf("list: %d %+v", code, list)
+	}
+	key := list.Guests[0].Key
+	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/guests", "", nil, nil); code != 401 {
+		t.Fatalf("needs admin: %d", code)
+	}
+	g := ts.URL + "/v1/admin/venues/schwarzlicht-insel/guests/" + key
+	if code := call(t, "PUT", g+"/note", "secret", map[string]any{"note": "VIP"}, nil); code != 204 {
+		t.Fatalf("note: %d", code)
+	}
+	var d struct {
+		Guest    booking.Guest
+		Bookings []store.Booking
+	}
+	if code := call(t, "GET", g, "secret", nil, &d); code != 200 || d.Guest.Note != "VIP" || len(d.Bookings) != 1 {
+		t.Fatalf("detail: %d %+v", code, d)
+	}
+	var e map[string]any
+	if code := call(t, "DELETE", g, "secret", nil, &e); code != 409 || e["error"] != "future_bookings" {
+		t.Fatalf("forget with upcoming: %d %v", code, e)
+	}
+	// cancel, restore, cancel again → forget works
+	call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/cancel", "secret", nil, nil)
+	var rb store.Booking
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/restore", "secret", nil, &rb); code != 200 || rb.Status != store.Confirmed {
+		t.Fatalf("restore: %d %+v", code, rb)
+	}
+	call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/cancel", "secret", nil, nil)
+	req, _ := http.NewRequest("GET", g+"/export", nil)
+	req.Header.Set("Authorization", "Bearer secret")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil || res.StatusCode != 200 || !strings.Contains(res.Header.Get("Content-Disposition"), "attachment") {
+		t.Fatalf("export: %v %v", err, res)
+	}
+	res.Body.Close()
+	var out map[string]any
+	if code := call(t, "DELETE", g, "secret", nil, &out); code != 200 || out["anonymised"] != float64(1) {
+		t.Fatalf("forget: %d %v", code, out)
+	}
+	if code := call(t, "GET", g, "secret", nil, nil); code != 404 {
+		t.Fatalf("gone: %d", code)
+	}
+}
