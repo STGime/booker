@@ -13,6 +13,8 @@
 //	BACKFILL_GUEST_KEYS  venue ids: set guest keys on bookings written before them
 //	BACKUPS              1 = daily venue backups into the storage (default with STORE=eurobase)
 //	BACKUP_HOUR          venue-local hour after which the daily backup runs (default 3)
+//	CRON_SECRET          enables scheduled jobs by HTTP (POST / {"job","secret"}), for
+//	                     servers that scale to zero; then set BACKUPS=0
 //	SIMULATE_PAYMENTS    1 = enable the dev payment endpoint
 package main
 
@@ -73,12 +75,12 @@ func main() {
 	}
 	// Our own daily venue backups into the storage (until venues have a
 	// database with pg_dump). On by default with the Eurobase store.
+	hour, err := strconv.Atoi(env("BACKUP_HOUR", "3"))
+	if err != nil || hour < 0 || hour > 23 {
+		log.Warn("BACKUP_HOUR must be 0-23, using 3", "value", os.Getenv("BACKUP_HOUR"))
+		hour = 3
+	}
 	if env("BACKUPS", map[bool]string{true: "1", false: "0"}[env("STORE", "memory") == "eurobase"]) == "1" {
-		hour, err := strconv.Atoi(env("BACKUP_HOUR", "3"))
-		if err != nil || hour < 0 || hour > 23 {
-			log.Warn("BACKUP_HOUR must be 0-23, using 3", "value", os.Getenv("BACKUP_HOUR"))
-			hour = 3
-		}
 		go func() {
 			for {
 				for _, err := range svc.DailyBackups(context.Background(), hour) {
@@ -101,6 +103,8 @@ func main() {
 		AllowedOrigins:   origins(env("ALLOWED_ORIGINS", "*")),
 		SimulatePayments: env("SIMULATE_PAYMENTS", "") == "1",
 		Superusers:       origins(env("SUPERUSERS", "")),
+		CronSecret:       os.Getenv("CRON_SECRET"),
+		CronBackupHour:   hour,
 	}
 	// Sign-in for venue staff: Eurobase Auth of the same project (AUTH=0
 	// turns it off; with STORE=memory set AUTH=eurobase to use it).

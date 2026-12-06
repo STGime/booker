@@ -739,3 +739,35 @@ func (zeroReader) Read(p []byte) (int, error) {
 	clear(p)
 	return len(p), nil
 }
+
+func TestCronJobs(t *testing.T) {
+	svc := booking.New(store.NewMemory())
+	if err := httpapi.Seed(context.Background(), svc, fixture.Schwarzlicht()); err != nil {
+		t.Fatal(err)
+	}
+	off := httptest.NewServer(httpapi.New(svc, httpapi.Config{}))
+	defer off.Close()
+	if code := call(t, "POST", off.URL+"/", "", map[string]any{"job": "daily-backups", "secret": ""}, nil); code != 404 {
+		t.Fatalf("without CRON_SECRET: %d", code)
+	}
+	on := httptest.NewServer(httpapi.New(svc, httpapi.Config{CronSecret: "s3cret", CronBackupHour: 0}))
+	defer on.Close()
+	if code := call(t, "POST", on.URL+"/", "", map[string]any{"job": "daily-backups", "secret": "wrong"}, nil); code != 401 {
+		t.Fatalf("wrong secret: %d", code)
+	}
+	if code := call(t, "POST", on.URL+"/", "", map[string]any{"job": "nope", "secret": "s3cret"}, nil); code != 400 {
+		t.Fatalf("unknown job: %d", code)
+	}
+	for i := 0; i < 2; i++ { // twice: still one daily backup
+		if code := call(t, "POST", on.URL+"/", "", map[string]any{"job": "daily-backups", "secret": "s3cret"}, nil); code != 200 {
+			t.Fatalf("backups: %d", code)
+		}
+	}
+	list, _ := svc.Backups(context.Background(), "schwarzlicht-insel")
+	if len(list) != 1 || list[0].Kind != "daily" {
+		t.Fatalf("daily backup: %+v", list)
+	}
+	if code := call(t, "GET", on.URL+"/", "", nil, nil); code != 404 && code != 405 {
+		t.Fatalf("GET /: %d", code)
+	}
+}

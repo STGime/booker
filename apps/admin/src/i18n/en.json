@@ -232,7 +232,6 @@
   "copyCode": "Copy code",
   "copied": "Copied",
   "embedHint": "Paste it where the widget should appear. The script address is filled in once the service is live.",
-  "widgetScriptUrl": "WIDGET-SCRIPT-URL",
   "preview": "Preview",
   "previewUnsaved": "not saved yet",
   "cfg_theme_mode": "Widget mode must be light or dark.",

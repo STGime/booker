@@ -232,7 +232,6 @@
   "copyCode": "Code kopieren",
   "copied": "Kopiert",
   "embedHint": "An der Stelle einfügen, an der das Widget erscheinen soll. Die Script-Adresse wird eingetragen, sobald der Dienst live ist.",
-  "widgetScriptUrl": "WIDGET-SCRIPT-URL",
   "preview": "Vorschau",
   "previewUnsaved": "noch nicht gespeichert",
   "cfg_theme_mode": "Der Widget-Modus muss hell oder dunkel sein.",
