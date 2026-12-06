@@ -50,6 +50,23 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
       return res.blob();
     },
     removeAttachment: (id, att) => req('DELETE', `${a}/bookings/${encodeURIComponent(id)}/attachments/${encodeURIComponent(att)}`),
+    backups: () => req('GET', `${v}/backups`),
+    backupNow: () => req('POST', `${v}/backups`),
+    backupFile: async (name) => {
+      const res = await fetchImpl(`${v}/backups/${encodeURIComponent(name)}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
+      return res.blob();
+    },
+    deleteBackup: (name) => req('DELETE', `${v}/backups/${encodeURIComponent(name)}`),
+    restoreBackup: (name) => req('POST', `${v}/backups/${encodeURIComponent(name)}/restore`),
+    restoreFile: async (file) => {
+      const fd = new FormData();
+      fd.append('file', file, file.name);
+      const res = await fetchImpl(`${v}/restore`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(res.status, data);
+      return data;
+    },
     restore: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/restore`),
     guests: (q = '') => req('GET', `${v}/guests?q=${encodeURIComponent(q)}`).then((d) => d.guests),
     guest: (key) => req('GET', `${v}/guests/${encodeURIComponent(key)}`),

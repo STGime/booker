@@ -75,6 +75,12 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/venues/{venue}/config/validate", a.admin(a.validateConfig))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/bookings", a.admin(a.staffBooking))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/series", a.admin(a.bookSeries))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/backups", a.admin(a.backups))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/backups", a.admin(a.createBackup))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/backups/{name}", a.admin(a.downloadBackup))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/backups/{name}", a.admin(a.deleteBackup))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/backups/{name}/restore", a.admin(a.restoreStoredBackup))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/restore", a.admin(a.restoreUploadedBackup))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guests", a.admin(a.guests))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}", a.admin(a.guest))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/note", a.admin(a.guestNote))
@@ -117,8 +123,12 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // uploadRoute: the admin routes that take files.
 func uploadRoute(r *http.Request) bool {
-	return r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/v1/admin/") &&
-		(strings.HasSuffix(r.URL.Path, "/attachments") || strings.HasSuffix(r.URL.Path, "/restore"))
+	if r.Method != http.MethodPost {
+		return false
+	}
+	p := strings.Split(strings.TrimPrefix(r.URL.Path, "/v1/admin/"), "/")
+	return strings.HasPrefix(r.URL.Path, "/v1/admin/") && len(p) == 3 &&
+		(p[0] == "bookings" && p[2] == "attachments" || p[0] == "venues" && p[2] == "restore")
 }
 
 var idRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
@@ -170,7 +180,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 var statusOf = map[string]int{
 	"not_found": 404, "unknown_offer": 404, "unavailable": 409, "block_overlap": 409,
 	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400,
-	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "file_type": 415, "wrong_state": 409, "busy": 409, "too_late": 409,
+	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "file_type": 415, "invalid_backup": 400, "wrong_state": 409, "busy": 409, "too_late": 409,
 }
 
 func fail(w http.ResponseWriter, err error) {
@@ -887,4 +897,93 @@ func (a *API) deleteAttachment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) backups(w http.ResponseWriter, r *http.Request) {
+	list, err := a.svc.Backups(r.Context(), r.PathValue("venue"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"backups": list, "keepDays": booking.BackupKeepDays})
+}
+
+func (a *API) createBackup(w http.ResponseWriter, r *http.Request) {
+	info, err := a.svc.CreateBackup(r.Context(), r.PathValue("venue"), "manual")
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 201, info)
+}
+
+func (a *API) downloadBackup(w http.ResponseWriter, r *http.Request) {
+	data, err := a.svc.BackupFile(r.Context(), r.PathValue("venue"), r.PathValue("name"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/gzip")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": r.PathValue("venue") + "-" + r.PathValue("name")}))
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "private, no-store")
+	_, _ = w.Write(data)
+}
+
+func (a *API) deleteBackup(w http.ResponseWriter, r *http.Request) {
+	if err := a.svc.DeleteBackup(r.Context(), r.PathValue("venue"), r.PathValue("name")); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) restoreStoredBackup(w http.ResponseWriter, r *http.Request) {
+	data, err := a.svc.BackupFile(r.Context(), r.PathValue("venue"), r.PathValue("name"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	a.restoreBackup(w, r, data)
+}
+
+// restoreUploadedBackup takes a backup file (multipart field "file"), e.g.
+// one downloaded earlier.
+func (a *API) restoreUploadedBackup(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, booking.MaxBackupSize+1<<20)
+	if err := r.ParseMultipartForm(1 << 20); err == nil {
+		defer r.MultipartForm.RemoveAll()
+	}
+	f, _, err := r.FormFile("file")
+	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeJSON(w, 413, apiError{Code: "invalid_request", Message: fmt.Sprintf("backups can be at most %d MB", booking.MaxBackupSize>>20)})
+			return
+		}
+		bad(w, "send the backup as multipart/form-data field \"file\"")
+		return
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, booking.MaxBackupSize+1))
+	if err != nil {
+		bad(w, "could not read the file")
+		return
+	}
+	a.restoreBackup(w, r, data)
+}
+
+func (a *API) restoreBackup(w http.ResponseWriter, r *http.Request, data []byte) {
+	safety, err := a.svc.RestoreBackup(r.Context(), r.PathValue("venue"), data)
+	if err != nil {
+		if safety.Name != "" { // started: the venue may be half restored
+			slog.Error("restore failed", "venue", r.PathValue("venue"), "safety", safety.Name, "err", err)
+			writeJSON(w, 500, apiError{Code: "internal", Message: "restore stopped halfway; run it again, or restore " + safety.Name + " to go back",
+				Details: map[string]any{"safetyBackup": safety.Name}})
+			return
+		}
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"restored": true, "safetyBackup": safety})
 }

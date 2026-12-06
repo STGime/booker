@@ -61,7 +61,7 @@
   "moveTo": "Move to {when}",
   "pickNewTime": "Pick a new time",
   "tooLate": "The deadline for changes or cancellation online has passed. Please contact the venue.",
-  "busy": "This booking is being changed right now. Please try again in a moment.",
+  "busy": "Bookings can't be changed right now. Please try again in a moment.",
   "manageNotFound": "This link is not valid.",
   "cannotChange": "This booking can't be changed any more.",
   "status_confirmed": "Confirmed",

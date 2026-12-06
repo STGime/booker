@@ -286,8 +286,8 @@ func (s *Service) GuestDetail(ctx context.Context, venueID, key string) (Guest, 
 	if !guestKeyOK(key) {
 		return Guest{}, nil, store.ErrNotFound
 	}
-	if err := s.ensureGuestKeys(ctx, venueID, false); err != nil {
-		return Guest{}, nil, err
+	if err := s.ensureGuestKeys(ctx, venueID, false); err != nil && !errors.Is(err, ErrBusy) {
+		return Guest{}, nil, err // busy: a restore runs, the next view backfills
 	}
 	list, err := s.Store.GuestBookings(ctx, venueID, key)
 	if err != nil {
@@ -312,6 +312,11 @@ func (s *Service) GuestDetail(ctx context.Context, venueID, key string) (Guest, 
 
 // SetGuestNote stores (or with an empty note removes) the staff note.
 func (s *Service) SetGuestNote(ctx context.Context, venueID, key, note string) error {
+	endWrite, err := s.beginWrite(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	defer endWrite()
 	note = strings.TrimSpace(note)
 	if note == "" {
 		if !guestKeyOK(key) {
@@ -363,6 +368,11 @@ func (s *Service) ExportGuest(ctx context.Context, venueID, key string) (GuestEx
 // could be restored, a lapsed hold could still be paid). Safe to repeat
 // after a failure.
 func (s *Service) ForgetGuest(ctx context.Context, venueID, key string) (int, error) {
+	endWrite, err := s.beginWrite(ctx, venueID)
+	if err != nil {
+		return 0, err
+	}
+	defer endWrite()
 	if !guestKeyOK(key) {
 		return 0, store.ErrNotFound
 	}
@@ -414,6 +424,11 @@ func (s *Service) Restore(ctx context.Context, bookingID string) (store.Booking,
 	if err != nil {
 		return b, err
 	}
+	endWrite, err := s.beginWrite(ctx, b.VenueID)
+	if err != nil {
+		return store.Booking{}, err
+	}
+	defer endWrite()
 	unlock := s.lock(b.VenueID)
 	defer unlock()
 	release, err := s.lockBooking(ctx, bookingID)
@@ -480,6 +495,11 @@ func (s *Service) ensureGuestKeys(ctx context.Context, venueID string, force boo
 // BackfillGuestKeys sets the guest key on bookings written before keys
 // existed (run at startup; does nothing once all have one).
 func (s *Service) BackfillGuestKeys(ctx context.Context, venueID string) (int, error) {
+	endWrite, err := s.beginWrite(ctx, venueID)
+	if err != nil {
+		return 0, err
+	}
+	defer endWrite()
 	bs, err := s.Store.Bookings(ctx, venueID, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		return 0, err
