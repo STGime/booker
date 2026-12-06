@@ -367,6 +367,10 @@ func (s *Service) RestoreBackup(ctx context.Context, venueID string, data []byte
 			return failed(err)
 		}
 	}
+	// guests deleted (GDPR) after the backup was made stay deleted
+	if _, err := s.reapplyErasures(ctx, venueID); err != nil {
+		return failed(err)
+	}
 	return safety, nil
 }
 

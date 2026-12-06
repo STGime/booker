@@ -337,3 +337,52 @@ func TestRetryThatGivesUpKeepsFailedRestoreClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRestoreKeepsDeletedGuestsDeleted(t *testing.T) {
+	s, mem, c := setup(t)
+	anna, _ := s.Book(ctx, "schwarzlicht-insel", staffReq("Anna", "anna@example.com", "", at(14, 0)))
+	ben, _ := s.Book(ctx, "schwarzlicht-insel", staffReq("Ben", "ben@example.com", "", at(16, 0)))
+	_ = s.SetGuestNote(ctx, "schwarzlicht-insel", anna.GuestKey, "nuts")
+	// a backup with Anna's data in it, made before she asks to be deleted
+	info, _ := s.CreateBackup(ctx, "schwarzlicht-insel", "manual")
+	data, _ := s.BackupFile(ctx, "schwarzlicht-insel", info.Name)
+
+	// refused deletions (bookings still to come) are not recorded
+	if _, err := s.ForgetGuest(ctx, "schwarzlicht-insel", anna.GuestKey); !errors.Is(err, booking.ErrFutureBookings) {
+		t.Fatal(err)
+	}
+	if es, _ := mem.Erasures(ctx, "schwarzlicht-insel"); len(es) != 0 {
+		t.Fatalf("refused deletion recorded: %+v", es)
+	}
+	c.set(at(23, 0))
+	if _, err := s.ForgetGuest(ctx, "schwarzlicht-insel", anna.GuestKey); err != nil {
+		t.Fatal(err)
+	}
+	es, _ := mem.Erasures(ctx, "schwarzlicht-insel")
+	if len(es) != 1 || es[0].Key != anna.GuestKey {
+		t.Fatalf("erasure: %+v", es)
+	}
+	if _, err := s.ForgetGuest(ctx, "schwarzlicht-insel", anna.GuestKey); err != nil {
+		t.Fatalf("deleting again: %v", err)
+	}
+
+	// restoring the older backup brings Anna back — and deletes her again
+	if _, err := s.RestoreBackup(ctx, "schwarzlicht-insel", data); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := mem.GetBooking(ctx, anna.ID)
+	if a.Name != "" || a.Email != "" || a.ManageToken != "" || a.GuestKey == anna.GuestKey {
+		t.Fatalf("restored guest not deleted again: %+v", a)
+	}
+	if _, err := mem.GetGuestNote(ctx, "schwarzlicht-insel", anna.GuestKey); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("restored note not deleted again: %v", err)
+	}
+	b, _ := mem.GetBooking(ctx, ben.ID)
+	if b.Name != "Ben" || b.Email != "ben@example.com" {
+		t.Fatalf("other guests untouched: %+v", b)
+	}
+	// the log is not part of the venue's data: a restore keeps it
+	if es, _ := mem.Erasures(ctx, "schwarzlicht-insel"); len(es) != 1 {
+		t.Fatalf("erasures after restore: %d", len(es))
+	}
+}

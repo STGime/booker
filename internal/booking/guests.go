@@ -381,14 +381,26 @@ func (s *Service) ForgetGuest(ctx context.Context, venueID, key string) (int, er
 	if err := s.ensureGuestKeys(ctx, venueID, true); err != nil {
 		return 0, err
 	}
+	return s.forgetGuest(ctx, venueID, key, false)
+}
+
+// forgetGuest deletes a guest's personal data. Unless again (re-applying
+// a recorded deletion after a restore), it refuses guests with bookings
+// still to come and records the deletion first, so it is never lost.
+func (s *Service) forgetGuest(ctx context.Context, venueID, key string, again bool) (int, error) {
 	bs, err := s.Store.GuestBookings(ctx, venueID, key)
 	if err != nil {
 		return 0, err
 	}
-	now := s.Now()
-	for _, b := range bs {
-		if b.End.After(now) {
-			return 0, ErrFutureBookings
+	if !again {
+		now := s.Now()
+		for _, b := range bs {
+			if b.End.After(now) {
+				return 0, ErrFutureBookings
+			}
+		}
+		if err := s.Store.PutErasure(ctx, store.Erasure{VenueID: venueID, Key: key, CreatedAt: s.Now().UTC()}); err != nil {
+			return 0, err
 		}
 	}
 	if err := s.Store.DeleteGuestNote(ctx, venueID, key); err != nil {
@@ -406,6 +418,28 @@ func (s *Service) ForgetGuest(ctx context.Context, venueID, key string) (int, er
 	}
 	s.guestsChanged(venueID)
 	return len(bs), nil
+}
+
+// reapplyErasures deletes again the personal data of every guest whose
+// deletion was recorded — after a restore brought an older state back.
+// The caller holds the venue quiet (no lease needed).
+func (s *Service) reapplyErasures(ctx context.Context, venueID string) (int, error) {
+	es, err := s.Store.Erasures(ctx, venueID)
+	if err != nil || len(es) == 0 {
+		return 0, err
+	}
+	if _, err := s.backfillGuestKeys(ctx, venueID); err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, e := range es {
+		k, err := s.forgetGuest(ctx, venueID, e.Key, true)
+		if err != nil {
+			return n, err
+		}
+		n += k
+	}
+	return n, nil
 }
 
 // Restore brings a cancelled booking back if its time is still free and in
@@ -500,6 +534,10 @@ func (s *Service) BackfillGuestKeys(ctx context.Context, venueID string) (int, e
 		return 0, err
 	}
 	defer endWrite()
+	return s.backfillGuestKeys(ctx, venueID)
+}
+
+func (s *Service) backfillGuestKeys(ctx context.Context, venueID string) (int, error) {
 	bs, err := s.Store.Bookings(ctx, venueID, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		return 0, err

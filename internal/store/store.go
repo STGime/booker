@@ -189,6 +189,9 @@ type Store interface {
 	Unlock(ctx context.Context, key, token string) error
 	// Locked reports whether someone currently holds the lock.
 	Locked(ctx context.Context, key string) (bool, error)
+	// PutErasure records a deletion (again: no error); Erasures lists a venue's.
+	PutErasure(ctx context.Context, e Erasure) error
+	Erasures(ctx context.Context, venueID string) ([]Erasure, error)
 	// Leases are shared, many at a time: PutLease registers one under a
 	// scope until ttl or DeleteLease; Leases counts the unexpired ones.
 	PutLease(ctx context.Context, scope, id string, ttl time.Duration) error
@@ -236,6 +239,17 @@ type GuestNote struct {
 }
 
 func GuestNoteID(venueID, key string) string { return venueID + "-" + key }
+
+// Erasure records that a guest's personal data was deleted (GDPR), so a
+// restore of an older backup can delete it again. It holds only the
+// guest key (a hash), never contact details. Kept outside backups and
+// never wiped with the venue's data.
+type Erasure struct {
+	ID        string    `json:"id"` // venue id + "-" + guest key
+	VenueID   string    `json:"venue_id"`
+	Key       string    `json:"guest_key"`
+	CreatedAt time.Time `json:"created_at"`
+}
 
 // FileInfo describes a stored file.
 type FileInfo struct {

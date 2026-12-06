@@ -20,6 +20,7 @@ type Memory struct {
 	blocks   map[string]Block
 	locks    map[string]LockRow
 	notes    map[string]GuestNote
+	erasures map[string]Erasure
 	files    map[string]memFile
 	atts     map[string]Attachment
 	// BeforeInsertAllocations lets tests simulate a concurrent writer.
@@ -28,7 +29,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -288,6 +289,29 @@ func (m *Memory) Lock(_ context.Context, key, token string, ttl time.Duration) e
 	}
 	m.locks[key] = LockRow{ID: key, Token: token, ExpiresAt: time.Now().Add(ttl)}
 	return nil
+}
+
+func (m *Memory) PutErasure(_ context.Context, e Erasure) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e.ID = GuestNoteID(e.VenueID, e.Key)
+	if _, ok := m.erasures[e.ID]; !ok {
+		m.erasures[e.ID] = e
+	}
+	return nil
+}
+
+func (m *Memory) Erasures(_ context.Context, venueID string) ([]Erasure, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []Erasure{}
+	for _, e := range m.erasures {
+		if e.VenueID == venueID {
+			out = append(out, e)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
 }
 
 func (m *Memory) PutLease(_ context.Context, scope, id string, ttl time.Duration) error {

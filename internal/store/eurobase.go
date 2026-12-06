@@ -127,6 +127,7 @@ func (s *Eurobase) schema() map[string][]col {
 			txt("reason"), ts("created_at"), owner},
 		s.t("attachments"): {id, txt("venue_id"), txt("booking_id"), txt("name"), txt("content_type"), num("size"), txt("file_key"), ts("created_at"), owner},
 		s.t("guest_notes"): {id, txt("venue_id"), txt("guest_key"), {Name: "note", Type: "text", Nullable: true}, ts("updated_at"), owner},
+		s.t("erasures"):    {id, txt("venue_id"), txt("guest_key"), ts("created_at"), owner},
 		s.t("locks"): {id, txt("token"), ts("expires_at"), owner,
 			{Name: "key", Type: "text", Nullable: true, Added: true}, {Name: "gen", Type: "bigint", Nullable: true, Added: true}},
 	}
@@ -467,6 +468,19 @@ func (s *Eurobase) Lock(ctx context.Context, key, token string, ttl time.Duratio
 		_ = s.do(ctx, http.MethodPost, "/v1/db/"+s.t("locks")+"/bulk-delete", nil, map[string]any{"ids": ids}, nil)
 	}
 	return nil
+}
+
+func (s *Eurobase) PutErasure(ctx context.Context, e Erasure) error {
+	e.ID = GuestNoteID(e.VenueID, e.Key)
+	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("erasures"), nil, e, nil)
+	if errors.Is(err, ErrConflict) { // recorded before
+		return nil
+	}
+	return err
+}
+
+func (s *Eurobase) Erasures(ctx context.Context, venueID string) ([]Erasure, error) {
+	return list[Erasure](ctx, s, s.t("erasures"), url.Values{"venue_id": eq(venueID)})
 }
 
 // Leases live in the locks table: id lease-<id>, key lease-<scope>.

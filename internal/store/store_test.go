@@ -550,3 +550,28 @@ func TestStoreVenueExportAndWipe(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreErasures(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			for _, e := range []store.Erasure{{VenueID: "ea", Key: "k1", CreatedAt: now}, {VenueID: "ea", Key: "k1", CreatedAt: now}, {VenueID: "ea", Key: "k2", CreatedAt: now}, {VenueID: "eb", Key: "k1", CreatedAt: now}} {
+				if err := s.PutErasure(ctx, e); err != nil {
+					t.Fatalf("put %+v: %v", e, err)
+				}
+			}
+			es, err := s.Erasures(ctx, "ea")
+			if err != nil || len(es) != 2 || es[0].Key != "k1" || es[1].Key != "k2" {
+				t.Fatalf("erasures: %+v %v", es, err)
+			}
+			// wiping the venue's data keeps the log
+			if err := s.DeleteVenueData(ctx, "ea"); err != nil {
+				t.Fatal(err)
+			}
+			if es, _ := s.Erasures(ctx, "ea"); len(es) != 2 {
+				t.Fatalf("after wipe: %+v", es)
+			}
+		})
+	}
+}

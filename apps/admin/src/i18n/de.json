@@ -277,7 +277,7 @@
   "deleteFile": "Löschen",
   "uploading": "Wird hochgeladen …",
   "backups": "Datensicherungen",
-  "backupsHint": "Deine Daten (Einstellungen, Buchungen, Sperren, Gästenotizen, Dateiliste) werden jede Nacht gesichert und {days} Tage aufbewahrt. Vor großen Änderungen von Hand sichern; diese Sicherungen bleiben, bis du sie löschst. Dateien selbst liegen getrennt und sind nicht Teil einer Sicherung.",
+  "backupsHint": "Deine Daten (Einstellungen, Buchungen, Sperren, Gästenotizen, Dateiliste) werden jede Nacht gesichert und {days} Tage aufbewahrt. Vor großen Änderungen von Hand sichern; diese Sicherungen bleiben, bis du sie löschst. Dateien selbst liegen getrennt und sind nicht Teil einer Sicherung. Gäste, deren Daten du gelöscht hast, bleiben auch nach dem Wiederherstellen einer älteren Sicherung gelöscht.",
   "backupNow": "Jetzt sichern",
   "backupDone": "Sicherung erstellt.",
   "restoreFromFile": "Aus einer Datei wiederherstellen",
