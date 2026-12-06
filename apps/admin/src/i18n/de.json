@@ -174,5 +174,9 @@
   "err_invalid_date": "Bitte ein gültiges Datum wählen.",
   "err_invalid_request": "Bitte Eingaben prüfen.",
   "err_forbidden": "Nicht erlaubt.",
-  "err_not_found": "Nicht gefunden – evtl. gelöscht."
+  "err_not_found": "Nicht gefunden – evtl. gelöscht.",
+  "err_unknown_offer": "Dieses Angebot gibt es nicht mehr.",
+  "err_block_overlap": "Buchungen überschneiden sich mit dieser Sperre.",
+  "err_unauthorized": "Bitte erneut anmelden.",
+  "err_invalid_config": "Die Einstellungen sind ungültig."
 }

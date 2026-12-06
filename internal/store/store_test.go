@@ -318,9 +318,23 @@ func TestStorePartialUpdateDeleteByIDAndLock(t *testing.T) {
 			if err := s.Lock(ctx, "booking-pu1", "t2", -time.Second); err != nil {
 				t.Fatalf("lock after unlock: %v", err)
 			}
-			// t2's lock is already expired: it can be taken over
-			if err := s.Lock(ctx, "booking-pu1", "t3", time.Minute); err != nil {
-				t.Fatalf("take over expired lock: %v", err)
+			// t2's lock is already expired: of several racing takers exactly one wins
+			errs := make(chan error, 4)
+			for i := 0; i < 4; i++ {
+				go func(i int) { errs <- s.Lock(ctx, "booking-pu1", fmt.Sprintf("r%d", i), time.Minute) }(i)
+			}
+			won := 0
+			for i := 0; i < 4; i++ {
+				err := <-errs
+				switch {
+				case err == nil:
+					won++
+				case !errors.Is(err, store.ErrLocked):
+					t.Fatalf("racing lock: %v", err)
+				}
+			}
+			if won != 1 {
+				t.Fatalf("%d holders of one lock", won)
 			}
 		})
 	}

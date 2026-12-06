@@ -179,3 +179,35 @@ func TestGuestChangeOfRequestOnlyNeedsApprovalAgain(t *testing.T) {
 		t.Fatalf("%+v", nb)
 	}
 }
+
+// lostResponseStore applies a booking update but reports an error.
+type lostResponseStore struct {
+	*flakyStore
+	fail bool
+}
+
+func (l *lostResponseStore) UpdateBooking(ctx context.Context, b store.Booking, fields ...string) error {
+	err := l.flakyStore.UpdateBooking(ctx, b, fields...)
+	if l.fail {
+		l.fail = false
+		return errors.New("timeout after write")
+	}
+	return err
+}
+
+func TestChangeWithLostUpdateResponseNeverDoubleBooks(t *testing.T) {
+	s, _, fs, _ := twoInstances(t, lanesOnly(1))
+	ls := &lostResponseStore{flakyStore: fs}
+	s.Store = ls
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(16, 0)))
+	ls.fail = true
+	_, _ = s.Change(ctx, b.ID, booking.ChangeRequest{Start: at(18, 0), Channel: engine.Staff})
+	got, _ := fs.GetBooking(ctx, b.ID)
+	if !got.Start.Equal(at(18, 0)) {
+		t.Fatalf("update was written: %+v", got)
+	}
+	// lane 1 at 18:00 must not be sellable
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 2, 60, at(18, 0))); !errors.Is(err, booking.ErrUnavailable) {
+		t.Fatalf("lane at the new time was sold again: %v", err)
+	}
+}

@@ -544,7 +544,9 @@ var ErrBusy = errors.New("the booking is being changed, try again")
 // lockBooking serialises writers of one booking across all instances.
 func (s *Service) lockBooking(ctx context.Context, id string) (func(), error) {
 	key, tok := "booking-"+id, newID()
-	if err := s.Store.Lock(ctx, key, tok, 2*time.Minute); err != nil {
+	// Long enough for the slowest change (a dozen store calls with
+	// timeouts); a crashed holder blocks the booking at most this long.
+	if err := s.Store.Lock(ctx, key, tok, 10*time.Minute); err != nil {
 		if errors.Is(err, store.ErrLocked) {
 			return nil, ErrBusy
 		}
@@ -782,15 +784,13 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	nb := b
 	nb.Date, nb.Start, nb.End, nb.Duration, nb.Guests = date, opt.Start, opt.End, dur, guests
 	nb.Price, nb.Lines, nb.Selection = quote.Total, quote.Lines, quote.Selection
-	if err := s.Store.UpdateBooking(ctx, nb, store.ScheduleFields...); err != nil {
-		_ = s.Store.DeleteAllocations(ctx, newIDs)
-		return b, err
-	}
+	fields := store.ScheduleFields
 	if r.Channel != engine.Staff && offer.RequestOnly && nb.Status == store.Confirmed {
 		nb.Status = store.Requested // staff must approve the new time/size
-		if err := s.Store.UpdateBooking(ctx, nb, "status"); err != nil {
-			return nb, err
-		}
+		fields = append(append([]string{}, fields...), "status")
+	}
+	if err := s.Store.UpdateBooking(ctx, nb, fields...); err != nil && !s.changeApplied(ctx, b, nb, newIDs, err) {
+		return b, err
 	}
 	oldIDs := make([]string, len(oldAllocs))
 	for i, a := range oldAllocs {
@@ -802,6 +802,23 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 		slog.Warn("change: old allocations not removed", "booking", b.ID, "err", err)
 	}
 	return nb, nil
+}
+
+// changeApplied decides after a failed schedule update: the write may have
+// happened anyway (lost response). Our new rows are removed only if the
+// booking provably still has its old schedule; if it is unclear, old and new
+// rows are both kept (extra lanes blocked, never double-booked).
+func (s *Service) changeApplied(ctx context.Context, old, nb store.Booking, newIDs []string, err error) bool {
+	cur, gerr := s.Store.GetBooking(ctx, old.ID)
+	if gerr == nil && cur.Start.Equal(nb.Start) && cur.End.Equal(nb.End) {
+		return true
+	}
+	if gerr == nil && cur.Start.Equal(old.Start) && cur.End.Equal(old.End) {
+		_ = s.Store.DeleteAllocations(ctx, newIDs)
+		return false
+	}
+	slog.Warn("change: unclear whether the booking was updated; keeping old and new allocations", "booking", old.ID, "err", err)
+	return false
 }
 
 // bookingAllocations returns the allocations a booking holds.

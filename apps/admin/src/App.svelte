@@ -145,6 +145,7 @@
     panel = {
       kind: 'change', id: bk.id, name: bk.name, offer, date,
       start: minuteOf(bk.start_at, tz, date), duration: bk.duration, guests: bk.guests,
+      selection: bk.selection,
       cats: Object.fromEntries((offer.price.categories || []).map((ct) => [ct.id, bk.selection?.categories?.[ct.id] || 0])),
       resources: [], error: '',
     };
@@ -159,7 +160,7 @@
       if (p.offer.price.categories?.length) {
         const cats = Object.fromEntries(Object.entries(p.cats).map(([k, n]) => [k, Number(n) || 0]));
         body.guests = Object.values(cats).reduce((a, n) => a + n, 0);
-        body.selection = { categories: cats };
+        body.selection = { ...(p.selection || {}), categories: cats }; // keep the guest's extras
       }
       await c.change(p.id, body);
       panel = null;

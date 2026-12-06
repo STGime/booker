@@ -174,5 +174,9 @@
   "err_invalid_date": "Please choose a valid date.",
   "err_invalid_request": "Please check your entries.",
   "err_forbidden": "Not allowed.",
-  "err_not_found": "Not found – it may have been deleted."
+  "err_not_found": "Not found – it may have been deleted.",
+  "err_unknown_offer": "This offer no longer exists.",
+  "err_block_overlap": "Bookings overlap with this block.",
+  "err_unauthorized": "Please sign in again.",
+  "err_invalid_config": "The settings are not valid."
 }

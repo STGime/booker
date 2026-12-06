@@ -119,7 +119,8 @@ func (s *Eurobase) schema() map[string][]col {
 			ts("start_at"), ts("end_at"), num("units"), tsN("expires_at"), ts("created_at"), owner},
 		s.t("blocks"): {id, txt("venue_id"), {Name: "resource_ids", Type: "jsonb"}, ts("start_at"), ts("end_at"),
 			txt("reason"), ts("created_at"), owner},
-		s.t("locks"): {id, txt("token"), ts("expires_at"), owner},
+		s.t("locks"): {id, txt("token"), ts("expires_at"), owner,
+			{Name: "key", Type: "text", Nullable: true, Added: true}, {Name: "gen", Type: "bigint", Nullable: true, Added: true}},
 	}
 }
 
@@ -395,43 +396,58 @@ func (s *Eurobase) Blocks(ctx context.Context, venueID string, from, to time.Tim
 	})
 }
 
-// Lock relies on the primary key: of two inserts of the same id only one
-// succeeds (409 for the other). An expired lock (its holder crashed) is
-// deleted and the insert retried once.
+// Lock relies on the primary key. Each acquisition inserts the next
+// generation row key-<n+1>; of two writers racing for the same generation
+// only one insert succeeds (409 for the other). Rows are never taken over or
+// deleted by someone else while current, so an expired lock can't end up
+// with two holders. Unlock expires the holder's own generation row.
 func (s *Eurobase) Lock(ctx context.Context, key, token string, ttl time.Duration) error {
 	if !lockKeyOK(key) {
 		return fmt.Errorf("store: bad lock key %q", key)
 	}
-	row := LockRow{ID: key, Token: token, ExpiresAt: time.Now().Add(ttl).UTC()}
-	for try := 0; ; try++ {
-		err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("locks"), nil, row, nil)
-		if !errors.Is(err, ErrConflict) {
-			return err
-		}
-		if try > 0 {
-			return ErrLocked
-		}
-		rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"id": eq(key)})
-		if err != nil {
-			return err
-		}
-		if len(rows) > 0 && time.Now().Before(rows[0].ExpiresAt) {
-			return ErrLocked
-		}
-		if len(rows) > 0 {
-			if err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("locks")+"/"+url.PathEscape(key), nil, nil, nil); err != nil {
-				return err
-			}
-		}
+	rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"key": eq(key), "order": {"gen.desc"}})
+	if err != nil {
+		return err
 	}
+	var gen int64
+	if len(rows) > 0 {
+		cur := rows[0]
+		if time.Now().Before(cur.ExpiresAt) {
+			return ErrLocked
+		}
+		gen = cur.Gen
+	}
+	row := LockRow{ID: fmt.Sprintf("%s-%d", key, gen+1), Key: key, Gen: gen + 1, Token: token, ExpiresAt: time.Now().Add(ttl).UTC()}
+	if err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("locks"), nil, row, nil); err != nil {
+		if errors.Is(err, ErrConflict) {
+			return ErrLocked
+		}
+		return err
+	}
+	// Old generations are history: tidy up (best effort, never the current row).
+	if len(rows) > 0 {
+		ids := make([]string, len(rows))
+		for i, r := range rows {
+			ids[i] = r.ID
+		}
+		_ = s.do(ctx, http.MethodPost, "/v1/db/"+s.t("locks")+"/bulk-delete", nil, map[string]any{"ids": ids}, nil)
+	}
+	return nil
 }
 
 func (s *Eurobase) Unlock(ctx context.Context, key, token string) error {
-	rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"id": eq(key)})
-	if err != nil || len(rows) == 0 || rows[0].Token != token {
+	rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"key": eq(key), "token": eq(token)})
+	if err != nil {
 		return err
 	}
-	return s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("locks")+"/"+url.PathEscape(key), nil, nil, nil)
+	past := time.Now().Add(-time.Hour).UTC()
+	for _, r := range rows { // our own generation(s) only
+		if err := s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("locks")+"/"+url.PathEscape(r.ID), nil,
+			map[string]any{"expires_at": past}, nil); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Lock keys become row ids in URL paths: keep them to safe characters.

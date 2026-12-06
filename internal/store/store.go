@@ -21,9 +21,12 @@ var ErrConflict = errors.New("already exists")
 // ErrLocked: another writer holds the lock.
 var ErrLocked = errors.New("locked")
 
-// LockRow is a named lock (see Store.Lock).
+// LockRow is one generation of a named lock (see Store.Lock). Row ids are
+// key + "-" + generation; the highest generation of a key is the lock.
 type LockRow struct {
 	ID        string    `json:"id"`
+	Key       string    `json:"key"`
+	Gen       int64     `json:"gen"`
 	Token     string    `json:"token"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
