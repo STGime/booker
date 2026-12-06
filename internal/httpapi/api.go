@@ -68,6 +68,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/config", a.admin(a.putConfig))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/config/validate", a.admin(a.validateConfig))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/bookings", a.admin(a.staffBooking))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/series", a.admin(a.bookSeries))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/blocks", a.admin(a.addBlock))
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/blocks/{id}", a.admin(a.removeBlock))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.admin(a.adminCancel))
@@ -492,6 +493,15 @@ func (a *API) adminChange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Channel = engine.Staff
+	if following(r) {
+		res, err := a.svc.ChangeSeries(r.Context(), r.PathValue("id"), req)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, 200, res)
+		return
+	}
 	b, err := a.svc.Change(r.Context(), r.PathValue("id"), req)
 	if err != nil {
 		fail(w, err)
@@ -629,7 +639,38 @@ func (a *API) removeBlock(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// following: ?scope=following applies to this date and every later date
+// of its series.
+func following(r *http.Request) bool { return r.URL.Query().Get("scope") == "following" }
+
+func (a *API) bookSeries(w http.ResponseWriter, r *http.Request) {
+	var req booking.SeriesRequest
+	if err := decode(r, &req); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	res, err := a.svc.BookSeries(r.Context(), r.PathValue("venue"), req)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	status := 201
+	if req.DryRun {
+		status = 200
+	}
+	writeJSON(w, status, res)
+}
+
 func (a *API) adminCancel(w http.ResponseWriter, r *http.Request) {
+	if following(r) {
+		res, err := a.svc.CancelSeries(r.Context(), r.PathValue("id"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, 200, res)
+		return
+	}
 	b, err := a.svc.Cancel(r.Context(), r.PathValue("id"))
 	if err != nil {
 		fail(w, err)

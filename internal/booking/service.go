@@ -261,7 +261,12 @@ type Request struct {
 	Notes     string           `json:"notes"`
 	Lang      string           `json:"lang"`
 	Selection engine.Selection `json:"selection"`
-	Channel   engine.Channel   `json:"-"`
+	// Resources: staff can book these exact resources (e.g. lanes 1 and 2).
+	Resources []string       `json:"resources"`
+	Channel   engine.Channel `json:"-"`
+	// prefer: resources to try first (recurring bookings keep their lanes).
+	prefer   []string
+	seriesID string
 }
 
 func (r *Request) validate() error {
@@ -280,6 +285,35 @@ func (r *Request) validate() error {
 	}
 	if r.Lang != "de" {
 		r.Lang = "en"
+	}
+	if r.Channel != engine.Staff {
+		r.Resources = nil // guests can't choose lanes
+	}
+	return nil
+}
+
+// checkResources: staff-chosen resources must exist and be of a type the
+// offer books.
+func checkResources(e *engine.Engine, o engine.Offer, ids []string) error {
+	for _, id := range ids {
+		res, ok := e.Resource(id)
+		if !ok || !o.Needs(res.TypeID) {
+			return fmt.Errorf("%w: %s can't be used for this booking", ErrInvalid, id)
+		}
+	}
+	return nil
+}
+
+// hasResources: the option uses every one of the chosen resources.
+func hasResources(opt engine.Option, ids []string) error {
+	got := map[string]bool{}
+	for _, a := range opt.Allocations {
+		got[a.ResourceID] = true
+	}
+	for _, id := range ids {
+		if !got[id] {
+			return fmt.Errorf("%w: %s is not free", ErrUnavailable, id)
+		}
 	}
 	return nil
 }
@@ -301,7 +335,14 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	if err != nil {
 		return store.Booking{}, err
 	}
-	q := engine.Query{OfferID: r.OfferID, Guests: r.Guests, Date: r.Date, Duration: r.Duration, Channel: r.Channel}
+	if err := checkResources(e, offer, r.Resources); err != nil {
+		return store.Booking{}, err
+	}
+	prefer := r.Resources
+	if len(prefer) == 0 {
+		prefer = r.prefer
+	}
+	q := engine.Query{OfferID: r.OfferID, Guests: r.Guests, Date: r.Date, Duration: r.Duration, Channel: r.Channel, Prefer: prefer}
 
 	unlock := s.lock(venueID)
 	defer unlock()
@@ -314,6 +355,9 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	}
 	opt, err := e.Check(q, r.Start, occ)
 	if err != nil {
+		return store.Booking{}, err
+	}
+	if err := hasResources(opt, r.Resources); err != nil {
 		return store.Booking{}, err
 	}
 	if r.Channel != engine.Staff && len(offer.Price.Categories) > 0 && len(r.Selection.Categories) == 0 {
@@ -330,7 +374,7 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 		Name: r.Name, Email: r.Email, Phone: r.Phone, Notes: r.Notes, Lang: r.Lang,
 		Price: quote.Total, Deposit: quote.Deposit, Lines: quote.Lines, Selection: quote.Selection,
 		ManageToken: newID() + newID(), CreatedAt: now,
-		Status: store.Confirmed,
+		Status: store.Confirmed, SeriesID: r.seriesID,
 	}
 	var expires *time.Time
 	switch {
@@ -692,14 +736,8 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	if err != nil {
 		return b, err
 	}
-	if len(r.Resources) > 0 {
-		o, _ := e.Offer(b.OfferID)
-		for _, id := range r.Resources {
-			res, ok := e.Resource(id)
-			if !ok || !o.Needs(res.TypeID) {
-				return b, fmt.Errorf("%w: %s can't be used for this booking", ErrInvalid, id)
-			}
-		}
+	if err := checkResources(e, offer, r.Resources); err != nil {
+		return b, err
 	}
 	oldAllocs, err := s.bookingAllocations(ctx, b)
 	if err != nil {
@@ -720,16 +758,8 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	if err != nil {
 		return b, err
 	}
-	if len(r.Resources) > 0 { // staff asked for these exact resources
-		got := map[string]bool{}
-		for _, a := range opt.Allocations {
-			got[a.ResourceID] = true
-		}
-		for _, id := range r.Resources {
-			if !got[id] {
-				return b, fmt.Errorf("%w: %s is not free", ErrUnavailable, id)
-			}
-		}
+	if err := hasResources(opt, r.Resources); err != nil { // staff asked for these exact resources
+		return b, err
 	}
 
 	tmp := "chg-" + newID()

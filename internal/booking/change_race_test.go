@@ -41,7 +41,7 @@ func twoInstances(t *testing.T, mut ...func(*engine.Venue)) (*booking.Service, *
 
 func held(t *testing.T, mem *store.Memory, id string) []store.Allocation {
 	t.Helper()
-	as, _ := mem.Allocations(ctx, "schwarzlicht-insel", at(0, 0), at(23, 59).Add(6*time.Hour))
+	as, _ := mem.Allocations(ctx, "schwarzlicht-insel", at(0, 0).AddDate(0, 0, -7), at(0, 0).AddDate(1, 0, 0))
 	var out []store.Allocation
 	for _, a := range as {
 		if a.BookingID == id {

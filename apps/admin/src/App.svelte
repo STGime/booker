@@ -87,23 +87,48 @@
     const type = venue.resourceTypes.find((x) => x.id === (typeId || offer.requirements[0].typeId));
     const step = type?.rule.startEvery || 15;
     const start = minute == null ? rng.from : Math.floor(minute / step) * step;
-    panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', error: '' };
+    panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', resources: [], repeat: 0, count: 10, check: null, error: '' };
   }
+
+  const bookingBody = (p) => ({ offer: p.offer, guests: Number(p.guests), duration: Number(p.duration), date, start: isoAt(date, p.start, tz), name: p.name, phone: p.phone, email: p.email, notes: p.notes, lang, resources: p.resources });
+  const seriesBody = (p, dryRun) => ({ ...bookingBody(p), everyWeeks: Number(p.repeat), count: Number(p.count), dryRun });
 
   async function saveBooking(e) {
     e.preventDefault();
     busy = true;
     const p = panel;
     try {
-      await c.book({ offer: p.offer, guests: Number(p.guests), duration: Number(p.duration), date, start: isoAt(date, p.start, tz), name: p.name, phone: p.phone, email: p.email, notes: p.notes, lang });
-      panel = null;
+      if (Number(p.repeat) > 0) {
+        const res = await c.series(seriesBody(p, false));
+        panel = { kind: 'report', title: t('seriesBooked', { n: res.booked, total: res.occurrences.length }), res };
+      } else {
+        await c.book(bookingBody(p));
+        panel = null;
+      }
       await load();
     } catch (err) {
-      p.error = err.code === 'unavailable' ? t('unavailable') : err.message;
+      p.error = errText(err);
     } finally {
       busy = false;
     }
   }
+
+  async function checkSeries() {
+    busy = true;
+    const p = panel;
+    p.error = '';
+    try {
+      p.check = await c.series(seriesBody(p, true));
+    } catch (err) {
+      p.error = errText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
+  // one line of a series report: "Tue 22.12. 19:00 – lanes taken"
+  const occDate = (iso) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: tz }).format(new Date(iso));
+  const occTime = (iso) => tf(minuteOf(iso, tz, new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(iso))));
 
   // ---- block ----
   function newBlock(resourceId) {
@@ -147,7 +172,7 @@
       start: minuteOf(bk.start_at, tz, date), duration: bk.duration, guests: bk.guests,
       selection: bk.selection,
       cats: Object.fromEntries((offer.price.categories || []).map((ct) => [ct.id, bk.selection?.categories?.[ct.id] || 0])),
-      resources: [], error: '',
+      resources: [], following: false, series: !!bk.series_id, error: '',
     };
   }
 
@@ -162,9 +187,14 @@
         body.guests = Object.values(cats).reduce((a, n) => a + n, 0);
         body.selection = { ...(p.selection || {}), categories: cats }; // keep the guest's extras
       }
-      await c.change(p.id, body);
-      panel = null;
-      date = p.date;
+      if (p.following) {
+        const res = await c.change(p.id, body, true);
+        panel = { kind: 'report', title: t('seriesChanged', { n: res.booked, total: res.occurrences.length }), res };
+      } else {
+        await c.change(p.id, body);
+        panel = null;
+        date = p.date;
+      }
       await load();
     } catch (err) {
       p.error = errText(err);
@@ -278,7 +308,7 @@
         <form onsubmit={saveBooking}>
           <h2>{t('newBooking')}</h2>
           <label>{t('offer')}
-            <select bind:value={panel.offer} onchange={() => { const o = venue.offers.find((x) => x.id === panel.offer); panel.duration = o.durations[0]; panel.guests = Math.min(Math.max(panel.guests, o.minGuests), o.maxGuests); }}>
+            <select bind:value={panel.offer} onchange={() => { const o = venue.offers.find((x) => x.id === panel.offer); panel.resources = []; panel.check = null; panel.duration = o.durations[0]; panel.guests = Math.min(Math.max(panel.guests, o.minGuests), o.maxGuests); }}>
               {#each venue.offers as o}<option value={o.id}>{name(o.name)}</option>{/each}
             </select>
           </label>
@@ -295,12 +325,52 @@
           <label>{t('phone')} <input type="tel" bind:value={panel.phone} /></label>
           <label>{t('email')} <input type="email" bind:value={panel.email} /></label>
           <label>{t('notes')} <textarea rows="2" bind:value={panel.notes}></textarea></label>
+          <fieldset>
+            <legend>{t('chooseResources')}</legend>
+            <p class="hint-text">{t('chooseResourcesHint')}</p>
+            <div class="checks">
+              {#each resourceRows.filter((r) => venue.offers.find((o) => o.id === panel.offer).requirements.some((q) => q.typeId === r.typeId)) as r}
+                <label class="check"><input type="checkbox" value={r.id} bind:group={panel.resources} /> {name(r.type.name)} {r.name}</label>
+              {/each}
+            </div>
+          </fieldset>
+          <div class="two">
+            <label>{t('repeat')}
+              <select bind:value={panel.repeat} onchange={() => (panel.check = null)}>
+                <option value={0}>{t('repeatNone')}</option>
+                {#each [1, 2, 3, 4] as w}<option value={w}>{t(w === 1 ? 'repeatWeekly' : 'repeatEvery', { n: w })}</option>{/each}
+              </select>
+            </label>
+            {#if Number(panel.repeat) > 0}
+              <label>{t('repeatCount')} <input type="number" min="2" max="52" bind:value={panel.count} oninput={() => (panel.check = null)} /></label>
+            {/if}
+          </div>
+          {#if Number(panel.repeat) > 0}
+            <button type="button" disabled={busy} onclick={checkSeries}>{t('checkDates')}</button>
+            {#if panel.check}
+              <p class="hint-text">{t('seriesFree', { n: panel.check.occurrences.length - panel.check.failed, total: panel.check.occurrences.length })}</p>
+              <ul class="occ">
+                {#each panel.check.occurrences as o}
+                  <li class:bad={o.error}>{occDate(o.start)} {occTime(o.start)} {#if o.error}– {errText({ code: o.error, message: o.message })}{:else}✓{/if}</li>
+                {/each}
+              </ul>
+            {/if}
+          {/if}
           {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
           <div class="buttons">
             <button type="button" onclick={() => (panel = null)}>{t('cancel')}</button>
-            <button class="primary" disabled={busy}>{t('save')}</button>
+            <button class="primary" disabled={busy}>{Number(panel.repeat) > 0 ? t('bookSeries') : t('save')}</button>
           </div>
         </form>
+      {:else if panel.kind === 'report'}
+        <h2>{panel.title}</h2>
+        {#if panel.res.failed}<p class="hint-text">{t('seriesConflictsHint')}</p>{/if}
+        <ul class="occ">
+          {#each panel.res.occurrences as o}
+            <li class:bad={o.error}>{occDate(o.start)} {occTime(o.start)} {#if o.error}– {errText({ code: o.error, message: o.message })}{:else}✓{/if}</li>
+          {/each}
+        </ul>
+        <div class="buttons"><button class="primary" onclick={() => (panel = null)}>{t('close')}</button></div>
       {:else if panel.kind === 'block'}
         <form onsubmit={(e) => saveBlock(e)}>
           <h2>{t('block')}</h2>
@@ -361,6 +431,9 @@
               {/each}
             </div>
           </fieldset>
+          {#if panel.series}
+            <label class="check"><input type="checkbox" bind:checked={panel.following} /> {t('applyFollowing')}</label>
+          {/if}
           {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
           <div class="buttons">
             <button type="button" onclick={() => (panel = null)}>{t('cancel')}</button>
@@ -380,7 +453,7 @@
           {@const bk = b.booking}
           {@const offer = venue.offers.find((o) => o.id === bk.offer_id)}
           <h2>{bk.name}</h2>
-          <p class="pill {bk.status}">{t(`status_${bk.status}`)}</p>
+          <p class="pill {bk.status}">{t(`status_${bk.status}`)}</p>{#if bk.series_id} <p class="pill">{t('partOfSeries')}</p>{/if}
           <dl>
             <dt>{t('offer')}</dt><dd>{name(offer?.name)}</dd>
             <dt>{t('guests')}</dt><dd>{bk.guests}</dd>
@@ -405,7 +478,8 @@
             <button onclick={() => (panel = null)}>{t('close')}</button>
             {#if bk.status !== 'cancelled'}<button disabled={busy} onclick={() => openChange(bk)}>{t('changeBooking')}</button>{/if}
             {#if bk.status === 'requested'}<button class="primary" disabled={busy} onclick={() => act(() => c.confirm(bk.id))}>{t('confirmRequest')}</button>{/if}
-            <button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id))}>{t('cancelBooking')}</button>
+            <button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id))}>{bk.series_id ? t('cancelThisDate') : t('cancelBooking')}</button>
+            {#if bk.series_id}<button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancelFollowing')) && act(() => c.cancel(bk.id, true))}>{t('cancelFollowing')}</button>{/if}
           </div>
         {/if}
       {/if}
@@ -466,6 +540,8 @@
   .line { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
   .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #eeebfe; color: #3a26c9; font-size: 0.8rem; }
   .pill.pending_payment { background: #fff0d6; color: #8a5a00; }
+  .occ { margin: 0; padding-left: 18px; font-size: 0.85rem; max-height: 240px; overflow-y: auto; font-variant-numeric: tabular-nums; }
+  .occ li.bad { color: #c62828; }
   .hint-text { margin: 0 0 6px; font-size: 0.8rem; color: #6b6878; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
