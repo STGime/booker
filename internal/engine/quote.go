@@ -8,6 +8,15 @@ import (
 // ErrSelection: the guest's choice of categories or add-ons doesn't fit the offer.
 var ErrSelection = errors.New("invalid selection")
 
+// Hard limits that keep every total far away from integer overflow:
+// MaxGuests × MaxPrice and MaxAddOnQuantity × MaxPrice are far below 2^63.
+const (
+	MaxGuests        = 10000
+	MaxAddOnQuantity = 99
+	MaxPrice         = 100_000_00 // €100,000 in cents, per unit
+	maxDuration      = 2 * 24 * 60
+)
+
 // Selection is what the guest picked besides time and party size.
 type Selection struct {
 	// Categories: guests per price category; must add up to the party size.
@@ -32,6 +41,10 @@ type Quote struct {
 	Lines   []Line `json:"lines"`
 	Total   int64  `json:"total"`
 	Deposit int64  `json:"deposit"`
+	// Selection is the normalised selection the quote was made for (zero
+	// entries dropped, default category explicit, per-person add-ons with
+	// the guest count). Store this, not the raw request.
+	Selection Selection `json:"selection"`
 }
 
 func selErr(format string, args ...any) error {
@@ -42,6 +55,12 @@ func selErr(format string, args ...any) error {
 // by the booked hours when PerHour is set; add-ons never are.
 func (o Offer) Quote(guests int, d Minutes, sel Selection) (Quote, error) {
 	p := o.Price
+	if guests < 1 || guests > MaxGuests {
+		return Quote{}, selErr("party size %d out of range", guests)
+	}
+	if d <= 0 || d > maxDuration {
+		return Quote{}, selErr("duration %d out of range", d)
+	}
 	hours := func(x int64) int64 {
 		if p.PerHour {
 			return (x*int64(d) + 30) / 60 // rounded to the cent
@@ -74,16 +93,18 @@ func (o Offer) Quote(guests int, d Minutes, sel Selection) (Quote, error) {
 			if !known[id] {
 				return q, selErr("unknown guest category %q", id)
 			}
-			if n < 0 {
-				return q, selErr("negative count for %q", id)
+			if n < 0 || n > guests { // also keeps the sum from wrapping
+				return q, selErr("count %d for %q out of range", n, id)
 			}
 			sum += n
 		}
 		if sum != guests {
 			return q, selErr("guest categories add up to %d, party size is %d", sum, guests)
 		}
+		q.Selection.Categories = map[string]int{}
 		for _, c := range p.Categories {
 			if n := counts[c.ID]; n > 0 {
+				q.Selection.Categories[c.ID] = n
 				add(Line{Kind: "category", ID: c.ID, Name: c.Name, Quantity: n, Unit: hours(c.PerPerson), Amount: hours(c.PerPerson) * int64(n)})
 			}
 		}
@@ -100,7 +121,11 @@ func (o Offer) Quote(guests int, d Minutes, sel Selection) (Quote, error) {
 		if !ok {
 			return q, selErr("unknown add-on %q", id)
 		}
-		if n < 0 || (!a.PerPerson && a.Max > 0 && n > a.Max) {
+		limit := MaxAddOnQuantity
+		if !a.PerPerson && a.Max > 0 && a.Max < limit {
+			limit = a.Max
+		}
+		if n < 0 || n > limit {
 			return q, selErr("quantity %d not allowed for %q", n, id)
 		}
 	}
@@ -112,6 +137,10 @@ func (o Offer) Quote(guests int, d Minutes, sel Selection) (Quote, error) {
 		if a.PerPerson {
 			n = guests
 		}
+		if q.Selection.AddOns == nil {
+			q.Selection.AddOns = map[string]int{}
+		}
+		q.Selection.AddOns[a.ID] = n
 		add(Line{Kind: "addon", ID: a.ID, Name: a.Name, Quantity: n, Unit: a.Price, Amount: a.Price * int64(n)})
 	}
 	q.Deposit = p.Deposit
@@ -123,6 +152,10 @@ func validatePrices(o Offer) error {
 	if p.PerPerson < 0 || p.PerBooking < 0 || p.Deposit < 0 {
 		return cfgErr("negative_price", A{"offer": o.ID})
 	}
+	tooHigh := func(x int64) bool { return x > MaxPrice }
+	if tooHigh(p.PerPerson) || tooHigh(p.PerBooking) || tooHigh(p.Deposit) {
+		return cfgErr("price_too_high", A{"offer": o.ID})
+	}
 	seen := map[string]bool{}
 	for _, c := range p.Categories {
 		if !idOK(c.ID) {
@@ -133,6 +166,9 @@ func validatePrices(o Offer) error {
 		}
 		if c.PerPerson < 0 {
 			return cfgErr("negative_price", A{"offer": o.ID})
+		}
+		if tooHigh(c.PerPerson) {
+			return cfgErr("price_too_high", A{"offer": o.ID})
 		}
 		seen[c.ID] = true
 	}
@@ -146,6 +182,9 @@ func validatePrices(o Offer) error {
 		}
 		if a.Price < 0 || a.Max < 0 {
 			return cfgErr("negative_price", A{"offer": o.ID})
+		}
+		if tooHigh(a.Price) {
+			return cfgErr("price_too_high", A{"offer": o.ID})
 		}
 		seen[a.ID] = true
 	}

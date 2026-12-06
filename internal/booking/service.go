@@ -198,6 +198,16 @@ func (s *Service) Quote(ctx context.Context, venueID, offerID string, guests int
 	if !ok {
 		return engine.Quote{}, engine.ErrUnknownOffer
 	}
+	if guests < o.MinGuests || guests > o.MaxGuests {
+		return engine.Quote{}, fmt.Errorf("%w (%d–%d)", engine.ErrGuests, o.MinGuests, o.MaxGuests)
+	}
+	okDur := false
+	for _, x := range o.Durations {
+		okDur = okDur || x == d
+	}
+	if !okDur {
+		return engine.Quote{}, engine.ErrDuration
+	}
 	return o.Quote(guests, d, sel)
 }
 
@@ -305,6 +315,9 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	if err != nil {
 		return store.Booking{}, err
 	}
+	if r.Channel != engine.Staff && len(offer.Price.Categories) > 0 && len(r.Selection.Categories) == 0 {
+		return store.Booking{}, fmt.Errorf("%w: %w: say how many guests are in each category", ErrInvalid, engine.ErrSelection)
+	}
 	quote, err := offer.Quote(r.Guests, r.Duration, r.Selection)
 	if err != nil {
 		return store.Booking{}, fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -314,7 +327,7 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 		ID: newID(), VenueID: venueID, OfferID: r.OfferID, Channel: r.Channel,
 		Guests: r.Guests, Date: r.Date, Duration: r.Duration, Start: opt.Start, End: opt.End,
 		Name: r.Name, Email: r.Email, Phone: r.Phone, Notes: r.Notes, Lang: r.Lang,
-		Price: quote.Total, Deposit: quote.Deposit, Lines: quote.Lines, Selection: r.Selection,
+		Price: quote.Total, Deposit: quote.Deposit, Lines: quote.Lines, Selection: quote.Selection,
 		ManageToken: newID() + newID(), CreatedAt: now,
 		Status: store.Confirmed,
 	}

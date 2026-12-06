@@ -315,7 +315,7 @@
               <dt>{t('lines')}</dt>
               <dd>
                 {#each bk.lines as l}
-                  <div class="line"><span>{l.quantity} × {l.name ? name(l.name) : name(offer?.name)}</span><span>{money(l.amount)}</span></div>
+                  <div class="line"><span>{l.quantity} × {l.name ? name(l.name) : t(`line_${l.kind}`)}</span><span>{money(l.amount)}</span></div>
                 {/each}
               </dd>
             {/if}

@@ -35,10 +35,11 @@ type Config struct {
 
 // API is the HTTP handler.
 type API struct {
-	svc *booking.Service
-	cfg Config
-	mux *http.ServeMux
-	lim *limiter
+	svc      *booking.Service
+	cfg      Config
+	mux      *http.ServeMux
+	lim      *limiter
+	quoteLim *limiter
 }
 
 // New builds the handler.
@@ -46,7 +47,8 @@ func New(svc *booking.Service, cfg Config) *API {
 	if cfg.BookingsPerMinute == 0 {
 		cfg.BookingsPerMinute = 20
 	}
-	a := &API{svc: svc, cfg: cfg, mux: http.NewServeMux(), lim: newLimiter(cfg.BookingsPerMinute, time.Minute)}
+	a := &API{svc: svc, cfg: cfg, mux: http.NewServeMux(), lim: newLimiter(cfg.BookingsPerMinute, time.Minute),
+		quoteLim: newLimiter(240, time.Minute)}
 	m := idMux{a.mux}
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]string{"status": "ok", "product": brand.Get().Name})
@@ -55,7 +57,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/venues/{venue}/availability", a.availability)
 	m.HandleFunc("GET /v1/venues/{venue}/suggest", a.suggest)
 	m.HandleFunc("POST /v1/venues/{venue}/bookings", a.limited(a.createBooking))
-	m.HandleFunc("POST /v1/venues/{venue}/quote", a.quote)
+	m.HandleFunc("POST /v1/venues/{venue}/quote", a.limitedBy(a.quoteLim, a.quote))
 	m.HandleFunc("GET /v1/bookings/{id}", a.getBooking)
 	m.HandleFunc("POST /v1/bookings/{id}/cancel", a.cancelBooking)
 	m.HandleFunc("POST /v1/bookings/{id}/pay", a.simulatePay)
@@ -194,13 +196,15 @@ func (a *API) admin(h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (a *API) limited(h http.HandlerFunc) http.HandlerFunc {
+func (a *API) limited(h http.HandlerFunc) http.HandlerFunc { return a.limitedBy(a.lim, h) }
+
+func (a *API) limitedBy(lim *limiter, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ip, _, err := net.SplitHostPort(r.RemoteAddr)
 		if err != nil {
 			ip = r.RemoteAddr
 		}
-		if !a.lim.allow(ip) {
+		if !lim.allow(ip) {
 			writeJSON(w, 429, apiError{Code: "rate_limited", Message: "too many requests"})
 			return
 		}

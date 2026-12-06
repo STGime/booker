@@ -134,3 +134,59 @@ func TestQuotePerHourRoundsToCent(t *testing.T) {
 		t.Fatalf("got %d", q.Total)
 	}
 }
+
+// Review finding: huge quantities must not overflow into a lower price.
+func TestQuoteRejectsHugeQuantities(t *testing.T) {
+	o := partyOffer()
+	o.AddOns = append(o.AddOns, engine.AddOn{ID: "cake", Price: 1000}) // Max 0 = "no limit"
+	o.Price.Categories = append(o.Price.Categories, engine.PriceCategory{ID: "seniors", PerPerson: 900})
+	const huge = 1 << 62
+	bad := map[string]engine.Selection{
+		"huge add-on":           {AddOns: map[string]int{"cake": huge}},
+		"add-on over hard cap":  {AddOns: map[string]int{"cake": engine.MaxAddOnQuantity + 1}},
+		"wrapping category sum": {Categories: map[string]int{"kids": huge, "adults": huge, "seniors": 9}},
+		"category over guests":  {Categories: map[string]int{"kids": 10, "adults": -1}},
+	}
+	for name, sel := range bad {
+		q, err := o.Quote(9, 120, sel)
+		if !errors.Is(err, engine.ErrSelection) {
+			t.Errorf("%s: want ErrSelection, got total %d, err %v", name, q.Total, err)
+		}
+	}
+	if _, err := o.Quote(9, 120, engine.Selection{AddOns: map[string]int{"cake": engine.MaxAddOnQuantity}}); err != nil {
+		t.Errorf("cap itself is allowed: %v", err)
+	}
+}
+
+func TestQuoteRejectsNonsenseGuestsAndDuration(t *testing.T) {
+	o := partyOffer()
+	for _, c := range []struct {
+		g int
+		d engine.Minutes
+	}{{-4, 60}, {0, 60}, {4, -60}, {4, 0}, {engine.MaxGuests + 1, 60}, {4, 3 * 24 * 60}} {
+		if _, err := o.Quote(c.g, c.d, engine.Selection{}); !errors.Is(err, engine.ErrSelection) {
+			t.Errorf("guests %d duration %d: want error, got %v", c.g, c.d, err)
+		}
+	}
+}
+
+// The stored selection is normalised from the quote: zero entries dropped,
+// per-person add-ons stored with the guest count, default category explicit.
+func TestQuoteNormalisesSelection(t *testing.T) {
+	q, err := partyOffer().Quote(9, 60, engine.Selection{AddOns: map[string]int{"drink": 1, "snacks": 0}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q.Selection.Categories["kids"] != 9 || len(q.Selection.Categories) != 1 || q.Selection.AddOns["drink"] != 9 || len(q.Selection.AddOns) != 1 {
+		t.Fatalf("%+v", q.Selection)
+	}
+}
+
+func TestValidateRejectsAbsurdPrices(t *testing.T) {
+	v := newVenueWithPartyOffer()
+	v.Offers[len(v.Offers)-1].AddOns[0].Price = engine.MaxPrice + 1
+	var ce *engine.ConfigError
+	if _, err := engine.New(v); !errors.As(err, &ce) || ce.Code != "price_too_high" {
+		t.Fatalf("got %v", err)
+	}
+}

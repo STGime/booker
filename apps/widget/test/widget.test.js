@@ -21,6 +21,8 @@ function api(over = {}) {
     if (path === '/v1/venues/v') body = venue;
     else if (path.endsWith('/availability')) body = { slots: over.slots ?? [slot(15), slot(16)] };
     else if (path.endsWith('/suggest')) body = { slots: [slot(18)] };
+    else if (path.endsWith('/quote') && over.quoteFails) return { ok: false, status: 500, json: async () => ({ error: 'internal' }) };
+    else if (path.endsWith('/quote') && !init.body.includes('categories')) body = { lines: [], total: 22500, deposit: 5000 };
     else if (path.endsWith('/quote')) {
       const q = JSON.parse(init.body);
       const kids = q.selection.categories?.kids ?? 0, adults = q.selection.categories?.adults ?? 0;
@@ -148,5 +150,21 @@ describe('kids/adult prices and add-ons', () => {
     const sent = JSON.parse(calls.find(([u]) => u.endsWith('/bookings'))[1].body);
     expect(sent.guests).toBe(9);
     expect(sent.selection).toEqual({ categories: { kids: 7, adults: 2 }, addOns: { snacks: 1 } });
+  });
+});
+
+describe('price safety', () => {
+  it('does not let the guest pick a time while the price is unknown', async () => {
+    const { f, calls } = api({ quoteFails: true });
+    mount(Widget, { target: document.body, props: { api: 'https://api.example', venue: 'v', fetch: f } });
+    await settle();
+    expect(document.body.textContent).toContain(en.priceUnavailable);
+    const slots = [...document.querySelectorAll('.slot')];
+    expect(slots.length).toBeGreaterThan(0);
+    expect(slots.every((b) => b.disabled)).toBe(true);
+    slots[0].click();
+    await settle();
+    expect(document.querySelector('form')).toBe(null);
+    expect(calls.some(([u]) => u.endsWith('/bookings'))).toBe(false);
   });
 });

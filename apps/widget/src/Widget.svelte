@@ -15,7 +15,12 @@
   let cats = $state({}); // guests per price category (kids, adults)
   let addons = $state({}); // quantity per add-on
   let quote = $state(null);
+  let quotePending = $state(false);
+  let quoteError = $state(false);
   let quoteSeq = 0;
+  // Times can only be chosen and booked once the price for the current
+  // choice is known: never show or book against a stale or missing price.
+  const priceReady = $derived(!quotePending && !quoteError && quote !== null);
   let duration = $state(60);
   let date = $state('');
   let slots = $state([]);
@@ -68,11 +73,14 @@
 
   async function requote() {
     const my = ++quoteSeq;
+    quotePending = true;
     try {
       const q = await c.quote({ offer: offerId, guests, duration, selection: selection() });
-      if (my === quoteSeq) quote = q;
+      if (my === quoteSeq) { quote = q; quoteError = false; }
     } catch {
-      if (my === quoteSeq) quote = null;
+      if (my === quoteSeq) { quote = null; quoteError = true; }
+    } finally {
+      if (my === quoteSeq) quotePending = false;
     }
   }
 
@@ -283,11 +291,15 @@
         {:else if slots.length}
           <div class="slots">
             {#each slots as s}
-              <button type="button" class="slot" onclick={() => choose(s)}>{time(s.start, v.timeZone, currentLang, v.timeFormat)}</button>
+              <button type="button" class="slot" disabled={!priceReady} onclick={() => choose(s)}>{time(s.start, v.timeZone, currentLang, v.timeFormat)}</button>
             {/each}
           </div>
-          <p class="total">{t('total')}: <strong>{money(quote?.total ?? slots[0].price, currentLang)}</strong>
-            {#if slots[0].deposit}· {t('deposit')}: {money(slots[0].deposit, currentLang)}{/if}</p>
+          {#if quoteError}
+            <p class="error" role="alert">{t('priceUnavailable')}</p>
+          {:else}
+            <p class="total">{t('total')}: <strong>{priceReady ? money(quote.total, currentLang) : '…'}</strong>
+              {#if priceReady && quote.deposit}· {t('deposit')}: {money(quote.deposit, currentLang)}{/if}</p>
+          {/if}
         {:else}
           <p class="muted">{t('noSlots')}</p>
           {#if alternatives.length}
@@ -307,13 +319,13 @@
           <table class="lines" aria-label={t('priceDetails')}>
             <tbody>
               {#each quote.lines as l}
-                <tr><td>{l.quantity} × {l.name ? name(l.name) : offer && name(offer.name)}</td><td class="num">{money(l.amount, currentLang)}</td></tr>
+                <tr><td>{l.quantity} × {l.name ? name(l.name) : t(`line_${l.kind}`)}</td><td class="num">{money(l.amount, currentLang)}</td></tr>
               {/each}
             </tbody>
           </table>
         {/if}
-        <p class="total">{t('total')}: <strong>{money(quote?.total ?? chosen.price, currentLang)}</strong>
-          {#if chosen.deposit}· {t('deposit')}: {money(chosen.deposit, currentLang)}{/if}</p>
+        <p class="total">{t('total')}: <strong>{priceReady ? money(quote.total, currentLang) : '…'}</strong>
+          {#if priceReady && quote.deposit}· {t('deposit')}: {money(quote.deposit, currentLang)}{/if}</p>
         <h3>{t('yourDetails')}</h3>
         <form onsubmit={submit} novalidate>
           <label class="field"><span class="label">{t('name')}</span><input autocomplete="name" bind:value={form.name} required /></label>
@@ -323,7 +335,7 @@
           {#if formError}<p class="error" role="alert">{formError}</p>{/if}
           <div class="actions">
             <button type="button" class="ghost" onclick={() => (step = 'pick')}>{t('back')}</button>
-            <button type="submit" class="primary" disabled={submitting}>{chosen.deposit ? t('bookAndPay') : t('book')}</button>
+            <button type="submit" class="primary" disabled={submitting || !priceReady}>{chosen.deposit ? t('bookAndPay') : t('book')}</button>
           </div>
         </form>
       </section>
@@ -413,7 +425,7 @@
   .chip.active { background: var(--_primary); color: var(--_on-primary); border-color: var(--_primary); }
   .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
   .slot { border: 1px solid var(--_line); background: var(--_bg); border-radius: var(--_radius); padding: 10px 0; font-variant-numeric: tabular-nums; font-weight: 600; }
-  .slot:hover { border-color: var(--_primary); }
+  .slot:hover:not(:disabled) { border-color: var(--_primary); }
   .slot.wide { grid-column: span 2; }
   .total { font-size: 0.9rem; margin: 10px 0 0; }
   .summary { font-weight: 600; }

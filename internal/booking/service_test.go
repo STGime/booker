@@ -66,8 +66,12 @@ func lanesOnly(n int) func(*engine.Venue) {
 }
 
 func req(offer string, guests int, dur engine.Minutes, start time.Time) booking.Request {
-	return booking.Request{OfferID: offer, Guests: guests, Date: sat, Duration: dur, Start: start,
+	r := booking.Request{OfferID: offer, Guests: guests, Date: sat, Duration: dur, Start: start,
 		Name: "Stefan", Email: "stefan@example.com", Lang: "de", Channel: engine.Online}
+	if offer == "kids-party" { // offer with kids/adult prices: say who is who
+		r.Selection = engine.Selection{Categories: map[string]int{"kids": guests}}
+	}
+	return r
 }
 
 var ctx = context.Background()
@@ -543,5 +547,31 @@ func TestBookingStoresQuoteLines(t *testing.T) {
 	bad.Selection = engine.Selection{Categories: map[string]int{"kids": 5}}
 	if _, err := s.Book(ctx, "schwarzlicht-insel", bad); !errors.Is(err, booking.ErrInvalid) || !errors.Is(err, engine.ErrSelection) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// Review finding: an online booking for an offer with categories must say
+// which guests are in which category (no silent "all kids" default).
+func TestOnlineBookingRequiresCategories(t *testing.T) {
+	s, _, _ := setup(t)
+	noCats := req("kids-party", 9, 120, at(16, 0))
+	noCats.Selection = engine.Selection{}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", noCats); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("got %v", err)
+	}
+	staff := noCats
+	staff.Channel = engine.Staff
+	if b, err := s.Book(ctx, "schwarzlicht-insel", staff); err != nil || b.Selection.Categories["kids"] != 9 {
+		t.Fatalf("staff may use the default category: %+v %v", b.Selection, err)
+	}
+}
+
+func TestQuoteChecksOfferLimits(t *testing.T) {
+	s, _, _ := setup(t)
+	if _, err := s.Quote(ctx, "schwarzlicht-insel", "kids-party", 2, 120, engine.Selection{}); !errors.Is(err, engine.ErrGuests) {
+		t.Fatalf("below min guests: %v", err)
+	}
+	if _, err := s.Quote(ctx, "schwarzlicht-insel", "kids-party", 9, 90, engine.Selection{}); !errors.Is(err, engine.ErrDuration) {
+		t.Fatalf("duration not offered: %v", err)
 	}
 }

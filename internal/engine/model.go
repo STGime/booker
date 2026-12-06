@@ -229,7 +229,7 @@ var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "e
 	"duplicate_resource", "resource_unknown_type", "pool_capacity", "duplicate_offer", "no_durations", "bad_duration",
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
-	"negative_price", "category_id", "duplicate_category", "addon_id", "duplicate_addon"}
+	"negative_price", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
 
@@ -315,7 +315,7 @@ func (v *Venue) Validate() error {
 		if err := validatePrices(o); err != nil {
 			return err
 		}
-		if o.MinGuests < 1 || o.MaxGuests < o.MinGuests {
+		if o.MinGuests < 1 || o.MaxGuests < o.MinGuests || o.MaxGuests > MaxGuests {
 			return cfgErr("guest_range", A{"offer": o.ID, "min": o.MinGuests, "max": o.MaxGuests})
 		}
 		if len(o.Requirements) == 0 {

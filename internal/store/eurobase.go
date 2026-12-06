@@ -135,7 +135,9 @@ func (s *Eurobase) Migrate(ctx context.Context) error {
 				}
 				err := s.do(ctx, http.MethodPost, "/v1/db/schema/tables/"+name+"/columns", nil, c, nil)
 				var apiErr *APIError
-				if err != nil && !(errors.As(err, &apiErr) && apiErr.Status == http.StatusBadRequest && strings.Contains(apiErr.Body, "42701")) {
+				exists := errors.As(err, &apiErr) && (apiErr.Status == http.StatusBadRequest || apiErr.Status == http.StatusConflict) &&
+					(strings.Contains(apiErr.Body, "42701") || strings.Contains(apiErr.Body, "already exists"))
+				if err != nil && !exists {
 					return fmt.Errorf("add column %s.%s: %w", name, c.Name, err)
 				}
 			}

@@ -150,5 +150,8 @@
   "newCategory": "Neue Kategorie",
   "newAddOn": "Neues Extra",
   "lines": "Preisdetails",
-  "addOnsBooked": "Extras"
+  "addOnsBooked": "Extras",
+  "cfg_price_too_high": "{offer}: Preise über 100.000 € sind nicht erlaubt.",
+  "line_person": "Personen",
+  "line_booking": "Pro Buchung"
 }
