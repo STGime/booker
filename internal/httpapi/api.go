@@ -5,7 +5,6 @@ package httpapi
 import (
 	"bytes"
 	"context"
-	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -36,6 +35,15 @@ type Config struct {
 	SimulatePayments bool
 	// BookingsPerMinute per client IP (0 = 20).
 	BookingsPerMinute int
+	// Auth checks signed-in venue staff (Eurobase Auth); nil = only the
+	// admin token works.
+	Auth Authenticator
+	// Superusers: emails (confirmed accounts) that may open every venue
+	// and the platform area.
+	Superusers []string
+	// AuthURL and AuthPublicKey: where the admin app signs in (Eurobase
+	// project URL and its public key), served at /v1/auth/config.
+	AuthURL, AuthPublicKey string
 }
 
 // API is the HTTP handler.
@@ -45,6 +53,7 @@ type API struct {
 	mux      *http.ServeMux
 	lim      *limiter
 	quoteLim *limiter
+	roles    roleCache
 }
 
 // New builds the handler.
@@ -69,33 +78,41 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("PATCH /v1/bookings/{id}", a.limited(a.changeBooking))
 	m.HandleFunc("POST /v1/bookings/{id}/pay", a.simulatePay)
 
-	m.HandleFunc("GET /v1/admin/venues/{venue}/day", a.admin(a.day))
-	m.HandleFunc("GET /v1/admin/venues/{venue}/config", a.admin(a.getConfig))
-	m.HandleFunc("PUT /v1/admin/venues/{venue}/config", a.admin(a.putConfig))
-	m.HandleFunc("POST /v1/admin/venues/{venue}/config/validate", a.admin(a.validateConfig))
-	m.HandleFunc("POST /v1/admin/venues/{venue}/bookings", a.admin(a.staffBooking))
-	m.HandleFunc("POST /v1/admin/venues/{venue}/series", a.admin(a.bookSeries))
-	m.HandleFunc("GET /v1/admin/venues/{venue}/backups", a.admin(a.backups))
-	m.HandleFunc("POST /v1/admin/venues/{venue}/backups", a.admin(a.createBackup))
-	m.HandleFunc("GET /v1/admin/venues/{venue}/backups/{name}", a.admin(a.downloadBackup))
-	m.HandleFunc("DELETE /v1/admin/venues/{venue}/backups/{name}", a.admin(a.deleteBackup))
-	m.HandleFunc("POST /v1/admin/venues/{venue}/backups/{name}/restore", a.admin(a.restoreStoredBackup))
-	m.HandleFunc("POST /v1/admin/venues/{venue}/restore", a.admin(a.restoreUploadedBackup))
-	m.HandleFunc("GET /v1/admin/venues/{venue}/guests", a.admin(a.guests))
-	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}", a.admin(a.guest))
-	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/note", a.admin(a.guestNote))
-	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}/export", a.admin(a.guestExport))
-	m.HandleFunc("DELETE /v1/admin/venues/{venue}/guests/{key}", a.admin(a.forgetGuest))
-	m.HandleFunc("POST /v1/admin/bookings/{id}/restore", a.admin(a.restore))
-	m.HandleFunc("GET /v1/admin/bookings/{id}/attachments", a.admin(a.attachments))
-	m.HandleFunc("POST /v1/admin/bookings/{id}/attachments", a.admin(a.addAttachment))
-	m.HandleFunc("GET /v1/admin/bookings/{id}/attachments/{att}", a.admin(a.downloadAttachment))
-	m.HandleFunc("DELETE /v1/admin/bookings/{id}/attachments/{att}", a.admin(a.deleteAttachment))
-	m.HandleFunc("POST /v1/admin/venues/{venue}/blocks", a.admin(a.addBlock))
-	m.HandleFunc("DELETE /v1/admin/venues/{venue}/blocks/{id}", a.admin(a.removeBlock))
-	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.admin(a.adminCancel))
-	m.HandleFunc("POST /v1/admin/bookings/{id}/confirm", a.admin(a.adminConfirm))
-	m.HandleFunc("POST /v1/admin/bookings/{id}/change", a.admin(a.adminChange))
+	m.HandleFunc("GET /v1/auth/config", a.authConfig)
+	m.HandleFunc("GET /v1/me", a.signedIn(a.me))
+	m.HandleFunc("POST /v1/me/venues", a.signedIn(a.createVenue))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/members", a.owner(a.members))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/members", a.owner(a.addMember))
+	m.HandleFunc("PATCH /v1/admin/venues/{venue}/members/{user}", a.owner(a.changeMember))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/members/{user}", a.owner(a.removeMember))
+
+	m.HandleFunc("GET /v1/admin/venues/{venue}/day", a.staff(a.day))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/config", a.staff(a.getConfig))
+	m.HandleFunc("PUT /v1/admin/venues/{venue}/config", a.owner(a.putConfig))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/config/validate", a.owner(a.validateConfig))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/bookings", a.staff(a.staffBooking))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/series", a.staff(a.bookSeries))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/backups", a.owner(a.backups))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/backups", a.owner(a.createBackup))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/backups/{name}", a.owner(a.downloadBackup))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/backups/{name}", a.owner(a.deleteBackup))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/backups/{name}/restore", a.owner(a.restoreStoredBackup))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/restore", a.owner(a.restoreUploadedBackup))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/guests", a.staff(a.guests))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}", a.staff(a.guest))
+	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/note", a.staff(a.guestNote))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}/export", a.owner(a.guestExport))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/guests/{key}", a.owner(a.forgetGuest))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/restore", a.staff(a.restore))
+	m.HandleFunc("GET /v1/admin/bookings/{id}/attachments", a.staff(a.attachments))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/attachments", a.staff(a.addAttachment))
+	m.HandleFunc("GET /v1/admin/bookings/{id}/attachments/{att}", a.staff(a.downloadAttachment))
+	m.HandleFunc("DELETE /v1/admin/bookings/{id}/attachments/{att}", a.staff(a.deleteAttachment))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/blocks", a.staff(a.addBlock))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/blocks/{id}", a.staff(a.removeBlock))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.staff(a.adminCancel))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/confirm", a.staff(a.adminConfirm))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/change", a.staff(a.adminChange))
 	return a
 }
 
@@ -136,7 +153,7 @@ var idRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 // validIDs rejects path ids that are not plain identifiers before they reach
 // storage filters.
 func validIDs(w http.ResponseWriter, r *http.Request) bool {
-	for _, k := range []string{"venue", "id"} {
+	for _, k := range []string{"venue", "id", "user"} {
 		if v := r.PathValue(k); v != "" && !idRe.MatchString(v) {
 			writeJSON(w, 404, apiError{Code: "not_found", Message: "not found"})
 			return false
@@ -181,6 +198,7 @@ var statusOf = map[string]int{
 	"not_found": 404, "unknown_offer": 404, "unavailable": 409, "block_overlap": 409,
 	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400,
 	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "file_type": 415, "invalid_backup": 400, "wrong_state": 409, "busy": 409, "too_late": 409,
+	"last_owner": 409, "too_many_venues": 409, "no_account": 404, "unauthorized": 401, "account_suspended": 403, "email_not_confirmed": 403,
 }
 
 func fail(w http.ResponseWriter, err error) {
@@ -207,18 +225,6 @@ func bad(w http.ResponseWriter, msg string) {
 }
 
 // ---- middleware ----
-
-func (a *API) admin(h http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		h0 := r.Header.Get("Authorization")
-		tok, hasBearer := strings.CutPrefix(h0, "Bearer ")
-		if !hasBearer || a.cfg.AdminToken == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(a.cfg.AdminToken)) != 1 {
-			writeJSON(w, 401, apiError{Code: "unauthorized", Message: "admin token required"})
-			return
-		}
-		h(w, r)
-	}
-}
 
 func (a *API) limited(h http.HandlerFunc) http.HandlerFunc { return a.limitedBy(a.lim, h) }
 

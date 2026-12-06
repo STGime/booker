@@ -138,7 +138,7 @@ func TestOpenAPIAdminRoutesNeedToken(t *testing.T) {
 				continue
 			}
 			n++
-			url := strings.NewReplacer("{venue}", "schwarzlicht-insel", "{id}", "x", "{key}", "0123456789abcdef01234567", "{att}", "x", "{name}", "x").Replace(p)
+			url := strings.NewReplacer("{venue}", "schwarzlicht-insel", "{id}", "x", "{key}", "0123456789abcdef01234567", "{att}", "x", "{name}", "x", "{user}", "x").Replace(p)
 			req, _ := http.NewRequest(strings.ToUpper(m), ts.URL+url, strings.NewReader("{}"))
 			res, err := http.DefaultClient.Do(req)
 			if err != nil {

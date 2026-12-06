@@ -3,7 +3,7 @@
   // a staff note, GDPR export and deletion, and restoring cancelled bookings.
   import { minuteOf } from './lib/timeline.js';
 
-  let { client, lang, t, tz, tf, query = '', errText = (e) => e.message, onOpenDay = () => {} } = $props();
+  let { client, lang, t, tz, tf, canGdpr = true, query = '', errText = (e) => e.message, onOpenDay = () => {} } = $props();
 
   let q = $state(query);
   let list = $state(null);
@@ -162,10 +162,12 @@
         {/each}
       </ul>
       <div class="buttons">
-        <button disabled={busy} onclick={exportData}>{t('exportData')}</button>
-        <button class="danger" disabled={busy} onclick={forget}>{t('forgetGuest')}</button>
+        {#if canGdpr}
+          <button disabled={busy} onclick={exportData}>{t('exportData')}</button>
+          <button class="danger" disabled={busy} onclick={forget}>{t('forgetGuest')}</button>
+        {/if}
       </div>
-      <p class="hint">{t('forgetHint')}</p>
+      {#if canGdpr}<p class="hint">{t('forgetHint')}</p>{/if}
       <p role="status" class="msg">{msg}</p>
     </aside>
   {/if}

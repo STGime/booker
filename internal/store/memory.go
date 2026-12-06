@@ -21,6 +21,7 @@ type Memory struct {
 	locks    map[string]LockRow
 	notes    map[string]GuestNote
 	erasures map[string]Erasure
+	members  map[string]Membership
 	files    map[string]memFile
 	atts     map[string]Attachment
 	// BeforeInsertAllocations lets tests simulate a concurrent writer.
@@ -29,7 +30,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, members: map[string]Membership{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -289,6 +290,47 @@ func (m *Memory) Lock(_ context.Context, key, token string, ttl time.Duration) e
 	}
 	m.locks[key] = LockRow{ID: key, Token: token, ExpiresAt: time.Now().Add(ttl)}
 	return nil
+}
+
+func (m *Memory) PutMembership(_ context.Context, x Membership) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	x.ID = MembershipID(x.VenueID, x.UserID)
+	m.members[x.ID] = x
+	return nil
+}
+
+func (m *Memory) DeleteMembership(_ context.Context, venueID, userID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.members, MembershipID(venueID, userID))
+	return nil
+}
+
+func (m *Memory) VenueMembers(_ context.Context, venueID string) ([]Membership, error) {
+	return m.memberships(func(x Membership) bool { return x.VenueID == venueID }), nil
+}
+
+func (m *Memory) UserMemberships(_ context.Context, userID string) ([]Membership, error) {
+	return m.memberships(func(x Membership) bool { return x.UserID == userID }), nil
+}
+
+func (m *Memory) memberships(keep func(Membership) bool) []Membership {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []Membership{}
+	for _, x := range m.members {
+		if keep(x) {
+			out = append(out, x)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].VenueID != out[j].VenueID {
+			return out[i].VenueID < out[j].VenueID
+		}
+		return out[i].UserID < out[j].UserID
+	})
+	return out
 }
 
 func (m *Memory) PutErasure(_ context.Context, e Erasure) error {

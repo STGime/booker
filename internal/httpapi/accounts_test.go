@@ -1,0 +1,200 @@
+package httpapi_test
+
+import (
+	"context"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/STGime/booker/internal/auth"
+	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/fixture"
+	"github.com/STGime/booker/internal/httpapi"
+	"github.com/STGime/booker/internal/store"
+)
+
+// fakeAuth: the token is "tok-<user id>".
+type fakeAuth struct{ users map[string]*auth.User }
+
+func (f fakeAuth) Verify(_ context.Context, tok string) (auth.Claims, error) {
+	id, ok := strings.CutPrefix(tok, "tok-")
+	if !ok {
+		return auth.Claims{}, auth.ErrToken
+	}
+	return auth.Claims{UserID: id}, nil
+}
+
+func (f fakeAuth) User(_ context.Context, id string) (auth.User, error) {
+	u, ok := f.users[id]
+	if !ok {
+		return auth.User{}, auth.ErrNoUser
+	}
+	return *u, nil
+}
+
+func (f fakeAuth) UserByEmail(_ context.Context, email string) (auth.User, error) {
+	for _, u := range f.users {
+		if strings.EqualFold(u.Email, email) {
+			return *u, nil
+		}
+	}
+	return auth.User{}, auth.ErrNoUser
+}
+
+func accountsServer(t *testing.T) (string, fakeAuth, *booking.Service) {
+	t.Helper()
+	now := time.Now()
+	fa := fakeAuth{users: map[string]*auth.User{
+		"owner": {ID: "owner", Email: "owner@x.test", EmailConfirmedAt: &now},
+		"staff": {ID: "staff", Email: "staff@x.test", EmailConfirmedAt: &now},
+		"other": {ID: "other", Email: "other@x.test", EmailConfirmedAt: &now},
+		"boss":  {ID: "boss", Email: "Boss@x.test", EmailConfirmedAt: &now},
+		"fake":  {ID: "fake", Email: "boss2@x.test"}, // superuser email, not confirmed
+		"evil":  {ID: "evil", Email: "evil@x.test", EmailConfirmedAt: &now},
+	}}
+	svc := booking.New(store.NewMemory())
+	svc.Now = func() time.Time { return time.Date(2026, 12, 4, 10, 0, 0, 0, berlin) }
+	if err := httpapi.Seed(context.Background(), svc, fixture.Schwarzlicht()); err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{AdminToken: "secret", AllowedOrigins: []string{"*"},
+		Auth: fa, Superusers: []string{"boss@x.test", " boss2@x.test"}, AuthURL: "https://p.eurobase.app", AuthPublicKey: "eb_pk_x"}))
+	t.Cleanup(ts.Close)
+	return ts.URL, fa, svc
+}
+
+func TestAccountsAndRoles(t *testing.T) {
+	base, fa, _ := accountsServer(t)
+	var cfg map[string]any
+	if code := call(t, "GET", base+"/v1/auth/config", "", nil, &cfg); code != 200 || cfg["publicKey"] != "eb_pk_x" || cfg["enabled"] != true {
+		t.Fatalf("auth config: %d %v", code, cfg)
+	}
+	if code := call(t, "GET", base+"/v1/me", "", nil, nil); code != 401 {
+		t.Fatalf("me without sign-in: %d", code)
+	}
+	if code := call(t, "GET", base+"/v1/me", "tok-nobody", nil, nil); code != 401 {
+		t.Fatalf("deleted account: %d", code)
+	}
+
+	// self-service signup
+	var v booking.MyVenue
+	if code := call(t, "POST", base+"/v1/me/venues", "tok-owner", map[string]any{"name": "Kugelbahn Nord", "timeZone": "Europe/Berlin", "lang": "de"}, &v); code != 201 || v.ID != "kugelbahn-nord" {
+		t.Fatalf("create venue: %d %+v", code, v)
+	}
+	if code := call(t, "POST", base+"/v1/me/venues", "secret", map[string]any{"name": "X", "timeZone": "Europe/Berlin"}, nil); code != 403 {
+		t.Fatalf("dev token can't own venues: %d", code)
+	}
+	var me struct {
+		Super  bool              `json:"super"`
+		Venues []booking.MyVenue `json:"venues"`
+	}
+	call(t, "GET", base+"/v1/me", "tok-owner", nil, &me)
+	if me.Super || len(me.Venues) != 1 || me.Venues[0].Role != "owner" {
+		t.Fatalf("me: %+v", me)
+	}
+	vb := base + "/v1/admin/venues/kugelbahn-nord"
+
+	// strangers get nothing; owners everything
+	for _, p := range []string{"/day?date=2026-12-05", "/config", "/guests", "/members"} {
+		if code := call(t, "GET", vb+p, "tok-other", nil, nil); code != 403 {
+			t.Errorf("stranger %s: %d", p, code)
+		}
+		if code := call(t, "GET", vb+p, "tok-owner", nil, nil); code != 200 {
+			t.Errorf("owner %s: %d", p, code)
+		}
+	}
+	// team
+	if code := call(t, "POST", vb+"/members", "tok-owner", map[string]any{"email": "nobody@x.test", "role": "staff"}, nil); code != 404 {
+		t.Fatalf("unknown email: %d", code)
+	}
+	if code := call(t, "POST", vb+"/members", "tok-owner", map[string]any{"email": "STAFF@x.test", "role": "staff"}, nil); code != 201 {
+		t.Fatalf("add staff: %d", code)
+	}
+	// staff: day plan and bookings yes; settings, backups, team, GDPR no
+	start := time.Date(2026, 12, 5, 16, 0, 0, 0, berlin)
+	var b store.Booking
+	if code := call(t, "POST", vb+"/bookings", "tok-staff", map[string]any{"offer": "bowling", "guests": 2, "date": "2026-12-05", "duration": 60, "start": start, "name": "Anna", "email": "anna@x.test"}, &b); code != 201 {
+		t.Fatalf("staff books: %d", code)
+	}
+	if code := call(t, "POST", base+"/v1/admin/bookings/"+b.ID+"/cancel", "tok-staff", nil, nil); code != 200 {
+		t.Fatalf("staff cancels: %d", code)
+	}
+	if code := call(t, "POST", base+"/v1/admin/bookings/"+b.ID+"/cancel", "tok-other", nil, nil); code != 403 {
+		t.Fatalf("stranger cancels via booking route: %d", code)
+	}
+	for _, x := range [][2]string{{"PUT", "/config"}, {"GET", "/backups"}, {"POST", "/backups"}, {"GET", "/members"}, {"DELETE", "/guests/" + b.GuestKey}, {"GET", "/guests/" + b.GuestKey + "/export"}} {
+		if code := call(t, x[0], vb+x[1], "tok-staff", map[string]any{}, nil); code != 403 {
+			t.Errorf("staff %s %s: %d", x[0], x[1], code)
+		}
+	}
+	if code := call(t, "GET", vb+"/guests/"+b.GuestKey, "tok-staff", nil, nil); code != 200 {
+		t.Errorf("staff sees a guest: %d", code)
+	}
+	// last owner stays
+	if code := call(t, "DELETE", vb+"/members/owner", "tok-owner", nil, nil); code != 409 {
+		t.Fatalf("remove last owner: %d", code)
+	}
+	if code := call(t, "PATCH", vb+"/members/staff", "tok-owner", map[string]any{"role": "owner"}, nil); code != 200 {
+		t.Fatalf("promote: %d", code)
+	}
+	if code := call(t, "GET", vb+"/backups", "tok-staff", nil, nil); code != 200 {
+		t.Fatalf("promoted takes effect at once: %d", code)
+	}
+	if code := call(t, "DELETE", vb+"/members/staff", "tok-owner", nil, nil); code != 204 {
+		t.Fatalf("remove: %d", code)
+	}
+	if code := call(t, "GET", vb+"/day?date=2026-12-05", "tok-staff", nil, nil); code != 403 {
+		t.Fatalf("removed member keeps access: %d", code)
+	}
+
+	// superuser: every venue; an unconfirmed account with that email: no
+	call(t, "GET", base+"/v1/me", "tok-boss", nil, &me)
+	if !me.Super || len(me.Venues) < 2 {
+		t.Fatalf("superuser: %+v", me)
+	}
+	if code := call(t, "GET", base+"/v1/admin/venues/schwarzlicht-insel/backups", "tok-boss", nil, nil); code != 200 {
+		t.Fatalf("superuser access: %d", code)
+	}
+	if code := call(t, "GET", base+"/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-05", "tok-fake", nil, nil); code != 403 {
+		t.Fatalf("unconfirmed superuser email: %d", code)
+	}
+	if code := call(t, "GET", base+"/v1/me", "tok-fake", nil, nil); code != 403 {
+		t.Fatalf("unconfirmed accounts get nothing: %d", code)
+	}
+	if code := call(t, "POST", vb+"/members", "tok-owner", map[string]any{"email": "boss2@x.test", "role": "owner"}, nil); code != 404 {
+		t.Fatalf("adding an unconfirmed account: %d", code)
+	}
+
+	// suspended accounts are refused at once, even with a valid token
+	now := time.Now()
+	fa.users["owner"].BannedAt = &now
+	if code := call(t, "GET", vb+"/day?date=2026-12-05", "tok-owner", nil, nil); code != 403 {
+		t.Fatalf("suspended: %d", code)
+	}
+}
+
+// An owner of venue "kugel" must not reach the team of venue "kugel-bahn"
+// by choosing a user id that makes the two ids look alike.
+func TestNoCrossVenueTeamChanges(t *testing.T) {
+	base, _, svc := accountsServer(t)
+	var victim, mine booking.MyVenue
+	call(t, "POST", base+"/v1/me/venues", "tok-owner", map[string]any{"name": "Kugel Bahn", "timeZone": "Europe/Berlin"}, &victim)
+	call(t, "POST", base+"/v1/me/venues", "tok-evil", map[string]any{"name": "Kugel", "timeZone": "Europe/Berlin"}, &mine)
+	if victim.ID != "kugel-bahn" || mine.ID != "kugel" {
+		t.Fatalf("%+v %+v", victim, mine)
+	}
+	vb := base + "/v1/admin/venues/kugel"
+	for _, u := range []string{"bahn-owner", "owner"} {
+		if code := call(t, "DELETE", vb+"/members/"+u, "tok-evil", nil, nil); code != 404 {
+			t.Errorf("delete %s: %d", u, code)
+		}
+		if code := call(t, "PATCH", vb+"/members/"+u, "tok-evil", map[string]any{"role": "staff"}, nil); code != 404 {
+			t.Errorf("patch %s: %d", u, code)
+		}
+	}
+	ms, _ := svc.Members(context.Background(), "kugel-bahn")
+	if len(ms) != 1 || ms[0].UserID != "owner" || ms[0].Role != "owner" {
+		t.Fatalf("victim team changed: %+v", ms)
+	}
+}

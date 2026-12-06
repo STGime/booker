@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -127,6 +128,8 @@ func (s *Eurobase) schema() map[string][]col {
 			txt("reason"), ts("created_at"), owner},
 		s.t("attachments"): {id, txt("venue_id"), txt("booking_id"), txt("name"), txt("content_type"), num("size"), txt("file_key"), ts("created_at"), owner},
 		s.t("guest_notes"): {id, txt("venue_id"), txt("guest_key"), {Name: "note", Type: "text", Nullable: true}, ts("updated_at"), owner},
+		// member_id, not user_id: that column is the RLS owner
+		s.t("memberships"): {id, txt("venue_id"), txt("member_id"), txt("email"), txt("role"), ts("created_at"), owner},
 		s.t("erasures"):    {id, txt("venue_id"), txt("guest_key"), ts("created_at"), owner},
 		s.t("locks"): {id, txt("token"), ts("expires_at"), owner,
 			{Name: "key", Type: "text", Nullable: true, Added: true}, {Name: "gen", Type: "bigint", Nullable: true, Added: true}},
@@ -468,6 +471,59 @@ func (s *Eurobase) Lock(ctx context.Context, key, token string, ttl time.Duratio
 		_ = s.do(ctx, http.MethodPost, "/v1/db/"+s.t("locks")+"/bulk-delete", nil, map[string]any{"ids": ids}, nil)
 	}
 	return nil
+}
+
+// membershipRow: the user id is stored as member_id (user_id is taken by
+// the row-level-security owner column).
+type membershipRow struct {
+	ID        string    `json:"id"`
+	VenueID   string    `json:"venue_id"`
+	MemberID  string    `json:"member_id"`
+	Email     string    `json:"email"`
+	Role      string    `json:"role"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (s *Eurobase) PutMembership(ctx context.Context, m Membership) error {
+	m.ID = MembershipID(m.VenueID, m.UserID)
+	row := membershipRow{m.ID, m.VenueID, m.UserID, m.Email, m.Role, m.CreatedAt}
+	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("memberships"), nil, row, nil)
+	if errors.Is(err, ErrConflict) {
+		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("memberships")+"/"+url.PathEscape(m.ID), nil,
+			map[string]any{"email": m.Email, "role": m.Role}, nil)
+	}
+	return err
+}
+
+func (s *Eurobase) DeleteMembership(ctx context.Context, venueID, userID string) error {
+	err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("memberships")+"/"+url.PathEscape(MembershipID(venueID, userID)), nil, nil, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+func (s *Eurobase) VenueMembers(ctx context.Context, venueID string) ([]Membership, error) {
+	return s.memberships(ctx, url.Values{"venue_id": eq(venueID)})
+}
+
+func (s *Eurobase) UserMemberships(ctx context.Context, userID string) ([]Membership, error) {
+	return s.memberships(ctx, url.Values{"member_id": eq(userID)})
+}
+
+func (s *Eurobase) memberships(ctx context.Context, q url.Values) ([]Membership, error) {
+	rows, err := list[membershipRow](ctx, s, s.t("memberships"), q)
+	out := make([]Membership, len(rows))
+	for i, r := range rows {
+		out[i] = Membership{r.ID, r.VenueID, r.MemberID, r.Email, r.Role, r.CreatedAt}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].VenueID != out[j].VenueID {
+			return out[i].VenueID < out[j].VenueID
+		}
+		return out[i].UserID < out[j].UserID
+	})
+	return out, err
 }
 
 func (s *Eurobase) PutErasure(ctx context.Context, e Erasure) error {

@@ -5,6 +5,8 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -189,6 +191,11 @@ type Store interface {
 	Unlock(ctx context.Context, key, token string) error
 	// Locked reports whether someone currently holds the lock.
 	Locked(ctx context.Context, key string) (bool, error)
+	// Memberships: PutMembership creates or replaces one.
+	PutMembership(ctx context.Context, m Membership) error
+	DeleteMembership(ctx context.Context, venueID, userID string) error
+	VenueMembers(ctx context.Context, venueID string) ([]Membership, error)
+	UserMemberships(ctx context.Context, userID string) ([]Membership, error)
 	// PutErasure records a deletion (again: its time is moved to the later
 	// one); Erasures lists a venue's.
 	PutErasure(ctx context.Context, e Erasure) error
@@ -240,6 +247,22 @@ type GuestNote struct {
 }
 
 func GuestNoteID(venueID, key string) string { return venueID + "-" + key }
+
+// MembershipID can't collide across venues (venue ids may contain "-").
+func MembershipID(venueID, userID string) string {
+	h := sha256.Sum256([]byte(venueID + "\x00" + userID))
+	return "m" + hex.EncodeToString(h[:16])
+}
+
+// Membership gives a signed-in user (Eurobase Auth) a role at a venue.
+type Membership struct {
+	ID        string    `json:"id"` // MembershipID
+	VenueID   string    `json:"venue_id"`
+	UserID    string    `json:"user_id"`
+	Email     string    `json:"email"`
+	Role      string    `json:"role"` // owner | staff
+	CreatedAt time.Time `json:"created_at"`
+}
 
 // Erasure records that a guest's personal data was deleted (GDPR), so a
 // restore of an older backup can delete it again. It holds only the

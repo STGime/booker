@@ -1,0 +1,353 @@
+package booking
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/fixture"
+	"github.com/STGime/booker/internal/store"
+)
+
+// Roles at a venue.
+const (
+	RoleOwner = "owner" // everything, incl. settings, backups, team, GDPR
+	RoleStaff = "staff" // day plan, bookings, blocks, guests
+)
+
+// MaxOwnVenues: venues one account may create by itself.
+const MaxOwnVenues = 5
+
+var (
+	ErrLastOwner  = errors.New("a venue needs at least one owner")
+	ErrTooMany    = errors.New("too many venues for one account")
+	ErrBadRole    = errors.New("role must be owner or staff")
+	ErrNotAMember = errors.New("no access to this venue")
+)
+
+// Member returns the user's membership at the venue (ErrNotAMember if none).
+func (s *Service) Member(ctx context.Context, venueID, userID string) (store.Membership, error) {
+	ms, err := s.Store.UserMemberships(ctx, userID)
+	if err != nil {
+		return store.Membership{}, err
+	}
+	for _, m := range ms {
+		if m.VenueID == venueID {
+			return m, nil
+		}
+	}
+	return store.Membership{}, ErrNotAMember
+}
+
+// MyVenue is a venue the user may open, with their role.
+type MyVenue struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Role string `json:"role"`
+}
+
+// MyVenues lists the venues of a user (all venues for a superuser, as owner).
+func (s *Service) MyVenues(ctx context.Context, userID string, super bool) ([]MyVenue, error) {
+	out := []MyVenue{}
+	if super {
+		ids, err := s.Store.VenueIDs(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			if v, err := s.Store.GetVenue(ctx, id); err == nil {
+				out = append(out, MyVenue{ID: id, Name: v.Name, Role: RoleOwner})
+			}
+		}
+		return out, nil
+	}
+	ms, err := s.Store.UserMemberships(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range ms {
+		v, err := s.Store.GetVenue(ctx, m.VenueID)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, MyVenue{ID: m.VenueID, Name: v.Name, Role: m.Role})
+	}
+	return out, nil
+}
+
+// CreateVenue is self-service signup: a new venue from the starter
+// configuration, with the user as its owner.
+func (s *Service) CreateVenue(ctx context.Context, userID, email, name, timeZone, lang string) (engine.Venue, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || len([]rune(name)) > 80 {
+		return engine.Venue{}, fmt.Errorf("%w: the name must be 1 to 80 characters", ErrInvalid)
+	}
+	if _, err := time.LoadLocation(timeZone); err != nil || timeZone == "" {
+		return engine.Venue{}, fmt.Errorf("%w: unknown time zone", ErrInvalid)
+	}
+	if lang != "de" && lang != "en" {
+		lang = "en"
+	}
+	// one signup per account at a time, so the cap holds
+	utok := newID()
+	if err := s.Store.Lock(ctx, "signup-"+userID, utok, time.Minute); err != nil {
+		if errors.Is(err, store.ErrLocked) {
+			return engine.Venue{}, ErrBusy
+		}
+		return engine.Venue{}, err
+	}
+	defer func() { _ = s.Store.Unlock(context.WithoutCancel(ctx), "signup-"+userID, utok) }()
+	ms, err := s.Store.UserMemberships(ctx, userID)
+	if err != nil {
+		return engine.Venue{}, err
+	}
+	owned := 0
+	for _, m := range ms {
+		if m.Role == RoleOwner {
+			owned++
+		}
+	}
+	if owned >= MaxOwnVenues {
+		return engine.Venue{}, ErrTooMany
+	}
+	base := slug(name)
+	for i := 1; i <= 50; i++ {
+		id := base
+		if i > 1 {
+			id = fmt.Sprintf("%s-%d", base, i)
+		}
+		// claim the id across instances before checking it's free
+		tok := newID()
+		if err := s.Store.Lock(ctx, "new-venue-"+id, tok, time.Minute); err != nil {
+			if errors.Is(err, store.ErrLocked) {
+				continue
+			}
+			return engine.Venue{}, err
+		}
+		v, err := s.createVenue(ctx, id, userID, email, name, timeZone, lang)
+		_ = s.Store.Unlock(context.WithoutCancel(ctx), "new-venue-"+id, tok)
+		if errors.Is(err, errTaken) {
+			continue
+		}
+		return v, err
+	}
+	return engine.Venue{}, fmt.Errorf("%w: choose another name", ErrInvalid)
+}
+
+var errTaken = errors.New("taken")
+
+// reservedIDs can't be taken by self-service signup (pilot venues, and
+// words that would look official in a URL).
+var reservedIDs = map[string]bool{"schwarzlicht-insel": true, "admin": true, "api": true, "www": true, "app": true,
+	"support": true, "help": true, "status": true, "billing": true, "platform": true, "demo": true, "test": true}
+
+func (s *Service) createVenue(ctx context.Context, id, userID, email, name, tz, lang string) (engine.Venue, error) {
+	if reservedIDs[id] {
+		return engine.Venue{}, errTaken
+	}
+	if _, err := s.Store.GetVenue(ctx, id); err == nil {
+		return engine.Venue{}, errTaken
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return engine.Venue{}, err
+	}
+	// memberships left over from a failed signup would make strangers
+	// owners of the new venue: such an id stays unused
+	if ms, err := s.Store.VenueMembers(ctx, id); err != nil {
+		return engine.Venue{}, err
+	} else if len(ms) > 0 {
+		return engine.Venue{}, errTaken
+	}
+	// the owner first: a venue nobody can open must never exist
+	m := store.Membership{VenueID: id, UserID: userID, Email: strings.ToLower(email), Role: RoleOwner, CreatedAt: s.Now().UTC()}
+	if err := s.Store.PutMembership(ctx, m); err != nil {
+		return engine.Venue{}, err
+	}
+	v := fixture.Starter(id, name, tz, lang)
+	if err := s.SetVenue(ctx, v); err != nil {
+		if derr := s.Store.DeleteMembership(context.WithoutCancel(ctx), id, userID); derr != nil {
+			slog.Error("signup: membership of a venue that wasn't created is left", "venue", id, "err", derr)
+		}
+		return engine.Venue{}, err
+	}
+	return v, nil
+}
+
+// slug makes a venue id from a name: "Café Kugel & Co" → "cafe-kugel-co".
+func slug(name string) string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(name) {
+		if b.Len() >= 40 {
+			break
+		}
+		if x, ok := fold[r]; ok {
+			b.WriteString(x)
+			dash = false
+			continue
+		}
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			b.WriteRune(r)
+			dash = false
+			continue
+		}
+		if !dash && b.Len() > 0 {
+			b.WriteByte('-')
+			dash = true
+		}
+	}
+	s := strings.Trim(b.String(), "-")
+	if len(s) < 3 {
+		s = "venue-" + newID()[:6]
+	}
+	return s
+}
+
+var fold = func() map[rune]string {
+	m := map[rune]string{'ä': "ae", 'ö': "oe", 'ü': "ue", 'ß': "ss", 'æ': "ae", 'ø': "o", 'å': "a", 'œ': "oe", 'ł': "l"}
+	for _, g := range []struct{ to, from string }{
+		{"a", "àáâãāăą"}, {"c", "çćč"}, {"e", "èéêëēėęě"}, {"i", "ìíîïī"}, {"n", "ñńň"},
+		{"o", "òóôõōő"}, {"u", "ùúûūůű"}, {"y", "ýÿ"}, {"s", "śšş"}, {"z", "źżž"}, {"r", "ř"}, {"d", "ď"}, {"t", "ť"},
+	} {
+		for _, r := range g.from {
+			m[r] = g.to
+		}
+	}
+	return m
+}()
+
+// Members lists a venue's team.
+func (s *Service) Members(ctx context.Context, venueID string) ([]store.Membership, error) {
+	return s.Store.VenueMembers(ctx, venueID)
+}
+
+// teamLock: one team change per venue at a time, across instances.
+func (s *Service) teamLock(ctx context.Context, venueID string) (func(), error) {
+	key, tok := "team-"+venueID, newID()
+	if err := s.Store.Lock(ctx, key, tok, time.Minute); err != nil {
+		if errors.Is(err, store.ErrLocked) {
+			return nil, ErrBusy
+		}
+		return nil, err
+	}
+	return func() { _ = s.Store.Unlock(context.WithoutCancel(ctx), key, tok) }, nil
+}
+
+// SetMember adds a user to the venue's team or changes their role.
+func (s *Service) SetMember(ctx context.Context, venueID, userID, email, role string) (store.Membership, error) {
+	if role != RoleOwner && role != RoleStaff {
+		return store.Membership{}, ErrBadRole
+	}
+	release, err := s.teamLock(ctx, venueID)
+	if err != nil {
+		return store.Membership{}, err
+	}
+	defer release()
+	ms, err := s.Store.VenueMembers(ctx, venueID)
+	if err != nil {
+		return store.Membership{}, err
+	}
+	if role != RoleOwner && lastOwner(ms, userID) {
+		return store.Membership{}, ErrLastOwner
+	}
+	m := store.Membership{VenueID: venueID, UserID: userID, Email: strings.ToLower(email), Role: role, CreatedAt: s.Now().UTC()}
+	var before *store.Membership
+	for _, x := range ms {
+		if x.UserID == userID {
+			m.CreatedAt = x.CreatedAt
+			before = &x
+		}
+	}
+	if err := s.Store.PutMembership(ctx, m); err != nil {
+		return store.Membership{}, err
+	}
+	if err := s.keepAnOwner(ctx, venueID, hasOwner(ms), func() error {
+		if before != nil {
+			return s.Store.PutMembership(context.WithoutCancel(ctx), *before)
+		}
+		return s.Store.DeleteMembership(context.WithoutCancel(ctx), venueID, userID)
+	}); err != nil {
+		return store.Membership{}, err
+	}
+	return m, nil
+}
+
+// RemoveMember takes a user off the venue's team (ErrNotFound if they
+// are not on it).
+func (s *Service) RemoveMember(ctx context.Context, venueID, userID string) error {
+	release, err := s.teamLock(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	defer release()
+	ms, err := s.Store.VenueMembers(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	var gone *store.Membership
+	for _, x := range ms {
+		if x.UserID == userID {
+			gone = &x
+		}
+	}
+	if gone == nil {
+		return store.ErrNotFound
+	}
+	if lastOwner(ms, userID) {
+		return ErrLastOwner
+	}
+	if err := s.Store.DeleteMembership(ctx, venueID, userID); err != nil {
+		return err
+	}
+	return s.keepAnOwner(ctx, venueID, hasOwner(ms), func() error { return s.Store.PutMembership(context.WithoutCancel(ctx), *gone) })
+}
+
+// keepAnOwner checks after a team change that the venue still has an
+// owner (a lock that expired, say); if not, undo puts the change back.
+// Venues without any owner before the change (seeded, restored) are left
+// as they are.
+func (s *Service) keepAnOwner(ctx context.Context, venueID string, hadOwner bool, undo func() error) error {
+	if !hadOwner {
+		return nil
+	}
+	ms, err := s.Store.VenueMembers(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	for _, m := range ms {
+		if m.Role == RoleOwner {
+			return nil
+		}
+	}
+	if err := undo(); err != nil {
+		return err
+	}
+	return ErrLastOwner
+}
+
+func hasOwner(ms []store.Membership) bool {
+	for _, m := range ms {
+		if m.Role == RoleOwner {
+			return true
+		}
+	}
+	return false
+}
+
+// lastOwner: userID is the venue's only owner.
+func lastOwner(ms []store.Membership, userID string) bool {
+	owners, isOwner := 0, false
+	for _, m := range ms {
+		if m.Role == RoleOwner {
+			owners++
+			isOwner = isOwner || m.UserID == userID
+		}
+	}
+	return isOwner && owners == 1
+}

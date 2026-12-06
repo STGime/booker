@@ -1,0 +1,126 @@
+// Sign-in for the admin app: Eurobase Auth (email + password, email
+// confirmation, password reset), with the session kept in this browser.
+// The developer admin token is a session too ({ dev: '…' }).
+
+const KEY = 'admin.session';
+const DEV = 'admin.dev'; // the developer token stays in this tab only
+
+function read(storage, tab) {
+  try {
+    const dev = tab?.getItem(DEV);
+    return dev ? { dev } : JSON.parse(storage.getItem(KEY) || 'null');
+  } catch { return null; }
+}
+function write(storage, tab, s) {
+  try {
+    tab?.removeItem(DEV);
+    if (s?.dev) { tab?.setItem(DEV, s.dev); return; } // the account session (other tabs) stays
+    s ? storage.setItem(KEY, JSON.stringify(s)) : storage.removeItem(KEY);
+  } catch {}
+}
+
+export class AuthError extends Error {
+  constructor(status, body) {
+    super(body?.error || `HTTP ${status}`);
+    this.status = status;
+    this.code = body?.code || body?.error || 'error';
+  }
+}
+
+// seconds until the token's exp (0 if unreadable)
+function expiresIn(jwt, now) {
+  try {
+    const p = JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return p.exp - now() / 1000;
+  } catch { return 0; }
+}
+
+export function createSession({ apiUrl, storage = globalThis.localStorage, tab = globalThis.sessionStorage, fetchImpl = globalThis.fetch.bind(globalThis), now = Date.now } = {}) {
+  let cfg = null;
+  let refreshing = null;
+  const listeners = new Set();
+  const changed = () => listeners.forEach((f) => f(current()));
+  const current = () => read(storage, tab);
+  // older versions kept the developer token in localStorage: move it
+  try {
+    const old = JSON.parse(storage.getItem(KEY) || 'null');
+    if (old?.dev) { storage.removeItem(KEY); tab?.setItem(DEV, old.dev); }
+  } catch {}
+
+  async function config() {
+    if (cfg) return cfg;
+    const res = await fetchImpl(`${apiUrl.replace(/\/$/, '')}/v1/auth/config`);
+    cfg = res.ok ? await res.json() : { enabled: false };
+    return cfg;
+  }
+
+  async function eb(path, body) {
+    const c = await config();
+    if (!c.enabled) throw new AuthError(503, { error: 'sign-in is not set up', code: 'auth_disabled' });
+    const res = await fetchImpl(`${c.url.replace(/\/$/, '')}${path}`, {
+      method: 'POST',
+      headers: { apikey: c.publicKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new AuthError(res.status, data);
+    return data;
+  }
+
+  function keep(data) {
+    if (!data?.access_token) return false;
+    write(storage, tab, { access: data.access_token, refresh: data.refresh_token });
+    changed();
+    return true;
+  }
+
+  // the page the emails link back to (?a=verify|reset&token=…)
+  const back = (a) => {
+    const u = new URL(globalThis.location?.href || 'http://localhost/');
+    u.search = `?a=${a}`;
+    u.hash = '';
+    return u.toString();
+  };
+
+  return {
+    config,
+    current,
+    onChange(f) { listeners.add(f); return () => listeners.delete(f); },
+    async signIn(email, password) { keep(await eb('/v1/auth/signin', { email, password })); },
+    // true when the user must confirm the email first
+    async signUp(email, password, locale) {
+      const d = await eb('/v1/auth/signup', { email, password, email_redirect_to: back('verify'), locale });
+      return !keep(d);
+    },
+    async verify(token) { keep(await eb('/v1/auth/verify-email', { token })); },
+    async forgot(email, locale) { await eb('/v1/auth/forgot-password', { email, email_redirect_to: back('reset'), locale }); },
+    async reset(token, password) { await eb('/v1/auth/reset-password', { token, password }); },
+    useDevToken(token) { write(storage, tab, { dev: token }); changed(); },
+    signOut() {
+      const s = current();
+      write(storage, tab, null);
+      changed();
+      if (s?.refresh) eb('/v1/auth/signout', { refresh_token: s.refresh }).catch(() => {});
+    },
+    // a valid access token, refreshed shortly before it expires
+    async token(force = false) {
+      const s = current();
+      if (!s) return '';
+      if (s.dev) return s.dev;
+      if (!force && expiresIn(s.access, now) > 300) return s.access;
+      refreshing ||= eb('/v1/auth/refresh', { refresh_token: s.refresh })
+        .then((d) => keep(d))
+        .catch((e) => {
+          // another tab may have refreshed (and rotated the token) meanwhile:
+          // only a session that is still the refused one is dropped
+          if ((e.status === 401 || e.status === 403 || e.status === 400) && current()?.refresh === s.refresh) {
+            write(storage, tab, null);
+            changed();
+          }
+        })
+        .finally(() => { refreshing = null; });
+      await refreshing;
+      return current()?.access || current()?.dev || '';
+    },
+  };
+}

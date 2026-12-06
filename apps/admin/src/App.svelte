@@ -4,6 +4,11 @@
   import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget, todayIn } from './lib/timeline.js';
   import Settings from './Settings.svelte';
   import Guests from './Guests.svelte';
+  import Login from './Login.svelte';
+  import CreateVenue from './CreateVenue.svelte';
+  import Team from './Team.svelte';
+  import { createSession } from './lib/session.js';
+  import brand from '../../../packages/brand/brand.json';
   import TimeInput from './TimeInput.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
@@ -17,7 +22,7 @@
 
   let apiUrl = $state(saved('admin.api', 'http://localhost:8080'));
   let venueId = $state(saved('admin.venue', 'schwarzlicht-insel'));
-  let token = $state(saved('admin.token', ''));
+  try { sessionStorage.removeItem('admin.token'); } catch {} // replaced by sign-in
   let lang = $state(saved('admin.lang', navigator.language?.startsWith('de') ? 'de' : 'en'));
   let connected = $state(false);
   // the staff device's local date until the venue's time zone is known
@@ -30,7 +35,53 @@
   let guestQuery = $state(''); // opens the Guests tab searching for a booking's guest
 
   const t = (k, v) => translate(lang, k, v);
-  const c = $derived(adminClient(apiUrl, venueId, token));
+  const session = $derived(createSession({ apiUrl }));
+  const c = $derived(adminClient(apiUrl, venueId, (force) => session.token(force)));
+  let me = $state(null); // { user, super, venues }
+  let creating = $state(false);
+  const myVenue = $derived(me?.venues?.find((v) => v.id === venueId));
+  const role = $derived(myVenue?.role || '');
+  const isOwner = $derived(role === 'owner');
+
+  // after sign-in (or on start with a kept session): who am I, which venues
+  async function start() {
+    if (!session.current()) { me = null; connected = false; return; }
+    try {
+      me = await c.me();
+    } catch (e) {
+      me = null;
+      connected = false;
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+        if (e.code === 'account_suspended') status = t('err_account_suspended');
+        if (e.code === 'email_not_confirmed') status = t('auth_email_not_confirmed');
+        session.signOut();
+      } else status = t('error');
+      return;
+    }
+    if (!me.venues.some((v) => v.id === venueId)) venueId = me.venues[0]?.id || '';
+    save('admin.venue', venueId);
+    creating = !venueId;
+    if (venueId) load();
+  }
+
+  function pickVenue(id) {
+    if (id === '+') { creating = true; return; }
+    venueId = id;
+    save('admin.venue', id);
+    creating = false;
+    day = null;
+    if (!isOwnerOf(id) && (tab === 'settings' || tab === 'team')) tab = 'day';
+    load();
+  }
+  const isOwnerOf = (id) => me?.venues?.find((v) => v.id === id)?.role === 'owner';
+
+  function signOut() {
+    session.signOut();
+    me = null;
+    connected = false;
+    day = null;
+    tab = 'day';
+  }
   const venue = $derived(day?.venue);
   const tz = $derived(venue?.timeZone || 'Europe/Berlin');
   const rng = $derived(venue ? range(venue, date) : null);
@@ -61,17 +112,10 @@
     } catch (e) {
       if (seq !== loadSeq) return;
       status = e instanceof ApiError && e.status === 401 ? t('unauthorized') : t('error');
-      if (e instanceof ApiError && e.status === 401) connected = false;
+      if (e instanceof ApiError && e.status === 401) { connected = false; start(); }
     }
   }
 
-  function connect(e) {
-    e.preventDefault();
-    save('admin.api', apiUrl);
-    save('admin.venue', venueId);
-    save('admin.token', token);
-    load();
-  }
 
   function shift(n) {
     const d = new Date(`${date}T12:00:00Z`);
@@ -86,7 +130,7 @@
     const id = setInterval(load, 30000);
     return () => clearInterval(id);
   });
-  if (token) load();
+  start();
 
   // ---- new booking ----
   function offersFor(typeId) {
@@ -382,15 +426,26 @@
 
 <div class="app">
   <header>
-    <h1>{tab === 'settings' && connected ? t('tabSettings') : tab === 'guests' && connected ? t('tabGuests') : t('title')}</h1>
-    {#if connected}
+    <h1>{!me ? brand.name : tab === 'settings' && connected ? t('tabSettings') : tab === 'guests' && connected ? t('tabGuests') : tab === 'team' && connected ? t('team') : t('title')}</h1>
+    {#if me && (me.venues.length > 1 || me.venues.length && !creating)}
+      <label class="venuepick"><span class="sr">{t('venue')}</span>
+        <select value={creating ? '+' : venueId} onchange={(e) => pickVenue(e.currentTarget.value)}>
+          {#each me.venues as v (v.id)}<option value={v.id}>{v.name}</option>{/each}
+          {#if !me.dev}<option value="+">+ {t('createVenue')}</option>{/if}
+        </select>
+      </label>
+    {/if}
+    {#if connected && !creating}
       <nav class="tabs" aria-label="tabs">
         <button class:active={tab === 'day'} aria-current={tab === 'day'} onclick={() => { tab = 'day'; load(); }}>{t('tabDay')}</button>
         <button class:active={tab === 'guests'} aria-current={tab === 'guests'} onclick={() => { guestQuery = ''; tab = 'guests'; }}>{t('tabGuests')}</button>
-        <button class:active={tab === 'settings'} aria-current={tab === 'settings'} onclick={() => (tab = 'settings')}>{t('tabSettings')}</button>
+        {#if isOwner}
+          <button class:active={tab === 'settings'} aria-current={tab === 'settings'} onclick={() => (tab = 'settings')}>{t('tabSettings')}</button>
+          <button class:active={tab === 'team'} aria-current={tab === 'team'} onclick={() => (tab = 'team')}>{t('team')}</button>
+        {/if}
       </nav>
     {/if}
-    {#if connected && tab === 'day'}
+    {#if connected && !creating && tab === 'day'}
       <div class="nav">
         <button onclick={() => shift(-1)} aria-label={t('prev')}>‹</button>
         <DateInput bind:value={date} onchange={load} label={t('date')} {lang} today={todayIn(tz)} labels={dateLabels} />
@@ -406,23 +461,28 @@
     <label class="lang"><span class="sr">{t('language')}</span>
       <select bind:value={lang}>{#each languages as l}<option value={l}>{l.toUpperCase()}</option>{/each}</select>
     </label>
+    {#if me}
+      <span class="who" title={me.user.email || t('developer')}>{me.user.email || t('developer')}</span>
+      <button class="signout" onclick={signOut}>{t('signOut')}</button>
+    {/if}
   </header>
 
-  {#if !connected}
-    <form class="connect" onsubmit={connect}>
-      <h2>{t('settings')}</h2>
-      <label>{t('apiUrl')} <input bind:value={apiUrl} /></label>
-      <label>{t('venue')} <input bind:value={venueId} /></label>
-      <label>{t('token')} <input type="password" bind:value={token} /></label>
-      <button class="primary">{t('connect')}</button>
-      {#if status}<p class="status">{status}</p>{/if}
-    </form>
+  {#if !me}
+    <Login {session} {t} {lang} bind:apiUrl onDone={() => { save('admin.api', apiUrl); status = ''; start(); }} />
+    {#if status}<p class="status">{status}</p>{/if}
+  {:else if creating}
+    <CreateVenue client={c} {t} {lang} onCancel={me.venues.length ? () => (creating = false) : null}
+      onCreated={async (v) => { venueId = v.id; save('admin.venue', v.id); tab = 'settings'; await start(); }} />
+  {:else if !connected}
+    {#if status}<p class="status">{status}</p>{/if}
   {:else if tab === 'guests'}
     {#key guestQuery}
-      <Guests client={c} {lang} {t} {tz} {tf} {errText} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
+      <Guests client={c} {lang} {t} {tz} {tf} {errText} canGdpr={isOwner} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
     {/key}
-  {:else if tab === 'settings'}
-    <Settings client={c} {lang} {t} onSaved={load} api={apiUrl} {venueId} />
+  {:else if tab === 'settings' && isOwner}
+    <Settings client={c} {lang} {t} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} />
+  {:else if tab === 'team' && isOwner}
+    {#key venueId}<Team client={c} {t} me={me.user.id} />{/key}
   {:else if day && rng}
     <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{t('hint')}</span></p>
     {#if status}<p class="status">{status}</p>{/if}
@@ -707,6 +767,8 @@
   :global(input), :global(select), :global(textarea) { border: 1px solid #d9d6e2; border-radius: 8px; padding: 7px 9px; background: #fff; color: #16151a; min-height: 36px; }
   :global(input[type='checkbox']) { min-height: 0; width: 16px; height: 16px; accent-color: #5b3df5; }
   :global(:focus-visible) { outline: 2px solid #5b3df5; outline-offset: 2px; }
+  .who { font-size: 0.8rem; color: #6b6878; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .signout { font-size: 0.8rem; }
   .connect { max-width: 360px; margin-top: 24px; display: flex; flex-direction: column; gap: 10px; background: #fff; padding: 20px; border-radius: 12px; }
   .connect label, .panel label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: #6b6878; }
   .meta { color: #6b6878; font-size: 0.9rem; }

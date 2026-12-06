@@ -7,14 +7,24 @@ export class ApiError extends Error {
   }
 }
 
+// token: a string, or an async function returning one (called again with
+// true after a 401, to refresh it once).
 export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bind(globalThis)) {
   const root = base.replace(/\/$/, '');
   const a = `${root}/v1/admin`;
   const v = `${a}/venues/${encodeURIComponent(venue)}`;
+  const tok = (force) => (typeof token === 'function' ? token(force) : token);
+  // fetch with the sign-in; one retry with a refreshed token after a 401
+  async function authed(url, init = {}) {
+    const go = async (force) => fetchImpl(url, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${await tok(force)}` } });
+    let res = await go(false);
+    if (res.status === 401 && typeof token === 'function') res = await go(true);
+    return res;
+  }
   async function req(method, url, body) {
-    const res = await fetchImpl(url, {
+    const res = await authed(url, {
       method,
-      headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : undefined,
     });
     if (res.status === 204) return null;
@@ -23,6 +33,12 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     return data;
   }
   return {
+    me: () => req('GET', `${root}/v1/me`),
+    createVenue: (body) => req('POST', `${root}/v1/me/venues`, body),
+    members: () => req('GET', `${v}/members`),
+    addMember: (email, role) => req('POST', `${v}/members`, { email, role }),
+    setRole: (user, role) => req('PATCH', `${v}/members/${encodeURIComponent(user)}`, { role }),
+    removeMember: (user) => req('DELETE', `${v}/members/${encodeURIComponent(user)}`),
     config: () => req('GET', `${v}/config`),
     validate: (cfg) => req('POST', `${v}/config/validate`, cfg),
     saveConfig: (cfg, force = false) => req('PUT', `${v}/config${force ? '?force=1' : ''}`, cfg),
@@ -38,14 +54,14 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     attach: async (id, file) => {
       const fd = new FormData();
       fd.append('file', file, file.name);
-      const res = await fetchImpl(`${a}/bookings/${encodeURIComponent(id)}/attachments`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
+      const res = await authed(`${a}/bookings/${encodeURIComponent(id)}/attachments`, { method: 'POST', body: fd });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new ApiError(res.status, data);
       return data;
     },
     // the file as a Blob (downloads need the admin token, so no plain link)
     attachmentFile: async (id, att) => {
-      const res = await fetchImpl(`${a}/bookings/${encodeURIComponent(id)}/attachments/${encodeURIComponent(att)}`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await authed(`${a}/bookings/${encodeURIComponent(id)}/attachments/${encodeURIComponent(att)}`);
       if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
       return res.blob();
     },
@@ -53,7 +69,7 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     backups: () => req('GET', `${v}/backups`),
     backupNow: () => req('POST', `${v}/backups`),
     backupFile: async (name) => {
-      const res = await fetchImpl(`${v}/backups/${encodeURIComponent(name)}`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await authed(`${v}/backups/${encodeURIComponent(name)}`);
       if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
       return res.blob();
     },
@@ -62,7 +78,7 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     restoreFile: async (file) => {
       const fd = new FormData();
       fd.append('file', file, file.name);
-      const res = await fetchImpl(`${v}/restore`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
+      const res = await authed(`${v}/restore`, { method: 'POST', body: fd });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new ApiError(res.status, data);
       return data;

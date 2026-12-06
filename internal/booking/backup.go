@@ -181,12 +181,12 @@ func checkBackupRows(b Backup) error {
 		}
 	}
 	for _, x := range b.GuestNotes {
-		if x.VenueID != b.VenueID || !unique("n", x.ID) {
+		if x.VenueID != b.VenueID || !guestKeyOK(x.Key) || x.ID != store.GuestNoteID(x.VenueID, x.Key) || !unique("n", x.ID) {
 			return bad("a guest note of another venue or a duplicate")
 		}
 	}
 	for _, x := range b.Attachments {
-		if x.VenueID != b.VenueID || !unique("f", x.ID) || !seen["b\x00"+x.BookingID] {
+		if x.VenueID != b.VenueID || x.FileKey != attachmentKey(x) || !unique("f", x.ID) || !seen["b\x00"+x.BookingID] {
 			return bad("a file entry of another venue, a duplicate, or without its booking")
 		}
 	}
