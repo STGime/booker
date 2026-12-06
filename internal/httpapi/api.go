@@ -3,9 +3,9 @@
 package httpapi
 
 import (
-	"crypto/subtle"
 	"bytes"
 	"context"
+	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
 	"errors"
