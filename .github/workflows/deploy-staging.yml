@@ -35,6 +35,18 @@ jobs:
         run: |
           test -n "$STAGING_ENV" || { echo "secret STAGING_ENV is missing"; exit 1; }
           umask 077
-          printf '%s\n' "$STAGING_ENV" > deploy/staging.env
+          # Windows line endings and a trailing blank don't matter
+          printf '%s\n' "$STAGING_ENV" | tr -d '\r' > deploy/staging.env
+          # every line must be empty, a # comment or NAME=value (shown by
+          # number only: the content is secret)
+          bad=$(grep -nvE '^[[:space:]]*($|#|[A-Z][A-Z0-9_]*=)' deploy/staging.env | cut -d: -f1 | paste -sd, -)
+          if [ -n "$bad" ]; then
+            echo "::error::STAGING_ENV line(s) $bad are not 'NAME=value' or a '# comment' (check the start of the secret, spaces around '=', or text pasted before the first line)"
+            exit 1
+          fi
+          for v in SCW_ACCESS_KEY SCW_SECRET_KEY SCW_DEFAULT_PROJECT_ID SUPERUSERS; do
+            grep -qE "^$v=.+" deploy/staging.env || { echo "::error::STAGING_ENV: $v is missing or empty"; exit 1; }
+          done
+          if grep -q 'YOUR-' deploy/staging.env; then echo "::error::STAGING_ENV still has a YOUR-… placeholder"; exit 1; fi
       - name: Deploy
         run: deploy/deploy.sh staging
