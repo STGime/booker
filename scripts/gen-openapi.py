@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Writes internal/httpapi/openapi.json (served at GET /v1/openapi.json).
+
+Edit this file, run `python3 scripts/gen-openapi.py`, commit both. A Go test
+checks that every route of the API is in the spec and the other way round.
+The product name is not written here: the server fills info.title from
+packages/brand at runtime.
+"""
+import json, os
+
+def ref(n): return {"$ref": f"#/components/schemas/{n}"}
+def arr(x): return {"type": "array", "items": x}
+S = {"type": "string"}; I = {"type": "integer"}; B = {"type": "boolean"}
+DT = {"type": "string", "format": "date-time"}
+DATE = {"type": "string", "format": "date", "example": "2026-12-05"}
+CENTS = {"type": "integer", "description": "amount in euro cents"}
+I18N = {"type": "object", "additionalProperties": S, "example": {"en": "Bowling lane", "de": "Bowlingbahn"}}
+
+def obj(props, req=None, desc=None):
+    o = {"type": "object", "properties": props}
+    if req: o["required"] = req
+    if desc: o["description"] = desc
+    return o
+
+schemas = {
+    "Error": obj({"error": {**S, "description": "machine-readable code, e.g. unavailable, too_late, invalid_selection, forbidden, busy"},
+                  "message": S, "details": {"type": "object"}}, ["error"]),
+    "Selection": obj({"categories": {"type": "object", "additionalProperties": I, "description": "guests per price category (must add up to guests)"},
+                      "addOns": {"type": "object", "additionalProperties": I, "description": "quantity per add-on"}}),
+    "Line": obj({"kind": {**S, "enum": ["person", "category", "booking", "addon"]}, "id": S, "name": I18N, "quantity": I, "unit": CENTS, "amount": CENTS}),
+    "Quote": obj({"lines": arr(ref("Line")), "total": CENTS, "deposit": CENTS, "selection": ref("Selection")}),
+    "Theme": obj({"mode": {**S, "enum": ["light", "dark"]}, "primary": {**S, "pattern": "^#[0-9a-fA-F]{6}$"}, "onPrimary": S, "background": S,
+                  "text": S, "surface": S, "line": S, "radius": {"type": "integer", "minimum": 0, "maximum": 24},
+                  "font": {**S, "enum": ["system", "inherit", "serif", "rounded", "mono"]}}),
+    "Offer": obj({"id": S, "name": I18N, "durations": arr(I), "minGuests": I, "maxGuests": I, "requestOnly": B,
+                  "price": {"type": "object", "description": "per person / per booking / per hour prices, categories, deposit"},
+                  "addOns": arr({"type": "object"}), "policy": obj({"changeUntil": I, "cancelUntil": I, "refundUntil": I, "noRefund": B},
+                  desc="minutes before the start until which guests may change / cancel / get the deposit back")}),
+    "Venue": obj({"id": S, "name": S, "timeZone": {**S, "example": "Europe/Berlin"}, "defaultLang": {**S, "enum": ["en", "de"]},
+                  "timeFormat": {**S, "enum": ["24h", "12h"]}, "offers": arr(ref("Offer")), "resourceTypes": arr({"type": "object"}), "theme": ref("Theme")}),
+    "Slot": obj({"start": DT, "end": DT, "price": CENTS, "deposit": CENTS}, desc="a bookable start; only times that can really be booked are returned"),
+    "BookingRequest": obj({"offer": S, "guests": I, "date": {**DATE, "description": "business date (a 00:30 start can belong to the day before)"},
+                           "duration": {**I, "description": "minutes"}, "start": DT, "name": S, "email": S, "phone": S, "notes": S,
+                           "lang": {**S, "enum": ["en", "de"]}, "selection": ref("Selection"),
+                           "resources": {**arr(S), "description": "staff only: exact resources (ignored for guests)"}},
+                          ["offer", "guests", "date", "duration", "start", "name"]),
+    "GuestBooking": obj({"id": S, "venueId": S, "offerId": S, "status": {**S, "enum": ["confirmed", "pending_payment", "requested", "cancelled"]},
+                         "guests": I, "date": DATE, "start": DT, "end": DT, "duration": I, "name": S, "email": S, "lang": S, "price": CENTS, "deposit": CENTS,
+                         "lines": arr(ref("Line")), "selection": ref("Selection"), "holdExpires": DT, "refundDue": CENTS,
+                         "changeDeadline": DT, "cancelDeadline": DT,
+                         "manageToken": {**S, "description": "only in the response to creating the booking; keep it secret"}}),
+    "ChangeRequest": obj({"start": DT, "date": DATE, "duration": I, "guests": I, "selection": ref("Selection"),
+                          "resources": {**arr(S), "description": "staff only"}}, desc="fields left out keep their value"),
+    "Booking": obj({"id": S, "venue_id": S, "offer_id": S, "status": S, "channel": S, "guests": I, "date": DATE, "start_at": DT, "end_at": DT,
+                    "duration": I, "name": S, "email": S, "phone": S, "notes": S, "price": CENTS, "deposit": CENTS, "refund_due": CENTS,
+                    "series_id": S, "series_no": I}, desc="staff view of a booking"),
+    "SeriesRequest": {"allOf": [ref("BookingRequest"), obj({"everyWeeks": {"type": "integer", "minimum": 1, "maximum": 4},
+                      "count": {"type": "integer", "minimum": 2, "maximum": 52}, "dryRun": B,
+                      "seriesId": {**S, "description": "optional, makes retries safe"}}, ["everyWeeks", "count"])]},
+    "SeriesResult": obj({"seriesId": S, "ok": I, "failed": I, "occurrences": arr(obj({"date": DATE, "start": DT, "bookingId": S, "error": S, "message": S}))}),
+    "Guest": obj({"key": S, "name": S, "email": S, "phone": S, "visits": I, "upcoming": I, "cancelled": I, "spent": CENTS,
+                  "lastVisit": DT, "nextVisit": DT, "note": S}),
+}
+
+P_VENUE = {"name": "venue", "in": "path", "required": True, "schema": S}
+P_ID = {"name": "id", "in": "path", "required": True, "schema": S}
+P_KEY = {"name": "key", "in": "path", "required": True, "schema": S, "description": "guest key from the guest list"}
+def q(name, schema, req=False, desc=None):
+    p = {"name": name, "in": "query", "required": req, "schema": schema}
+    if desc: p["description"] = desc
+    return p
+TOKEN = {"name": "X-Manage-Token", "in": "header", "required": True, "schema": S, "description": "the booking's manage token"}
+SEARCH = [q("offer", S, True), q("guests", I, True), q("date", DATE, True), q("duration", I, True)]
+
+def json_body(schema): return {"required": True, "content": {"application/json": {"schema": schema}}}
+def ok(schema, code="200", desc="OK"): return {code: {"description": desc, "content": {"application/json": {"schema": schema}}}}
+ERR = {"default": {"description": "error", "content": {"application/json": {"schema": ref("Error")}}}}
+def op(tag, summary, params=None, body=None, resp=None, admin=False, desc=None):
+    o = {"tags": [tag], "summary": summary, "responses": {**(resp or {"204": {"description": "done"}}), **ERR}}
+    if params: o["parameters"] = params
+    if body: o["requestBody"] = body
+    if desc: o["description"] = desc
+    if admin: o["security"] = [{"admin": []}]
+    return o
+
+paths = {
+    "/healthz": {"get": op("system", "Health check", resp=ok({"type": "object"}))},
+    "/v1/openapi.json": {"get": op("system", "This document", resp=ok({"type": "object"}))},
+    "/v1/venues/{venue}": {"get": op("widget", "Venue, offers and widget theme", [P_VENUE], resp=ok(ref("Venue")))},
+    "/v1/venues/{venue}/availability": {"get": op("widget", "Bookable start times for a day", [P_VENUE, *SEARCH,
+        q("booking", S, desc="with X-Manage-Token: the times this booking can move to (its own slot included)")],
+        resp=ok(obj({"slots": arr(ref("Slot"))})))},
+    "/v1/venues/{venue}/suggest": {"get": op("widget", "Nearest alternatives when a time is taken", [P_VENUE, *SEARCH, q("start", DT, True)],
+        resp=ok(obj({"slots": arr(ref("Slot"))})))},
+    "/v1/venues/{venue}/quote": {"post": op("widget", "Price for offer, party size, duration and selection", [P_VENUE],
+        json_body(obj({"offer": S, "guests": I, "duration": I, "selection": ref("Selection")}, ["offer", "guests", "duration"])), ok(ref("Quote")))},
+    "/v1/venues/{venue}/bookings": {"post": op("widget", "Book (guest)", [P_VENUE], json_body(ref("BookingRequest")),
+        ok(ref("GuestBooking"), "201", "booked; with a deposit the status is pending_payment until paid"),
+        desc="All-or-nothing: every resource the offer needs is booked at once, or nothing (409 unavailable).")},
+    "/v1/bookings/{id}": {
+        "get": op("guest", "The guest's booking (manage link)", [P_ID, TOKEN], resp=ok(ref("GuestBooking"))),
+        "patch": op("guest", "Change the booking (guest)", [P_ID, TOKEN], json_body(ref("ChangeRequest")), ok(ref("GuestBooking")),
+            desc="Until the change deadline of the offer's policy (409 too_late). All-or-nothing: if the new time doesn't fit, the booking stays."),
+    },
+    "/v1/bookings/{id}/cancel": {"post": op("guest", "Cancel (guest)", [P_ID, TOKEN], resp=ok(ref("GuestBooking")),
+        desc="Until the cancel deadline (409 too_late); refundDue says what is refunded.")},
+    "/v1/bookings/{id}/pay": {"post": op("guest", "Pay the deposit (test mode only)", [P_ID, TOKEN], resp=ok(ref("GuestBooking")),
+        desc="Only when the server runs with SIMULATE_PAYMENTS; real payments will go through Mollie.")},
+    "/v1/admin/venues/{venue}/day": {"get": op("admin", "Day plan: bookings, allocations and blocks", [P_VENUE, q("date", DATE, True)],
+        resp=ok({"type": "object"}), admin=True)},
+    "/v1/admin/venues/{venue}/config": {
+        "get": op("admin", "Venue configuration", [P_VENUE], resp=ok({"type": "object"}), admin=True),
+        "put": op("admin", "Save venue configuration", [P_VENUE, q("force", S, desc="1: save although resources with future bookings are removed")],
+            json_body({"type": "object"}), ok({"type": "object"}), admin=True),
+    },
+    "/v1/admin/venues/{venue}/config/validate": {"post": op("admin", "Check a configuration without saving", [P_VENUE], json_body({"type": "object"}),
+        ok(obj({"valid": B})), admin=True)},
+    "/v1/admin/venues/{venue}/bookings": {"post": op("admin", "Book (staff; may choose exact resources)", [P_VENUE], json_body(ref("BookingRequest")),
+        ok(ref("Booking"), "201"), admin=True)},
+    "/v1/admin/venues/{venue}/series": {"post": op("admin", "Recurring booking (every 1–4 weeks)", [P_VENUE], json_body(ref("SeriesRequest")),
+        {**ok(ref("SeriesResult"), "201", "booked; conflicts listed per date"), **ok(ref("SeriesResult"), "200", "dry run")}, admin=True)},
+    "/v1/admin/venues/{venue}/guests": {"get": op("admin", "Guests (grouped by email or phone)", [P_VENUE, q("q", S), q("limit", I)],
+        resp=ok(obj({"guests": arr(ref("Guest"))})), admin=True)},
+    "/v1/admin/venues/{venue}/guests/{key}": {
+        "get": op("admin", "Guest with all bookings", [P_VENUE, P_KEY], resp=ok(obj({"guest": ref("Guest"), "bookings": arr(ref("Booking"))})), admin=True),
+        "delete": op("admin", "Delete the guest's personal data (GDPR)", [P_VENUE, P_KEY], resp=ok(obj({"anonymised": I})), admin=True,
+            desc="Refused while the guest has upcoming bookings (409 future_bookings)."),
+    },
+    "/v1/admin/venues/{venue}/guests/{key}/note": {"put": op("admin", "Staff note about a guest", [P_VENUE, P_KEY], json_body(obj({"note": S})), admin=True)},
+    "/v1/admin/venues/{venue}/guests/{key}/export": {"get": op("admin", "Everything stored about a guest (GDPR)", [P_VENUE, P_KEY], resp=ok({"type": "object"}), admin=True)},
+    "/v1/admin/venues/{venue}/blocks": {"post": op("admin", "Block resources (e.g. private event)", [P_VENUE],
+        json_body(obj({"resourceIds": arr(S), "start": DT, "end": DT, "reason": S})), ok({"type": "object"}, "201"), admin=True)},
+    "/v1/admin/venues/{venue}/blocks/{id}": {"delete": op("admin", "Remove a block", [P_VENUE, P_ID], admin=True)},
+    "/v1/admin/bookings/{id}/cancel": {"post": op("admin", "Cancel (staff)", [P_ID, q("scope", {**S, "enum": ["following"]}, desc="this and all following dates of a series")],
+        resp=ok(ref("Booking")), admin=True)},
+    "/v1/admin/bookings/{id}/confirm": {"post": op("admin", "Confirm a requested booking", [P_ID], resp=ok(ref("Booking")), admin=True)},
+    "/v1/admin/bookings/{id}/change": {"post": op("admin", "Change or move a booking (staff)", [P_ID, q("scope", {**S, "enum": ["following"]})],
+        json_body(ref("ChangeRequest")), ok(ref("Booking")), admin=True)},
+    "/v1/admin/bookings/{id}/restore": {"post": op("admin", "Restore a cancelled future booking", [P_ID], resp=ok(ref("Booking")), admin=True)},
+}
+
+spec = {
+    "openapi": "3.1.0",
+    "info": {"title": "{{PRODUCT_NAME}} API", "version": "1",
+             "description": "Reservation API: availability and booking for the widget, guest manage links, and the venue admin. "
+                            "Times are RFC 3339 with offset; dates are the venue's business dates; money is in euro cents."},
+    "servers": [{"url": "/"}],
+    "tags": [{"name": "widget"}, {"name": "guest"}, {"name": "admin"}, {"name": "system"}],
+    "paths": paths,
+    "components": {"schemas": schemas, "securitySchemes": {"admin": {"type": "http", "scheme": "bearer", "description": "admin token"}}},
+}
+out = os.path.join(os.path.dirname(__file__), "..", "internal", "httpapi", "openapi.json")
+with open(out, "w") as f:
+    json.dump(spec, f, indent=1, ensure_ascii=False)
+    f.write("\n")
