@@ -166,6 +166,8 @@ func fail(w http.ResponseWriter, err error) {
 		status, code = 403, "forbidden"
 	case errors.Is(err, booking.ErrWrongState):
 		status, code = 409, "wrong_state"
+	case errors.Is(err, booking.ErrBusy):
+		status, code = 409, "busy"
 	case errors.Is(err, booking.ErrTooLate):
 		status, code = 409, "too_late"
 	}
@@ -357,7 +359,7 @@ func (a *API) guestView(ctx context.Context, b store.Booking, withToken bool) Gu
 	g := guestView(b, withToken)
 	if e, err := a.svc.Engine(ctx, b.VenueID); err == nil {
 		if o, ok := e.Offer(b.OfferID); ok && b.Status != store.Cancelled {
-			ch, cn := o.Policy.ChangeDeadline(b.Start), o.Policy.CancelDeadline(b.Start)
+			ch, cn := o.Policy.GuestChangeDeadline(b.Start, b.PaymentID != "" && b.Deposit > 0), o.Policy.CancelDeadline(b.Start)
 			g.ChangeDeadline, g.CancelDeadline = &ch, &cn
 		}
 	}

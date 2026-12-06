@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/STGime/booker/internal/engine"
@@ -16,6 +17,16 @@ var ErrNotFound = errors.New("not found")
 
 // ErrConflict is returned when inserting a record whose id already exists.
 var ErrConflict = errors.New("already exists")
+
+// ErrLocked: another writer holds the lock.
+var ErrLocked = errors.New("locked")
+
+// LockRow is a named lock (see Store.Lock).
+type LockRow struct {
+	ID        string    `json:"id"`
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
 
 // Status of a booking.
 type Status string
@@ -104,6 +115,8 @@ type Store interface {
 	InsertAllocations(ctx context.Context, as []Allocation) error
 	// DeleteBookingAllocations removes all allocations of a booking.
 	DeleteBookingAllocations(ctx context.Context, bookingID string) error
+	// DeleteAllocations removes allocations by id.
+	DeleteAllocations(ctx context.Context, ids []string) error
 	// DeleteBlockAllocations removes all allocations of a block.
 	DeleteBlockAllocations(ctx context.Context, blockID string) error
 	// ReassignAllocations moves allocations written under a temporary owner
@@ -114,7 +127,10 @@ type Store interface {
 
 	InsertBooking(ctx context.Context, b Booking) error
 	GetBooking(ctx context.Context, id string) (Booking, error)
-	UpdateBooking(ctx context.Context, b Booking) error
+	// UpdateBooking writes the booking's mutable fields, or only the named
+	// ones (JSON names, see BookingFields) so that concurrent writers on other
+	// instances don't overwrite each other's changes.
+	UpdateBooking(ctx context.Context, b Booking, fields ...string) error
 	// Bookings starting in [from, to).
 	Bookings(ctx context.Context, venueID string, from, to time.Time) ([]Booking, error)
 
@@ -122,4 +138,39 @@ type Store interface {
 	GetBlock(ctx context.Context, id string) (Block, error)
 	DeleteBlock(ctx context.Context, id string) error
 	Blocks(ctx context.Context, venueID string, from, to time.Time) ([]Block, error)
+
+	// Lock takes a named lock shared by all instances until ttl passes or
+	// Unlock is called with the same token; ErrLocked if someone holds it.
+	Lock(ctx context.Context, key, token string, ttl time.Duration) error
+	Unlock(ctx context.Context, key, token string) error
+}
+
+// Groups of booking fields for partial updates.
+var (
+	StatusFields   = []string{"status", "hold_expires_at", "payment_id", "refund_due"}
+	ScheduleFields = []string{"date", "start_at", "end_at", "duration", "guests", "price", "lines", "selection"}
+)
+
+// BookingFields returns the mutable fields of b by JSON name, limited to
+// only when given.
+func BookingFields(b Booking, only ...string) (map[string]any, error) {
+	all := map[string]any{
+		"status": b.Status, "hold_expires_at": b.HoldExpires, "payment_id": b.PaymentID,
+		"name": b.Name, "email": b.Email, "phone": b.Phone, "notes": b.Notes,
+		"date": b.Date, "start_at": b.Start, "end_at": b.End, "duration": b.Duration, "guests": b.Guests,
+		"price": b.Price, "deposit": b.Deposit, "lines": b.Lines, "selection": b.Selection,
+		"refund_due": b.RefundDue,
+	}
+	if len(only) == 0 {
+		return all, nil
+	}
+	out := make(map[string]any, len(only))
+	for _, f := range only {
+		v, ok := all[f]
+		if !ok {
+			return nil, fmt.Errorf("store: unknown booking field %q", f)
+		}
+		out[f] = v
+	}
+	return out, nil
 }

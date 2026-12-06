@@ -158,8 +158,27 @@ func (p Policy) ChangeDeadline(start time.Time) time.Time { return deadline(star
 // CancelDeadline is the last moment a guest may cancel.
 func (p Policy) CancelDeadline(start time.Time) time.Time { return deadline(start, p.CancelUntil) }
 
+// GuestChangeDeadline is the last moment a guest may change the booking
+// online. It is never later than the cancel deadline, nor (with a paid,
+// refundable deposit) the refund deadline: otherwise moving the booking to a
+// later date would win back a cancellation or refund that had already lapsed.
+func (p Policy) GuestChangeDeadline(start time.Time, depositPaid bool) time.Time {
+	d := p.ChangeDeadline(start)
+	if c := p.CancelDeadline(start); c.Before(d) {
+		d = c
+	}
+	if depositPaid && !p.NoRefund {
+		if r := deadline(start, p.RefundUntil); r.Before(d) {
+			d = r
+		}
+	}
+	return d
+}
+
 // CanChange reports whether a guest may change the booking at now.
-func (p Policy) CanChange(start, now time.Time) bool { return now.Before(p.ChangeDeadline(start)) }
+func (p Policy) CanChange(start, now time.Time, depositPaid bool) bool {
+	return now.Before(p.GuestChangeDeadline(start, depositPaid))
+}
 
 // CanCancel reports whether a guest may cancel at now.
 func (p Policy) CanCancel(start, now time.Time) bool { return now.Before(p.CancelDeadline(start)) }

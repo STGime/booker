@@ -195,6 +195,21 @@ func (e *Engine) Check(q Query, start time.Time, occ []Allocation) (Option, erro
 	return Option{}, ErrUnavailable
 }
 
+// Opens reports whether t falls within an opening window of the business
+// date (YYYY-MM-DD); windows may run past midnight.
+func (e *Engine) Opens(date string, t time.Time) bool {
+	day, err := time.ParseInLocation("2006-01-02", date, e.loc)
+	if err != nil {
+		return false
+	}
+	for _, w := range e.windows(day) {
+		if !t.Before(e.at(day, w.From)) && t.Before(e.at(day, w.To)) {
+			return true
+		}
+	}
+	return false
+}
+
 func (e *Engine) inOpening(day time.Time, from, to Minutes) bool {
 	for _, w := range e.windows(day) {
 		if from >= w.From && to <= w.To {

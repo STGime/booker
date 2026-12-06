@@ -254,3 +254,74 @@ func TestStoreRejectsDuplicateIDs(t *testing.T) {
 		})
 	}
 }
+
+// Partial updates must leave other fields alone (writers on other instances
+// own them); DeleteAllocations removes exactly the given rows; Lock is
+// exclusive until unlocked or expired.
+func TestStorePartialUpdateDeleteByIDAndLock(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			b := store.Booking{ID: "pu1", VenueID: "puv", Status: store.Confirmed, Guests: 2, Date: "2026-12-05",
+				Start: at(16), End: at(17), Duration: 60, Price: 1500, Name: "A", CreatedAt: at(10)}
+			if err := s.InsertBooking(ctx, b); err != nil {
+				t.Fatal(err)
+			}
+			// another instance cancels
+			c := b
+			c.Status, c.RefundDue = store.Cancelled, 700
+			if err := s.UpdateBooking(ctx, c, store.StatusFields...); err != nil {
+				t.Fatal(err)
+			}
+			// a stale writer changes the schedule only
+			st := b
+			st.Start, st.End, st.Guests, st.Name = at(18), at(19), 4, "stale"
+			if err := s.UpdateBooking(ctx, st, store.ScheduleFields...); err != nil {
+				t.Fatal(err)
+			}
+			got, _ := s.GetBooking(ctx, b.ID)
+			if got.Status != store.Cancelled || got.RefundDue != 700 || !got.Start.Equal(at(18)) || got.Guests != 4 || got.Name != "A" {
+				t.Fatalf("partial updates mixed up: %+v", got)
+			}
+			if err := s.UpdateBooking(ctx, st, "nope"); err == nil {
+				t.Fatal("unknown field must fail")
+			}
+
+			as := []store.Allocation{
+				{ID: "pa1", VenueID: "puv", BookingID: "pu1", ResourceID: "lane-1", Start: at(16), End: at(17), Units: 1, CreatedAt: at(10)},
+				{ID: "pa2", VenueID: "puv", BookingID: "pu1", ResourceID: "lane-2", Start: at(16), End: at(17), Units: 1, CreatedAt: at(10)},
+			}
+			if err := s.InsertAllocations(ctx, as); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.DeleteAllocations(ctx, []string{"pa1"}); err != nil {
+				t.Fatal(err)
+			}
+			left, _ := s.Allocations(ctx, "puv", at(0), at(23))
+			if len(left) != 1 || left[0].ID != "pa2" {
+				t.Fatalf("delete by id: %+v", left)
+			}
+
+			if err := s.Lock(ctx, "booking-pu1", "t1", time.Minute); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Lock(ctx, "booking-pu1", "t2", time.Minute); !errors.Is(err, store.ErrLocked) {
+				t.Fatalf("second lock: want ErrLocked, got %v", err)
+			}
+			_ = s.Unlock(ctx, "booking-pu1", "t2") // not the holder: no effect
+			if err := s.Lock(ctx, "booking-pu1", "t2", time.Minute); !errors.Is(err, store.ErrLocked) {
+				t.Fatalf("unlock by non-holder released the lock: %v", err)
+			}
+			if err := s.Unlock(ctx, "booking-pu1", "t1"); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Lock(ctx, "booking-pu1", "t2", -time.Second); err != nil {
+				t.Fatalf("lock after unlock: %v", err)
+			}
+			// t2's lock is already expired: it can be taken over
+			if err := s.Lock(ctx, "booking-pu1", "t3", time.Minute); err != nil {
+				t.Fatalf("take over expired lock: %v", err)
+			}
+		})
+	}
+}

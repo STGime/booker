@@ -164,5 +164,15 @@
   "changeUntil": "Change until (h before)",
   "cancelUntil": "Cancel until (h before)",
   "refundUntil": "Refund deposit until (h before)",
-  "noRefund": "Deposit is never refunded"
+  "noRefund": "Deposit is never refunded",
+  "err_wrong_state": "This booking can't be changed in its current state.",
+  "err_too_late": "The deadline for changing or cancelling online has passed.",
+  "err_busy": "Someone else is changing this booking right now. Please try again.",
+  "err_invalid_selection": "Please check the numbers per category and the extras.",
+  "err_invalid_guests": "This number of guests isn't possible for this offer.",
+  "err_invalid_duration": "This duration isn't offered.",
+  "err_invalid_date": "Please choose a valid date.",
+  "err_invalid_request": "Please check your entries.",
+  "err_forbidden": "Not allowed.",
+  "err_not_found": "Not found – it may have been deleted."
 }

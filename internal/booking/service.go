@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/mail"
 	"sort"
 	"strings"
@@ -375,7 +376,7 @@ func (s *Service) rollback(ctx context.Context, b store.Booking) {
 	_ = s.Store.DeleteBookingAllocations(ctx, b.ID)
 	b.Status = store.Cancelled
 	b.HoldExpires = nil
-	_ = s.Store.UpdateBooking(ctx, b)
+	_ = s.Store.UpdateBooking(ctx, b, store.StatusFields...)
 }
 
 // verify re-reads the stored allocations and checks that the booking's
@@ -469,6 +470,11 @@ func (s *Service) ConfirmPayment(ctx context.Context, bookingID, paymentID strin
 	}
 	unlock := s.lock(b.VenueID)
 	defer unlock()
+	release, err := s.lockBooking(ctx, bookingID)
+	if err != nil {
+		return b, err
+	}
+	defer release()
 	// Re-read under the lock: a cancel may have happened meanwhile.
 	if b, err = s.Store.GetBooking(ctx, bookingID); err != nil {
 		return b, err
@@ -505,7 +511,7 @@ func (s *Service) ConfirmPayment(ctx context.Context, bookingID, paymentID strin
 		return b, err
 	}
 	b.Status, b.HoldExpires, b.PaymentID = store.Confirmed, nil, paymentID
-	return b, s.Store.UpdateBooking(ctx, b)
+	return b, s.Store.UpdateBooking(ctx, b, store.StatusFields...)
 }
 
 // ConfirmRequest lets staff accept a request-only booking.
@@ -516,6 +522,11 @@ func (s *Service) ConfirmRequest(ctx context.Context, bookingID string) (store.B
 	}
 	unlock := s.lock(b.VenueID)
 	defer unlock()
+	release, err := s.lockBooking(ctx, bookingID)
+	if err != nil {
+		return b, err
+	}
+	defer release()
 	if b, err = s.Store.GetBooking(ctx, bookingID); err != nil {
 		return b, err
 	}
@@ -523,7 +534,23 @@ func (s *Service) ConfirmRequest(ctx context.Context, bookingID string) (store.B
 		return b, ErrWrongState
 	}
 	b.Status = store.Confirmed
-	return b, s.Store.UpdateBooking(ctx, b)
+	return b, s.Store.UpdateBooking(ctx, b, store.StatusFields...)
+}
+
+// ErrBusy: another request (maybe on another instance) is changing the
+// same booking right now.
+var ErrBusy = errors.New("the booking is being changed, try again")
+
+// lockBooking serialises writers of one booking across all instances.
+func (s *Service) lockBooking(ctx context.Context, id string) (func(), error) {
+	key, tok := "booking-"+id, newID()
+	if err := s.Store.Lock(ctx, key, tok, 2*time.Minute); err != nil {
+		if errors.Is(err, store.ErrLocked) {
+			return nil, ErrBusy
+		}
+		return nil, err
+	}
+	return func() { _ = s.Store.Unlock(context.WithoutCancel(ctx), key, tok) }, nil
 }
 
 // ErrTooLate: the guest's change or cancellation deadline has passed.
@@ -545,6 +572,11 @@ func (s *Service) CancelAs(ctx context.Context, bookingID string, ch engine.Chan
 	}
 	unlock := s.lock(b.VenueID)
 	defer unlock()
+	release, err := s.lockBooking(ctx, bookingID)
+	if err != nil {
+		return b, err
+	}
+	defer release()
 	if b, err = s.Store.GetBooking(ctx, bookingID); err != nil {
 		return b, err
 	}
@@ -553,10 +585,16 @@ func (s *Service) CancelAs(ctx context.Context, bookingID string, ch engine.Chan
 	}
 	now := s.Now()
 	var policy engine.Policy
-	if e, err := s.Engine(ctx, b.VenueID); err == nil {
-		if o, ok := e.Offer(b.OfferID); ok {
-			policy = o.Policy
+	if ch != engine.Staff { // guests: without the policy we can't decide
+		e, err := s.Engine(ctx, b.VenueID)
+		if err != nil {
+			return b, err
 		}
+		o, ok := e.Offer(b.OfferID)
+		if !ok {
+			return b, engine.ErrUnknownOffer
+		}
+		policy = o.Policy
 	}
 	if ch != engine.Staff && !policy.CanCancel(b.Start, now) {
 		return b, ErrTooLate
@@ -568,12 +606,15 @@ func (s *Service) CancelAs(ctx context.Context, bookingID string, ch engine.Chan
 		return b, err
 	}
 	b.Status, b.HoldExpires = store.Cancelled, nil
-	return b, s.Store.UpdateBooking(ctx, b)
+	return b, s.Store.UpdateBooking(ctx, b, store.StatusFields...)
 }
 
 // ChangeRequest changes a booking. Zero fields keep the current value.
 type ChangeRequest struct {
-	Start     time.Time         `json:"start"`
+	Start time.Time `json:"start"`
+	// Date: the business date the new start belongs to (needed for starts
+	// after midnight). Empty: the date whose opening hours contain Start.
+	Date      string            `json:"date"`
 	Duration  engine.Minutes    `json:"duration"`
 	Guests    int               `json:"guests"`
 	Selection *engine.Selection `json:"selection"`
@@ -582,10 +623,13 @@ type ChangeRequest struct {
 	Channel   engine.Channel `json:"-"`
 }
 
-// Change moves or resizes a booking all-or-nothing: the new allocations are
-// written under a temporary owner and verified; only then are the old ones
-// removed and the new ones handed to the booking. On any failure the old
-// booking stays exactly as it was.
+// Change moves or resizes a booking all-or-nothing. The new allocations are
+// written under a temporary owner and verified; then they are handed to the
+// booking, the booking's schedule is updated and only then are the old
+// allocations removed by id. A failure before the hand-over leaves the old
+// booking as it was; a crash after it can leave the old allocations in place
+// as well (the lanes stay blocked, never double-booked). Guest changes of a
+// request-only offer go back to staff for approval.
 func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest) (store.Booking, error) {
 	b, err := s.Store.GetBooking(ctx, bookingID)
 	if err != nil {
@@ -593,6 +637,11 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	}
 	unlock := s.lock(b.VenueID)
 	defer unlock()
+	release, err := s.lockBooking(ctx, bookingID)
+	if err != nil {
+		return b, err
+	}
+	defer release()
 	if b, err = s.Store.GetBooking(ctx, bookingID); err != nil {
 		return b, err
 	}
@@ -611,7 +660,7 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	if !ok {
 		return b, engine.ErrUnknownOffer
 	}
-	if r.Channel != engine.Staff && !offer.Policy.CanChange(b.Start, now) {
+	if r.Channel != engine.Staff && !offer.Policy.CanChange(b.Start, now, b.PaymentID != "" && b.Deposit > 0) {
 		return b, ErrTooLate
 	}
 	start, dur, guests := r.Start, r.Duration, r.Guests
@@ -637,13 +686,7 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 		return b, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 
-	// Booking date: the venue-local date of the start (late-night starts
-	// after midnight stay on the original date when it still matches).
-	date := start.In(e.Location()).Format("2006-01-02")
-	if start.Equal(b.Start) {
-		date = b.Date
-	}
-	from, to, err := dayRange(e, date)
+	date, from, to, err := changeDate(e, b, r, start)
 	if err != nil {
 		return b, err
 	}
@@ -656,13 +699,14 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 			}
 		}
 	}
+	oldAllocs, err := s.bookingAllocations(ctx, b)
+	if err != nil {
+		return b, err
+	}
 	prefer := r.Resources
 	if len(prefer) == 0 { // keep the same lanes/tables where possible
-		old, _ := s.Store.Allocations(ctx, b.VenueID, b.Start.Add(-time.Hour), b.End.Add(time.Hour))
-		for _, a := range old {
-			if a.BookingID == b.ID {
-				prefer = append(prefer, a.ResourceID)
-			}
+		for _, a := range oldAllocs {
+			prefer = append(prefer, a.ResourceID)
 		}
 	}
 	occ, err := s.occupancy(ctx, b.VenueID, from, to, b.ID)
@@ -687,25 +731,133 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	}
 
 	tmp := "chg-" + newID()
-	tmpExpiry := now.Add(2 * time.Minute) // self-cleaning if we crash mid-way
+	// The temporary rows expire by themselves if we crash before the
+	// hand-over; long enough for the slowest store round trips.
+	tmpExpiry := now.Add(10 * time.Minute)
 	if err := s.writeAllocations(ctx, e, b.VenueID, tmp, b.ID, opt.Allocations, &tmpExpiry, from, to); err != nil {
 		_ = s.Store.DeleteBookingAllocations(context.WithoutCancel(ctx), tmp)
 		return b, err
 	}
-	if err := s.Store.DeleteBookingAllocations(ctx, b.ID); err != nil {
-		_ = s.Store.DeleteBookingAllocations(context.WithoutCancel(ctx), tmp)
+	discard := func() { _ = s.Store.DeleteBookingAllocations(context.WithoutCancel(ctx), tmp) }
+
+	// Another instance may have cancelled, confirmed or changed the booking
+	// meanwhile: re-read it and its allocations and give up on any difference.
+	cur, err := s.Store.GetBooking(ctx, b.ID)
+	if err != nil {
+		discard()
 		return b, err
 	}
+	curAllocs, err := s.bookingAllocations(ctx, cur)
+	if err != nil {
+		discard()
+		return b, err
+	}
+	if cur.Status != b.Status || !cur.Start.Equal(b.Start) || !cur.End.Equal(b.End) || !sameIDs(oldAllocs, curAllocs) {
+		discard()
+		return cur, fmt.Errorf("%w: the booking was changed meanwhile, try again", ErrWrongState)
+	}
+	newAllocs, err := s.Store.Allocations(ctx, b.VenueID, from.Add(-48*time.Hour), to.Add(48*time.Hour))
+	if err != nil {
+		discard()
+		return b, err
+	}
+	var newIDs []string
+	for _, a := range newAllocs {
+		if a.BookingID == tmp {
+			newIDs = append(newIDs, a.ID)
+		}
+	}
+
+	ctx = context.WithoutCancel(ctx) // from here on, finish or undo
 	var expires *time.Time
 	if b.Status == store.PendingPayment {
 		expires = b.HoldExpires
 	}
-	if err := s.Store.ReassignAllocations(context.WithoutCancel(ctx), tmp, b.ID, expires); err != nil {
+	if err := s.Store.ReassignAllocations(ctx, tmp, b.ID, expires); err != nil {
+		// some rows may already belong to the booking: remove exactly ours
+		_ = s.Store.DeleteAllocations(ctx, newIDs)
+		discard()
 		return b, err
 	}
-	b.Date, b.Start, b.End, b.Duration, b.Guests = date, opt.Start, opt.End, dur, guests
-	b.Price, b.Lines, b.Selection = quote.Total, quote.Lines, quote.Selection
-	return b, s.Store.UpdateBooking(context.WithoutCancel(ctx), b)
+	nb := b
+	nb.Date, nb.Start, nb.End, nb.Duration, nb.Guests = date, opt.Start, opt.End, dur, guests
+	nb.Price, nb.Lines, nb.Selection = quote.Total, quote.Lines, quote.Selection
+	if err := s.Store.UpdateBooking(ctx, nb, store.ScheduleFields...); err != nil {
+		_ = s.Store.DeleteAllocations(ctx, newIDs)
+		return b, err
+	}
+	if r.Channel != engine.Staff && offer.RequestOnly && nb.Status == store.Confirmed {
+		nb.Status = store.Requested // staff must approve the new time/size
+		if err := s.Store.UpdateBooking(ctx, nb, "status"); err != nil {
+			return nb, err
+		}
+	}
+	oldIDs := make([]string, len(oldAllocs))
+	for i, a := range oldAllocs {
+		oldIDs[i] = a.ID
+	}
+	if err := s.Store.DeleteAllocations(ctx, oldIDs); err != nil {
+		// The booking now holds old and new rows: nothing is double-booked,
+		// the old lanes stay blocked until staff cancel or change it again.
+		slog.Warn("change: old allocations not removed", "booking", b.ID, "err", err)
+	}
+	return nb, nil
+}
+
+// bookingAllocations returns the allocations a booking holds.
+func (s *Service) bookingAllocations(ctx context.Context, b store.Booking) ([]store.Allocation, error) {
+	all, err := s.Store.Allocations(ctx, b.VenueID, b.Start.Add(-48*time.Hour), b.End.Add(48*time.Hour))
+	if err != nil {
+		return nil, err
+	}
+	var out []store.Allocation
+	for _, a := range all {
+		if a.BookingID == b.ID {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+func sameIDs(a, b []store.Allocation) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	set := map[string]bool{}
+	for _, x := range a {
+		set[x.ID] = true
+	}
+	for _, x := range b {
+		if !set[x.ID] {
+			return false
+		}
+	}
+	return true
+}
+
+// changeDate picks the business date of a changed booking: the requested
+// one, else the booking's own date or the start's calendar date or the day
+// before, whichever opening day contains the start (late-night starts after
+// midnight belong to the previous day).
+func changeDate(e *engine.Engine, b store.Booking, r ChangeRequest, start time.Time) (string, time.Time, time.Time, error) {
+	if r.Date != "" {
+		from, to, err := dayRange(e, r.Date)
+		return r.Date, from, to, err
+	}
+	local := start.In(e.Location())
+	cands := []string{b.Date, local.Format("2006-01-02"), local.AddDate(0, 0, -1).Format("2006-01-02")}
+	for _, d := range cands {
+		from, to, err := dayRange(e, d)
+		if err != nil {
+			continue
+		}
+		if e.Opens(d, start) {
+			return d, from, to, nil
+		}
+	}
+	d := local.Format("2006-01-02")
+	from, to, err := dayRange(e, d)
+	return d, from, to, err
 }
 
 // GetByToken returns a booking for the guest's manage link.

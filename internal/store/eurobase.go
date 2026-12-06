@@ -119,6 +119,7 @@ func (s *Eurobase) schema() map[string][]col {
 			ts("start_at"), ts("end_at"), num("units"), tsN("expires_at"), ts("created_at"), owner},
 		s.t("blocks"): {id, txt("venue_id"), {Name: "resource_ids", Type: "jsonb"}, ts("start_at"), ts("end_at"),
 			txt("reason"), ts("created_at"), owner},
+		s.t("locks"): {id, txt("token"), ts("expires_at"), owner},
 	}
 }
 
@@ -337,13 +338,19 @@ func (s *Eurobase) GetBooking(ctx context.Context, id string) (Booking, error) {
 	return rows[0], nil
 }
 
-func (s *Eurobase) UpdateBooking(ctx context.Context, b Booking) error {
-	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("bookings")+"/"+url.PathEscape(b.ID), nil, map[string]any{
-		"status": b.Status, "hold_expires_at": b.HoldExpires, "payment_id": b.PaymentID,
-		"name": b.Name, "email": b.Email, "phone": b.Phone, "notes": b.Notes,
-		"date": b.Date, "start_at": b.Start, "end_at": b.End, "duration": b.Duration, "guests": b.Guests,
-		"price": b.Price, "deposit": b.Deposit, "lines": b.Lines, "selection": b.Selection, "refund_due": b.RefundDue,
-	}, nil)
+func (s *Eurobase) UpdateBooking(ctx context.Context, b Booking, fields ...string) error {
+	m, err := BookingFields(b, fields...)
+	if err != nil {
+		return err
+	}
+	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("bookings")+"/"+url.PathEscape(b.ID), nil, m, nil)
+}
+
+func (s *Eurobase) DeleteAllocations(ctx context.Context, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("allocations")+"/bulk-delete", nil, map[string]any{"ids": ids}, nil)
 }
 
 func (s *Eurobase) Bookings(ctx context.Context, venueID string, from, to time.Time) ([]Booking, error) {
@@ -386,4 +393,56 @@ func (s *Eurobase) Blocks(ctx context.Context, venueID string, from, to time.Tim
 		"end_at":   {"gt." + ts(from)},
 		"order":    {"start_at.asc"},
 	})
+}
+
+// Lock relies on the primary key: of two inserts of the same id only one
+// succeeds (409 for the other). An expired lock (its holder crashed) is
+// deleted and the insert retried once.
+func (s *Eurobase) Lock(ctx context.Context, key, token string, ttl time.Duration) error {
+	if !lockKeyOK(key) {
+		return fmt.Errorf("store: bad lock key %q", key)
+	}
+	row := LockRow{ID: key, Token: token, ExpiresAt: time.Now().Add(ttl).UTC()}
+	for try := 0; ; try++ {
+		err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("locks"), nil, row, nil)
+		if !errors.Is(err, ErrConflict) {
+			return err
+		}
+		if try > 0 {
+			return ErrLocked
+		}
+		rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"id": eq(key)})
+		if err != nil {
+			return err
+		}
+		if len(rows) > 0 && time.Now().Before(rows[0].ExpiresAt) {
+			return ErrLocked
+		}
+		if len(rows) > 0 {
+			if err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("locks")+"/"+url.PathEscape(key), nil, nil, nil); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func (s *Eurobase) Unlock(ctx context.Context, key, token string) error {
+	rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"id": eq(key)})
+	if err != nil || len(rows) == 0 || rows[0].Token != token {
+		return err
+	}
+	return s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("locks")+"/"+url.PathEscape(key), nil, nil, nil)
+}
+
+// Lock keys become row ids in URL paths: keep them to safe characters.
+func lockKeyOK(k string) bool {
+	if k == "" || len(k) > 100 {
+		return false
+	}
+	for _, r := range k {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
 }

@@ -17,13 +17,14 @@ type Memory struct {
 	allocs   []Allocation
 	bookings map[string]Booking
 	blocks   map[string]Block
+	locks    map[string]LockRow
 	// BeforeInsertAllocations lets tests simulate a concurrent writer.
 	BeforeInsertAllocations func()
 }
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -149,13 +150,45 @@ func (m *Memory) GetBooking(_ context.Context, id string) (Booking, error) {
 	return b, nil
 }
 
-func (m *Memory) UpdateBooking(_ context.Context, b Booking) error {
+func (m *Memory) UpdateBooking(_ context.Context, b Booking, fields ...string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.bookings[b.ID]; !ok {
+	cur, ok := m.bookings[b.ID]
+	if !ok {
 		return ErrNotFound
 	}
-	m.bookings[b.ID] = b
+	if len(fields) == 0 {
+		m.bookings[b.ID] = b
+		return nil
+	}
+	// Overlay only the named fields, like a PATCH.
+	patch, err := BookingFields(b, fields...)
+	if err != nil {
+		return err
+	}
+	raw, _ := json.Marshal(cur)
+	var row map[string]any
+	_ = json.Unmarshal(raw, &row)
+	pj, _ := json.Marshal(patch)
+	_ = json.Unmarshal(pj, &patch)
+	for k, v := range patch {
+		row[k] = v
+	}
+	raw, _ = json.Marshal(row)
+	var out Booking
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return err
+	}
+	m.bookings[b.ID] = out
+	return nil
+}
+
+func (m *Memory) DeleteAllocations(_ context.Context, ids []string) error {
+	set := map[string]bool{}
+	for _, id := range ids {
+		set[id] = true
+	}
+	m.deleteWhere(func(a Allocation) bool { return set[a.ID] })
 	return nil
 }
 
@@ -213,4 +246,23 @@ func (m *Memory) Blocks(_ context.Context, venueID string, from, to time.Time) (
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
 	return out, nil
+}
+
+func (m *Memory) Lock(_ context.Context, key, token string, ttl time.Duration) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if l, ok := m.locks[key]; ok && time.Now().Before(l.ExpiresAt) {
+		return ErrLocked
+	}
+	m.locks[key] = LockRow{ID: key, Token: token, ExpiresAt: time.Now().Add(ttl)}
+	return nil
+}
+
+func (m *Memory) Unlock(_ context.Context, key, token string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if l, ok := m.locks[key]; ok && l.Token == token {
+		delete(m.locks, key)
+	}
+	return nil
 }

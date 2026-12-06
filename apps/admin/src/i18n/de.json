@@ -164,5 +164,15 @@
   "changeUntil": "Ändern bis (Std. vorher)",
   "cancelUntil": "Stornieren bis (Std. vorher)",
   "refundUntil": "Anzahlung erstatten bis (Std. vorher)",
-  "noRefund": "Anzahlung wird nie erstattet"
+  "noRefund": "Anzahlung wird nie erstattet",
+  "err_wrong_state": "Diese Buchung kann in ihrem aktuellen Status nicht geändert werden.",
+  "err_too_late": "Die Frist für Online-Änderung oder -Stornierung ist abgelaufen.",
+  "err_busy": "Diese Buchung wird gerade von jemand anderem geändert. Bitte erneut versuchen.",
+  "err_invalid_selection": "Bitte Anzahl je Kategorie und Extras prüfen.",
+  "err_invalid_guests": "Diese Personenzahl ist für dieses Angebot nicht möglich.",
+  "err_invalid_duration": "Diese Dauer wird nicht angeboten.",
+  "err_invalid_date": "Bitte ein gültiges Datum wählen.",
+  "err_invalid_request": "Bitte Eingaben prüfen.",
+  "err_forbidden": "Nicht erlaubt.",
+  "err_not_found": "Nicht gefunden – evtl. gelöscht."
 }

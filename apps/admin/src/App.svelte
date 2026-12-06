@@ -131,12 +131,21 @@
     panel = { kind: 'detail', bar: b, error: '' };
   }
 
+  // API error → translated text (falls back to the server message)
+  const errText = (err) => {
+    if (err?.code === 'unavailable') return t('unavailable');
+    const k = `err_${err?.code}`;
+    const txt = t(k);
+    return txt !== k ? txt : err?.message || t('error');
+  };
+
   // ---- change / move ----
   function openChange(bk) {
     const offer = venue.offers.find((o) => o.id === bk.offer_id);
     panel = {
       kind: 'change', id: bk.id, name: bk.name, offer, date,
       start: minuteOf(bk.start_at, tz, date), duration: bk.duration, guests: bk.guests,
+      cats: Object.fromEntries((offer.price.categories || []).map((ct) => [ct.id, bk.selection?.categories?.[ct.id] || 0])),
       resources: [], error: '',
     };
   }
@@ -146,12 +155,18 @@
     busy = true;
     const p = panel;
     try {
-      await c.change(p.id, { start: isoAt(p.date, p.start, tz), duration: Number(p.duration), guests: Number(p.guests), resources: p.resources });
+      const body = { date: p.date, start: isoAt(p.date, p.start, tz), duration: Number(p.duration), guests: Number(p.guests), resources: p.resources };
+      if (p.offer.price.categories?.length) {
+        const cats = Object.fromEntries(Object.entries(p.cats).map(([k, n]) => [k, Number(n) || 0]));
+        body.guests = Object.values(cats).reduce((a, n) => a + n, 0);
+        body.selection = { categories: cats };
+      }
+      await c.change(p.id, body);
       panel = null;
       date = p.date;
       await load();
     } catch (err) {
-      p.error = err.code === 'unavailable' ? t('unavailable') : err.message;
+      p.error = errText(err);
     } finally {
       busy = false;
     }
@@ -164,7 +179,7 @@
       panel = null;
       await load();
     } catch (err) {
-      panel.error = err.message;
+      panel.error = errText(err);
     } finally {
       busy = false;
     }
@@ -327,7 +342,15 @@
               </select>
             </label>
           </div>
-          <label>{t('guests')} <input type="number" min={panel.offer.minGuests} max={panel.offer.maxGuests} bind:value={panel.guests} /></label>
+          {#if panel.offer.price.categories?.length}
+            <div class="two">
+              {#each panel.offer.price.categories as ct (ct.id)}
+                <label>{name(ct.name)} <input type="number" min="0" bind:value={panel.cats[ct.id]} /></label>
+              {/each}
+            </div>
+          {:else}
+            <label>{t('guests')} <input type="number" min={panel.offer.minGuests} max={panel.offer.maxGuests} bind:value={panel.guests} /></label>
+          {/if}
           <fieldset>
             <legend>{t('moveTo')}</legend>
             <p class="hint-text">{t('moveToHint')}</p>
@@ -379,7 +402,7 @@
           {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
           <div class="buttons">
             <button onclick={() => (panel = null)}>{t('close')}</button>
-            <button disabled={busy} onclick={() => openChange(bk)}>{t('changeBooking')}</button>
+            {#if bk.status !== 'cancelled'}<button disabled={busy} onclick={() => openChange(bk)}>{t('changeBooking')}</button>{/if}
             {#if bk.status === 'requested'}<button class="primary" disabled={busy} onclick={() => act(() => c.confirm(bk.id))}>{t('confirmRequest')}</button>{/if}
             <button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id))}>{t('cancelBooking')}</button>
           </div>

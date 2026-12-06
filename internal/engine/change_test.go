@@ -37,10 +37,21 @@ func TestPreferredResources(t *testing.T) {
 
 func TestPolicyDeadlines(t *testing.T) {
 	start := time.Date(2026, 12, 5, 16, 0, 0, 0, berlin)
-	p := engine.Policy{ChangeUntil: 24 * 60, CancelUntil: 48 * 60, RefundUntil: 72 * 60}
-	if !p.CanChange(start, start.Add(-25*time.Hour)) || p.CanChange(start, start.Add(-23*time.Hour)) {
+	p := engine.Policy{ChangeUntil: 24 * 60, CancelUntil: 12 * 60, RefundUntil: 72 * 60}
+	if !p.CanChange(start, start.Add(-25*time.Hour), false) || p.CanChange(start, start.Add(-23*time.Hour), false) {
 		t.Fatal("change deadline 24 h")
 	}
+	// a paid refundable deposit: no changes after the refund deadline, so
+	// moving the booking can't win the refund back
+	if !p.CanChange(start, start.Add(-73*time.Hour), true) || p.CanChange(start, start.Add(-71*time.Hour), true) {
+		t.Fatal("change limited by refund deadline")
+	}
+	// never later than the cancel deadline
+	p2 := engine.Policy{CancelUntil: 48 * 60}
+	if p2.CanChange(start, start.Add(-47*time.Hour), false) || !p2.CanChange(start, start.Add(-49*time.Hour), false) {
+		t.Fatal("change limited by cancel deadline")
+	}
+	p.CancelUntil = 48 * 60
 	if !p.CanCancel(start, start.Add(-49*time.Hour)) || p.CanCancel(start, start.Add(-47*time.Hour)) {
 		t.Fatal("cancel deadline 48 h")
 	}
@@ -49,7 +60,7 @@ func TestPolicyDeadlines(t *testing.T) {
 	}
 	// defaults: change and cancel until the start, deposit refunded until the start
 	var d engine.Policy
-	if !d.CanChange(start, start.Add(-time.Minute)) || d.CanChange(start, start) || !d.Refunds(start, start.Add(-time.Minute)) {
+	if !d.CanChange(start, start.Add(-time.Minute), true) || d.CanChange(start, start, false) || !d.Refunds(start, start.Add(-time.Minute)) {
 		t.Fatal("defaults")
 	}
 	if (engine.Policy{NoRefund: true}).Refunds(start, start.Add(-1000*time.Hour)) {
