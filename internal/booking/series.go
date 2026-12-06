@@ -101,6 +101,14 @@ func ErrorCode(err error) string {
 		return "file_type"
 	case errors.Is(err, ErrFutureBookings):
 		return "future_bookings"
+	case errors.Is(err, ErrNotAMember):
+		return "forbidden"
+	case errors.Is(err, ErrLastOwner):
+		return "last_owner"
+	case errors.Is(err, ErrTooMany):
+		return "too_many_venues"
+	case errors.Is(err, ErrBadRole):
+		return "invalid_request"
 	}
 	return "internal"
 }

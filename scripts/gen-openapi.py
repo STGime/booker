@@ -24,7 +24,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "no_account", "unauthorized", "account_suspended", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -84,6 +84,8 @@ schemas = {
                       "count": {"type": "integer", "minimum": 2, "maximum": 52}, "dryRun": B,
                       "seriesId": {**S, "description": "optional, makes retries safe"}}, ["everyWeeks", "count"])]},
     "SeriesResult": obj({"seriesId": S, "ok": I, "failed": I, "occurrences": arr(obj({"date": DATE, "start": DT, "bookingId": S, "error": S, "message": S}))}),
+    "Membership": obj({"id": S, "venue_id": S, "user_id": S, "email": S, "role": {**S, "enum": ["owner", "staff"]}, "created_at": DT}),
+    "MyVenue": obj({"id": S, "name": S, "role": {**S, "enum": ["owner", "staff"]}}),
     "BackupInfo": obj({"name": S, "kind": {**S, "enum": ["daily", "manual", "pre-restore"]}, "size": I, "created": DT}),
     "Attachment": obj({"id": S, "venue_id": S, "booking_id": S, "name": S, "content_type": S, "size": I, "file_key": S, "created_at": DT}),
     "Guest": obj({"key": S, "name": S, "email": S, "phone": S, "visits": I, "upcoming": I, "cancelled": I, "spent": CENTS,
@@ -93,6 +95,7 @@ schemas = {
 P_VENUE = {"name": "venue", "in": "path", "required": True, "schema": S}
 P_ID = {"name": "id", "in": "path", "required": True, "schema": S}
 P_ATT = {"name": "att", "in": "path", "required": True, "schema": S}
+P_USER = {"name": "user", "in": "path", "required": True, "schema": S, "description": "user id"}
 P_NAME = {"name": "name", "in": "path", "required": True, "schema": S, "description": "backup file name from the list"}
 P_KEY = {"name": "key", "in": "path", "required": True, "schema": S, "description": "guest key from the guest list"}
 def q(name, schema, req=False, desc=None):
@@ -137,6 +140,24 @@ paths = {
         desc="Until the cancel deadline (409 too_late); refundDue says what is refunded.")},
     "/v1/bookings/{id}/pay": {"post": op("guest", "Pay the deposit (test mode only)", [P_ID, TOKEN], resp=ok(ref("GuestBooking")),
         desc="Only when the server runs with SIMULATE_PAYMENTS; real payments will go through Mollie.")},
+    "/v1/auth/config": {"get": op("system", "Where the admin app signs in (Eurobase Auth project URL and public key)",
+        resp=ok(obj({"url": S, "publicKey": S, "enabled": B})))},
+    "/v1/me": {"get": op("admin", "The signed-in user, superuser flag and their venues", resp=ok(obj({"user": obj({"id": S, "email": S}),
+        "super": B, "dev": B, "venues": arr(ref("MyVenue"))})), admin=True)},
+    "/v1/me/venues": {"post": op("admin", "Create a venue (self-service signup); the caller becomes its owner",
+        body=json_body(obj({"name": S, "timeZone": S, "lang": {**S, "enum": ["en", "de"]}}, ["name", "timeZone"])),
+        resp=ok(ref("MyVenue"), "201"), admin=True, desc="409 too_many_venues after 5 own venues.")},
+    "/v1/admin/venues/{venue}/members": {
+        "get": op("admin", "The venue's team (owner only)", [P_VENUE], resp=ok(obj({"members": arr(ref("Membership"))})), admin=True),
+        "post": op("admin", "Add an existing account to the team (owner only)", [P_VENUE],
+            json_body(obj({"email": S, "role": {**S, "enum": ["owner", "staff"]}}, ["email", "role"])), ok(ref("Membership"), "201"), admin=True,
+            desc="404 no_account when nobody signed up with this email yet."),
+    },
+    "/v1/admin/venues/{venue}/members/{user}": {
+        "patch": op("admin", "Change a member's role (owner only)", [P_VENUE, P_USER], json_body(obj({"role": {**S, "enum": ["owner", "staff"]}}, ["role"])),
+            ok(ref("Membership")), admin=True, desc="409 last_owner: a venue keeps at least one owner."),
+        "delete": op("admin", "Remove a member (owner only)", [P_VENUE, P_USER], admin=True, desc="409 last_owner: a venue keeps at least one owner."),
+    },
     "/v1/admin/venues/{venue}/day": {"get": op("admin", "Day plan: bookings, allocations and blocks", [P_VENUE, q("date", DATE, True)],
         resp=ok(ref("Day")), admin=True)},
     "/v1/admin/venues/{venue}/config": {
@@ -207,7 +228,7 @@ spec = {
     "servers": [{"url": "/"}],
     "tags": [{"name": "widget"}, {"name": "guest"}, {"name": "admin"}, {"name": "system"}],
     "paths": paths,
-    "components": {"schemas": schemas, "securitySchemes": {"admin": {"type": "http", "scheme": "bearer", "description": "admin token"}}},
+    "components": {"schemas": schemas, "securitySchemes": {"admin": {"type": "http", "scheme": "bearer", "description": "a Eurobase Auth access token of a venue team member or superuser (or the developer admin token). Settings, backups, team and GDPR export/delete need the owner role."}}},
 }
 out = os.path.join(os.path.dirname(__file__), "..", "internal", "httpapi", "openapi.json")
 with open(out, "w") as f:

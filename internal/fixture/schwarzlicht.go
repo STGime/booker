@@ -116,3 +116,29 @@ func Schwarzlicht() engine.Venue {
 	}
 	return v
 }
+
+// Starter is the configuration a venue starts with when it signs up by
+// itself: a few bowling lanes and one offer, to be changed in Settings.
+func Starter(id, name, timeZone, lang string) engine.Venue {
+	v := engine.Venue{
+		ID: id, Name: name, TimeZone: timeZone, DefaultLang: lang,
+		ResourceTypes: []engine.ResourceType{
+			{ID: "lane", Name: engine.I18n{"en": "Bowling lane", "de": "Bowlingbahn"}, Rule: engine.SlotRule{StartEvery: 60, Unit: 60}},
+		},
+		Hours: map[time.Weekday][]engine.Window{},
+	}
+	for d := time.Sunday; d <= time.Saturday; d++ {
+		v.Hours[d] = []engine.Window{{From: h(14), To: h(22)}}
+	}
+	for i := 1; i <= 4; i++ {
+		v.Resources = append(v.Resources, engine.Resource{ID: fmt.Sprintf("lane-%d", i), TypeID: "lane", Name: fmt.Sprintf("%d", i), Capacity: 1, Sort: i})
+	}
+	v.Offers = []engine.Offer{{
+		ID:           "bowling",
+		Name:         engine.I18n{"en": "Bowling", "de": "Bowling"},
+		Requirements: []engine.Requirement{{TypeID: "lane", Count: engine.Quantity{PerGuests: 6, Max: 4}}},
+		Durations:    []engine.Minutes{60, 120}, MinGuests: 1, MaxGuests: 24,
+		Price: engine.Price{PerPerson: 800, PerHour: true},
+	}}
+	return v
+}

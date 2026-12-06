@@ -1,0 +1,290 @@
+package httpapi
+
+import (
+	"context"
+	"crypto/subtle"
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/STGime/booker/internal/auth"
+	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/store"
+)
+
+// Authenticator checks sign-ins (auth.Eurobase in production).
+type Authenticator interface {
+	Verify(ctx context.Context, token string) (auth.Claims, error)
+	User(ctx context.Context, id string) (auth.User, error)
+	UserByEmail(ctx context.Context, email string) (auth.User, error)
+}
+
+// principal is who calls: a signed-in user, or the developer admin token.
+type principal struct {
+	UserID, Email string
+	Super         bool
+	Dev           bool // ADMIN_TOKEN: everything, no user
+}
+
+type ctxKey struct{}
+
+func who(r *http.Request) principal {
+	p, _ := r.Context().Value(ctxKey{}).(principal)
+	return p
+}
+
+func unauthorized(w http.ResponseWriter) {
+	writeJSON(w, 401, apiError{Code: "unauthorized", Message: "please sign in"})
+}
+
+// authenticate reads the bearer token: the admin token, or a Eurobase
+// access token of an account that exists and is not suspended.
+func (a *API) authenticate(w http.ResponseWriter, r *http.Request) (principal, bool) {
+	tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || tok == "" {
+		unauthorized(w)
+		return principal{}, false
+	}
+	if a.cfg.AdminToken != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(a.cfg.AdminToken)) == 1 {
+		return principal{Super: true, Dev: true}, true
+	}
+	if a.cfg.Auth == nil {
+		unauthorized(w)
+		return principal{}, false
+	}
+	c, err := a.cfg.Auth.Verify(r.Context(), tok)
+	if errors.Is(err, auth.ErrToken) {
+		unauthorized(w)
+		return principal{}, false
+	}
+	if err != nil {
+		fail(w, err)
+		return principal{}, false
+	}
+	// access tokens live long: suspension and deletion are checked here
+	u, err := a.cfg.Auth.User(r.Context(), c.UserID)
+	if errors.Is(err, auth.ErrNoUser) {
+		unauthorized(w)
+		return principal{}, false
+	}
+	if err != nil {
+		fail(w, err)
+		return principal{}, false
+	}
+	if u.BannedAt != nil {
+		writeJSON(w, 403, apiError{Code: "account_suspended", Message: "this account is suspended"})
+		return principal{}, false
+	}
+	email := strings.ToLower(u.Email)
+	super := u.EmailConfirmedAt != nil && slices.ContainsFunc(a.cfg.Superusers, func(s string) bool {
+		return strings.EqualFold(strings.TrimSpace(s), email)
+	})
+	return principal{UserID: u.ID, Email: email, Super: super}, true
+}
+
+func (a *API) signedIn(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		p, ok := a.authenticate(w, r)
+		if !ok {
+			return
+		}
+		h(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, p)))
+	}
+}
+
+// staff: venue team (owner or staff) or a superuser; owner: owners only.
+func (a *API) staff(h http.HandlerFunc) http.HandlerFunc { return a.venueAccess(false, h) }
+func (a *API) owner(h http.HandlerFunc) http.HandlerFunc { return a.venueAccess(true, h) }
+
+func (a *API) venueAccess(ownerOnly bool, h http.HandlerFunc) http.HandlerFunc {
+	return a.signedIn(func(w http.ResponseWriter, r *http.Request) {
+		p := who(r)
+		if p.Super {
+			h(w, r)
+			return
+		}
+		venueID := r.PathValue("venue")
+		if venueID == "" { // /v1/admin/bookings/{id}/…: the booking's venue
+			b, err := a.svc.Store.GetBooking(r.Context(), r.PathValue("id"))
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			venueID = b.VenueID
+		}
+		role, err := a.roles.role(r.Context(), a.svc, p.UserID, venueID)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if role == "" || ownerOnly && role != booking.RoleOwner {
+			writeJSON(w, 403, apiError{Code: "forbidden", Message: "no access to this venue"})
+			return
+		}
+		h(w, r)
+	})
+}
+
+// roleCache keeps a user's venue roles for a short time (one store read
+// per user and half minute instead of one per request).
+type roleCache struct {
+	mu sync.Mutex
+	m  map[string]cachedRoles
+}
+
+type cachedRoles struct {
+	roles map[string]string
+	at    time.Time
+}
+
+const roleTTL = 30 * time.Second
+
+func (c *roleCache) role(ctx context.Context, svc *booking.Service, userID, venueID string) (string, error) {
+	c.mu.Lock()
+	x, ok := c.m[userID]
+	c.mu.Unlock()
+	if !ok || time.Since(x.at) > roleTTL {
+		ms, err := svc.Store.UserMemberships(ctx, userID)
+		if err != nil {
+			return "", err
+		}
+		x = cachedRoles{roles: map[string]string{}, at: time.Now()}
+		for _, m := range ms {
+			x.roles[m.VenueID] = m.Role
+		}
+		c.mu.Lock()
+		if c.m == nil {
+			c.m = map[string]cachedRoles{}
+		}
+		c.m[userID] = x
+		c.mu.Unlock()
+	}
+	return x.roles[venueID], nil
+}
+
+func (c *roleCache) forget(userID string) {
+	c.mu.Lock()
+	delete(c.m, userID)
+	c.mu.Unlock()
+}
+
+// ---- handlers ----
+
+func (a *API) authConfig(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, map[string]any{"url": a.cfg.AuthURL, "publicKey": a.cfg.AuthPublicKey, "enabled": a.cfg.Auth != nil && a.cfg.AuthPublicKey != ""})
+}
+
+func (a *API) me(w http.ResponseWriter, r *http.Request) {
+	p := who(r)
+	vs, err := a.svc.MyVenues(r.Context(), p.UserID, p.Super)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"user": map[string]string{"id": p.UserID, "email": p.Email}, "super": p.Super, "dev": p.Dev, "venues": vs})
+}
+
+func (a *API) createVenue(w http.ResponseWriter, r *http.Request) {
+	p := who(r)
+	if p.UserID == "" {
+		writeJSON(w, 403, apiError{Code: "forbidden", Message: "sign in with an account to create a venue"})
+		return
+	}
+	var in struct {
+		Name     string `json:"name"`
+		TimeZone string `json:"timeZone"`
+		Lang     string `json:"lang"`
+	}
+	if err := decode(r, &in); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	v, err := a.svc.CreateVenue(r.Context(), p.UserID, p.Email, in.Name, in.TimeZone, in.Lang)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	a.roles.forget(p.UserID)
+	writeJSON(w, 201, booking.MyVenue{ID: v.ID, Name: v.Name, Role: booking.RoleOwner})
+}
+
+func (a *API) members(w http.ResponseWriter, r *http.Request) {
+	ms, err := a.svc.Members(r.Context(), r.PathValue("venue"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"members": ms})
+}
+
+func (a *API) addMember(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Email string `json:"email"`
+		Role  string `json:"role"`
+	}
+	if err := decode(r, &in); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	if a.cfg.Auth == nil {
+		writeJSON(w, 404, apiError{Code: "no_account", Message: "accounts are not set up on this server"})
+		return
+	}
+	u, err := a.cfg.Auth.UserByEmail(r.Context(), in.Email)
+	if errors.Is(err, auth.ErrNoUser) {
+		writeJSON(w, 404, apiError{Code: "no_account", Message: "no account with this email: ask them to sign up first"})
+		return
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	m, err := a.svc.SetMember(r.Context(), r.PathValue("venue"), u.ID, u.Email, in.Role)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	a.roles.forget(u.ID)
+	writeJSON(w, 201, m)
+}
+
+func (a *API) changeMember(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Role string `json:"role"`
+	}
+	if err := decode(r, &in); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	venueID, userID := r.PathValue("venue"), r.PathValue("user")
+	ms, err := a.svc.Members(r.Context(), venueID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	i := slices.IndexFunc(ms, func(m store.Membership) bool { return m.UserID == userID })
+	if i < 0 {
+		fail(w, store.ErrNotFound)
+		return
+	}
+	m, err := a.svc.SetMember(r.Context(), venueID, userID, ms[i].Email, in.Role)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	a.roles.forget(userID)
+	writeJSON(w, 200, m)
+}
+
+func (a *API) removeMember(w http.ResponseWriter, r *http.Request) {
+	userID := r.PathValue("user")
+	if err := a.svc.RemoveMember(r.Context(), r.PathValue("venue"), userID); err != nil {
+		fail(w, err)
+		return
+	}
+	a.roles.forget(userID)
+	w.WriteHeader(http.StatusNoContent)
+}

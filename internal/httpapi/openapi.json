@@ -643,6 +643,418 @@
     "description": "Only when the server runs with SIMULATE_PAYMENTS; real payments will go through Mollie."
    }
   },
+  "/v1/auth/config": {
+   "get": {
+    "tags": [
+     "system"
+    ],
+    "summary": "Where the admin app signs in (Eurobase Auth project URL and public key)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          },
+          "publicKey": {
+           "type": "string"
+          },
+          "enabled": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/me": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "The signed-in user, superuser flag and their venues",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "user": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "email": {
+             "type": "string"
+            }
+           }
+          },
+          "super": {
+           "type": "boolean"
+          },
+          "dev": {
+           "type": "boolean"
+          },
+          "venues": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/MyVenue"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/me/venues": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Create a venue (self-service signup); the caller becomes its owner",
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MyVenue"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "timeZone": {
+          "type": "string"
+         },
+         "lang": {
+          "type": "string",
+          "enum": [
+           "en",
+           "de"
+          ]
+         }
+        },
+        "required": [
+         "name",
+         "timeZone"
+        ]
+       }
+      }
+     }
+    },
+    "description": "409 too_many_venues after 5 own venues.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/members": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "The venue's team (owner only)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "members": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Membership"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Add an existing account to the team (owner only)",
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Membership"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "email": {
+          "type": "string"
+         },
+         "role": {
+          "type": "string",
+          "enum": [
+           "owner",
+           "staff"
+          ]
+         }
+        },
+        "required": [
+         "email",
+         "role"
+        ]
+       }
+      }
+     }
+    },
+    "description": "404 no_account when nobody signed up with this email yet.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/members/{user}": {
+   "patch": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Change a member's role (owner only)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Membership"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "user",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "user id"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "role": {
+          "type": "string",
+          "enum": [
+           "owner",
+           "staff"
+          ]
+         }
+        },
+        "required": [
+         "role"
+        ]
+       }
+      }
+     }
+    },
+    "description": "409 last_owner: a venue keeps at least one owner.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Remove a member (owner only)",
+    "responses": {
+     "204": {
+      "description": "done"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "user",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "user id"
+     }
+    ],
+    "description": "409 last_owner: a venue keeps at least one owner.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
   "/v1/admin/venues/{venue}/day": {
    "get": {
     "tags": [
@@ -2224,6 +2636,11 @@
        "future_bookings",
        "file_type",
        "invalid_backup",
+       "last_owner",
+       "too_many_venues",
+       "no_account",
+       "unauthorized",
+       "account_suspended",
        "internal"
       ],
       "description": "machine-readable code (translate this, not the message)"
@@ -3120,6 +3537,52 @@
      }
     }
    },
+   "Membership": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "venue_id": {
+      "type": "string"
+     },
+     "user_id": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "owner",
+       "staff"
+      ]
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "MyVenue": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "owner",
+       "staff"
+      ]
+     }
+    }
+   },
    "BackupInfo": {
     "type": "object",
     "properties": {
@@ -3219,7 +3682,7 @@
    "admin": {
     "type": "http",
     "scheme": "bearer",
-    "description": "admin token"
+    "description": "a Eurobase Auth access token of a venue team member or superuser (or the developer admin token). Settings, backups, team and GDPR export/delete need the owner role."
    }
   }
  }

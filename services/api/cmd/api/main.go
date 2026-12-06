@@ -27,6 +27,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/STGime/booker/internal/auth"
 	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/httpapi"
@@ -95,11 +96,26 @@ func main() {
 			log.Info("guest keys backfilled", "venue", id, "bookings", n, "err", err)
 		}
 	}
-	api := httpapi.New(svc, httpapi.Config{
+	cfg := httpapi.Config{
 		AdminToken:       os.Getenv("ADMIN_TOKEN"),
 		AllowedOrigins:   origins(env("ALLOWED_ORIGINS", "*")),
 		SimulatePayments: env("SIMULATE_PAYMENTS", "") == "1",
-	})
+		Superusers:       origins(env("SUPERUSERS", "")),
+	}
+	// Sign-in for venue staff: Eurobase Auth of the same project (AUTH=0
+	// turns it off; with STORE=memory set AUTH=eurobase to use it).
+	if a := env("AUTH", map[bool]string{true: "eurobase", false: "0"}[env("STORE", "memory") == "eurobase"]); a == "eurobase" {
+		project, key := os.Getenv("EUROBASE_PROJECT"), os.Getenv("EUROBASE_API_KEY")
+		if project == "" || key == "" {
+			log.Error("AUTH=eurobase needs EUROBASE_PROJECT and EUROBASE_API_KEY")
+			os.Exit(1)
+		}
+		base := env("EUROBASE_URL", "https://"+project+".eurobase.app")
+		cfg.Auth = &auth.Eurobase{BaseURL: base, SecretKey: key, ProjectID: os.Getenv("EUROBASE_PROJECT_ID")}
+		cfg.AuthURL, cfg.AuthPublicKey = base, os.Getenv("EUROBASE_PUBLIC_KEY")
+		log.Info("sign-in with Eurobase Auth", "url", base, "superusers", len(cfg.Superusers), "public_key_set", cfg.AuthPublicKey != "")
+	}
+	api := httpapi.New(svc, cfg)
 	srv := &http.Server{Addr: ":" + env("PORT", "8080"), Handler: api, ReadTimeout: 5 * time.Minute, // uploads of up to 20 MB on slow lines
 		ReadHeaderTimeout: 10 * time.Second}
 	go func() {

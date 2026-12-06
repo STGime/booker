@@ -581,3 +581,40 @@ func TestStoreErasures(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreMemberships(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			for _, m := range []store.Membership{
+				{VenueID: "ma", UserID: "u1", Email: "a@x.test", Role: "owner", CreatedAt: now},
+				{VenueID: "ma", UserID: "u2", Email: "b@x.test", Role: "staff", CreatedAt: now},
+				{VenueID: "mb", UserID: "u1", Email: "a@x.test", Role: "staff", CreatedAt: now},
+			} {
+				if err := s.PutMembership(ctx, m); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// replacing changes the role
+			_ = s.PutMembership(ctx, store.Membership{VenueID: "ma", UserID: "u2", Email: "b@x.test", Role: "owner", CreatedAt: now})
+			ms, err := s.VenueMembers(ctx, "ma")
+			if err != nil || len(ms) != 2 || ms[1].UserID != "u2" || ms[1].Role != "owner" {
+				t.Fatalf("venue members: %+v %v", ms, err)
+			}
+			us, _ := s.UserMemberships(ctx, "u1")
+			if len(us) != 2 || us[0].VenueID != "ma" || us[1].VenueID != "mb" {
+				t.Fatalf("user memberships: %+v", us)
+			}
+			if err := s.DeleteMembership(ctx, "ma", "u2"); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.DeleteMembership(ctx, "ma", "u2"); err != nil {
+				t.Fatalf("deleting twice: %v", err)
+			}
+			if ms, _ := s.VenueMembers(ctx, "ma"); len(ms) != 1 {
+				t.Fatalf("after delete: %+v", ms)
+			}
+		})
+	}
+}

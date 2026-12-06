@@ -1,0 +1,79 @@
+import { describe, it, expect } from 'vitest';
+import { createSession } from '../src/lib/session.js';
+import { adminClient } from '../src/lib/api.js';
+
+const mem = () => {
+  const m = new Map();
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+};
+const jwt = (exp) => `h.${btoa(JSON.stringify({ exp })).replace(/=/g, '')}.s`;
+const json = (status, body) => ({ status, ok: status < 300, json: async () => body });
+
+function fakeEurobase(log, { refreshOK = true } = {}) {
+  let n = 0;
+  return async (url, init = {}) => {
+    log.push(`${init.method || 'GET'} ${url}`);
+    if (url.endsWith('/v1/auth/config')) return json(200, { enabled: true, url: 'https://p.eb', publicKey: 'eb_pk_1' });
+    const body = init.body ? JSON.parse(init.body) : {};
+    if (init.headers?.apikey !== 'eb_pk_1' && url.startsWith('https://p.eb')) return json(401, {});
+    if (url.endsWith('/signin')) return body.password === 'right' ? json(200, { access_token: jwt(Date.now() / 1000 + 3600), refresh_token: 'r1' }) : json(401, { error: 'invalid credentials' });
+    if (url.endsWith('/signup')) return json(200, { confirmation_required: true });
+    if (url.endsWith('/refresh')) return refreshOK ? json(200, { access_token: jwt(Date.now() / 1000 + 3600) + (++n), refresh_token: 'r2' }) : json(401, {});
+    return json(200, {});
+  };
+}
+
+describe('session', () => {
+  it('signs in, keeps the session, refreshes before expiry, signs out', async () => {
+    const log = [];
+    const storage = mem();
+    const s = createSession({ apiUrl: 'http://api', storage, fetchImpl: fakeEurobase(log) });
+    await expect(s.signIn('a@x.test', 'wrong')).rejects.toThrow();
+    await s.signIn('a@x.test', 'right');
+    const t1 = await s.token();
+    expect(t1).toMatch(/^h\./);
+    expect(log.filter((l) => l.includes('/refresh'))).toHaveLength(0);
+    // a token that runs out within 5 minutes is refreshed (once, also when asked twice at once)
+    storage.setItem('admin.session', JSON.stringify({ access: jwt(Date.now() / 1000 + 60), refresh: 'r1' }));
+    const [a, b] = await Promise.all([s.token(), s.token()]);
+    expect(a).toBe(b);
+    expect(log.filter((l) => l.includes('/refresh'))).toHaveLength(1);
+    expect(s.current().refresh).toBe('r2');
+    s.signOut();
+    expect(s.current()).toBeNull();
+    expect(await s.token()).toBe('');
+  });
+
+  it('drops a session whose refresh is refused', async () => {
+    const storage = mem();
+    const s = createSession({ apiUrl: 'http://api', storage, fetchImpl: fakeEurobase([], { refreshOK: false }) });
+    storage.setItem('admin.session', JSON.stringify({ access: jwt(1), refresh: 'old' }));
+    expect(await s.token()).toBe('');
+    expect(s.current()).toBeNull();
+  });
+
+  it('reports when the email must be confirmed first', async () => {
+    const s = createSession({ apiUrl: 'http://api', storage: mem(), fetchImpl: fakeEurobase([]) });
+    expect(await s.signUp('a@x.test', 'pw123456', 'de')).toBe(true);
+    expect(s.current()).toBeNull();
+  });
+
+  it('dev token works as a session', async () => {
+    const s = createSession({ apiUrl: 'http://api', storage: mem(), fetchImpl: fakeEurobase([]) });
+    s.useDevToken('dev');
+    expect(await s.token()).toBe('dev');
+  });
+});
+
+describe('admin client', () => {
+  it('retries once with a refreshed token after a 401', async () => {
+    const seen = [];
+    const fetchImpl = async (url, init) => {
+      seen.push(init.headers.Authorization);
+      return init.headers.Authorization === 'Bearer fresh' ? json(200, { ok: 1 }) : json(401, { error: 'unauthorized' });
+    };
+    const c = adminClient('http://api', 'v1', async (force) => (force ? 'fresh' : 'stale'), fetchImpl);
+    expect(await c.me()).toEqual({ ok: 1 });
+    expect(seen).toEqual(['Bearer stale', 'Bearer fresh']);
+  });
+});
