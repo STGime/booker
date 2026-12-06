@@ -175,3 +175,32 @@ func TestUserByEmailExactOnly(t *testing.T) {
 		t.Fatalf("partial match accepted: %v", err)
 	}
 }
+
+func TestUserByEmailNoUnicodeFolding(t *testing.T) {
+	f, e := newFake(t)
+	f.users["u1"] = &auth.User{ID: "u1", Email: "\u212aim@x.de"} // Kelvin sign
+	if _, err := e.UserByEmail(ctx, "kim@x.de"); !errors.Is(err, auth.ErrNoUser) {
+		t.Fatalf("kelvin sign matched k: %v", err)
+	}
+}
+
+func TestUnknownKidsDontHammerTheKeySet(t *testing.T) {
+	f, e := newFake(t)
+	if _, err := e.Verify(ctx, f.token(t, good())); err != nil {
+		t.Fatal(err)
+	}
+	before := f.jwksCalls.Load()
+	done := make(chan struct{})
+	for i := 0; i < 50; i++ {
+		go func() {
+			_, _ = e.Verify(ctx, f.token(t, good(), func(h map[string]any) { h["kid"] = "made-up" }))
+			done <- struct{}{}
+		}()
+	}
+	for i := 0; i < 50; i++ {
+		<-done
+	}
+	if n := f.jwksCalls.Load() - before; n > 0 {
+		t.Fatalf("key set fetched %d times for made-up kids right after a fetch", n)
+	}
+}

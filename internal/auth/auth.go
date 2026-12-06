@@ -178,6 +178,9 @@ func (e *Eurobase) key(ctx context.Context, kid string) (*ecdsa.PublicKey, error
 	if k2, ok2 := e.keys[kid]; ok2 && e.now().Sub(e.fetched) <= time.Hour { // fetched meanwhile
 		e.mu.Unlock()
 		return k2, nil
+	} else if !ok2 && e.keys != nil && e.now().Sub(e.fetched) < 30*time.Second { // just fetched: unknown kid
+		e.mu.Unlock()
+		return nil, ErrToken
 	}
 	backoff := e.now().Sub(e.failed) < 10*time.Second
 	e.mu.Unlock()
@@ -294,7 +297,7 @@ func (e *Eurobase) UserByEmail(ctx context.Context, email string) (User, error) 
 	if email == "" {
 		return User{}, ErrNoUser
 	}
-	q := url.Values{"email": {strings.ToLower(email)}, "per_page": {"20"}}
+	q := url.Values{"email": {asciiLower(email)}, "per_page": {"50"}}
 	var r struct {
 		Users []User `json:"users"`
 	}
@@ -302,12 +305,17 @@ func (e *Eurobase) UserByEmail(ctx context.Context, email string) (User, error) 
 		return User{}, err
 	}
 	// only an exact match counts, whatever the filter does
+	want := asciiLower(email)
+	var found []User
 	for _, u := range r.Users {
-		if strings.EqualFold(strings.TrimSpace(u.Email), email) {
-			return u, nil
+		if asciiLower(strings.TrimSpace(u.Email)) == want {
+			found = append(found, u)
 		}
 	}
-	return User{}, ErrNoUser
+	if len(found) != 1 {
+		return User{}, ErrNoUser
+	}
+	return found[0], nil
 }
 
 // Suspend blocks sign-ins and revokes refresh tokens (on=false lifts it).
@@ -390,4 +398,16 @@ func (e *Eurobase) call(ctx context.Context, method, path string, secret bool, b
 		return nil
 	}
 	return json.NewDecoder(res.Body).Decode(out)
+}
+
+// asciiLower lowercases A-Z only (no Unicode folding: "K" and the Kelvin
+// sign are different addresses).
+func asciiLower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 32
+		}
+	}
+	return string(b)
 }

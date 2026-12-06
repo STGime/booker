@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -156,6 +157,13 @@ func (s *Service) createVenue(ctx context.Context, id, userID, email, name, tz, 
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return engine.Venue{}, err
 	}
+	// memberships left over from a failed signup would make strangers
+	// owners of the new venue: such an id stays unused
+	if ms, err := s.Store.VenueMembers(ctx, id); err != nil {
+		return engine.Venue{}, err
+	} else if len(ms) > 0 {
+		return engine.Venue{}, errTaken
+	}
 	// the owner first: a venue nobody can open must never exist
 	m := store.Membership{VenueID: id, UserID: userID, Email: strings.ToLower(email), Role: RoleOwner, CreatedAt: s.Now().UTC()}
 	if err := s.Store.PutMembership(ctx, m); err != nil {
@@ -163,7 +171,9 @@ func (s *Service) createVenue(ctx context.Context, id, userID, email, name, tz, 
 	}
 	v := fixture.Starter(id, name, tz, lang)
 	if err := s.SetVenue(ctx, v); err != nil {
-		_ = s.Store.DeleteMembership(context.WithoutCancel(ctx), id, userID)
+		if derr := s.Store.DeleteMembership(context.WithoutCancel(ctx), id, userID); derr != nil {
+			slog.Error("signup: membership of a venue that wasn't created is left", "venue", id, "err", derr)
+		}
 		return engine.Venue{}, err
 	}
 	return v, nil
@@ -257,7 +267,7 @@ func (s *Service) SetMember(ctx context.Context, venueID, userID, email, role st
 	if err := s.Store.PutMembership(ctx, m); err != nil {
 		return store.Membership{}, err
 	}
-	if err := s.keepAnOwner(ctx, venueID, func() error {
+	if err := s.keepAnOwner(ctx, venueID, hasOwner(ms), func() error {
 		if before != nil {
 			return s.Store.PutMembership(context.WithoutCancel(ctx), *before)
 		}
@@ -295,12 +305,17 @@ func (s *Service) RemoveMember(ctx context.Context, venueID, userID string) erro
 	if err := s.Store.DeleteMembership(ctx, venueID, userID); err != nil {
 		return err
 	}
-	return s.keepAnOwner(ctx, venueID, func() error { return s.Store.PutMembership(context.WithoutCancel(ctx), *gone) })
+	return s.keepAnOwner(ctx, venueID, hasOwner(ms), func() error { return s.Store.PutMembership(context.WithoutCancel(ctx), *gone) })
 }
 
 // keepAnOwner checks after a team change that the venue still has an
 // owner (a lock that expired, say); if not, undo puts the change back.
-func (s *Service) keepAnOwner(ctx context.Context, venueID string, undo func() error) error {
+// Venues without any owner before the change (seeded, restored) are left
+// as they are.
+func (s *Service) keepAnOwner(ctx context.Context, venueID string, hadOwner bool, undo func() error) error {
+	if !hadOwner {
+		return nil
+	}
 	ms, err := s.Store.VenueMembers(ctx, venueID)
 	if err != nil {
 		return err
@@ -314,6 +329,15 @@ func (s *Service) keepAnOwner(ctx context.Context, venueID string, undo func() e
 		return err
 	}
 	return ErrLastOwner
+}
+
+func hasOwner(ms []store.Membership) bool {
+	for _, m := range ms {
+		if m.Role == RoleOwner {
+			return true
+		}
+	}
+	return false
 }
 
 // lastOwner: userID is the venue's only owner.

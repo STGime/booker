@@ -14,7 +14,7 @@ function read(storage, tab) {
 function write(storage, tab, s) {
   try {
     tab?.removeItem(DEV);
-    if (s?.dev) { tab?.setItem(DEV, s.dev); storage.removeItem(KEY); return; }
+    if (s?.dev) { tab?.setItem(DEV, s.dev); return; } // the account session (other tabs) stays
     s ? storage.setItem(KEY, JSON.stringify(s)) : storage.removeItem(KEY);
   } catch {}
 }
@@ -41,6 +41,11 @@ export function createSession({ apiUrl, storage = globalThis.localStorage, tab =
   const listeners = new Set();
   const changed = () => listeners.forEach((f) => f(current()));
   const current = () => read(storage, tab);
+  // older versions kept the developer token in localStorage: move it
+  try {
+    const old = JSON.parse(storage.getItem(KEY) || 'null');
+    if (old?.dev) { storage.removeItem(KEY); tab?.setItem(DEV, old.dev); }
+  } catch {}
 
   async function config() {
     if (cfg) return cfg;

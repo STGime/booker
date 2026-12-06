@@ -53,6 +53,7 @@
       connected = false;
       if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
         if (e.code === 'account_suspended') status = t('err_account_suspended');
+        if (e.code === 'email_not_confirmed') status = t('auth_email_not_confirmed');
         session.signOut();
       } else status = t('error');
       return;

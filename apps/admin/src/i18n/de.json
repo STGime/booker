@@ -341,7 +341,7 @@
   "removeMemberNamed": "{email} aus dem Team entfernen",
   "confirmRemoveMember": "{email} aus dem Team entfernen?",
   "roleHelp": "Mitarbeiter: Tagesplan, Buchungen, Sperren, Gäste. Inhaber zusätzlich: Einstellungen, Datensicherungen, Team, Export und Löschung von Gästedaten.",
-  "err_no_account": "Mit dieser E-Mail hat sich noch niemand registriert. Bitte zuerst ein Konto erstellen lassen.",
+  "err_no_account": "Mit dieser E-Mail gibt es noch kein bestätigtes Konto. Bitte zuerst ein Konto erstellen und die E-Mail bestätigen lassen.",
   "err_last_owner": "Eine Location braucht mindestens einen Inhaber.",
   "err_too_many_venues": "Du hast schon die maximale Zahl an Locations für ein Konto. Melde dich bei uns für mehr.",
   "err_account_suspended": "Dieses Konto ist gesperrt.",
