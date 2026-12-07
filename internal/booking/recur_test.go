@@ -39,6 +39,10 @@ func TestSeriesDates(t *testing.T) {
 		{"every too big", "2027-01-05", "weekly", 9, 3, "", "error"},
 		{"unknown repeat", "2027-01-05", "yearly", 1, 3, "", "error"},
 		{"daily every 30", "2027-01-01", "daily", 30, 2, "", "2027-01-01 2027-01-31"},
+		{"last Friday from a date that isn't one", "2027-01-15", "monthly_last", 1, 3, "", "error"},
+		{"count beyond two years", "2027-01-10", "monthly", 12, 5, "", "error"},
+		{"weekly every 8 can't fit 52", "2027-01-05", "weekly", 8, 52, "", "error"},
+		{"count exactly two years", "2027-01-01", "monthly", 12, 3, "", "2027-01-01 2028-01-01 2029-01-01"},
 	}
 	for _, c := range cases {
 		ds, err := seriesDates(day(c.first), c.repeat, c.every, c.count, c.until)

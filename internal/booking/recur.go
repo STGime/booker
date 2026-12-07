@@ -96,8 +96,15 @@ func seriesDates(first time.Time, repeat string, every, count int, until string)
 			}
 		}
 	}
+	if len(out) == 0 || !out[0].Equal(first) {
+		// e.g. "last Friday" from a date that isn't one
+		return nil, fmt.Errorf("%w: the first date doesn't fit the pattern", ErrInvalid)
+	}
+	if count > 0 && len(out) < count {
+		return nil, fmt.Errorf("%w: only %d of %d dates fit within two years; choose fewer dates", ErrInvalid, len(out), count)
+	}
 	if len(out) < 2 {
-		return nil, fmt.Errorf("%w: a series needs at least 2 dates", ErrInvalid)
+		return nil, fmt.Errorf("%w: a series needs at least 2 dates; choose a later end date", ErrInvalid)
 	}
 	return out, nil
 }

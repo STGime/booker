@@ -167,6 +167,17 @@
   });
   const EVERY_MAX = { daily: 30, weekly: 8, monthly: 12, monthly_nth: 12, monthly_last: 12 };
   const everyUnit = (r) => (r === 'daily' ? 'days' : r === 'weekly' ? 'weeks' : 'months');
+  // staff can change the day while the panel is open: drop a pattern the
+  // new first date doesn't have (a last Tuesday) and a stale check
+  let seenDate = date;
+  $effect(() => {
+    const p = panel;
+    if (p?.kind !== 'booking' || seenDate === date) return;
+    seenDate = date;
+    p.check = null;
+    if ((p.repeat === 'monthly_last' && !firstDay.isLast) || (p.repeat === 'monthly_nth' && firstDay.nth > 4)) p.repeat = '';
+  });
+  const seriesReady = (p) => p.repeat && Number(p.every) >= 1 && Number(p.every) <= EVERY_MAX[p.repeat] && (p.ends === 'until' ? !!p.until : Number(p.count) >= 2 && Number(p.count) <= 52);
 
   async function saveBooking(e) {
     e.preventDefault();
@@ -639,7 +650,7 @@
             </div>
           {/if}
           {#if panel.repeat}
-            <button type="button" disabled={busy} onclick={checkSeries}>{t('checkDates')}</button>
+            <button type="button" disabled={busy || !seriesReady(panel)} onclick={checkSeries}>{t('checkDates')}</button>
             {#if panel.check}
               <p class="hint-text">{t('seriesFree', { n: panel.check.occurrences.length - panel.check.failed, total: panel.check.occurrences.length })}</p>
               <ul class="occ">
@@ -655,7 +666,7 @@
           {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
           <div class="buttons">
             <button type="button" onclick={() => (panel = null)}>{t('cancel')}</button>
-            <button class="primary" disabled={busy || (panel.repeat && panel.ends === 'until' && !panel.until)}>{panel.repeat ? t('bookSeries') : t('save')}</button>
+            <button class="primary" disabled={busy || (panel.repeat && !seriesReady(panel))}>{panel.repeat ? t('bookSeries') : t('save')}</button>
           </div>
         </form>
       {:else if panel.kind === 'move'}

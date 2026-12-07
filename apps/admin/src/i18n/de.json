@@ -183,8 +183,6 @@
   "chooseResourcesHint": "Optional: bestimmte auswählen, sonst werden freie automatisch gewählt.",
   "repeat": "Wiederholen",
   "repeatNone": "Keine Wiederholung",
-  "repeatWeekly": "Jede Woche",
-  "repeatEvery": "Alle {n} Wochen",
   "repeatCount": "Anzahl Termine",
   "checkDates": "Termine prüfen",
   "seriesFree": "{n} von {total} Terminen sind frei.",

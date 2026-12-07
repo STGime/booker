@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"time"
 
@@ -321,7 +322,7 @@ func (s *Service) ChangeSeries(ctx context.Context, bookingID string, r ChangeRe
 			occs[i] = failed(Occurrence{Date: x.Date, Start: x.Start, BookingID: x.ID}, engine.ErrDate)
 			continue
 		}
-		days := int(xd.Sub(base).Hours()/24 + 0.5)
+		days := int(math.Round(xd.Sub(base).Hours() / 24))
 		if !r.Start.IsZero() {
 			one.Start = r.Start.In(loc).AddDate(0, 0, days)
 		}
