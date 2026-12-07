@@ -51,7 +51,8 @@ schemas = {
                   "policy": obj({"changeUntil": I, "cancelUntil": I, "refundUntil": I, "noRefund": B},
                   desc="minutes before the start until which guests may change / cancel / get the deposit back")}),
     "Venue": obj({"id": S, "name": S, "timeZone": {**S, "example": "Europe/Berlin"}, "defaultLang": {**S, "enum": ["en", "de"]},
-                  "timeFormat": {**S, "enum": ["24h", "12h"]}, "offers": arr(ref("Offer")), "resourceTypes": arr({"type": "object"}), "theme": ref("Theme")}),
+                  "timeFormat": {**S, "enum": ["24h", "12h"]}, "offers": arr(ref("Offer")), "resourceTypes": arr({"type": "object"}), "theme": ref("Theme"),
+                  "emails": ref("EmailSettings")}),
     "Slot": obj({"start": DT, "end": DT, "price": CENTS, "deposit": CENTS}, desc="a bookable start; only times that can really be booked are returned"),
     "GuestBookingRequest": {"allOf": [{"$ref": "#/components/schemas/BookingRequest"}, obj({"email": {**S, "format": "email"}}, ["email"])],
                             "description": "a guest booking needs a valid email; resources are ignored"},
@@ -90,6 +91,15 @@ schemas = {
     "MyVenue": obj({"id": S, "name": S, "role": {**S, "enum": ["owner", "staff"]}}),
     "BackupInfo": obj({"name": S, "kind": {**S, "enum": ["daily", "manual", "pre-restore"]}, "size": I, "created": DT}),
     "Attachment": obj({"id": S, "venue_id": S, "booking_id": S, "name": S, "content_type": S, "size": I, "file_key": S, "created_at": DT}),
+    "EmailTemplate": obj({"off": B, "subject": I18N, "body": I18N}, desc="the venue's text for one email; a missing language uses the default"),
+    "EmailSettings": obj({"replyTo": {**S, "format": "email"}, "staffTo": arr({**S, "format": "email"}),
+                          "manageUrl": {**S, "description": "https page with the booking widget; emails link there for changes"},
+                          "reminderHours": {**I, "description": "0 = 24"}, "templates": {"type": "object", "additionalProperties": ref("EmailTemplate"),
+                          "description": "by kind: confirmation, request_received, request_accepted, request_declined, changed, cancelled, reminder, staff_new, staff_changed, staff_cancelled"}}),
+    "Email": obj({"id": S, "venue_id": S, "booking_id": S, "kind": S, "status": {**S, "enum": ["pending", "sent", "failed", "gave_up"]},
+                  "attempts": I, "error": S, "provider_id": S, "created_at": DT, "sent_at": DT}),
+    "EmailDraft": obj({"kind": S, "lang": {**S, "enum": ["en", "de"]}, "template": ref("EmailTemplate"),
+                       "to": {**S, "description": "test recipient, admin token only (signed-in users get it at their own address)"}}, ["kind"]),
     "Guest": obj({"key": S, "name": S, "email": S, "phone": S, "visits": I, "upcoming": I, "cancelled": I, "spent": CENTS,
                   "lastVisit": DT, "nextVisit": DT, "note": S}),
 }
@@ -104,6 +114,7 @@ def q(name, schema, req=False, desc=None):
     p = {"name": name, "in": "query", "required": req, "schema": schema}
     if desc: p["description"] = desc
     return p
+NOTIFY = q("notify", {**S, "enum": ["0", "1"]}, desc="0 = don't email the guest (default: email)")
 TOKEN = {"name": "X-Manage-Token", "in": "header", "required": True, "schema": S, "description": "the booking's manage token"}
 SEARCH = [q("offer", S, True), q("guests", I, True), q("date", DATE, True), q("duration", I, True)]
 
@@ -173,7 +184,7 @@ paths = {
     },
     "/v1/admin/venues/{venue}/config/validate": {"post": op("admin", "Check a configuration without saving", [P_VENUE], json_body({"type": "object"}),
         ok(obj({"valid": B, "error": obj({"code": S, "args": {"type": "object"}})})), admin=True)},
-    "/v1/admin/venues/{venue}/bookings": {"post": op("admin", "Book (staff; may choose exact resources)", [P_VENUE], json_body(ref("BookingRequest")),
+    "/v1/admin/venues/{venue}/bookings": {"post": op("admin", "Book (staff; may choose exact resources)", [P_VENUE, NOTIFY], json_body(ref("BookingRequest")),
         ok(ref("Booking"), "201"), admin=True)},
     "/v1/admin/venues/{venue}/series": {"post": op("admin", "Recurring booking (every 1–4 weeks)", [P_VENUE], json_body(ref("SeriesRequest")),
         {**ok(ref("SeriesResult"), "201", "booked; conflicts listed per date"), **ok(ref("SeriesResult"), "200", "dry run")}, admin=True)},
@@ -206,10 +217,10 @@ paths = {
         json_body(ref("BlockRequest")), ok(obj({"block": ref("Block"), "conflicts": arr(ref("Allocation"))}), "201"), admin=True,
         desc="409 block_overlap (details.conflicts) when bookings overlap and force is not set.")},
     "/v1/admin/venues/{venue}/blocks/{id}": {"delete": op("admin", "Remove a block", [P_VENUE, P_ID], admin=True)},
-    "/v1/admin/bookings/{id}/cancel": {"post": op("admin", "Cancel (staff)", [P_ID, q("scope", {**S, "enum": ["following"]}, desc="this and all following dates of a series")],
+    "/v1/admin/bookings/{id}/cancel": {"post": op("admin", "Cancel (staff)", [P_ID, NOTIFY, q("scope", {**S, "enum": ["following"]}, desc="this and all following dates of a series")],
         resp=ok({"oneOf": [ref("Booking"), ref("SeriesResult")]}, desc="the booking; with scope=following a SeriesResult"), admin=True)},
-    "/v1/admin/bookings/{id}/confirm": {"post": op("admin", "Confirm a requested booking", [P_ID], resp=ok(ref("Booking")), admin=True)},
-    "/v1/admin/bookings/{id}/change": {"post": op("admin", "Change or move a booking (staff)", [P_ID, q("scope", {**S, "enum": ["following"]})],
+    "/v1/admin/bookings/{id}/confirm": {"post": op("admin", "Confirm a requested booking", [P_ID, NOTIFY], resp=ok(ref("Booking")), admin=True)},
+    "/v1/admin/bookings/{id}/change": {"post": op("admin", "Change or move a booking (staff)", [P_ID, NOTIFY, q("scope", {**S, "enum": ["following"]})],
         json_body(ref("ChangeRequest")), ok({"oneOf": [ref("Booking"), ref("SeriesResult")]}, desc="the booking; with scope=following a SeriesResult"), admin=True)},
     "/v1/admin/bookings/{id}/attachments": {
         "get": op("admin", "Files kept with a booking", [P_ID], resp=ok(obj({"attachments": arr(ref("Attachment"))})), admin=True),
@@ -221,6 +232,20 @@ paths = {
         "get": op("admin", "Download a file (always as an attachment)", [P_ID, P_ATT],
             resp={"200": {"description": "the file", "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}}}, admin=True),
         "delete": op("admin", "Delete a file", [P_ID, P_ATT], admin=True),
+    },
+    "/v1/admin/venues/{venue}/emails/defaults": {"get": op("admin", "Email kinds, placeholders and the default texts", [P_VENUE],
+        resp=ok(obj({"kinds": arr(S), "langs": arr(S), "placeholders": arr(S),
+                     "defaults": {"type": "object", "description": "language → kind → {subject, body}"}})), admin=True)},
+    "/v1/admin/venues/{venue}/emails/preview": {"post": op("admin", "Render an email for an example booking", [P_VENUE],
+        json_body(ref("EmailDraft")), ok(obj({"subject": S, "html": S, "text": S})), admin=True,
+        desc="template (optional) previews unsaved text.")},
+    "/v1/admin/venues/{venue}/emails/test": {"post": op("admin", "Send a test email for an example booking to yourself", [P_VENUE],
+        json_body(ref("EmailDraft")), ok(obj({"to": S})), admin=True, desc="502 email_failed when the provider refuses it.")},
+    "/v1/admin/bookings/{id}/emails": {
+        "get": op("admin", "A booking's emails and the ones that can be sent again", [P_ID],
+            resp=ok(obj({"emails": arr(ref("Email")), "resendable": arr(S)})), admin=True),
+        "post": op("admin", "Send a guest email again", [P_ID], json_body(obj({"kind": S}, ["kind"])), ok(ref("Email")), admin=True,
+            desc="409 wrong_state when the email doesn't fit the booking's state, 409 email_off when it is switched off, 429 email_limit when the venue (500 a day) or the booking (10 a day) reached its limit."),
     },
     "/v1/admin/bookings/{id}/restore": {"post": op("admin", "Restore a cancelled future booking", [P_ID], resp=ok(ref("Booking")), admin=True)},
 }

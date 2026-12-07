@@ -1,0 +1,62 @@
+package engine_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/fixture"
+)
+
+func TestValidateEmailSettings(t *testing.T) {
+	long := strings.Repeat("x", 20001)
+	cases := []struct {
+		name string
+		e    engine.EmailSettings
+		code string
+	}{
+		{"defaults", engine.EmailSettings{}, ""},
+		{"full", engine.EmailSettings{ReplyTo: "info@venue.de", StaffTo: []string{"a@venue.de", "b@venue.de"},
+			ManageURL: "https://venue.de/booking", ReminderHours: 48,
+			Templates: map[string]engine.EmailTemplate{
+				"confirmation": {Subject: engine.I18n{"de": "Danke {name}"}, Body: engine.I18n{"de": "Hallo {name}\n\n{details}"}},
+				"reminder":     {Off: true},
+			}}, ""},
+		{"reply-to", engine.EmailSettings{ReplyTo: "not an email"}, "email_address"},
+		{"header injection", engine.EmailSettings{ReplyTo: "a@b.de\r\nBcc: x@y.z"}, "email_address"},
+		{"staff address", engine.EmailSettings{StaffTo: []string{"ok@venue.de", "nope"}}, "email_address"},
+		{"too many staff", engine.EmailSettings{StaffTo: []string{"a@v.de", "b@v.de", "c@v.de", "d@v.de", "e@v.de", "f@v.de"}}, "email_address"},
+		{"manage url scheme", engine.EmailSettings{ManageURL: "javascript:alert(1)"}, "manage_url"},
+		{"manage url http", engine.EmailSettings{ManageURL: "http://venue.de"}, "manage_url"},
+		{"reminder hours", engine.EmailSettings{ReminderHours: 200}, "reminder_hours"},
+		{"unknown kind", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"spam": {}}}, "email_kind"},
+		{"unknown lang", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"confirmation": {Subject: engine.I18n{"fr": "x"}}}}, "email_template"},
+		{"subject newline", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"confirmation": {Subject: engine.I18n{"en": "a\nb"}}}}, "email_template"},
+		{"body too long", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"confirmation": {Body: engine.I18n{"en": long}}}}, "email_template"},
+	}
+	for _, c := range cases {
+		v := fixture.Schwarzlicht()
+		v.Emails = c.e
+		err := v.Validate()
+		var ce *engine.ConfigError
+		switch {
+		case c.code == "" && err != nil:
+			t.Errorf("%s: %v", c.name, err)
+		case c.code != "" && (!errors.As(err, &ce) || ce.Code != c.code):
+			t.Errorf("%s: want %s, got %v", c.name, c.code, err)
+		}
+	}
+}
+
+func TestEmailKinds(t *testing.T) {
+	for _, k := range []string{"confirmation", "request_received", "request_accepted", "request_declined",
+		"changed", "cancelled", "reminder", "staff_new", "staff_changed", "staff_cancelled"} {
+		if !engine.IsEmailKind(k) {
+			t.Errorf("missing kind %s", k)
+		}
+	}
+	if (engine.EmailSettings{}).Reminder() != 24 || (engine.EmailSettings{ReminderHours: 3}).Reminder() != 3 {
+		t.Error("reminder default")
+	}
+}

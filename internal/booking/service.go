@@ -653,6 +653,19 @@ func (s *Service) Cancel(ctx context.Context, bookingID string) (store.Booking, 
 // rule; when staff cancel, a paid deposit is always due back. RefundDue
 // records the amount; paying it out is the payment provider's job.
 func (s *Service) CancelAs(ctx context.Context, bookingID string, ch engine.Channel) (store.Booking, error) {
+	return s.cancel(ctx, bookingID, ch, new(store.Status))
+}
+
+// CancelReport cancels like CancelAs and also returns the status the
+// booking had just before, read under the booking's lock: Cancelled means
+// this call changed nothing (e.g. a concurrent cancel won).
+func (s *Service) CancelReport(ctx context.Context, bookingID string, ch engine.Channel) (store.Booking, store.Status, error) {
+	var before store.Status
+	b, err := s.cancel(ctx, bookingID, ch, &before)
+	return b, before, err
+}
+
+func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channel, before *store.Status) (store.Booking, error) {
 	b, err := s.Store.GetBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
@@ -672,6 +685,7 @@ func (s *Service) CancelAs(ctx context.Context, bookingID string, ch engine.Chan
 	if b, err = s.Store.GetBooking(ctx, bookingID); err != nil {
 		return b, err
 	}
+	*before = b.Status
 	if b.Status == store.Cancelled {
 		return b, nil
 	}

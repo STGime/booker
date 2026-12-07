@@ -618,3 +618,53 @@ func TestStoreMemberships(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreEmails(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			mk := func(id, booking, status string, age time.Duration) store.Email {
+				return store.Email{ID: id, VenueID: "ma", BookingID: booking, Kind: "confirmation", Status: status, CreatedAt: now.Add(-age)}
+			}
+			for _, e := range []store.Email{mk("m1", "b1", store.EmailSent, 2*time.Hour), mk("m2", "b1", store.EmailPending, time.Hour),
+				mk("m3", "b2", store.EmailFailed, 0), {ID: "m4", VenueID: "mb", BookingID: "b9", Kind: "reminder", Status: store.EmailFailed, CreatedAt: now}} {
+				if err := s.InsertEmail(ctx, e); err != nil {
+					t.Fatalf("insert %s: %v", e.ID, err)
+				}
+			}
+			if n, err := s.CountEmails(ctx, "ma", now.Add(-90*time.Minute)); err != nil || n != 2 {
+				t.Fatalf("count: %d %v", n, err)
+			}
+			if err := s.InsertEmail(ctx, mk("m1", "b1", store.EmailPending, 0)); !errors.Is(err, store.ErrConflict) {
+				t.Fatalf("duplicate id: %v", err)
+			}
+			es, err := s.BookingEmails(ctx, "ma", "b1")
+			if err != nil || len(es) != 2 || es[0].ID != "m1" || es[1].ID != "m2" {
+				t.Fatalf("booking emails: %+v %v", es, err)
+			}
+			open, err := s.OpenEmails(ctx, "ma")
+			if err != nil || len(open) != 2 {
+				t.Fatalf("open: %+v %v", open, err)
+			}
+			sent := now.Add(time.Minute)
+			e := es[1]
+			e.Status, e.Attempts, e.ProviderID, e.SentAt, e.Error = store.EmailSent, 2, "re_123", &sent, ""
+			if err := s.UpdateEmail(ctx, e); err != nil {
+				t.Fatal(err)
+			}
+			es, _ = s.BookingEmails(ctx, "ma", "b1")
+			if es[1].Status != store.EmailSent || es[1].Attempts != 2 || es[1].ProviderID != "re_123" || es[1].SentAt == nil || !es[1].SentAt.Equal(sent) {
+				t.Fatalf("updated: %+v", es[1])
+			}
+			if open, _ := s.OpenEmails(ctx, "ma"); len(open) != 1 || open[0].ID != "m3" {
+				t.Fatalf("open after send: %+v", open)
+			}
+			// the log survives wiping the venue's data (restores)
+			_ = s.DeleteVenueData(ctx, "ma")
+			if es, _ := s.BookingEmails(ctx, "ma", "b1"); len(es) != 2 {
+				t.Fatalf("after wipe: %+v", es)
+			}
+		})
+	}
+}

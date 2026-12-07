@@ -131,6 +131,8 @@ func (s *Eurobase) schema() map[string][]col {
 		// member_id, not user_id: that column is the RLS owner
 		s.t("memberships"): {id, txt("venue_id"), txt("member_id"), txt("email"), txt("role"), ts("created_at"), owner},
 		s.t("erasures"):    {id, txt("venue_id"), txt("guest_key"), ts("created_at"), owner},
+		s.t("emails"): {id, txt("venue_id"), txt("booking_id"), txt("kind"), txt("status"), num("attempts"),
+			txt("error"), txt("provider_id"), ts("created_at"), tsN("sent_at"), owner},
 		s.t("locks"): {id, txt("token"), ts("expires_at"), owner,
 			{Name: "key", Type: "text", Nullable: true, Added: true}, {Name: "gen", Type: "bigint", Nullable: true, Added: true}},
 	}
@@ -852,4 +854,38 @@ func (s *Eurobase) DeleteVenueData(ctx context.Context, venueID string) error {
 		return err
 	}
 	return s.bulkDelete(ctx, "attachments", ids(len(at), func(i int) string { return at[i].ID }))
+}
+
+func (s *Eurobase) InsertEmail(ctx context.Context, e Email) error {
+	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("emails"), nil, e, nil)
+}
+
+func (s *Eurobase) UpdateEmail(ctx context.Context, e Email) error {
+	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("emails")+"/"+url.PathEscape(e.ID), nil, map[string]any{
+		"status": e.Status, "attempts": e.Attempts, "error": e.Error, "provider_id": e.ProviderID, "sent_at": e.SentAt}, nil)
+}
+
+func (s *Eurobase) BookingEmails(ctx context.Context, venueID, bookingID string) ([]Email, error) {
+	return list[Email](ctx, s, s.t("emails"), url.Values{"venue_id": eq(venueID), "booking_id": eq(bookingID), "order": {"created_at.asc"}})
+}
+
+func (s *Eurobase) OpenEmails(ctx context.Context, venueID string) ([]Email, error) {
+	var out []Email
+	for _, st := range []string{EmailPending, EmailFailed} {
+		es, err := list[Email](ctx, s, s.t("emails"), url.Values{"venue_id": eq(venueID), "status": eq(st), "order": {"created_at.asc"}})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, es...)
+	}
+	return out, nil
+}
+
+func (s *Eurobase) CountEmails(ctx context.Context, venueID string, since time.Time) (int, error) {
+	var p page[Email]
+	q := url.Values{"venue_id": eq(venueID), "created_at": {"gte." + ts(since)}, "limit": {"1"}, "order": {"id.asc"}}
+	if err := s.do(ctx, http.MethodGet, "/v1/db/"+s.t("emails"), q, nil, &p); err != nil {
+		return 0, err
+	}
+	return p.Count, nil
 }

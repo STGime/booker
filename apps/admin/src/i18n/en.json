@@ -362,5 +362,10 @@
   "line_unit": "Per unit",
   "price_per_unit": "Price per resource",
   "price_unit_none": "— none —",
-  "price_unit_amount": "Price per {type} (€)"
+  "price_unit_amount": "Price per {type} (€)",
+  "cfg_email_address": "\"{address}\" is not a valid email address (at most 5 staff addresses).",
+  "cfg_manage_url": "The booking page link must be an https:// address.",
+  "cfg_reminder_hours": "The reminder must be sent between 1 and 168 hours before.",
+  "cfg_email_kind": "Unknown email \"{kind}\".",
+  "cfg_email_template": "Email \"{kind}\" ({lang}): the subject must be one line (at most 200 characters), the text at most 20,000 characters."
 }

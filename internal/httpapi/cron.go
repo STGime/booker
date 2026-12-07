@@ -18,6 +18,8 @@ import (
 //
 //	daily-backups  each venue's nightly backup (once per day, after
 //	               CronBackupHour venue time; call it hourly)
+//	emails         due reminders and retries of failed emails (call it
+//	               every 15 minutes)
 func (a *API) cron(w http.ResponseWriter, r *http.Request) {
 	if a.cfg.CronSecret == "" {
 		writeJSON(w, 404, apiError{Code: "not_found", Message: "not found"})
@@ -42,6 +44,24 @@ func (a *API) cron(w http.ResponseWriter, r *http.Request) {
 		for i, err := range errs {
 			msgs[i] = err.Error()
 			slog.Error("backup", "err", err)
+		}
+		status := 200
+		if len(errs) > 0 {
+			status = 500
+		}
+		writeJSON(w, status, map[string]any{"job": in.Job, "errors": msgs})
+	case "emails":
+		if a.cfg.Notifier == nil {
+			writeJSON(w, 200, map[string]any{"job": in.Job, "errors": []string{}})
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Minute)
+		defer cancel()
+		errs := a.cfg.Notifier.Retry(ctx)
+		msgs := make([]string, len(errs))
+		for i, err := range errs {
+			msgs[i] = err.Error()
+			slog.Error("emails job", "err", err)
 		}
 		status := 200
 		if len(errs) > 0 {

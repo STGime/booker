@@ -16,6 +16,9 @@
 //	CRON_SECRET          enables scheduled jobs by HTTP (POST / {"job","secret"}), for
 //	                     servers that scale to zero; then set BACKUPS=0
 //	SIMULATE_PAYMENTS    1 = enable the dev payment endpoint
+//	RESEND_API_KEY       send booking emails through Resend (else they are only logged)
+//	MAIL_FROM            sending address (default reservations@ the brand domain)
+//	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
 package main
 
 import (
@@ -33,6 +36,7 @@ import (
 	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/httpapi"
+	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/packages/brand"
 )
@@ -120,6 +124,28 @@ func main() {
 		cfg.AuthURL, cfg.AuthPublicKey = base, os.Getenv("EUROBASE_PUBLIC_KEY")
 		log.Info("sign-in with Eurobase Auth", "url", base, "superusers", len(cfg.Superusers), "public_key_set", cfg.AuthPublicKey != "")
 	}
+	// Booking emails through Resend (RESEND_API_KEY); without a key they
+	// are only logged. MAIL_FROM: the sending address on a domain verified
+	// in Resend; the display name is the venue's.
+	var sender notify.Sender = notify.LogSender{}
+	if k := os.Getenv("RESEND_API_KEY"); k != "" {
+		sender = &notify.Resend{APIKey: k}
+	}
+	limit, _ := strconv.Atoi(env("MAIL_DAILY_LIMIT", "0"))
+	cfg.Notifier = &notify.Notifier{Svc: svc, Sender: sender, From: env("MAIL_FROM", "reservations@"+brand.Get().Domain), DailyLimit: limit}
+	log.Info("email", "provider", map[bool]string{true: "resend", false: "log only"}[os.Getenv("RESEND_API_KEY") != ""], "from", cfg.Notifier.From)
+	// Reminders and retries: the "emails" cron job on serverless hosting,
+	// else a loop in this process.
+	if cfg.CronSecret == "" {
+		go func() {
+			for {
+				time.Sleep(5 * time.Minute)
+				for _, err := range cfg.Notifier.Retry(context.Background()) {
+					log.Error("emails", "err", err)
+				}
+			}
+		}()
+	}
 	api := httpapi.New(svc, cfg)
 	srv := &http.Server{Addr: ":" + env("PORT", "8080"), Handler: api, ReadTimeout: 5 * time.Minute, // uploads of up to 20 MB on slow lines
 		ReadHeaderTimeout: 10 * time.Second}
@@ -134,6 +160,8 @@ func main() {
 		log.Error("server", "err", err)
 		os.Exit(1)
 	}
+	// let background email sends finish (each has its own timeout)
+	api.WaitEmails()
 }
 
 func origins(s string) []string {

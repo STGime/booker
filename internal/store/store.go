@@ -200,6 +200,19 @@ type Store interface {
 	// one); Erasures lists a venue's.
 	PutErasure(ctx context.Context, e Erasure) error
 	Erasures(ctx context.Context, venueID string) ([]Erasure, error)
+
+	// Emails: the delivery log (kept when a venue's data is wiped).
+	// InsertEmail answers ErrConflict for an existing id, which makes
+	// deterministic ids (e.g. one reminder per booking and start) a
+	// guard against sending twice.
+	InsertEmail(ctx context.Context, e Email) error
+	UpdateEmail(ctx context.Context, e Email) error
+	// BookingEmails lists a booking's emails, oldest first.
+	BookingEmails(ctx context.Context, venueID, bookingID string) ([]Email, error)
+	// OpenEmails lists a venue's pending and failed emails.
+	OpenEmails(ctx context.Context, venueID string) ([]Email, error)
+	// CountEmails counts a venue's emails recorded since a time (send caps).
+	CountEmails(ctx context.Context, venueID string, since time.Time) (int, error)
 	// Leases are shared, many at a time: PutLease registers one under a
 	// scope until ttl or DeleteLease; Leases counts the unexpired ones.
 	PutLease(ctx context.Context, scope, id string, ttl time.Duration) error
@@ -273,6 +286,34 @@ type Erasure struct {
 	VenueID   string    `json:"venue_id"`
 	Key       string    `json:"guest_key"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+// Email statuses.
+const (
+	EmailPending = "pending" // recorded, not sent yet (or the sender crashed)
+	EmailSent    = "sent"
+	EmailFailed  = "failed"  // retried by the emails job until MaxEmailAttempts
+	EmailGaveUp  = "gave_up" // not sent and not retried any more
+)
+
+// MaxEmailAttempts: sends tried before an email is given up.
+const MaxEmailAttempts = 5
+
+// Email is the delivery log of one email about a booking. It holds no
+// contact details (the address is the booking's, or the venue's staff
+// addresses) so erasing a guest needs no change here.
+type Email struct {
+	ID        string `json:"id"`
+	VenueID   string `json:"venue_id"`
+	BookingID string `json:"booking_id"`
+	Kind      string `json:"kind"`
+	Status    string `json:"status"`
+	Attempts  int    `json:"attempts"`
+	// Error: the last failure, without addresses.
+	Error      string     `json:"error"`
+	ProviderID string     `json:"provider_id"`
+	CreatedAt  time.Time  `json:"created_at"`
+	SentAt     *time.Time `json:"sent_at"`
 }
 
 // FileInfo describes a stored file.

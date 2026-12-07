@@ -1392,6 +1392,19 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "notify",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "0",
+        "1"
+       ]
+      },
+      "description": "0 = don't email the guest (default: email)"
      }
     ],
     "requestBody": {
@@ -2278,6 +2291,19 @@
       }
      },
      {
+      "name": "notify",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "0",
+        "1"
+       ]
+      },
+      "description": "0 = don't email the guest (default: email)"
+     },
+     {
       "name": "scope",
       "in": "query",
       "required": false,
@@ -2333,6 +2359,19 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "notify",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "0",
+        "1"
+       ]
+      },
+      "description": "0 = don't email the guest (default: email)"
      }
     ],
     "security": [
@@ -2385,6 +2424,19 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "notify",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "0",
+        "1"
+       ]
+      },
+      "description": "0 = don't email the guest (default: email)"
      },
      {
       "name": "scope",
@@ -2622,6 +2674,324 @@
       }
      }
     ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/emails/defaults": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Email kinds, placeholders and the default texts",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "kinds": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "langs": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "placeholders": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "defaults": {
+           "type": "object",
+           "description": "language → kind → {subject, body}"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/emails/preview": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Render an email for an example booking",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "subject": {
+           "type": "string"
+          },
+          "html": {
+           "type": "string"
+          },
+          "text": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmailDraft"
+       }
+      }
+     }
+    },
+    "description": "template (optional) previews unsaved text.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/emails/test": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Send a test email for an example booking to yourself",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "to": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmailDraft"
+       }
+      }
+     }
+    },
+    "description": "502 email_failed when the provider refuses it.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/bookings/{id}/emails": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "A booking's emails and the ones that can be sent again",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "emails": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Email"
+           }
+          },
+          "resendable": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Send a guest email again",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Email"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "kind"
+        ]
+       }
+      }
+     }
+    },
+    "description": "409 wrong_state when the email doesn't fit the booking's state, 409 email_off when it is switched off, 429 email_limit when the venue (500 a day) or the booking (10 a day) reached its limit.",
     "security": [
      {
       "admin": []
@@ -3069,6 +3439,9 @@
      },
      "theme": {
       "$ref": "#/components/schemas/Theme"
+     },
+     "emails": {
+      "$ref": "#/components/schemas/EmailSettings"
      }
     }
    },
@@ -3712,6 +4085,134 @@
       "format": "date-time"
      }
     }
+   },
+   "EmailTemplate": {
+    "type": "object",
+    "properties": {
+     "off": {
+      "type": "boolean"
+     },
+     "subject": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "example": {
+       "en": "Bowling lane",
+       "de": "Bowlingbahn"
+      }
+     },
+     "body": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "example": {
+       "en": "Bowling lane",
+       "de": "Bowlingbahn"
+      }
+     }
+    },
+    "description": "the venue's text for one email; a missing language uses the default"
+   },
+   "EmailSettings": {
+    "type": "object",
+    "properties": {
+     "replyTo": {
+      "type": "string",
+      "format": "email"
+     },
+     "staffTo": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "email"
+      }
+     },
+     "manageUrl": {
+      "type": "string",
+      "description": "https page with the booking widget; emails link there for changes"
+     },
+     "reminderHours": {
+      "type": "integer",
+      "description": "0 = 24"
+     },
+     "templates": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/EmailTemplate"
+      },
+      "description": "by kind: confirmation, request_received, request_accepted, request_declined, changed, cancelled, reminder, staff_new, staff_changed, staff_cancelled"
+     }
+    }
+   },
+   "Email": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "venue_id": {
+      "type": "string"
+     },
+     "booking_id": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "sent",
+       "failed",
+       "gave_up"
+      ]
+     },
+     "attempts": {
+      "type": "integer"
+     },
+     "error": {
+      "type": "string"
+     },
+     "provider_id": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "sent_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "EmailDraft": {
+    "type": "object",
+    "properties": {
+     "kind": {
+      "type": "string"
+     },
+     "lang": {
+      "type": "string",
+      "enum": [
+       "en",
+       "de"
+      ]
+     },
+     "template": {
+      "$ref": "#/components/schemas/EmailTemplate"
+     },
+     "to": {
+      "type": "string",
+      "description": "test recipient, admin token only (signed-in users get it at their own address)"
+     }
+    },
+    "required": [
+     "kind"
+    ]
    },
    "Guest": {
     "type": "object",
