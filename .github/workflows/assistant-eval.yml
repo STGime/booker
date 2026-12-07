@@ -1,0 +1,42 @@
+name: assistant-eval
+# Runs the 50 example requests in internal/assistant/testdata/eval.json
+# against the real model through fal.ai (repo secret FAL_AI_KEY; fixture
+# data only) and puts the report on the run's summary page. Run it by hand
+# (Actions → assistant-eval) after changing the prompt or the model.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Model (empty: mistralai/mistral-small-3.2-24b-instruct)"
+        required: false
+      min:
+        description: "Share of cases that must pass (0-1)"
+        required: false
+        default: "0.9"
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Run
+        env:
+          FAL_AI_KEY: ${{ secrets.FAL_AI_KEY }}
+          LLM_MODEL: ${{ inputs.model }}
+          EVAL_MIN: ${{ inputs.min }}
+          EVAL_REPORT: ${{ github.workspace }}/eval-report.md
+        run: |
+          test -n "$FAL_AI_KEY" || { echo "secret FAL_AI_KEY is missing"; exit 1; }
+          set +e
+          go test -run '^TestEval$' -count=1 -v -timeout 12m ./internal/assistant/
+          status=$?
+          cat eval-report.md >> "$GITHUB_STEP_SUMMARY" || true
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-report
+          path: eval-report.md
