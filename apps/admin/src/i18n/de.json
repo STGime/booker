@@ -568,5 +568,6 @@
   "comboEmpty": "Mindestens 2 Tische wählen",
   "seatsTotal": "{n} Plätze",
   "cfg_combo_table": "{type}: Eine Kombination nennt {resource} doppelt oder einen Tisch, der nicht zu diesen Tischen gehört.",
-  "cfg_seats_too_few_combo": "{offer}: Der größte Tisch oder die größte Kombination ({type}) hat {seats} Plätze, weniger als das Angebot erlaubt ({max} Personen)."
+  "cfg_seats_too_few_combo": "{offer}: Der größte Tisch oder die größte Kombination ({type}) hat {seats} Plätze, weniger als das Angebot erlaubt ({max} Personen).",
+  "hintTouch": "Tippe auf eine freie Stelle, um dort zu buchen. Tippe auf eine Buchung, um sie zu ändern oder zu verschieben."
 }

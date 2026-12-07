@@ -25,6 +25,14 @@
   let text = $state(untrack(() => format(value, lang)));
   let bad = $state(false);
   let open = $state(false);
+
+  // Keep the calendar on screen on narrow phones: shift it left when it
+  // would stick out on the right (never past the left edge).
+  function fit(node) {
+    const r = node.getBoundingClientRect();
+    const over = r.right - (document.documentElement.clientWidth - 8);
+    if (over > 0) node.style.left = `${-Math.min(over, Math.max(0, r.left - 8))}px`;
+  }
   let focus = $state(untrack(() => value || today));
   let wrap = $state();
   let input = $state();
@@ -150,7 +158,7 @@
   </button>
   {#if bad}<span class="di-err" id={errId} role="alert">{labels.invalid}</span>{/if}
   {#if open}
-    <div class="di-pop" role="dialog" aria-label={label || labels.open}>
+    <div class="di-pop" role="dialog" use:fit aria-label={label || labels.open}>
       <div class="di-head">
         <button type="button" aria-label={labels.prev} onclick={() => (focus = addMonths(focus, -1))}>‹</button>
         <span aria-live="polite">{monthTitle(focus, lang)}</span>
@@ -184,7 +192,8 @@
   .di-input[aria-invalid='true'] { border-color: #c62828; }
   .di-open { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 0; background: none; border: 1px solid var(--di-border, #d6d3e0); border-radius: 8px; color: inherit; cursor: pointer; }
   .di-err { position: absolute; top: 100%; left: 0; font-size: 0.75rem; color: #c62828; white-space: nowrap; }
-  .di-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; background: var(--di-bg, #fff); color: var(--di-fg, #1d1b26); border: 1px solid var(--di-border, #d6d3e0); border-radius: 10px; padding: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); width: 17.5em; }
+  .di-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; background: var(--di-bg, #fff); color: var(--di-fg, #1d1b26); border: 1px solid var(--di-border, #d6d3e0); border-radius: 10px; padding: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); width: 17.5em; max-width: calc(100vw - 24px); box-sizing: border-box; }
+  /* narrow phones: the calendar spans the screen instead of sticking out */
   .di-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-weight: 600; }
   .di-head button { background: none; border: 0; padding: 0; font-size: 1.2rem; min-width: 32px; min-height: 32px; cursor: pointer; color: inherit; }
   .di-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }

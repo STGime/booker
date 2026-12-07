@@ -568,5 +568,6 @@
   "comboEmpty": "Pick at least 2 tables",
   "seatsTotal": "{n} seats",
   "cfg_combo_table": "{type}: a combination lists {resource} twice, or a table that is not one of these tables.",
-  "cfg_seats_too_few_combo": "{offer}: the biggest table or combination of {type} seats {seats}, fewer than the offer allows ({max} guests)."
+  "cfg_seats_too_few_combo": "{offer}: the biggest table or combination of {type} seats {seats}, fewer than the offer allows ({max} guests).",
+  "hintTouch": "Tap a free spot to add a booking there. Tap a booking to change or move it."
 }
