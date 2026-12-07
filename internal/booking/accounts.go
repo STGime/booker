@@ -137,7 +137,43 @@ func (s *Service) MyVenues(ctx context.Context, userID string, super bool) ([]My
 
 // CreateVenue is self-service signup: a new venue from the starter
 // configuration, with the user as its owner.
-func (s *Service) CreateVenue(ctx context.Context, userID, email, name, timeZone, lang string) (engine.Venue, error) {
+// setup: the signup wizard's answers (kind of venue, size, hours); none
+// gives the bowling template with its defaults.
+func (s *Service) CreateVenue(ctx context.Context, userID, email, name, timeZone, lang string, setup ...fixture.Setup) (engine.Venue, error) {
+	su := fixture.Setup{DefaultHours: true}
+	if len(setup) > 0 {
+		su = setup[0]
+	}
+	su.Description = strings.TrimSpace(su.Description)
+	if len([]rune(su.Description)) > engine.MaxDescription {
+		return engine.Venue{}, fmt.Errorf("%w: the description can have at most %d characters", ErrInvalid, engine.MaxDescription)
+	}
+	if !su.DefaultHours {
+		if su.Opens < 0 || su.Opens >= 24*60 || su.Closes < 0 || su.Closes > 24*60 || su.Opens%15 != 0 || su.Closes%15 != 0 || su.Opens == su.Closes {
+			return engine.Venue{}, fmt.Errorf("%w: opening hours must be two different times of day in steps of 15 minutes", ErrInvalid)
+		}
+		open := su.Closes - su.Opens
+		if open <= 0 {
+			open += 24 * 60 // past midnight
+		}
+		kind := su.Kind
+		if _, ok := fixture.Kinds[kind]; !ok {
+			kind = "bowling"
+		}
+		if need := fixture.MinOpen[kind]; open < need {
+			return engine.Venue{}, fmt.Errorf("%w: open at least %d minutes a day, or nothing can be booked", ErrInvalid, need)
+		}
+	}
+	if su.Units < 0 || su.Units > fixture.MaxUnits {
+		return engine.Venue{}, fmt.Errorf("%w: between %d and %d lanes, rooms or tables", ErrInvalid, fixture.MinUnits, fixture.MaxUnits)
+	}
+	shut := map[time.Weekday]bool{}
+	for _, d := range su.Closed {
+		shut[d] = true
+	}
+	if len(shut) >= 7 {
+		return engine.Venue{}, fmt.Errorf("%w: the venue must be open on at least one day", ErrInvalid)
+	}
 	name = strings.TrimSpace(name)
 	if name == "" || len([]rune(name)) > 80 {
 		return engine.Venue{}, fmt.Errorf("%w: the name must be 1 to 80 characters", ErrInvalid)
@@ -184,7 +220,7 @@ func (s *Service) CreateVenue(ctx context.Context, userID, email, name, timeZone
 			}
 			return engine.Venue{}, err
 		}
-		v, err := s.createVenue(ctx, id, userID, email, name, timeZone, lang)
+		v, err := s.createVenue(ctx, id, userID, email, name, timeZone, lang, su)
 		_ = s.Store.Unlock(context.WithoutCancel(ctx), "new-venue-"+id, tok)
 		if errors.Is(err, errTaken) {
 			continue
@@ -201,7 +237,7 @@ var errTaken = errors.New("taken")
 var reservedIDs = map[string]bool{"schwarzlicht-insel": true, "admin": true, "api": true, "www": true, "app": true,
 	"support": true, "help": true, "status": true, "billing": true, "platform": true, "demo": true, "test": true}
 
-func (s *Service) createVenue(ctx context.Context, id, userID, email, name, tz, lang string) (engine.Venue, error) {
+func (s *Service) createVenue(ctx context.Context, id, userID, email, name, tz, lang string, su fixture.Setup) (engine.Venue, error) {
 	if reservedIDs[id] {
 		return engine.Venue{}, errTaken
 	}
@@ -227,7 +263,7 @@ func (s *Service) createVenue(ctx context.Context, id, userID, email, name, tz, 
 	if err := s.Store.PutMembership(ctx, m); err != nil {
 		return engine.Venue{}, err
 	}
-	v := fixture.Starter(id, name, tz, lang)
+	v := fixture.Template(id, name, tz, lang, su)
 	if err := s.SetVenue(ctx, v); err != nil {
 		if derr := s.Store.DeleteMembership(context.WithoutCancel(ctx), id, userID); derr != nil {
 			slog.Error("signup: membership of a venue that wasn't created is left", "venue", id, "err", derr)

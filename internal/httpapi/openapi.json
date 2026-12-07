@@ -1067,6 +1067,42 @@
            "en",
            "de"
           ]
+         },
+         "kind": {
+          "type": "string",
+          "enum": [
+           "bowling",
+           "party",
+           "restaurant"
+          ],
+          "description": "template to start from (default bowling)"
+         },
+         "units": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60,
+          "description": "lanes, party rooms or tables; default per template"
+         },
+         "opens": {
+          "type": "string",
+          "example": "14:00"
+         },
+         "closes": {
+          "type": "string",
+          "example": "23:00",
+          "description": "before opens: past midnight"
+         },
+         "closedDays": {
+          "type": "array",
+          "items": {
+           "type": "integer"
+          },
+          "description": "0 = Sunday … 6 = Saturday"
+         },
+         "description": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "one line for guests"
          }
         },
         "required": [
@@ -4323,6 +4359,26 @@
      "assistantOff": {
       "type": "boolean",
       "description": "hide the free-text search in the widget"
+     },
+     "industry": {
+      "type": "string",
+      "enum": [
+       "bowling",
+       "party",
+       "restaurant",
+       "other"
+      ]
+     },
+     "description": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "example": {
+       "en": "Bowling lane",
+       "de": "Bowlingbahn"
+      },
+      "description": "one line about the venue for guests (max 300 characters per language)"
      },
      "maxGuestsAtOnce": {
       "type": "integer",

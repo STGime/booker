@@ -337,6 +337,12 @@
     cfg.offers.some((o) => o.requirements.some((rq) => rq.typeId === typeId && rq.count.bySeats)) ||
     cfg.resources.some((r) => r.typeId === typeId && r.seats);
   // 0 or empty: no value, like the API sends it.
+  // the line about the venue for guests; empty languages are left out
+  function setDescription(l, text) {
+    const d = { ...(cfg.description || {}) };
+    if (text.trim()) d[l] = text; else delete d[l];
+    cfg.description = Object.keys(d).length ? d : undefined;
+  }
   const posInt = (v) => {
     const n = Math.floor(Number(v));
     return n > 0 ? n : undefined;
@@ -386,6 +392,19 @@
         <label title={t('maxGuestsAtOnceHint')}>{t('maxGuestsAtOnce')}
           <input type="number" min="0" placeholder="–" value={cfg.maxGuestsAtOnce || ''} oninput={(e) => (cfg.maxGuestsAtOnce = posInt(e.currentTarget.value))} />
         </label>
+        <label>{t('industry')}
+          <select value={cfg.industry || ''} onchange={(e) => (cfg.industry = e.currentTarget.value || undefined)}>
+            <option value="">–</option>
+            {#each ['bowling', 'party', 'restaurant', 'other'] as k}<option value={k}>{t(`kind_${k}`)}</option>{/each}
+          </select>
+        </label>
+      </div>
+      <div class="grid2">
+        {#each ['en', 'de'] as l}
+          <label>{t('descriptionIn', { lang: l === 'de' ? 'Deutsch' : 'English' })}
+            <input maxlength="300" value={cfg.description?.[l] || ''} oninput={(e) => setDescription(l, e.currentTarget.value)} placeholder={t('descriptionHint')} />
+          </label>
+        {/each}
       </div>
       <p class="hint">{t('maxGuestsAtOnceHint')}</p>
     </section>
@@ -760,6 +779,8 @@
   .inline { flex-direction: row; align-items: center; gap: 6px; }
   .grid3 input:not([type=checkbox]), .grid3 select { height: 38px; box-sizing: border-box; }
   .grid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; align-items: end; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 14px; margin-top: 10px; }
+  .grid2 label { display: flex; flex-direction: column; gap: 4px; }
   .dayrow { display: grid; grid-template-columns: 150px 130px 1fr auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f0eef4; }
   .dayrow.pause { grid-template-columns: 150px 1fr; }
   .day { font-weight: 600; font-size: 0.9rem; }
