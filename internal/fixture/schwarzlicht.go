@@ -57,7 +57,7 @@ func Schwarzlicht() engine.Venue {
 			Name:         engine.I18n{"en": "Dark Olympic Bowling", "de": "Dark Olympic Bowling"},
 			Requirements: []engine.Requirement{{TypeID: "lane", Count: lanes}},
 			Durations:    []engine.Minutes{60, 120, 180}, MinGuests: 1, MaxGuests: 36,
-			Price: engine.Price{PerPerson: 750, PerHour: true},
+			Price: engine.Price{PerUnit: 3000, UnitType: "lane", PerHour: true},
 		},
 		{
 			ID:   "kids-party",
@@ -138,7 +138,7 @@ func Starter(id, name, timeZone, lang string) engine.Venue {
 		Name:         engine.I18n{"en": "Bowling", "de": "Bowling"},
 		Requirements: []engine.Requirement{{TypeID: "lane", Count: engine.Quantity{PerGuests: 6, Max: 4}}},
 		Durations:    []engine.Minutes{60, 120}, MinGuests: 1, MaxGuests: 24,
-		Price: engine.Price{PerPerson: 800, PerHour: true},
+		Price: engine.Price{PerUnit: 3000, UnitType: "lane", PerHour: true},
 	}}
 	return v
 }

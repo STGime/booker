@@ -40,6 +40,7 @@
       o.price.perPerson ??= 0;
       o.price.perBooking ??= 0;
       o.price.perHour ??= false;
+      o.price.perUnit ??= 0;
       o.price.deposit ??= 0;
       o.price.categories ??= [];
       o.addOns ??= [];
@@ -256,6 +257,17 @@
   function toggleDuration(o, d) {
     o.durations = o.durations.includes(d) ? o.durations.filter((x) => x !== d) : [...o.durations, d].sort((a, b) => a - b);
   }
+  // Resource types an offer can be priced per unit of: exclusive (non-pool)
+  // types it books, e.g. "per lane".
+  function unitTypes(o) {
+    const ids = new Set(o.requirements.map((rq) => rq.typeId));
+    return cfg.resourceTypes.filter((ty) => ids.has(ty.id) && !ty.pool);
+  }
+  function setUnitType(o, id) {
+    if (id) o.price.unitType = id;
+    else { delete o.price.unitType; o.price.perUnit = 0; }
+  }
+
   function addCategory(o) {
     const id = uniqueId(t('newCategory'), o.price.categories.map((c) => c.id));
     o.price.categories.push({ id, name: { en: t('newCategory'), de: t('newCategory') }, perPerson: o.price.perPerson || 0 });
@@ -500,6 +512,15 @@
             <label>{t('pricePerPerson')} <input inputmode="decimal" value={centsToEuros(o.price.perPerson)} onchange={(e) => (o.price.perPerson = eurosToCents(e.currentTarget.value))} /></label>
             <label>{t('pricePerBooking')} <input inputmode="decimal" value={centsToEuros(o.price.perBooking)} onchange={(e) => (o.price.perBooking = eurosToCents(e.currentTarget.value))} /></label>
             <label>{t('depositEur')} <input inputmode="decimal" value={centsToEuros(o.price.deposit)} onchange={(e) => (o.price.deposit = eurosToCents(e.currentTarget.value))} /></label>
+            <label>{t('price_per_unit')}
+              <select value={o.price.unitType || ''} onchange={(e) => setUnitType(o, e.currentTarget.value)}>
+                <option value="">{t('price_unit_none')}</option>
+                {#each unitTypes(o) as ty}<option value={ty.id}>{name(ty.name)}</option>{/each}
+              </select>
+            </label>
+            {#if o.price.unitType}
+              <label>{t('price_unit_amount', { type: name(cfg.resourceTypes.find((ty) => ty.id === o.price.unitType)?.name) || o.price.unitType })} <input inputmode="decimal" value={centsToEuros(o.price.perUnit)} onchange={(e) => (o.price.perUnit = eurosToCents(e.currentTarget.value))} /></label>
+            {/if}
           </div>
           <div class="flags">
             <label class="check"><input type="checkbox" bind:checked={o.price.perHour} /> {t('perHour')}</label>

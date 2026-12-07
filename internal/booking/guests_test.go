@@ -36,7 +36,7 @@ func TestGuestsGroupBookingsByEmailOrPhone(t *testing.T) {
 	// after the day: visits, spent, last visit
 	c.set(at(23, 59))
 	gs, _ = s.Guests(ctx, "schwarzlicht-insel", "anna", 0)
-	if len(gs) != 1 || gs[0].Visits != 2 || gs[0].Spent != 2*1500 || gs[0].LastVisit == nil || !gs[0].LastVisit.Equal(at(16, 0)) {
+	if len(gs) != 1 || gs[0].Visits != 2 || gs[0].Spent != 2*3000 || gs[0].LastVisit == nil || !gs[0].LastVisit.Equal(at(16, 0)) {
 		t.Fatalf("after: %+v", gs)
 	}
 	// search by name, email part, phone digits

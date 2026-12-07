@@ -224,7 +224,7 @@ func (s *Service) Quote(ctx context.Context, venueID, offerID string, guests int
 	if !okDur {
 		return engine.Quote{}, engine.ErrDuration
 	}
-	return o.Quote(guests, d, sel)
+	return e.Quote(o, guests, d, sel, nil)
 }
 
 // Availability lists bookable starts for a query.
@@ -390,7 +390,7 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	if r.Channel != engine.Staff && len(offer.Price.Categories) > 0 && len(r.Selection.Categories) == 0 {
 		return store.Booking{}, fmt.Errorf("%w: %w: say how many guests are in each category", ErrInvalid, engine.ErrSelection)
 	}
-	quote, err := offer.Quote(r.Guests, r.Duration, r.Selection)
+	quote, err := e.Quote(offer, r.Guests, r.Duration, r.Selection, r.Resources)
 	if err != nil {
 		return store.Booking{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
@@ -779,7 +779,7 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 			return b, fmt.Errorf("%w: %w: say how many guests are in each category", ErrInvalid, engine.ErrSelection)
 		}
 	}
-	quote, err := offer.Quote(guests, dur, sel)
+	quote, err := e.Quote(offer, guests, dur, sel, r.Resources)
 	if err != nil {
 		return b, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}

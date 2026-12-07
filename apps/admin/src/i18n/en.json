@@ -357,5 +357,10 @@
   "everyMinutes": "start every {n} min",
   "packageOf": "Package of {n} parts",
   "singleOffer": "Single offer",
-  "guestsRange": "{min}–{max} guests"
+  "guestsRange": "{min}–{max} guests",
+  "cfg_unit_type": "{offer}: the price per unit needs a resource type that the offer books and that is not shared (pool).",
+  "line_unit": "Per unit",
+  "price_per_unit": "Price per resource",
+  "price_unit_none": "— none —",
+  "price_unit_amount": "Price per {type} (€)"
 }

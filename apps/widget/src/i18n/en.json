@@ -76,5 +76,6 @@
   "chooseDate": "Choose date",
   "prevMonth": "Previous month",
   "nextMonth": "Next month",
-  "invalidDate": "Please enter a valid date"
+  "invalidDate": "Please enter a valid date",
+  "line_unit": "Per unit"
 }
