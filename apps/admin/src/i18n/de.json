@@ -362,5 +362,10 @@
   "line_unit": "Pro Einheit",
   "price_per_unit": "Preis pro Ressource",
   "price_unit_none": "— keine —",
-  "price_unit_amount": "Preis pro {type} (€)"
+  "price_unit_amount": "Preis pro {type} (€)",
+  "cfg_email_address": "„{address}“ ist keine gültige E-Mail-Adresse (höchstens 5 Adressen fürs Team).",
+  "cfg_manage_url": "Der Link zur Buchungsseite muss mit https:// beginnen.",
+  "cfg_reminder_hours": "Die Erinnerung muss zwischen 1 und 168 Stunden vorher verschickt werden.",
+  "cfg_email_kind": "Unbekannte E-Mail „{kind}“.",
+  "cfg_email_template": "E-Mail „{kind}“ ({lang}): Der Betreff muss einzeilig sein (höchstens 200 Zeichen), der Text höchstens 20.000 Zeichen."
 }

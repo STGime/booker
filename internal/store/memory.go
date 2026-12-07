@@ -21,6 +21,7 @@ type Memory struct {
 	locks    map[string]LockRow
 	notes    map[string]GuestNote
 	erasures map[string]Erasure
+	emails   map[string]Email
 	members  map[string]Membership
 	files    map[string]memFile
 	atts     map[string]Attachment
@@ -30,7 +31,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, members: map[string]Membership{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, emails: map[string]Email{}, members: map[string]Membership{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -570,4 +571,54 @@ func (m *Memory) DeleteVenueData(_ context.Context, venueID string) error {
 	m.mu.Unlock()
 	m.deleteWhere(func(a Allocation) bool { return a.VenueID == venueID })
 	return nil
+}
+
+func (m *Memory) InsertEmail(_ context.Context, e Email) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.emails[e.ID]; ok {
+		return ErrConflict
+	}
+	m.emails[e.ID] = e
+	return nil
+}
+
+func (m *Memory) UpdateEmail(_ context.Context, e Email) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	old, ok := m.emails[e.ID]
+	if !ok {
+		return ErrNotFound
+	}
+	old.Status, old.Attempts, old.Error, old.ProviderID, old.SentAt = e.Status, e.Attempts, e.Error, e.ProviderID, e.SentAt
+	m.emails[e.ID] = old
+	return nil
+}
+
+func (m *Memory) emailsWhere(keep func(Email) bool) []Email {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []Email{}
+	for _, e := range m.emails {
+		if keep(e) {
+			out = append(out, e)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].CreatedAt.Before(out[j].CreatedAt)
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
+}
+
+func (m *Memory) BookingEmails(_ context.Context, venueID, bookingID string) ([]Email, error) {
+	return m.emailsWhere(func(e Email) bool { return e.VenueID == venueID && e.BookingID == bookingID }), nil
+}
+
+func (m *Memory) OpenEmails(_ context.Context, venueID string) ([]Email, error) {
+	return m.emailsWhere(func(e Email) bool {
+		return e.VenueID == venueID && (e.Status == EmailPending || e.Status == EmailFailed)
+	}), nil
 }

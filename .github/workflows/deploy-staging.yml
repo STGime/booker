@@ -40,6 +40,7 @@ jobs:
       - name: Settings
         env:
           STAGING_ENV: ${{ secrets.STAGING_ENV }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
           test -n "$STAGING_ENV" || { echo "secret STAGING_ENV is missing"; exit 1; }
           umask 077
@@ -54,6 +55,10 @@ jobs:
           fi
           grep -E '^[[:space:]]*($|#|[A-Z][A-Z0-9_]*=)' deploy/raw.env > deploy/staging.env || true
           rm deploy/raw.env
+          # the Resend key may also be its own repo secret
+          if [ -n "$RESEND_API_KEY" ] && ! grep -qE '^RESEND_API_KEY=.+' deploy/staging.env; then
+            printf 'RESEND_API_KEY=%s\n' "$RESEND_API_KEY" >> deploy/staging.env
+          fi
           missing=""
           for v in SCW_ACCESS_KEY SCW_SECRET_KEY SCW_DEFAULT_PROJECT_ID EUROBASE_API_KEY EUROBASE_PUBLIC_KEY EUROBASE_PROJECT_ID SUPERUSERS; do
             grep -qE "^$v=.+" deploy/staging.env || missing="$missing $v"

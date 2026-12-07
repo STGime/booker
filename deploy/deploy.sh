@@ -151,18 +151,23 @@ API=$(upsert "$SLUG-api" "$REGISTRY/api:$TAG" 512 "$MIN" "$MAX" /healthz timeout
 	environment-variables.STORE=eurobase environment-variables.BACKUPS=0 "${SECRETS[@]}")
 read -r API_ID API_HOST <<<"$API"
 
-# Nightly backups: hourly call, each venue once a day after BACKUP_HOUR
-# (venue time). The secret travels in the trigger's body, never in a URL.
+# Scheduled jobs (the secret travels in the trigger's body, never in a URL):
+# nightly backups, called hourly (each venue once a day after BACKUP_HOUR
+# venue time), and the emails job every 15 minutes (reminders, retries).
 say "cron"
-# recreated on every deploy, so a changed CRON_SECRET reaches it too
-for id in $(scw container trigger list container-id="$API_ID" region=$REGION -o json | jq -r '.[] | select(.name == "daily-backups") | .id'); do
+# recreated on every deploy, so a changed CRON_SECRET reaches them too
+for id in $(scw container trigger list container-id="$API_ID" region=$REGION -o json | jq -r '.[] | select(.name == "daily-backups" or .name == "emails") | .id'); do
 	scw container trigger delete "$id" region=$REGION >/dev/null
 done
-scw container trigger create container-id="$API_ID" name=daily-backups region=$REGION \
-	cron-config.schedule="7 * * * *" cron-config.timezone=Europe/Berlin \
-	cron-config.body="$(jq -nc --arg s "$CRON_SECRET" '{job: "daily-backups", secret: $s}')" \
-	cron-config.headers.Content-Type=application/json \
-	destination-config.http-path=/ destination-config.http-method=post >/dev/null
+trigger() {
+	scw container trigger create container-id="$API_ID" name="$1" region=$REGION \
+		cron-config.schedule="$2" cron-config.timezone=Europe/Berlin \
+		cron-config.body="$(jq -nc --arg j "$1" --arg s "$CRON_SECRET" '{job: $j, secret: $s}')" \
+		cron-config.headers.Content-Type=application/json \
+		destination-config.http-path=/ destination-config.http-method=post >/dev/null
+}
+trigger daily-backups "7 * * * *"
+trigger emails "*/15 * * * *"
 
 # A login in front of the admin app (staging): only the hash leaves this machine.
 WEB_SECRETS=("secret-environment-variables.PROXY_SECRET=$PROXY_SECRET")

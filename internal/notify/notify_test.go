@@ -1,0 +1,351 @@
+package notify_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/fixture"
+	"github.com/STGime/booker/internal/notify"
+	"github.com/STGime/booker/internal/store"
+)
+
+var berlin, _ = time.LoadLocation("Europe/Berlin")
+
+type clock struct{ t atomic.Int64 }
+
+func (c *clock) now() time.Time  { return time.Unix(0, c.t.Load()) }
+func (c *clock) set(t time.Time) { c.t.Store(t.UnixNano()) }
+
+var ctx = context.Background()
+
+func setup(t *testing.T, mut ...func(*engine.Venue)) (*notify.Notifier, *notify.Capture, *booking.Service, *clock) {
+	t.Helper()
+	mem := store.NewMemory()
+	s := booking.New(mem)
+	c := &clock{}
+	c.set(time.Date(2026, 12, 1, 10, 0, 0, 0, berlin))
+	s.Now = c.now
+	v := fixture.Schwarzlicht()
+	v.Emails.StaffTo = []string{"team@venue.example"}
+	v.Emails.ReplyTo = "info@venue.example"
+	v.Emails.ManageURL = "https://venue.example/book#old"
+	for _, m := range mut {
+		m(&v)
+	}
+	if err := s.SetVenue(ctx, v); err != nil {
+		t.Fatal(err)
+	}
+	capt := &notify.Capture{}
+	return &notify.Notifier{Svc: s, Sender: capt, From: "reservations@mail.example", Now: c.now}, capt, s, c
+}
+
+func bowl(start time.Time, email, lang string) booking.Request {
+	return booking.Request{OfferID: "bowling", Guests: 4, Date: start.In(berlin).Format("2006-01-02"), Duration: 120,
+		Start: start, Name: "Anna <b>K</b>", Email: email, Phone: "+49 30 1", Lang: lang, Channel: engine.Online}
+}
+
+func sat(hh int) time.Time { return time.Date(2026, 12, 5, hh, 0, 0, 0, berlin) }
+
+func TestDefaultsAreComplete(t *testing.T) {
+	d := notify.Defaults()
+	for _, lang := range engine.EmailLangs {
+		for _, k := range engine.EmailKinds {
+			if x := d[lang][k]; strings.TrimSpace(x.Subject) == "" || strings.TrimSpace(x.Body) == "" {
+				t.Errorf("%s/%s: missing default text", lang, k)
+			}
+		}
+		if len(d[lang]) != len(engine.EmailKinds) {
+			t.Errorf("%s: %d templates for %d kinds", lang, len(d[lang]), len(engine.EmailKinds))
+		}
+	}
+}
+
+func TestKinds(t *testing.T) {
+	b := func(st store.Status) store.Booking { return store.Booking{Status: st} }
+	cases := []struct {
+		ev     notify.Event
+		b      store.Booking
+		by     engine.Channel
+		before store.Status
+		guest  bool
+		want   string
+	}{
+		{notify.Booked, b(store.Confirmed), engine.Online, "", true, "confirmation staff_new"},
+		{notify.Booked, b(store.Confirmed), engine.Staff, "", true, "confirmation"},
+		{notify.Booked, b(store.Confirmed), engine.Staff, "", false, ""},
+		{notify.Booked, b(store.Requested), engine.Online, "", true, "request_received staff_new"},
+		{notify.Booked, b(store.PendingPayment), engine.Online, "", true, ""},
+		{notify.Paid, b(store.Confirmed), engine.Online, store.PendingPayment, true, "confirmation staff_new"},
+		{notify.Accepted, b(store.Confirmed), engine.Staff, store.Requested, true, "request_accepted"},
+		{notify.Changed, b(store.Confirmed), engine.Online, store.Confirmed, true, "changed staff_changed"},
+		{notify.Changed, b(store.Requested), engine.Online, store.Confirmed, true, "request_received staff_changed"},
+		{notify.Changed, b(store.Confirmed), engine.Staff, store.Confirmed, false, ""},
+		{notify.Cancelled, b(store.Cancelled), engine.Online, store.Confirmed, true, "cancelled staff_cancelled"},
+		{notify.Cancelled, b(store.Cancelled), engine.Staff, store.Confirmed, true, "cancelled"},
+		{notify.Cancelled, b(store.Cancelled), engine.Staff, store.Requested, true, "request_declined"},
+		{notify.Cancelled, b(store.Cancelled), engine.Online, store.PendingPayment, true, ""},
+	}
+	for i, c := range cases {
+		if got := strings.Join(notify.Kinds(c.ev, c.b, c.by, c.before, c.guest), " "); got != c.want {
+			t.Errorf("%d %s: %q, want %q", i, c.ev, got, c.want)
+		}
+	}
+}
+
+func TestBookingSendsConfirmationAndStaffNotice(t *testing.T) {
+	n, capt, s, _ := setup(t)
+	b, err := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "anna@example.com", "de"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.Notify(ctx, notify.Booked, b, engine.Online, "", true)
+
+	guest := capt.To("anna@example.com")
+	if len(guest) != 1 {
+		t.Fatalf("guest mails: %+v", capt.Sent())
+	}
+	m := guest[0]
+	if m.Subject != "Deine Buchung bei Schwarzlicht-Insel: Sa., 05.12.2026, 16:00" {
+		t.Errorf("subject %q", m.Subject)
+	}
+	if m.From != "Schwarzlicht-Insel <reservations@mail.example>" || m.ReplyTo != "info@venue.example" {
+		t.Errorf("from %q reply %q", m.From, m.ReplyTo)
+	}
+	for _, want := range []string{"Hallo Anna &lt;b&gt;K&lt;/b&gt;", "Dark Olympic Bowling", "16:00–18:00", "60,00 €",
+		"https://venue.example/book#booking=" + b.ID, "token=" + b.ManageToken, "Buchung ändern oder stornieren", strings.ToUpper(b.ID[:8])} {
+		if !strings.Contains(m.HTML, want) {
+			t.Errorf("html lacks %q", want)
+		}
+	}
+	if strings.Contains(m.HTML, "<b>K</b>") || strings.Contains(m.HTML, "#old") {
+		t.Error("guest name not escaped or old fragment kept")
+	}
+	if !strings.Contains(m.Text, "Hallo Anna <b>K</b>,") || !strings.Contains(m.Text, "Gesamt: 60,00 €") {
+		t.Errorf("text:\n%s", m.Text)
+	}
+	if len(m.Attachments) != 1 || !strings.Contains(string(m.Attachments[0].Content), "DTSTART:20261205T150000Z") {
+		t.Errorf("calendar: %+v", m.Attachments)
+	}
+	if m.IdempotencyKey == "" {
+		t.Error("no idempotency key")
+	}
+	staff := capt.To("team@venue.example")
+	if len(staff) != 1 || staff[0].ReplyTo != "anna@example.com" || !strings.HasPrefix(staff[0].Subject, "Neue Buchung: Anna <b>K</b>, Sa., 05.12.2026 16:00, 4 Personen") {
+		t.Fatalf("staff: %+v", staff)
+	}
+	if strings.Contains(staff[0].HTML, "token=") {
+		t.Error("staff email carries the guest's manage link")
+	}
+	log, _ := s.Store.BookingEmails(ctx, "schwarzlicht-insel", b.ID)
+	if len(log) != 2 || log[0].Status != store.EmailSent || log[1].Status != store.EmailSent || log[0].ProviderID == "" {
+		t.Fatalf("log %+v", log)
+	}
+}
+
+func TestVenueTemplatesOverrideDefaultsPerLanguage(t *testing.T) {
+	n, capt, s, _ := setup(t, func(v *engine.Venue) {
+		v.Emails.ManageURL = ""
+		v.Emails.Templates = map[string]engine.EmailTemplate{
+			"confirmation": {Subject: engine.I18n{"en": "See you, {name}! {unknown}"}, Body: engine.I18n{"en": "Bring socks.\n\n{details}\n\n{manage}\n\n{refund}"}},
+			"staff_new":    {Off: true},
+		}
+	})
+	b, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "en@example.com", "en"))
+	n.Notify(ctx, notify.Booked, b, engine.Online, "", true)
+	b2, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(19), "de@example.com", "de"))
+	n.Notify(ctx, notify.Booked, b2, engine.Online, "", true)
+
+	en := capt.To("en@example.com")[0]
+	if en.Subject != "See you, Anna <b>K</b>! {unknown}" || !strings.HasPrefix(en.Text, "Bring socks.\n\nWhat: Dark Olympic Bowling") {
+		t.Errorf("custom en: %q\n%s", en.Subject, en.Text)
+	}
+	if strings.Contains(en.Text, "Change or cancel") || strings.Contains(en.HTML, "{manage}") || strings.Contains(en.HTML, "{refund}") {
+		t.Error("empty manage/refund blocks should disappear")
+	}
+	if !strings.Contains(en.Text, "Total: €60.00") || !strings.Contains(en.Text, "Sat 05/12/2026, 16:00–18:00") {
+		t.Errorf("en formats:\n%s", en.Text)
+	}
+	if de := capt.To("de@example.com")[0]; !strings.HasPrefix(de.Subject, "Deine Buchung") {
+		t.Errorf("de falls back to the default: %q", de.Subject)
+	}
+	if len(capt.To("team@venue.example")) != 0 {
+		t.Error("staff_new is switched off")
+	}
+}
+
+func TestTwelveHourVenue(t *testing.T) {
+	n, capt, s, _ := setup(t, func(v *engine.Venue) { v.TimeFormat = "12h" })
+	b, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "a@example.com", "en"))
+	n.Notify(ctx, notify.Booked, b, engine.Staff, "", true)
+	if m := capt.To("a@example.com")[0]; !strings.Contains(m.Subject, "4:00 PM") {
+		t.Errorf("subject %q", m.Subject)
+	}
+}
+
+func TestFailedSendsAreRetriedUnlessOutdated(t *testing.T) {
+	n, capt, s, c := setup(t, func(v *engine.Venue) { v.Emails.StaffTo = nil })
+	capt.Fail = errors.New("resend: HTTP 500 for x@y.de")
+	b1, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "one@example.com", "en"))
+	n.Notify(ctx, notify.Booked, b1, engine.Online, "", true)
+	b2, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(19), "two@example.com", "en"))
+	n.Notify(ctx, notify.Booked, b2, engine.Online, "", true)
+	log, _ := s.Store.BookingEmails(ctx, "schwarzlicht-insel", b1.ID)
+	if len(log) != 1 || log[0].Status != store.EmailFailed || log[0].Attempts != 1 || strings.Contains(log[0].Error, "x@y.de") {
+		t.Fatalf("failed log: %+v", log)
+	}
+	// b2 is cancelled before the retry: its confirmation must not go out
+	if _, err := s.CancelAs(ctx, b2.ID, engine.Staff); err != nil {
+		t.Fatal(err)
+	}
+	capt.Fail = nil
+	c.set(c.now().Add(15 * time.Minute))
+	if errs := n.Retry(ctx); len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	if len(capt.To("one@example.com")) != 1 || len(capt.To("two@example.com")) != 0 {
+		t.Fatalf("after retry: %+v", capt.Sent())
+	}
+	log, _ = s.Store.BookingEmails(ctx, "schwarzlicht-insel", b1.ID)
+	if log[0].Status != store.EmailSent || log[0].Attempts != 2 {
+		t.Fatalf("retried log: %+v", log)
+	}
+	log, _ = s.Store.BookingEmails(ctx, "schwarzlicht-insel", b2.ID)
+	if log[0].Status != store.EmailFailed || log[0].Attempts != store.MaxEmailAttempts {
+		t.Fatalf("outdated log: %+v", log)
+	}
+	n.Retry(ctx)
+	if len(capt.Sent()) != 1 {
+		t.Fatalf("sent again: %+v", capt.Sent())
+	}
+}
+
+func TestPermanentFailureIsNotRetried(t *testing.T) {
+	n, capt, s, c := setup(t, func(v *engine.Venue) { v.Emails.StaffTo = nil })
+	capt.Fail = notify.PermanentError{Err: errors.New("invalid address")}
+	b, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "bad@example.com", "en"))
+	n.Notify(ctx, notify.Booked, b, engine.Online, "", true)
+	capt.Fail = nil
+	c.set(c.now().Add(time.Hour))
+	n.Retry(ctx)
+	if len(capt.Sent()) != 0 {
+		t.Fatal("permanent failure was retried")
+	}
+}
+
+func TestReminders(t *testing.T) {
+	n, capt, s, c := setup(t, func(v *engine.Venue) { v.Emails.StaffTo = nil })
+	early, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "early@example.com", "en"))
+	noMail, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(18), "", "en"))
+	_ = noMail
+	// booked 3 hours before the start: the confirmation is enough
+	c.set(sat(13))
+	late, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(20), "late@example.com", "en"))
+	_ = late
+	cancelled, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(21), "gone@example.com", "en"))
+	_ = cancelled
+
+	// 25 hours before: not due yet
+	c.set(sat(16).Add(-25 * time.Hour))
+	n.Retry(ctx)
+	if len(capt.Sent()) != 0 {
+		t.Fatalf("too early: %+v", capt.Sent())
+	}
+	c.set(sat(16).Add(-23 * time.Hour))
+	n.Retry(ctx)
+	n.Retry(ctx) // twice: still one reminder
+	c.set(sat(13).Add(time.Minute))
+	n.Retry(ctx)
+	got := capt.Sent()
+	if len(got) != 1 || got[0].To[0] != "early@example.com" || !strings.HasPrefix(got[0].Subject, "Reminder: Schwarzlicht-Insel on Sat 05/12/2026 at 16:00") {
+		t.Fatalf("reminders: %+v", got)
+	}
+	// moving the booking makes a new reminder due
+	c.set(sat(16).Add(-23 * time.Hour))
+	moved, err := s.Change(ctx, early.ID, booking.ChangeRequest{Start: sat(17), Duration: 120, Guests: 4, Channel: engine.Staff})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.Retry(ctx)
+	if len(capt.To("early@example.com")) != 2 || !moved.Start.Equal(sat(17)) {
+		t.Fatalf("after move: %+v", capt.Sent())
+	}
+}
+
+func TestRemindersSwitchedOff(t *testing.T) {
+	n, capt, s, c := setup(t, func(v *engine.Venue) {
+		v.Emails.Templates = map[string]engine.EmailTemplate{"reminder": {Off: true}}
+		v.Emails.ReminderHours = 48
+	})
+	_, _ = s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "a@example.com", "en"))
+	c.set(sat(16).Add(-47 * time.Hour))
+	n.Retry(ctx)
+	if len(capt.Sent()) != 0 {
+		t.Fatal("reminder switched off")
+	}
+}
+
+func TestPreviewAndTest(t *testing.T) {
+	n, capt, _, _ := setup(t)
+	r, err := n.Preview(ctx, "schwarzlicht-insel", "confirmation", "de", &engine.EmailTemplate{Subject: engine.I18n{"de": "Hallo {name}"}})
+	if err != nil || r.Subject != "Hallo Alex Beispiel" || !strings.Contains(r.HTML, "Dark Olympic Bowling") {
+		t.Fatalf("preview %q %v", r.Subject, err)
+	}
+	if _, err := n.Preview(ctx, "schwarzlicht-insel", "confirmation", "de", &engine.EmailTemplate{Subject: engine.I18n{"de": "a\nb"}}); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("invalid template: %v", err)
+	}
+	if _, err := n.Preview(ctx, "schwarzlicht-insel", "nope", "de", nil); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("unknown kind: %v", err)
+	}
+	if err := n.Test(ctx, "schwarzlicht-insel", "reminder", "en", "me@example.com", nil); err != nil {
+		t.Fatal(err)
+	}
+	if m := capt.To("me@example.com"); len(m) != 1 || !strings.Contains(m[0].Text, "Test email") {
+		t.Fatalf("test: %+v", m)
+	}
+}
+
+func TestResendSender(t *testing.T) {
+	var got map[string]any
+	var hdr http.Header
+	status := 200
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hdr = r.Header
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &got)
+		w.WriteHeader(status)
+		if status == 200 {
+			_, _ = w.Write([]byte(`{"id":"re_1"}`))
+		} else {
+			_, _ = w.Write([]byte(`{"name":"validation_error","message":"Invalid to: bad@x.de"}`))
+		}
+	}))
+	defer srv.Close()
+	r := &notify.Resend{APIKey: "re_key", URL: srv.URL}
+	m := notify.Message{From: "V <a@b.c>", To: []string{"g@x.de"}, ReplyTo: "r@x.de", Subject: "S", HTML: "<p>h</p>", Text: "t",
+		IdempotencyKey: "em-1", Attachments: []notify.Attachment{{Filename: "b.ics", ContentType: "text/calendar", Content: []byte("ICS")}}}
+	id, err := r.Send(ctx, m)
+	if err != nil || id != "re_1" || hdr.Get("Authorization") != "Bearer re_key" || hdr.Get("Idempotency-Key") != "em-1" ||
+		got["reply_to"] != "r@x.de" || got["attachments"].([]any)[0].(map[string]any)["content"] != "SUNT" {
+		t.Fatalf("send: %v %v %+v", id, err, got)
+	}
+	status = 422
+	_, err = r.Send(ctx, m)
+	var pe notify.PermanentError
+	if !errors.As(err, &pe) || strings.Contains(err.Error(), "bad@x.de") {
+		t.Fatalf("422: %v", err)
+	}
+	status = 503
+	if _, err = r.Send(ctx, m); err == nil || errors.As(err, &pe) {
+		t.Fatalf("503 should be retryable: %v", err)
+	}
+}

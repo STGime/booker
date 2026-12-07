@@ -251,6 +251,9 @@ type Venue struct {
 	// Theme: how the booking widget looks on the venue's site (CSS on the
 	// page can still override each value).
 	Theme Theme `json:"theme"`
+	// Emails: reply address, staff recipients, reminder time and the
+	// venue's own email texts.
+	Emails EmailSettings `json:"emails,omitempty"`
 }
 
 // Theme for the booking widget. Empty fields use the widget defaults.
@@ -346,7 +349,8 @@ var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "e
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
 	"negative_price", "unit_type", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy",
-	"theme_mode", "theme_color", "theme_radius", "theme_font"}
+	"theme_mode", "theme_color", "theme_radius", "theme_font",
+	"email_address", "manage_url", "reminder_hours", "email_kind", "email_template"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
 
@@ -357,6 +361,9 @@ func (v *Venue) Validate() error {
 		return cfgErr("time_zone", A{"zone": v.TimeZone})
 	}
 	if err := v.Theme.validate(); err != nil {
+		return err
+	}
+	if err := v.Emails.validate(); err != nil {
 		return err
 	}
 	if v.TimeFormat != "" && v.TimeFormat != "24h" && v.TimeFormat != "12h" {

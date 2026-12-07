@@ -1,0 +1,76 @@
+{
+  "templates": {
+    "confirmation": {
+      "subject": "Your booking at {venue}: {date}, {time}",
+      "body": "Hi {name},\n\nthank you for your booking – it is confirmed. We look forward to seeing you!\n\n{details}\n\n{manage}\n\nSee you soon,\n{venue}"
+    },
+    "request_received": {
+      "subject": "We received your request: {date}, {time}",
+      "body": "Hi {name},\n\nthank you for your request. It is not confirmed yet: we will check it and get back to you shortly.\n\n{details}\n\n{manage}\n\nBest regards,\n{venue}"
+    },
+    "request_accepted": {
+      "subject": "Confirmed: your booking at {venue} on {date}",
+      "body": "Hi {name},\n\ngood news: we have confirmed your request. We look forward to seeing you!\n\n{details}\n\n{manage}\n\nSee you soon,\n{venue}"
+    },
+    "request_declined": {
+      "subject": "Your request for {date} at {venue}",
+      "body": "Hi {name},\n\nunfortunately we cannot accept your request for {date} at {time}. We are sorry! Feel free to choose another time or reply to this email.\n\n{details}\n\nBest regards,\n{venue}"
+    },
+    "changed": {
+      "subject": "Your booking has been changed: {date}, {time}",
+      "body": "Hi {name},\n\nyour booking has been changed. These are the new details:\n\n{details}\n\n{manage}\n\nSee you soon,\n{venue}"
+    },
+    "cancelled": {
+      "subject": "Your booking for {date} has been cancelled",
+      "body": "Hi {name},\n\nyour booking has been cancelled.\n\n{details}\n\n{refund}\n\nWe hope to see you another time!\n{venue}"
+    },
+    "reminder": {
+      "subject": "Reminder: {venue} on {date} at {time}",
+      "body": "Hi {name},\n\na quick reminder of your booking – we look forward to seeing you!\n\n{details}\n\n{manage}\n\nSee you soon,\n{venue}"
+    },
+    "staff_new": {
+      "subject": "New booking: {name}, {date} {time}, {guests} guests",
+      "body": "A new online booking has come in.\n\n{details}\n\nGuest: {name}\nEmail: {email}\nPhone: {phone}\nNotes: {notes}"
+    },
+    "staff_changed": {
+      "subject": "Booking changed: {name}, {date} {time}",
+      "body": "A guest has changed their booking online. The new details:\n\n{details}\n\nGuest: {name}\nEmail: {email}\nPhone: {phone}"
+    },
+    "staff_cancelled": {
+      "subject": "Booking cancelled: {name}, {date} {time}",
+      "body": "A guest has cancelled their booking online.\n\n{details}\n\nGuest: {name}\nEmail: {email}\nPhone: {phone}"
+    }
+  },
+  "labels": {
+    "what": "What",
+    "when": "When",
+    "guests": "Guests",
+    "price": "Price",
+    "total": "Total",
+    "deposit_paid": "Deposit paid",
+    "deposit_due": "Deposit",
+    "reference": "Booking reference",
+    "status_requested": "Status: request, not confirmed yet",
+    "manage": "Change or cancel your booking",
+    "manage_text": "Change or cancel your booking: {link}",
+    "refund": "We will refund your deposit of {amount}.",
+    "footer": "Sent by {brand} on behalf of {venue}.",
+    "test_banner": "Test email – the booking below is an example.",
+    "line_person": "Persons",
+    "line_booking": "Per booking",
+    "line_unit": "Per unit",
+    "line_category": "Persons",
+    "line_addon": "Extra",
+    "sample_name": "Alex Example",
+    "sample_notes": "Birthday party"
+  },
+  "weekdays": [
+    "Sun",
+    "Mon",
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri",
+    "Sat"
+  ]
+}

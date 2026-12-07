@@ -23,6 +23,7 @@ import (
 
 	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/packages/brand"
 )
@@ -52,6 +53,8 @@ type Config struct {
 	// ProxySecret: requests carrying it in X-Proxy-Secret (our own nginx)
 	// are trusted for the client address in X-Client-IP, for rate limits.
 	ProxySecret string
+	// Notifier sends booking emails; nil sends none.
+	Notifier *notify.Notifier
 }
 
 // API is the HTTP handler.
@@ -62,6 +65,7 @@ type API struct {
 	lim      *limiter
 	quoteLim *limiter
 	roles    roleCache
+	mails    sync.WaitGroup
 }
 
 // New builds the handler.
@@ -122,6 +126,11 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.staff(a.adminCancel))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/confirm", a.staff(a.adminConfirm))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/change", a.staff(a.adminChange))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/emails/defaults", a.staff(a.emailDefaults))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/emails/preview", a.owner(a.emailPreview))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/emails/test", a.owner(a.emailTest))
+	m.HandleFunc("GET /v1/admin/bookings/{id}/emails", a.staff(a.bookingEmails))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/emails", a.staff(a.resendEmail))
 	return a
 }
 
@@ -460,6 +469,7 @@ func (a *API) createBooking(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	a.notify(r.Context(), notify.Booked, b, engine.Online, "", true)
 	writeJSON(w, 201, a.guestView(r.Context(), b, true))
 }
 
@@ -510,11 +520,13 @@ func (a *API) cancelBooking(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	before := b.Status
 	b, err = a.svc.CancelAs(r.Context(), b.ID, engine.Online)
 	if err != nil {
 		fail(w, err)
 		return
 	}
+	a.notify(r.Context(), notify.Cancelled, b, engine.Online, before, true)
 	writeJSON(w, 200, a.guestView(r.Context(), b, false))
 }
 
@@ -533,11 +545,13 @@ func (a *API) changeBooking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Channel, req.Resources = engine.Online, nil // guests can't pick lanes
+	before := b.Status
 	b, err = a.svc.Change(r.Context(), b.ID, req)
 	if err != nil {
 		fail(w, err)
 		return
 	}
+	a.notify(r.Context(), notify.Changed, b, engine.Online, before, true)
 	writeJSON(w, 200, a.guestView(r.Context(), b, false))
 }
 
@@ -562,6 +576,7 @@ func (a *API) adminChange(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	a.notify(r.Context(), notify.Changed, b, engine.Staff, "", emailGuest(r))
 	writeJSON(w, 200, staffView(b))
 }
 
@@ -578,10 +593,14 @@ func (a *API) simulatePay(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	before := b.Status
 	b, err = a.svc.ConfirmPayment(r.Context(), b.ID, "simulated")
 	if err != nil {
 		fail(w, err)
 		return
+	}
+	if before == store.PendingPayment {
+		a.notify(r.Context(), notify.Paid, b, engine.Online, before, true)
 	}
 	writeJSON(w, 200, a.guestView(r.Context(), b, false))
 }
@@ -665,6 +684,7 @@ func (a *API) staffBooking(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	a.notify(r.Context(), notify.Booked, b, engine.Staff, "", emailGuest(r))
 	writeJSON(w, 201, staffView(b))
 }
 
@@ -726,10 +746,18 @@ func (a *API) adminCancel(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, res)
 		return
 	}
+	old, err := a.svc.Store.GetBooking(r.Context(), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
 	b, err := a.svc.Cancel(r.Context(), r.PathValue("id"))
 	if err != nil {
 		fail(w, err)
 		return
+	}
+	if old.Status != store.Cancelled {
+		a.notify(r.Context(), notify.Cancelled, b, engine.Staff, old.Status, emailGuest(r))
 	}
 	writeJSON(w, 200, staffView(b))
 }
@@ -740,6 +768,7 @@ func (a *API) adminConfirm(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	a.notify(r.Context(), notify.Accepted, b, engine.Staff, store.Requested, emailGuest(r))
 	writeJSON(w, 200, staffView(b))
 }
 

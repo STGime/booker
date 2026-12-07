@@ -1,0 +1,76 @@
+{
+  "templates": {
+    "confirmation": {
+      "subject": "Deine Buchung bei {venue}: {date}, {time}",
+      "body": "Hallo {name},\n\nvielen Dank für deine Buchung – sie ist bestätigt. Wir freuen uns auf dich!\n\n{details}\n\n{manage}\n\nBis bald,\n{venue}"
+    },
+    "request_received": {
+      "subject": "Deine Anfrage ist eingegangen: {date}, {time}",
+      "body": "Hallo {name},\n\nvielen Dank für deine Anfrage. Sie ist noch nicht bestätigt: Wir prüfen sie und melden uns in Kürze.\n\n{details}\n\n{manage}\n\nViele Grüße,\n{venue}"
+    },
+    "request_accepted": {
+      "subject": "Bestätigt: deine Buchung bei {venue} am {date}",
+      "body": "Hallo {name},\n\ngute Nachricht: Wir haben deine Anfrage bestätigt. Wir freuen uns auf dich!\n\n{details}\n\n{manage}\n\nBis bald,\n{venue}"
+    },
+    "request_declined": {
+      "subject": "Deine Anfrage für den {date} bei {venue}",
+      "body": "Hallo {name},\n\nleider können wir deine Anfrage für den {date} um {time} nicht annehmen. Das tut uns leid! Wähle gern eine andere Zeit oder antworte auf diese E-Mail.\n\n{details}\n\nViele Grüße,\n{venue}"
+    },
+    "changed": {
+      "subject": "Deine Buchung wurde geändert: {date}, {time}",
+      "body": "Hallo {name},\n\ndeine Buchung wurde geändert. Das sind die neuen Angaben:\n\n{details}\n\n{manage}\n\nBis bald,\n{venue}"
+    },
+    "cancelled": {
+      "subject": "Deine Buchung für den {date} wurde storniert",
+      "body": "Hallo {name},\n\ndeine Buchung wurde storniert.\n\n{details}\n\n{refund}\n\nWir hoffen, dich ein anderes Mal zu sehen!\n{venue}"
+    },
+    "reminder": {
+      "subject": "Erinnerung: {venue} am {date} um {time}",
+      "body": "Hallo {name},\n\nkurze Erinnerung an deine Buchung – wir freuen uns auf dich!\n\n{details}\n\n{manage}\n\nBis bald,\n{venue}"
+    },
+    "staff_new": {
+      "subject": "Neue Buchung: {name}, {date} {time}, {guests} Personen",
+      "body": "Eine neue Online-Buchung ist eingegangen.\n\n{details}\n\nGast: {name}\nE-Mail: {email}\nTelefon: {phone}\nAnmerkungen: {notes}"
+    },
+    "staff_changed": {
+      "subject": "Buchung geändert: {name}, {date} {time}",
+      "body": "Ein Gast hat seine Buchung online geändert. Die neuen Angaben:\n\n{details}\n\nGast: {name}\nE-Mail: {email}\nTelefon: {phone}"
+    },
+    "staff_cancelled": {
+      "subject": "Buchung storniert: {name}, {date} {time}",
+      "body": "Ein Gast hat seine Buchung online storniert.\n\n{details}\n\nGast: {name}\nE-Mail: {email}\nTelefon: {phone}"
+    }
+  },
+  "labels": {
+    "what": "Was",
+    "when": "Wann",
+    "guests": "Personen",
+    "price": "Preis",
+    "total": "Gesamt",
+    "deposit_paid": "Anzahlung bezahlt",
+    "deposit_due": "Anzahlung",
+    "reference": "Buchungsnummer",
+    "status_requested": "Status: Anfrage, noch nicht bestätigt",
+    "manage": "Buchung ändern oder stornieren",
+    "manage_text": "Buchung ändern oder stornieren: {link}",
+    "refund": "Wir erstatten dir deine Anzahlung von {amount}.",
+    "footer": "Gesendet von {brand} im Auftrag von {venue}.",
+    "test_banner": "Test-E-Mail – die Buchung unten ist ein Beispiel.",
+    "line_person": "Personen",
+    "line_booking": "Pro Buchung",
+    "line_unit": "Pro Einheit",
+    "line_category": "Personen",
+    "line_addon": "Extra",
+    "sample_name": "Alex Beispiel",
+    "sample_notes": "Geburtstagsfeier"
+  },
+  "weekdays": [
+    "So.",
+    "Mo.",
+    "Di.",
+    "Mi.",
+    "Do.",
+    "Fr.",
+    "Sa."
+  ]
+}
