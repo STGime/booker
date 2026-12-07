@@ -150,8 +150,14 @@ weekday, today or tomorrow fill "weekday" or "day" and leave "date" empty; for
 a calendar date use the calendar below (the next such date); "Saturday in January"
 is weekday "saturday" with after = the 1st of the next January; "afternoon" means
 from 14:00 to 17:00, "evening" from 17:00 to 21:00, "morning" from 09:00 to
-12:00; "2 hours" means duration 120. The guest may write German or English.
-Never invent offers that are not in the list.`
+12:00, "noon"/"Mittag" from 12:00 to 14:00; "2 hours" means duration 120.
+A weekday with a calendar date ("Saturday 19.12.", "Thursday 17 December"):
+fill both "weekday" and "date". In German "morgen"/"morgn" means tomorrow
+(day "tomorrow"); only "morgens", "am Morgen" or "früh" mean the morning.
+When the guest names a plain activity (bowling, minigolf) without a party,
+birthday or package, pick that activity's own offer, not a package.
+The guest may write German or English. Never invent offers that are not in
+the list.`
 
 // prompt describes the venue's offers and today, then the question.
 func prompt(v engine.Venue, today time.Time, lang, text string) string {
@@ -217,7 +223,10 @@ func clean(in Intent, e *engine.Engine, today time.Time) Intent {
 		in.Date = today.AddDate(0, 0, n).Format("2006-01-02")
 		in.After = ""
 	} else if wd, ok := weekdays[strings.ToLower(in.Weekday)]; ok {
-		in.Date = from.AddDate(0, 0, (int(wd)-int(from.Weekday())+7)%7).Format("2006-01-02")
+		// "Saturday 19.12.": a calendar date on that weekday wins
+		if d, err := time.ParseInLocation("2006-01-02", in.Date, e.Location()); err != nil || d.Weekday() != wd || d.Before(from) {
+			in.Date = from.AddDate(0, 0, (int(wd)-int(from.Weekday())+7)%7).Format("2006-01-02")
+		}
 		in.After = ""
 	}
 	in.Weekday, in.Day = "", ""
@@ -236,6 +245,7 @@ func clean(in Intent, e *engine.Engine, today time.Time) Intent {
 	if _, ok := clock(in.To); !ok {
 		in.To = ""
 	}
+	in.From, in.To = afternoon(e, in, today)
 	if in.Duration < 0 || in.Duration > 24*60 {
 		in.Duration = 0
 	}
@@ -424,4 +434,39 @@ func spread(n int) []int {
 	default:
 		return []int{0, n / 2, n - 1}
 	}
+}
+
+// afternoon reads "at 6" as 18:00 when the venue is closed at 06:00 that
+// day but open at 18:00 (guests rarely say pm). Times the venue is open at,
+// that don't fit 12 hours later either, and ranges stay as they are.
+func afternoon(e *engine.Engine, in Intent, today time.Time) (string, string) {
+	date := in.Date
+	if date == "" {
+		date = today.Format("2006-01-02")
+	}
+	ws := e.OpenWindows(date)
+	open := func(m int) bool {
+		for _, w := range ws {
+			if engine.Minutes(m) >= w.From && engine.Minutes(m) < w.To {
+				return true
+			}
+		}
+		return false
+	}
+	shift := func(s string) string {
+		m, ok := clock(s)
+		if !ok || m >= 12*60 || open(m) || !open(m+12*60) {
+			return s
+		}
+		return fmt.Sprintf("%02d:%02d", (m+12*60)/60, m%60)
+	}
+	// only a single time ("at 6"), not a range like "morning" (09-12)
+	if in.To != "" && in.To != in.From {
+		return in.From, in.To
+	}
+	from := shift(in.From)
+	if in.To == in.From {
+		return from, from
+	}
+	return from, in.To
 }
