@@ -413,7 +413,7 @@ var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "e
 	"theme_mode", "theme_color", "theme_radius", "theme_font",
 	"email_address", "manage_url", "reminder_hours", "email_kind", "email_template",
 	"thank_you_hours", "summary_hour", "review_url", "contact", "website",
-	"seats_missing", "seats_too_few", "max_guests_at_once"}
+	"seats_missing", "seats_too_few", "max_guests_at_once", "seats_range", "seats_pool", "count_mixed"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
 
@@ -492,7 +492,7 @@ func (v *Venue) Validate() error {
 			return cfgErr("pool_capacity", A{"resource": r.ID})
 		}
 		if r.Seats < 0 || r.Seats > MaxGuests {
-			return cfgErr("seats_missing", A{"resource": r.ID})
+			return cfgErr("seats_range", A{"resource": r.ID, "max": MaxGuests})
 		}
 		counts[r.TypeID]++
 		seats[r.TypeID] += r.Seats
@@ -554,8 +554,14 @@ func (v *Venue) Validate() error {
 			if t.Pool && maxCap[rq.TypeID] < o.MaxGuests {
 				return cfgErr("pool_too_small", A{"offer": o.ID, "type": t.ID, "capacity": maxCap[rq.TypeID], "max": o.MaxGuests})
 			}
+			if rq.Count.BySeats && (rq.Count.Fixed != 0 || rq.Count.PerGuests != 0 || rq.Count.Max != 0) {
+				return cfgErr("count_mixed", A{"offer": o.ID, "type": t.ID})
+			}
+			if rq.Count.BySeats && t.Pool {
+				return cfgErr("seats_pool", A{"offer": o.ID, "type": t.ID})
+			}
 			if rq.Count.BySeats {
-				if t.Pool || seatless[rq.TypeID] != "" {
+				if seatless[rq.TypeID] != "" {
 					return cfgErr("seats_missing", A{"offer": o.ID, "type": t.ID, "resource": seatless[rq.TypeID]})
 				}
 				if seats[rq.TypeID] < o.MaxGuests {

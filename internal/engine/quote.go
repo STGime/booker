@@ -62,27 +62,47 @@ func (o Offer) Quote(guests int, d Minutes, sel Selection) (Quote, error) {
 // allocator books them: staff-chosen (exact) resources raise each
 // requirement's count to at least their number. It also names the unit line.
 func (e *Engine) Quote(o Offer, guests int, d Minutes, sel Selection, exact []string) (Quote, error) {
+	return e.QuoteBooked(o, guests, d, sel, exact, nil)
+}
+
+// QuoteBooked is Quote once the resources are allocated: tables taken by
+// seats are charged as many as were really booked (which tables are free
+// decides how many it takes), not the fewest that could seat the party.
+func (e *Engine) QuoteBooked(o Offer, guests int, d Minutes, sel Selection, exact []string, booked []Allocation) (Quote, error) {
 	n := 0
+	seen := map[string]bool{}
 	for _, id := range exact {
-		if r, ok := e.resByID[id]; ok && r.TypeID == o.Price.UnitType {
+		if r, ok := e.resByID[id]; ok && r.TypeID == o.Price.UnitType && !seen[id] {
+			seen[id] = true
 			n++
 		}
 	}
-	units := 0
+	got := map[string]bool{}
+	for _, a := range booked {
+		if r, ok := e.resByID[a.ResourceID]; ok && r.TypeID == o.Price.UnitType {
+			got[a.ResourceID] = true
+		}
+	}
+	units, bySeats := 0, false
 	for _, rq := range o.Requirements {
 		if rq.TypeID != o.Price.UnitType {
 			continue
 		}
 		if rq.Count.BySeats {
-			// the tables staff chose, else the fewest that seat the party
-			if n > 0 {
-				units += n
-			} else {
-				units += e.SeatTables(rq.TypeID, guests)
-			}
+			bySeats = true
 			continue
 		}
 		units += max(rq.Count.Resolve(guests), n)
+	}
+	if bySeats {
+		switch {
+		case booked != nil:
+			units = max(units, len(got)) // the booked tables include the other requirements' units
+		case n > 0: // the tables staff chose, else the fewest that seat the party
+			units += n
+		default:
+			units += e.SeatTables(o.Price.UnitType, guests)
+		}
 	}
 	return o.quote(guests, d, sel, units, e.types[o.Price.UnitType].Name)
 }

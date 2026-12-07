@@ -296,6 +296,20 @@
   function setCountMode(rq, mode) {
     rq.count = mode === 'per' ? { perGuests: 6, max: 0 } : mode === 'seats' ? { bySeats: true } : { fixed: 1 };
   }
+  // A pool type has no count; by seats needs seats. Start the new type plain.
+  function setPartType(rq, typeId) {
+    rq.typeId = typeId;
+    if (isPool(typeId) || rq.count.bySeats) rq.count = { fixed: 1 };
+  }
+  // Seats are asked for on types an offer takes by seats (or already set).
+  const seatedType = (typeId) =>
+    cfg.offers.some((o) => o.requirements.some((rq) => rq.typeId === typeId && rq.count.bySeats)) ||
+    cfg.resources.some((r) => r.typeId === typeId && r.seats);
+  // 0 or empty: no value, like the API sends it.
+  const posInt = (v) => {
+    const n = Math.floor(Number(v));
+    return n > 0 ? n : undefined;
+  };
   const isPool = (typeId) => cfg.resourceTypes.find((x) => x.id === typeId)?.pool;
   const resName = (id) => {
     const r = cfg.resources.find((x) => x.id === id) || original?.resources.find((x) => x.id === id);
@@ -339,7 +353,7 @@
           </select>
         </label>
         <label title={t('maxGuestsAtOnceHint')}>{t('maxGuestsAtOnce')}
-          <input type="number" min="0" placeholder="–" value={cfg.maxGuestsAtOnce || ''} onchange={(e) => (cfg.maxGuestsAtOnce = Math.max(0, Math.floor(Number(e.currentTarget.value) || 0)))} />
+          <input type="number" min="0" placeholder="–" value={cfg.maxGuestsAtOnce || ''} oninput={(e) => (cfg.maxGuestsAtOnce = posInt(e.currentTarget.value))} />
         </label>
       </div>
       <p class="hint">{t('maxGuestsAtOnceHint')}</p>
@@ -516,7 +530,7 @@
               <span class="res">
                 <input class="short" bind:value={r.name} aria-label={t('name')} />
                 {#if type.pool}<input class="num" type="number" min="1" bind:value={r.capacity} aria-label={t('capacity')} title={t('capacity')} />
-                {:else}<input class="num" type="number" min="0" placeholder={t('seats')} value={r.seats || ''} onchange={(e) => (r.seats = Math.max(0, Math.floor(Number(e.currentTarget.value) || 0)))} aria-label={t('seats')} title={t('seatsHint')} />{/if}
+                {:else if seatedType(type.id)}<input class="num" type="number" min="0" placeholder={t('seats')} value={r.seats || ''} oninput={(e) => (r.seats = posInt(e.currentTarget.value))} aria-label={t('seats')} title={t('seatsHint')} />{/if}
                 <button class="x" onclick={() => removeResource(r.id)} aria-label={t('remove')}>×</button>
               </span>
             {/each}
@@ -612,15 +626,14 @@
             <span class="label">{t('parts')}</span>
             {#each o.requirements as rq, i}
               <div class="part">
-                <select bind:value={rq.typeId} aria-label={t('resourceType')}>{#each cfg.resourceTypes as ty}<option value={ty.id}>{name(ty.name)}</option>{/each}</select>
+                <select value={rq.typeId} onchange={(e) => setPartType(rq, e.currentTarget.value)} aria-label={t('resourceType')}>{#each cfg.resourceTypes as ty}<option value={ty.id}>{name(ty.name)}</option>{/each}</select>
                 {#if !isPool(rq.typeId)}
-                  <select value={rq.count.bySeats ? 'seats' : rq.count.perGuests ? 'per' : 'fixed'} onchange={(e) => setCountMode(rq, e.currentTarget.value)}>
+                  <select value={rq.count.bySeats ? 'seats' : rq.count.perGuests ? 'per' : 'fixed'} onchange={(e) => setCountMode(rq, e.currentTarget.value)} title={rq.count.bySeats ? t('seatsHint') : undefined}>
                     <option value="fixed">{t('countFixed')}</option>
                     <option value="per">{t('countPerGuests')}</option>
                     <option value="seats">{t('countBySeats')}</option>
                   </select>
                   {#if rq.count.bySeats}
-                    <span class="muted" title={t('seatsHint')}>{t('seatsHint')}</span>
                   {:else if rq.count.perGuests}
                     <input class="num" type="number" min="1" bind:value={rq.count.perGuests} aria-label={t('countPerGuests')} />
                     <span class="muted">{t('maxCount')}</span>

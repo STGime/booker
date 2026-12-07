@@ -105,3 +105,106 @@ func TestVenueLimit(t *testing.T) {
 		t.Fatalf("negative limit: %v", err)
 	}
 }
+
+func TestSeatsKeepAndExact(t *testing.T) {
+	start := time.Date(2026, 12, 12, 14, 0, 0, 0, time.FixedZone("CET", 3600))
+	v := seatsVenue(20, 20, 20, 20, 20)
+	v.Offers[0].MaxGuests = 100
+	e, err := engine.New(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(name string, q engine.Query, want string) {
+		t.Helper()
+		q.OfferID, q.Date, q.Duration, q.Channel = "party", "2026-12-12", 120, engine.Staff
+		o, err := e.Check(q, start, nil)
+		got := ""
+		if err == nil {
+			got = fmt.Sprint(tablesOf(o))
+		}
+		if got != want {
+			t.Errorf("%s: got %q (%v), want %q", name, got, err, want)
+		}
+	}
+	// a changed booking keeps its table, and grows next to it
+	check("keep old table", engine.Query{Guests: 10, Prefer: []string{"t4"}}, "[t4]")
+	check("keep old tables", engine.Query{Guests: 30, Prefer: []string{"t4", "t5"}}, "[t4 t5]")
+	check("grow from old table", engine.Query{Guests: 30, Prefer: []string{"t4"}}, "[t3 t4]")
+	check("duplicate exact ids", engine.Query{Guests: 30, Exact: []string{"t4", "t4"}, Prefer: []string{"t4", "t4"}}, "[t3 t4]")
+}
+
+func TestSeatsPricePerTable(t *testing.T) {
+	start := time.Date(2026, 12, 12, 14, 0, 0, 0, time.FixedZone("CET", 3600))
+	v := seatsVenue(20, 8, 12)
+	v.Offers[0].Price = engine.Price{PerUnit: 1000, UnitType: "table"}
+	e, err := engine.New(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	taken := []engine.Allocation{{ResourceID: "t1", Start: start, End: start.Add(2 * time.Hour), Units: 1}}
+	o, err := e.Check(engine.Query{OfferID: "party", Guests: 18, Date: "2026-12-12", Duration: 120, Channel: engine.Online}, start, taken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(tablesOf(o)); got != "[t2 t3]" || o.Price != 2000 {
+		t.Fatalf("got %s for %d, want two tables for 2000", got, o.Price)
+	}
+	q, err := e.QuoteBooked(v.Offers[0], 18, 120, engine.Selection{}, nil, o.Allocations)
+	if err != nil || q.Total != 2000 {
+		t.Fatalf("quote for booked tables: %d %v", q.Total, err)
+	}
+	if q, _ := e.Quote(v.Offers[0], 18, 120, engine.Selection{}, nil); q.Total != 1000 {
+		t.Fatalf("quote before booking: %d, want 1000 (one table seats 18)", q.Total)
+	}
+}
+
+func TestSeatsConfigCodes(t *testing.T) {
+	var ce *engine.ConfigError
+	code := func(v engine.Venue) string {
+		if err := v.Validate(); errors.As(err, &ce) {
+			return ce.Code
+		}
+		return ""
+	}
+	v := seatsVenue(20)
+	v.Resources[0].Seats = engine.MaxGuests + 1
+	if c := code(v); c != "seats_range" {
+		t.Errorf("too many seats: %q", c)
+	}
+	v = seatsVenue(20)
+	v.Offers[0].Requirements[0].Count.Fixed = 1
+	if c := code(v); c != "count_mixed" {
+		t.Errorf("mixed count: %q", c)
+	}
+	v = seatsVenue(20)
+	v.ResourceTypes[0].Pool = true
+	v.Resources[0].Capacity = 100
+	if c := code(v); c != "seats_pool" {
+		t.Errorf("by seats on a pool: %q", c)
+	}
+}
+
+// Many small tables and a big party: the search must stay quick.
+func TestSeatsManyTables(t *testing.T) {
+	seats := make([]int, 100)
+	for i := range seats {
+		seats[i] = 4
+	}
+	v := seatsVenue(seats...)
+	v.Offers[0].MaxGuests = 40
+	e, err := engine.New(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.Now()
+	opts, err := e.Options(engine.Query{OfferID: "party", Guests: 20, Date: "2026-12-12", Duration: 120, Channel: engine.Online}, nil)
+	if err != nil || len(opts) == 0 {
+		t.Fatalf("%v %d", err, len(opts))
+	}
+	if d := time.Since(t0); d > 50*time.Millisecond {
+		t.Errorf("one day took %v", d)
+	}
+	if got := len(opts[0].Allocations); got != 5 {
+		t.Errorf("%d tables for 20 guests at tables of 4", got)
+	}
+}
