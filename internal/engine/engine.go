@@ -436,6 +436,8 @@ func (e *Engine) allocateSeats(t ResourceType, guests int, rs, re time.Time, occ
 		return a.first < b.first
 	}
 	var best *pick
+	combos := e.types[t.ID].Combos
+	grouped := len(combos) > 0
 	consider := func(add []Resource) {
 		set := append(append([]Resource{}, base...), add...)
 		sum, kept := 0, 0
@@ -457,10 +459,56 @@ func (e *Engine) allocateSeats(t ResourceType, guests int, rs, re time.Time, occ
 				adjacent = false
 			}
 		}
+		if grouped { // the venue said these may stand together
+			adjacent = true
+		}
 		p := pick{rs: set, kept: kept, adjacent: adjacent, waste: sum - guests, first: idx[0]}
 		if best == nil || better(p, *best) {
 			best = &p
 		}
+	}
+	// The venue's combinations: one free table, or tables of one group.
+	// Tables staff chose outside any group may still be combined freely.
+	if grouped {
+		if len(base) == 0 {
+			for _, r := range pool {
+				consider([]Resource{r})
+			}
+		}
+		for _, g := range combos {
+			inG := map[string]bool{}
+			for _, id := range g {
+				inG[id] = true
+			}
+			fits := true
+			for _, r := range base {
+				fits = fits && inG[r.ID]
+			}
+			if !fits {
+				continue
+			}
+			var fm []Resource
+			for _, id := range g {
+				if isFree[id] && !inBase[id] {
+					fm = append(fm, e.resByID[id])
+				}
+			}
+			for m := 1; m < 1<<len(fm); m++ {
+				var add []Resource
+				for i, r := range fm {
+					if m&(1<<i) != 0 {
+						add = append(add, r)
+					}
+				}
+				if len(base)+len(add) >= 2 {
+					consider(add)
+				}
+			}
+		}
+		if best == nil && len(base) == 0 {
+			return nil, false
+		}
+		grouped = false
 	}
 	// every set of up to 3 more tables; beyond that, the biggest first.
 	// A size is skipped when even its k biggest tables can't seat the party,
@@ -481,7 +529,7 @@ func (e *Engine) allocateSeats(t ResourceType, guests int, rs, re time.Time, occ
 		}
 		return sum >= guests
 	}
-	if reach(1) {
+	if best == nil && reach(1) {
 		for i := 0; i < n; i++ {
 			consider([]Resource{pool[i]})
 		}
@@ -530,6 +578,36 @@ const maxSeatSearch = 40
 // SeatTables: the fewest tables of a type the party needs by seats (for
 // prices per table before the tables are picked).
 func (e *Engine) SeatTables(typeID string, guests int) int {
+	if combos := e.types[typeID].Combos; len(combos) > 0 {
+		least := 0
+		try := func(rs []Resource) {
+			sort.SliceStable(rs, func(i, j int) bool { return rs[i].Seats > rs[j].Seats })
+			n, sum := 0, 0
+			for _, r := range rs {
+				if sum >= guests {
+					break
+				}
+				sum += r.Seats
+				n++
+			}
+			if sum >= guests && (least == 0 || n < least) {
+				least = n
+			}
+		}
+		for _, r := range e.byType[typeID] {
+			try([]Resource{r})
+		}
+		for _, g := range combos {
+			var rs []Resource
+			for _, id := range g {
+				rs = append(rs, e.resByID[id])
+			}
+			try(rs)
+		}
+		if least > 0 {
+			return least
+		}
+	}
 	all := append([]Resource{}, e.byType[typeID]...)
 	sort.SliceStable(all, func(i, j int) bool { return all[i].Seats > all[j].Seats })
 	n, sum := 0, 0

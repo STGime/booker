@@ -560,5 +560,11 @@
   "overLimitAt": "{from}–{to} ({guests} guests)",
   "cfg_seats_range": "{resource}: seats must be between 0 and {max}.",
   "cfg_seats_pool": "{offer}: “By seats” only works for tables and other things booked one by one, not for {type}.",
-  "cfg_count_mixed": "{offer}: the {type} part has more than one way of counting. Choose one."
+  "cfg_count_mixed": "{offer}: the {type} part has more than one way of counting. Choose one.",
+  "cfg_combo_invalid": "{type}: every combination needs 2 to 12 different tables of this kind, and tables in a pool cannot be combined.",
+  "combos": "Tables that can be pushed together",
+  "combosHint": "Click the tables of one group. Bigger parties get one table or tables from one group. Without groups, any tables are combined, preferring neighbours in the list order.",
+  "addCombo": "+ Add combination",
+  "comboEmpty": "Pick at least 2 tables",
+  "seatsTotal": "{n} seats"
 }

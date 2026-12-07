@@ -168,6 +168,8 @@
     saving = true;
     message = '';
     try {
+      // groups still being picked (under 2 tables) are not saved
+      for (const ty of cfg.resourceTypes) if (ty.combos) setCombos(ty, ty.combos.filter((g) => g.length >= 2));
       await client.saveConfig($state.snapshot(cfg), force);
       original = structuredClone($state.snapshot(cfg));
       orphans = [];
@@ -248,7 +250,24 @@
   }
   function removeResource(id) {
     cfg.resources = cfg.resources.filter((r) => r.id !== id);
+    for (const ty of cfg.resourceTypes) if (ty.combos) setCombos(ty, ty.combos.map((g) => g.filter((x) => x !== id)));
   }
+  // ---- tables that can be pushed together ----
+  // Empty groups are dropped on save (an empty list is no list).
+  function setCombos(type, combos) {
+    type.combos = combos.length ? combos : undefined;
+  }
+  function addCombo(type) {
+    setCombos(type, [...(type.combos || []), []]);
+  }
+  function toggleCombo(type, i, id) {
+    const g = type.combos[i];
+    type.combos[i] = g.includes(id) ? g.filter((x) => x !== id) : [...g, id];
+  }
+  function removeCombo(type, i) {
+    setCombos(type, type.combos.filter((_, j) => j !== i));
+  }
+  const comboSeats = (g) => g.reduce((a, id) => a + (cfg.resources.find((r) => r.id === id)?.seats || 0), 0);
   function setPool(type, pool) {
     type.pool = pool;
     for (const r of cfg.resources) if (r.typeId === type.id) r.capacity = pool ? Math.max(r.capacity, 10) : 1;
@@ -536,6 +555,22 @@
             {/each}
             <button class="link" onclick={() => addResource(type)}>+ {t('addResource', { type: name(type.name) })}</button>
           </div>
+          {#if !type.pool && seatedType(type.id)}
+            <div class="field combos">
+              <span class="label">{t('combos')}</span>
+              <p class="hint">{t('combosHint')}</p>
+              {#each type.combos || [] as g, i}
+                <div class="combo">
+                  {#each cfg.resources.filter((r) => r.typeId === type.id) as r (r.id)}
+                    <button class="tog" class:on={g.includes(r.id)} aria-pressed={g.includes(r.id)} onclick={() => toggleCombo(type, i, r.id)}>{r.name || r.id}</button>
+                  {/each}
+                  <span class="muted">{g.length < 2 ? t('comboEmpty') : t('seatsTotal', { n: comboSeats(g) })}</span>
+                  <button class="x" onclick={() => removeCombo(type, i)} aria-label={t('remove')}>×</button>
+                </div>
+              {/each}
+              <button class="link" onclick={() => addCombo(type)}>{t('addCombo')}</button>
+            </div>
+          {/if}
           <div class="cardfoot">
             <button class="link danger" disabled={typeInUse(type.id)} title={typeInUse(type.id) ? t('typeInUse') : ''} onclick={() => removeType(type.id)}>{t('removeType')}</button>
           </div>
@@ -717,6 +752,10 @@
   .add { display: flex; gap: 8px; margin-top: 10px; }
   .card { border: 1px solid #e4e2ea; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
   .cardfoot { display: flex; justify-content: flex-end; margin-top: 6px; }
+  .combos { margin-top: 12px; }
+  .combo { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; }
+  .tog { border: 1px solid #d6d3e0; background: #fff; border-radius: 6px; padding: 3px 9px; min-height: 28px; font-size: 0.85rem; }
+  .tog.on { background: #5b3df5; border-color: #5b3df5; color: #fff; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
   .res { display: inline-flex; align-items: center; gap: 4px; background: #f6f5f9; border-radius: 8px; padding: 4px 6px; }
   .short { width: 110px; }

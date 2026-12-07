@@ -208,3 +208,91 @@ func TestSeatsManyTables(t *testing.T) {
 		t.Errorf("%d tables for 20 guests at tables of 4", got)
 	}
 }
+
+func combosVenue(seats []int, combos ...[]string) engine.Venue {
+	v := seatsVenue(seats...)
+	v.ResourceTypes[0].Combos = combos
+	return v
+}
+
+func TestTableCombos(t *testing.T) {
+	start := time.Date(2026, 12, 12, 14, 0, 0, 0, time.FixedZone("CET", 3600))
+	cases := []struct {
+		name   string
+		combos [][]string
+		guests int
+		taken  []string
+		exact  []string
+		want   string
+	}{
+		{"one table is enough", [][]string{{"t1", "t2"}}, 8, nil, nil, "[t1]"},
+		{"only within a group", [][]string{{"t1", "t4"}}, 15, nil, nil, "[t1 t4]"},
+		{"group not list order", [][]string{{"t2", "t5"}, {"t1", "t3"}}, 18, nil, nil, "[t1 t3]"},
+		{"no group fits", [][]string{{"t1", "t2"}}, 25, nil, nil, ""},
+		{"group member taken", [][]string{{"t1", "t2"}, {"t3", "t4", "t5"}}, 15, []string{"t1"}, nil, "[t3 t4]"},
+		{"part of a big group", [][]string{{"t1", "t2", "t3", "t4", "t5"}}, 15, nil, nil, "[t1 t2]"},
+		{"staff table grows within its group", [][]string{{"t1", "t2"}, {"t4", "t5"}}, 15, nil, []string{"t4"}, "[t4 t5]"},
+		{"staff tables outside groups", [][]string{{"t1", "t2"}}, 15, nil, []string{"t3", "t5"}, "[t3 t5]"},
+	}
+	for _, c := range cases {
+		v := combosVenue([]int{10, 10, 10, 10, 10}, c.combos...)
+		v.Offers[0].MaxGuests = 20
+		e, err := engine.New(v)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		var occ []engine.Allocation
+		for _, id := range c.taken {
+			occ = append(occ, engine.Allocation{ResourceID: id, Start: start, End: start.Add(2 * time.Hour), Units: 1})
+		}
+		ch := engine.Online
+		if c.exact != nil {
+			ch = engine.Staff
+		}
+		o, err := e.Check(engine.Query{OfferID: "party", Guests: c.guests, Date: "2026-12-12", Duration: 120, Channel: ch, Exact: c.exact}, start, occ)
+		got := ""
+		if err == nil {
+			got = fmt.Sprint(tablesOf(o))
+		}
+		if got != c.want {
+			t.Errorf("%s: got %q (%v), want %q", c.name, got, err, c.want)
+		}
+	}
+}
+
+func TestTableCombosConfig(t *testing.T) {
+	var ce *engine.ConfigError
+	code := func(v engine.Venue) string {
+		if err := v.Validate(); errors.As(err, &ce) {
+			return ce.Code
+		}
+		return ""
+	}
+	bad := map[string][][]string{
+		"one table":      {{"t1"}},
+		"unknown table":  {{"t1", "t9"}},
+		"twice the same": {{"t1", "t1"}},
+	}
+	for name, combos := range bad {
+		if c := code(combosVenue([]int{10, 10, 10}, combos...)); c != "combo_invalid" {
+			t.Errorf("%s: %q", name, c)
+		}
+	}
+	// seats count only within a group: 3×10 seats, but groups of 2 seat 20
+	v := combosVenue([]int{10, 10, 10}, []string{"t1", "t2"}, []string{"t2", "t3"})
+	v.Offers[0].MaxGuests = 25
+	if c := code(v); c != "seats_too_few" {
+		t.Errorf("group too small for the offer: %q", c)
+	}
+	v.Offers[0].MaxGuests = 20
+	if c := code(v); c != "" {
+		t.Errorf("valid combos: %q", c)
+	}
+	e, err := engine.New(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := e.SeatTables("table", 15); n != 2 {
+		t.Errorf("tables for 15: %d", n)
+	}
+}
