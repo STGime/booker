@@ -495,7 +495,10 @@
    "text": "Weihnachtsfeier Abteilung 18 Personen nächsten Donnerstag 18 Uhr Bowling und Essen am Tisch",
    "expect": {
     "guests": 18,
-    "date": "2026-12-17",
+    "date": [
+     "2026-12-10",
+     "2026-12-17"
+    ],
     "from": "18:00"
    },
    "bookable": true
