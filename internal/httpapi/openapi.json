@@ -2088,7 +2088,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "Guests (grouped by email or phone)",
+    "summary": "Guests (grouped by email or phone, plus guests created by hand)",
     "responses": {
      "200": {
       "description": "OK",
@@ -2145,6 +2145,71 @@
       }
      }
     ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Create a guest by hand (e.g. a club before its first booking)",
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Guest"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "profile": {
+          "$ref": "#/components/schemas/GuestProfile"
+         },
+         "note": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "profile"
+        ]
+       }
+      }
+     }
+    },
+    "description": "Needs a name or company. 409 guest_exists with details.key when the email or phone belongs to a known guest.",
     "security": [
      {
       "admin": []
@@ -2326,6 +2391,143 @@
           "type": "string"
          }
         }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/guests/{key}/profile": {
+   "put": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Store a guest's record (salutation, company, address, second phone); empty removes it",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Guest"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "guest key from the guest list"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GuestProfile"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/guests/{key}/merge": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Merge another guest into this one: bookings move, empty fields and the note are taken over, later bookings with the other email/phone land here",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Guest"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "guest key from the guest list"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "from": {
+          "type": "string",
+          "description": "key of the guest to merge in"
+         }
+        },
+        "required": [
+         "from"
+        ]
        }
       }
      }
@@ -4083,6 +4285,7 @@
        "invalid_backup",
        "last_owner",
        "too_many_venues",
+       "guest_exists",
        "no_account",
        "unauthorized",
        "account_suspended",
@@ -5454,6 +5657,55 @@
      }
     }
    },
+   "GuestProfile": {
+    "type": "object",
+    "properties": {
+     "manual": {
+      "type": "boolean",
+      "description": "created by hand (read-only)"
+     },
+     "salutation": {
+      "type": "string",
+      "enum": [
+       "",
+       "mr",
+       "ms",
+       "mx"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "description": "overrides the name from bookings"
+     },
+     "company": {
+      "type": "string"
+     },
+     "street": {
+      "type": "string"
+     },
+     "zip": {
+      "type": "string"
+     },
+     "city": {
+      "type": "string"
+     },
+     "country": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string",
+      "description": "for guests created by hand"
+     },
+     "phone": {
+      "type": "string",
+      "description": "for guests created by hand"
+     },
+     "phone2": {
+      "type": "string"
+     }
+    },
+    "description": "what staff keep about a guest beyond the bookings; one line of at most 200 characters per field"
+   },
    "Guest": {
     "type": "object",
     "properties": {
@@ -5495,6 +5747,12 @@
      },
      "note": {
       "type": "string"
+     },
+     "company": {
+      "type": "string"
+     },
+     "profile": {
+      "$ref": "#/components/schemas/GuestProfile"
      }
     }
    }
