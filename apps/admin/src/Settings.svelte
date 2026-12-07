@@ -4,6 +4,7 @@
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import Widget from '../../widget/src/Widget.svelte';
   import Backups from './Backups.svelte';
+  import Emails from './Emails.svelte';
   import brand from '../../../packages/brand/brand.json';
   import {
     windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError,
@@ -34,6 +35,12 @@
   function normalize(c) {
     c.timeFormat ||= '24h';
     for (const ty of c.resourceTypes) ty.pool ??= false;
+    c.emails ??= {};
+    c.emails.replyTo ??= '';
+    c.emails.staffTo ??= [];
+    c.emails.manageUrl ??= '';
+    c.emails.reminderHours ??= 0;
+    c.emails.templates ??= {};
     for (const o of c.offers) {
       o.requestOnly ??= false;
       o.leadTime ??= 0;
@@ -207,7 +214,7 @@
   // ---- resources ----
   const typeInUse = (id) => cfg.offers.some((o) => o.requirements.some((r) => r.typeId === id));
   // Sub-tabs; the save bar below covers all of them.
-  const TABS = ['general', 'resources', 'offers', 'widget', 'backups'];
+  const TABS = ['general', 'resources', 'offers', 'widget', 'emails', 'backups'];
   let sub = $state((() => {
     try { const x = sessionStorage.getItem('admin.settingsTab'); return TABS.includes(x) ? x : 'general'; } catch { return 'general'; }
   })());
@@ -215,7 +222,7 @@
     sub = x;
     try { sessionStorage.setItem('admin.settingsTab', x); } catch {}
   }
-  const tabLabel = (x) => t({ general: 'general', resources: 'resources', offers: 'offers', widget: 'widgetTab', backups: 'backups' }[x]);
+  const tabLabel = (x) => t({ general: 'general', resources: 'resources', offers: 'offers', widget: 'widgetTab', emails: 'emailsTab', backups: 'backups' }[x]);
   const count = (x) => (x === 'resources' ? cfg?.resourceTypes?.length : x === 'offers' ? cfg?.offers?.length : null);
 
   function addType() {
@@ -602,6 +609,9 @@
       <button onclick={addOffer}>+ {t('addOffer')}</button>
     </section>
 
+    {/if}
+    {#if sub === 'emails'}
+      <Emails emails={cfg.emails} {client} {t} defaultLang={cfg.defaultLang} />
     {/if}
     {#if sub === 'backups'}
     <Backups {client} {lang} {t} tz={cfg.timeZone} {fmt} venueName={original?.name || cfg.name} onRestored={() => { load(); onSaved(); }} />

@@ -143,7 +143,7 @@
     const type = venue.resourceTypes.find((x) => x.id === (typeId || offer.requirements[0].typeId));
     const step = type?.rule.startEvery || 15;
     const start = minute == null ? rng.from : Math.floor(minute / step) * step;
-    panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', resources: [], repeat: 0, count: 10, check: null, seriesId: crypto.randomUUID?.() || `s${Date.now()}${Math.random().toString(36).slice(2)}`, error: '' };
+    panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', resources: [], repeat: 0, count: 10, check: null, notify: true, seriesId: crypto.randomUUID?.() || `s${Date.now()}${Math.random().toString(36).slice(2)}`, error: '' };
   }
 
   const bookingBody = (p) => ({ offer: p.offer, guests: Number(p.guests), duration: Number(p.duration), date, start: isoAt(date, p.start, tz), name: p.name, phone: p.phone, email: p.email, notes: p.notes, lang, resources: p.resources });
@@ -159,7 +159,7 @@
         const res = await c.series(seriesBody(p, false));
         panel = { kind: 'report', title: t('seriesBooked', { n: res.ok, total: res.occurrences.length }), res };
       } else {
-        await c.book(bookingBody(p));
+        await c.book(bookingBody(p), p.notify);
         panel = null;
       }
       await load();
@@ -212,9 +212,32 @@
   // ---- details ----
   function openBar(b) {
     if (justDragged) return; // the click that ends a drag
-    panel = { kind: 'detail', bar: b, error: '', files: null, fileMsg: '' };
-    if (b.kind === 'booking') loadFiles(panel);
+    panel = { kind: 'detail', bar: b, error: '', files: null, fileMsg: '', notify: true, mails: null, mailMsg: '' };
+    if (b.kind === 'booking') {
+      loadFiles(panel);
+      loadEmails(panel);
+    }
   }
+
+  // ---- emails ----
+  async function loadEmails(p) {
+    try {
+      p.mails = await c.emails(p.bar.booking.id);
+    } catch (e) {
+      p.mailMsg = errText(e);
+    }
+  }
+  async function resendEmail(p, kind) {
+    p.mailMsg = '';
+    try {
+      const rec = await c.resendEmail(p.bar.booking.id, kind);
+      p.mailMsg = rec.status === 'sent' ? t('emailResent') : t('err_email_failed');
+      await loadEmails(p);
+    } catch (e) {
+      p.mailMsg = errText(e);
+    }
+  }
+  const mailTime = (iso) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: venue?.timeFormat === '12h' ? 'h12' : 'h23', timeZone: tz }).format(new Date(iso));
 
   // ---- attachments ----
   async function loadFiles(p) {
@@ -307,7 +330,7 @@
     justDragged = true;
     setTimeout(() => (justDragged = false), 0);
     if (!d.preview?.moved) return;
-    panel = { kind: 'move', bar: d.bar, target: d.preview, following: false, error: '' };
+    panel = { kind: 'move', bar: d.bar, target: d.preview, following: false, notify: true, error: '' };
   }
 
   // where the ghost of the dragged part (this lane/table/course) is drawn:
@@ -337,7 +360,7 @@
         const res = await c.change(bk.id, body, true);
         panel = { kind: 'report', title: t('seriesChanged', { n: res.ok, total: res.occurrences.length }), res };
       } else {
-        await c.change(bk.id, body);
+        await c.change(bk.id, body, false, p.notify);
         panel = null;
       }
       await load();
@@ -364,7 +387,7 @@
       start: minuteOf(bk.start_at, tz, date), duration: bk.duration, guests: bk.guests,
       selection: bk.selection,
       cats: Object.fromEntries((offer.price.categories || []).map((ct) => [ct.id, bk.selection?.categories?.[ct.id] || 0])),
-      resources: [], following: false, series: !!bk.series_id, error: '',
+      resources: [], following: false, series: !!bk.series_id, email: bk.email, notify: true, error: '',
     };
   }
 
@@ -383,7 +406,7 @@
         const res = await c.change(p.id, body, true);
         panel = { kind: 'report', title: t('seriesChanged', { n: res.ok, total: res.occurrences.length }), res };
       } else {
-        await c.change(p.id, body);
+        await c.change(p.id, body, false, p.notify);
         panel = null;
         date = p.date;
       }
@@ -576,6 +599,11 @@
               </ul>
             {/if}
           {/if}
+          {#if panel.email && Number(panel.repeat) === 0}
+            <label class="check"><input type="checkbox" bind:checked={panel.notify} /> {t('sendConfirmation')}</label>
+          {:else if panel.email}
+            <p class="hint-text">{t('seriesNoEmails')}</p>
+          {/if}
           {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
           <div class="buttons">
             <button type="button" onclick={() => (panel = null)}>{t('cancel')}</button>
@@ -590,6 +618,9 @@
           : t('moveBookingTime', { name: bk.name, date: dateLabel(day.date), time: tf(panel.target.start) })}</p>
         {#if bk.series_id}
           <label class="check"><input type="checkbox" bind:checked={panel.following} /> {t('applyFollowing')}</label>
+        {/if}
+        {#if bk.email && !panel.following}
+          <label class="check"><input type="checkbox" bind:checked={panel.notify} /> {t('notifyGuest')}</label>
         {/if}
         {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
         <div class="buttons">
@@ -668,6 +699,9 @@
           {#if panel.series}
             <label class="check"><input type="checkbox" bind:checked={panel.following} /> {t('applyFollowing')}</label>
           {/if}
+          {#if panel.email && !panel.following}
+            <label class="check"><input type="checkbox" bind:checked={panel.notify} /> {t('notifyGuest')}</label>
+          {/if}
           {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
           <div class="buttons">
             <button type="button" onclick={() => (panel = null)}>{t('cancel')}</button>
@@ -734,13 +768,42 @@
               {/if}
               {#if panel.fileMsg}<p class="error" role="alert">{panel.fileMsg}</p>{/if}
             </section>
+            {#if bk.email}
+              <section class="files" aria-label={t('emailsSection')}>
+                <h3>{t('emailsSection')}</h3>
+                {#if panel.mails === null}
+                  <p class="hint-text">{t('loading')}</p>
+                {:else}
+                  {#if !panel.mails.emails.length}<p class="hint-text">{t('noEmails')}</p>{/if}
+                  <ul>
+                    {#each panel.mails.emails as m (m.id)}
+                      <li>
+                        <span>{t(`email_kind_${m.kind}`)}</span>
+                        <span class="hint-text">{mailTime(m.sent_at || m.created_at)} · {t(`emailStatus_${m.status}`)}</span>
+                      </li>
+                    {/each}
+                  </ul>
+                  {#if panel.mails.resendable.length}
+                    <p class="hint-text">{t('emailSendAgain')}
+                      {#each panel.mails.resendable as k}
+                        <button class="linkish" onclick={() => resendEmail(panel, k)}>{t(`email_kind_${k}`)}</button>{' '}
+                      {/each}
+                    </p>
+                  {/if}
+                {/if}
+                {#if panel.mailMsg}<p class="hint-text" role="status">{panel.mailMsg}</p>{/if}
+              </section>
+            {/if}
+          {/if}
+          {#if bk.email && (bk.status === 'requested' || bk.status !== 'cancelled')}
+            <label class="check"><input type="checkbox" bind:checked={panel.notify} /> {t('notifyGuest')}</label>
           {/if}
           <div class="buttons">
             <button onclick={() => (panel = null)}>{t('close')}</button>
             {#if bk.status !== 'cancelled'}<button disabled={busy} onclick={() => openChange(bk)}>{t('changeBooking')}</button>{/if}
             {#if bk.email || bk.phone || bk.name}<button disabled={busy} onclick={() => { guestQuery = bk.email || bk.phone || bk.name; panel = null; tab = 'guests'; }}>{t('guestHistory')}</button>{/if}
-            {#if bk.status === 'requested'}<button class="primary" disabled={busy} onclick={() => act(() => c.confirm(bk.id))}>{t('confirmRequest')}</button>{/if}
-            <button class="danger" disabled={busy || bk.status === 'cancelled'} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id))}>{bk.series_id ? t('cancelThisDate') : t('cancelBooking')}</button>
+            {#if bk.status === 'requested'}<button class="primary" disabled={busy} onclick={() => act(() => c.confirm(bk.id, panel.notify))}>{t('confirmRequest')}</button>{/if}
+            <button class="danger" disabled={busy || bk.status === 'cancelled'} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id, false, panel.notify))}>{bk.series_id ? t('cancelThisDate') : t('cancelBooking')}</button>
             {#if bk.series_id && bk.status !== 'cancelled'}<button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancelFollowing')) && act(() => c.cancel(bk.id, true))}>{t('cancelFollowing')}</button>{/if}
           </div>
         {/if}
