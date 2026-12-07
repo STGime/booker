@@ -52,7 +52,10 @@ func load() map[string]texts {
 func Defaults() map[string]map[string]Text {
 	out := map[string]map[string]Text{}
 	for lang, t := range catalog {
-		out[lang] = t.Templates
+		out[lang] = map[string]Text{}
+		for _, k := range engine.EmailKinds {
+			out[lang][k] = t.Templates[k]
+		}
 	}
 	return out
 }

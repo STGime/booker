@@ -33,6 +33,10 @@ func (a *API) notify(ctx context.Context, ev notify.Event, b store.Booking, by e
 // notifySeries sends the one email about a recurring booking, about its
 // first date that worked.
 func (a *API) notifySeries(r *http.Request, ev notify.Event, res booking.SeriesResult, id string) {
+	var only []string
+	if ev == notify.SeriesCancelled {
+		only = res.CancelledIDs()
+	}
 	n := a.cfg.Notifier
 	if n == nil {
 		return
@@ -56,7 +60,16 @@ func (a *API) notifySeries(r *http.Request, ev notify.Event, res booking.SeriesR
 		if err != nil {
 			return
 		}
-		n.NotifySeries(ctx, ev, b, guest, id)
+		var dates []store.Booking
+		for _, oid := range only {
+			if x, err := a.svc.Store.GetBooking(ctx, oid); err == nil {
+				dates = append(dates, x)
+			}
+		}
+		if len(only) > 0 && len(dates) > 0 {
+			b = dates[0]
+		}
+		n.NotifySeries(ctx, ev, b, guest, id, dates)
 	}()
 }
 
@@ -192,6 +205,10 @@ func (a *API) resendEmail(w http.ResponseWriter, r *http.Request) {
 	rec, err := n.Send(r.Context(), b, in.Kind, "")
 	if errors.Is(err, notify.ErrSkipped) {
 		writeJSON(w, 409, apiError{Code: "email_off", Message: "this email is switched off in the settings"})
+		return
+	}
+	if errors.Is(err, notify.ErrNotPaid) {
+		writeJSON(w, 402, apiError{Code: "plan_required", Message: "emails are sent on a paid plan"})
 		return
 	}
 	if errors.Is(err, notify.ErrLimit) {

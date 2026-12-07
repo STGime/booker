@@ -5,12 +5,17 @@
   // is saved with the settings' save bar.
   import { hourLabel } from './lib/time.js';
 
-  let { emails, client, t, defaultLang = 'en', timeFormat = '24h', plan = 'paid', trialEnds = null } = $props();
+  // mode "platform": the superusers' platform emails (no sending options;
+  // texts saved by the platform area).
+  let { emails, client, t, defaultLang = 'en', timeFormat = '24h', plan = 'paid', trialEnds = null, mode = 'venue' } = $props();
+  const venue = mode === 'venue';
+  const PLATFORM = ['platform_welcome', 'platform_trial_ending', 'platform_member_added', 'platform_message'];
+  const groups = venue ? null : [['platformEmails', PLATFORM]];
 
   const GUEST = ['confirmation', 'request_received', 'request_accepted', 'request_declined', 'changed', 'cancelled', 'reminder', 'thank_you'];
   const SERIES = ['series_confirmation', 'series_changed', 'series_cancelled'];
   const STAFF = ['staff_new', 'staff_changed', 'staff_cancelled', 'staff_daily'];
-  const BLOCKS = ['details', 'manage', 'refund', 'review', 'dates', 'bookings'];
+  const BLOCKS = ['details', 'manage', 'refund', 'review', 'dates', 'bookings', 'message', 'button'];
   const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
   let defs = $state(null);
@@ -28,7 +33,7 @@
   let bodyEl = $state(null);
 
   $effect(() => {
-    client.emailDefaults().then((d) => (defs = d), (e) => (loadError = e.message || t('error')));
+    (venue ? client.emailDefaults() : client.platformEmails()).then((d) => (defs = d), (e) => (loadError = e.message || t('error')));
   });
 
   const tpl = (k) => emails.templates?.[k] || {};
@@ -110,7 +115,7 @@
     const mine = ++seq;
     const timer = setTimeout(async () => {
       try {
-        const r = await client.emailPreview(draft);
+        const r = await (venue ? client.emailPreview(draft) : client.platformPreview(draft));
         if (mine === seq) { preview = r; previewError = ''; }
       } catch (e) {
         if (mine === seq) previewError = e.code === 'invalid_config' ? t('emailInvalid') : e.message;
@@ -123,7 +128,8 @@
     testing = true;
     testMsg = testError = '';
     try {
-      const r = await client.emailTest({ kind: open, lang: elang, template: $state.snapshot(tpl(open)) });
+      const draft = { kind: open, lang: elang, template: $state.snapshot(tpl(open)) };
+      const r = await (venue ? client.emailTest(draft) : client.platformTest(draft));
       testMsg = t('emailTestSent', { to: r.to });
     } catch (e) {
       testError = e.code === 'email_failed' ? t('emailTestFailed') : e.message;
@@ -136,6 +142,7 @@
   const daysLeft = $derived(trialEnds ? Math.max(0, Math.ceil((new Date(trialEnds) - Date.now()) / 86400000)) : null);
 </script>
 
+{#if venue}
 <header class="panelhead"><h2>{t('emailsTab')}</h2><p>{t('emailsIntro')}</p></header>
 {#if plan !== 'paid'}
   <p class="trial" role="note">{daysLeft === null ? t('trialEmailsNote') : daysLeft > 0 ? t('trialEmailsNoteDays', { days: daysLeft }) : t('trialEndedEmailsNote')}</p>
@@ -179,12 +186,14 @@
   </div>
 </section>
 
+{/if}
+
 {#if loadError}
   <p class="error">{loadError}</p>
 {:else if !defs}
   <p class="muted">{t('loading')}</p>
 {:else}
-  {#each [['guestEmails', GUEST], ['seriesEmails', SERIES], ['staffEmails', STAFF]] as [title, kinds]}
+  {#each groups || [['guestEmails', GUEST], ['seriesEmails', SERIES], ['staffEmails', STAFF]] as [title, kinds]}
     <section>
       <h3>{t(title)}</h3>
       {#if title === 'staffEmails' && !emails.staffTo?.length}<p class="hint">{t('staffEmailsNone')}</p>{/if}
@@ -225,9 +234,9 @@
                       <button class="chip" title={t(`ph_${ph}`)} onmousedown={(e) => e.preventDefault()} onclick={() => insert(ph)}>{`{${ph}}`}</button>
                     {/each}
                   </div>
-                  <p class="hint">{t('emailPlaceholdersHint')}</p>
-                  {#if !emails.manageUrl && !k.startsWith('staff_') && k !== 'thank_you'}<p class="hint">{t('emailNoManageUrl')}</p>{/if}
-                  {#if k === 'thank_you' && !emails.reviewUrl}<p class="hint">{t('emailNoReviewUrl')}</p>{/if}
+                  <p class="hint">{t(venue ? 'emailPlaceholdersHint' : 'platformPlaceholdersHint')}</p>
+                  {#if venue && !emails.manageUrl && !k.startsWith('staff_') && k !== 'thank_you'}<p class="hint">{t('emailNoManageUrl')}</p>{/if}
+                  {#if venue && k === 'thank_you' && !emails.reviewUrl}<p class="hint">{t('emailNoReviewUrl')}</p>{/if}
                   <div class="actions">
                     <button disabled={!custom(k, elang)} onclick={() => confirm(t('emailResetConfirm')) && reset(k, elang)}>{t('emailReset')}</button>
                     <button disabled={testing} onclick={sendTest}>{t('emailTest')}</button>
@@ -253,7 +262,7 @@
       </ul>
     </section>
   {/each}
-  <p class="hint">{t('emailSaveHint')}</p>
+  {#if venue}<p class="hint">{t('emailSaveHint')}</p>{/if}
 {/if}
 
 <style>

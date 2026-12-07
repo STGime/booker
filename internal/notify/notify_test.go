@@ -447,8 +447,8 @@ func TestSeriesEmails(t *testing.T) {
 		t.Fatalf("series: %+v %v", res, err)
 	}
 	first, _ := s.Store.GetBooking(ctx, res.Occurrences[0].BookingID)
-	n.NotifySeries(ctx, notify.SeriesBooked, first, true, "ser-"+res.SeriesID)
-	n.NotifySeries(ctx, notify.SeriesBooked, first, true, "ser-"+res.SeriesID) // a retried request
+	n.NotifySeries(ctx, notify.SeriesBooked, first, true, "ser-"+res.SeriesID, nil)
+	n.NotifySeries(ctx, notify.SeriesBooked, first, true, "ser-"+res.SeriesID, nil) // a retried request
 	ms := capt.To("club@example.com")
 	if len(ms) != 1 || ms[0].Subject != "Deine Serienbuchung bei Schwarzlicht-Insel: 3 Termine" {
 		t.Fatalf("series mail: %s", subjectsOf(ms))
@@ -467,8 +467,12 @@ func TestSeriesEmails(t *testing.T) {
 	if cres.Changed() != 2 {
 		t.Fatalf("changed %d", cres.Changed())
 	}
-	second, _ = s.Store.GetBooking(ctx, second.ID)
-	n.NotifySeries(ctx, notify.SeriesCancelled, second, true, "")
+	var only []store.Booking
+	for _, id := range cres.CancelledIDs() {
+		x, _ := s.Store.GetBooking(ctx, id)
+		only = append(only, x)
+	}
+	n.NotifySeries(ctx, notify.SeriesCancelled, only[0], true, "", only)
 	ms = capt.To("club@example.com")
 	if len(ms) != 2 || !strings.Contains(ms[1].Text, "Sa., 12.12.2026") || strings.Contains(ms[1].Text, "Sa., 05.12.2026") {
 		t.Fatalf("cancel mail:\n%s", ms[len(ms)-1].Text)
@@ -544,5 +548,25 @@ func TestDailySummary(t *testing.T) {
 	}
 	if i, j := strings.Index(ms[0].Text, "16:00–18:00"), strings.Index(ms[0].Text, "18:00–20:00"); i < 0 || j < i {
 		t.Fatalf("order:\n%s", ms[0].Text)
+	}
+}
+
+func TestSeriesCancelListsOnlyThisCall(t *testing.T) {
+	n, capt, s, _ := setup(t, func(v *engine.Venue) { v.Emails.StaffTo = nil })
+	req := bowl(sat(16), "club@example.com", "en")
+	req.Channel = engine.Staff
+	res, _ := s.BookSeries(ctx, "schwarzlicht-insel", booking.SeriesRequest{Request: req, EveryWeeks: 1, Count: 3})
+	// the last date was cancelled on its own earlier
+	_, _ = s.CancelAs(ctx, res.Occurrences[2].BookingID, engine.Staff)
+	cres, _ := s.CancelSeries(ctx, res.Occurrences[1].BookingID)
+	var only []store.Booking
+	for _, id := range cres.CancelledIDs() {
+		x, _ := s.Store.GetBooking(ctx, id)
+		only = append(only, x)
+	}
+	n.NotifySeries(ctx, notify.SeriesCancelled, only[0], true, "", only)
+	m := capt.To("club@example.com")
+	if len(m) != 1 || !strings.Contains(m[0].Text, "12/12/2026") || strings.Contains(m[0].Text, "19/12/2026") {
+		t.Fatalf("cancel mail:\n%s", m[0].Text)
 	}
 }

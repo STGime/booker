@@ -2,6 +2,7 @@
   import { adminClient, ApiError } from './lib/api.js';
   import { t as translate, languages } from './lib/i18n.js';
   import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget, todayIn } from './lib/timeline.js';
+  import Platform from './Platform.svelte';
   import Settings from './Settings.svelte';
   import Guests from './Guests.svelte';
   import Login from './Login.svelte';
@@ -457,7 +458,7 @@
 
 <div class="app">
   <header>
-    <h1>{!me ? brand.name : tab === 'settings' && connected ? t('tabSettings') : tab === 'guests' && connected ? t('tabGuests') : tab === 'team' && connected ? t('team') : t('title')}</h1>
+    <h1>{!me ? brand.name : tab === 'settings' && connected ? t('tabSettings') : tab === 'guests' && connected ? t('tabGuests') : tab === 'team' && connected ? t('team') : tab === 'platform' && connected ? t('platformTab') : t('title')}</h1>
     {#if me && (me.venues.length > 1 || me.venues.length && !creating)}
       <label class="venuepick"><span class="sr">{t('venue')}</span>
         <select value={creating ? '+' : venueId} onchange={(e) => pickVenue(e.currentTarget.value)}>
@@ -473,6 +474,9 @@
         {#if isOwner}
           <button class:active={tab === 'settings'} aria-current={tab === 'settings'} onclick={() => (tab = 'settings')}>{t('tabSettings')}</button>
           <button class:active={tab === 'team'} aria-current={tab === 'team'} onclick={() => (tab = 'team')}>{t('team')}</button>
+        {/if}
+        {#if me?.super}
+          <button class:active={tab === 'platform'} aria-current={tab === 'platform'} onclick={() => (tab = 'platform')}>{t('platformTab')}</button>
         {/if}
       </nav>
     {/if}
@@ -515,6 +519,8 @@
     {/key}
   {:else if tab === 'settings' && isOwner}
     <Settings client={c} {lang} {t} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} />
+  {:else if tab === 'platform' && me.super}
+    <Platform client={c} {t} {lang} {errText} />
   {:else if tab === 'team' && isOwner}
     {#key venueId}<Team client={c} {t} me={me.user.id} />{/key}
   {:else if day && rng}

@@ -65,11 +65,10 @@ func (s *Service) Plan(ctx context.Context, venueID string) (store.Plan, error) 
 	return p, err
 }
 
-// Paid reports whether the venue is on a paid plan (store errors count as
-// not paid: emails wait for the next try).
-func (s *Service) Paid(ctx context.Context, venueID string) bool {
+// Paid reports whether the venue is on a paid plan.
+func (s *Service) Paid(ctx context.Context, venueID string) (bool, error) {
 	p, err := s.Plan(ctx, venueID)
-	return err == nil && p.Plan == store.PlanPaid
+	return err == nil && p.Plan == store.PlanPaid, err
 }
 
 // SetPlan changes a venue's plan (platform only). A trial keeps its end

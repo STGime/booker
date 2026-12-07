@@ -59,6 +59,22 @@
     "staff_daily": {
       "subject": "Heute bei {venue}: {count} Buchungen, {guests} Personen",
       "body": "Guten Morgen!\n\nDas sind die Buchungen von heute ({date}):\n\n{bookings}"
+    },
+    "platform_welcome": {
+      "subject": "Willkommen bei {brand} – {venue} ist bereit",
+      "body": "Hallo,\n\nvielen Dank für deine Anmeldung! Deine Location {venue} ist mit einem {days}-tägigen Testzeitraum eingerichtet: Du kannst alles ausprobieren – Reservierungsbuch, Buchungs-Widget und die E-Mail-Einstellungen.\n\nE-Mails an deine Gäste und dein Team werden mit einem bezahlten Tarif verschickt.\n\n{button}\n\nFragen? Antworte einfach auf diese E-Mail.\nDein {brand}-Team"
+    },
+    "platform_trial_ending": {
+      "subject": "Dein {brand}-Testzeitraum endet am {trial_end}",
+      "body": "Hallo,\n\nder Testzeitraum von {venue} endet am {trial_end}. Um {brand} weiter zu nutzen und E-Mails an deine Gäste zu verschicken, wähle einen bezahlten Tarif – antworte einfach auf diese E-Mail.\n\n{button}\n\nDein {brand}-Team"
+    },
+    "platform_member_added": {
+      "subject": "Du hast jetzt Zugang zu {venue}",
+      "body": "Hallo,\n\ndu wurdest bei {brand} zu {venue} hinzugefügt, als {role}.\n\n{button}\n\nDein {brand}-Team"
+    },
+    "platform_message": {
+      "subject": "{subject}",
+      "body": "Hallo,\n\n{message}\n\nDein {brand}-Team"
     }
   },
   "labels": {
@@ -87,7 +103,13 @@
     "review_text": "Bewertung abgeben: {link}",
     "no_bookings": "Heute keine Buchungen.",
     "requested_short": "Anfrage",
-    "guests_short": "{n} Pers."
+    "guests_short": "{n} Pers.",
+    "open_app": "{brand} öffnen",
+    "role_owner": "Inhaber*in",
+    "role_staff": "Mitarbeiter*in",
+    "platform_footer": "Gesendet von {brand}.",
+    "sample_subject": "Neuigkeiten vom Team",
+    "sample_message": "Das ist eine Beispielnachricht.\n\nSie kann mehrere Absätze haben."
   },
   "weekdays": [
     "So.",

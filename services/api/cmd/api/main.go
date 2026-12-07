@@ -19,6 +19,7 @@
 //	RESEND_API_KEY       send booking emails through Resend (else they are only logged)
 //	MAIL_FROM            sending address (default reservations@ the brand domain)
 //	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
+//	APP_URL              the admin app's address, for buttons in platform emails
 package main
 
 import (
@@ -132,7 +133,8 @@ func main() {
 		sender = &notify.Resend{APIKey: k}
 	}
 	limit, _ := strconv.Atoi(env("MAIL_DAILY_LIMIT", "0"))
-	cfg.Notifier = &notify.Notifier{Svc: svc, Sender: sender, From: env("MAIL_FROM", "reservations@"+brand.Get().Domain), DailyLimit: limit}
+	cfg.Notifier = &notify.Notifier{Svc: svc, Sender: sender, From: env("MAIL_FROM", "reservations@"+brand.Get().Domain), DailyLimit: limit,
+		AppURL: os.Getenv("APP_URL")}
 	log.Info("email", "provider", map[bool]string{true: "resend", false: "log only"}[os.Getenv("RESEND_API_KEY") != ""], "from", cfg.Notifier.From)
 	// Reminders and retries: the "emails" cron job on serverless hosting,
 	// else a loop in this process.

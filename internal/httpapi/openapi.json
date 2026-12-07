@@ -2694,6 +2694,612 @@
     ]
    }
   },
+  "/v1/platform/venues": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "All venues with plan and owners (superusers)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "venues": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "name": {
+              "type": "string"
+             },
+             "plan": {
+              "type": "string",
+              "enum": [
+               "trial",
+               "paid"
+              ]
+             },
+             "trialEnds": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "owners": {
+              "type": "array",
+              "items": {
+               "type": "string"
+              }
+             },
+             "members": {
+              "type": "integer"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/platform/venues/{venue}/plan": {
+   "put": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Set a venue's plan (superusers)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "plan": {
+           "type": "string"
+          },
+          "trial_ends": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "updated_at": {
+           "type": "string",
+           "format": "date-time"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "plan": {
+          "type": "string",
+          "enum": [
+           "trial",
+           "paid"
+          ]
+         },
+         "trialEnds": {
+          "type": "string",
+          "format": "date-time"
+         }
+        },
+        "required": [
+         "plan"
+        ]
+       }
+      }
+     }
+    },
+    "description": "Emails to guests and teams are sent only on paid.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/platform/users": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Accounts with their venues (superusers)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "users": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "email": {
+              "type": "string"
+             },
+             "createdAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "confirmedAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "lastSignIn": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "suspended": {
+              "type": "boolean"
+             },
+             "super": {
+              "type": "boolean"
+             },
+             "venues": {
+              "type": "array",
+              "items": {
+               "$ref": "#/components/schemas/MyVenue"
+              }
+             }
+            }
+           }
+          },
+          "total": {
+           "type": "integer"
+          },
+          "page": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/platform/users/{user}/suspend": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Suspend or unsuspend an account (superusers)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "suspended": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "user",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "user id"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "suspended": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "suspended"
+        ]
+       }
+      }
+     }
+    },
+    "description": "Suspension blocks sign-ins and ends sessions. 409 for superusers.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/platform/messages": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Email a message to accounts or to a venue's team (superusers)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "sent": {
+           "type": "integer"
+          },
+          "failed": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "userIds": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "venueId": {
+          "type": "string"
+         },
+         "subject": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string"
+         },
+         "lang": {
+          "type": "string",
+          "enum": [
+           "en",
+           "de"
+          ]
+         }
+        },
+        "required": [
+         "subject",
+         "message"
+        ]
+       }
+      }
+     }
+    },
+    "description": "Either userIds (at most 100) or venueId.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/platform/emails": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "The platform's email texts (superusers)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlatformEmails"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Save the platform's email texts (superusers)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlatformEmails"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "templates": {
+          "type": "object",
+          "additionalProperties": {
+           "$ref": "#/components/schemas/EmailTemplate"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "description": "Kinds: platform_welcome, platform_trial_ending, platform_member_added, platform_message.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/platform/emails/preview": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Render a platform email with example data",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "subject": {
+           "type": "string"
+          },
+          "html": {
+           "type": "string"
+          },
+          "text": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmailDraft"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/platform/emails/test": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Send a platform test email to yourself",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "to": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmailDraft"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
   "/v1/admin/venues/{venue}/emails/defaults": {
    "get": {
     "tags": [
@@ -3010,7 +3616,7 @@
       }
      }
     },
-    "description": "409 wrong_state when the email doesn't fit the booking's state, 409 email_off when it is switched off, 429 email_limit when the venue (500 a day) or the booking (10 a day) reached its limit.",
+    "description": "409 wrong_state when the email doesn't fit the booking's state, 409 email_off when it is switched off, 402 plan_required on a trial, 429 email_limit when the venue (500 a day) or the booking (10 a day) reached its limit.",
     "security": [
      {
       "admin": []
@@ -4259,6 +4865,39 @@
     "required": [
      "kind"
     ]
+   },
+   "PlatformEmails": {
+    "type": "object",
+    "properties": {
+     "templates": {
+      "type": "object",
+      "additionalProperties": {
+       "$ref": "#/components/schemas/EmailTemplate"
+      }
+     },
+     "kinds": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "langs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "placeholders": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "defaults": {
+      "type": "object",
+      "description": "language → kind → {subject, body}"
+     }
+    }
    },
    "Guest": {
     "type": "object",

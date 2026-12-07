@@ -52,12 +52,15 @@ type SeriesResult struct {
 	// run: that are free); Failed those that weren't.
 	OK     int `json:"ok"`
 	Failed int `json:"failed"`
-	// changed: dates this call actually cancelled (not already cancelled)
-	changed int
+	// cancelled: dates this call actually cancelled (not already cancelled)
+	cancelled []string
 }
 
 // Changed: how many dates this call actually cancelled (CancelSeries).
-func (r SeriesResult) Changed() int { return r.changed }
+func (r SeriesResult) Changed() int { return len(r.cancelled) }
+
+// CancelledIDs: the bookings this call actually cancelled (CancelSeries).
+func (r SeriesResult) CancelledIDs() []string { return r.cancelled }
 
 func (r *SeriesResult) add(o Occurrence) {
 	r.Occurrences = append(r.Occurrences, o)
@@ -352,7 +355,7 @@ func (s *Service) CancelSeries(ctx context.Context, bookingID string) (SeriesRes
 			continue
 		}
 		if before != store.Cancelled {
-			res.changed++
+			res.cancelled = append(res.cancelled, x.ID)
 		}
 		res.add(occ)
 	}

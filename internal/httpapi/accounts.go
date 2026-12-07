@@ -12,6 +12,7 @@ import (
 
 	"github.com/STGime/booker/internal/auth"
 	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
 )
 
@@ -213,6 +214,8 @@ func (a *API) createVenue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.roles.forget(p.UserID)
+	end := time.Now().AddDate(0, 0, booking.TrialDays)
+	a.sendPlatform(r.Context(), "platform_welcome", v.DefaultLang, p.Email, v.ID, notify.PlatformData{Venue: v.Name, TrialEnds: &end})
 	vs, _ := a.svc.MyVenues(r.Context(), p.UserID, false)
 	for _, mv := range vs {
 		if mv.ID == v.ID {
@@ -264,6 +267,10 @@ func (a *API) addMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.roles.forget(u.ID)
+	if e, err := a.svc.Engine(r.Context(), r.PathValue("venue")); err == nil {
+		v := e.Venue()
+		a.sendPlatform(r.Context(), "platform_member_added", v.DefaultLang, u.Email, v.ID, notify.PlatformData{Venue: v.Name, Role: m.Role})
+	}
 	writeJSON(w, 201, m)
 }
 
