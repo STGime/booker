@@ -215,3 +215,12 @@ func TestPmShiftLooksAtTheSearchedDays(t *testing.T) {
 		t.Fatalf("%+v %v", ans.Understood, err)
 	}
 }
+
+// A package too small for the party is dropped, so offers that fit come first.
+func TestOfferTooSmallForTheParty(t *testing.T) {
+	a, _ := setup(t, `{"offer":"olympic-party","guests":25,"weekday":"saturday","from":"17:00","to":"21:00"}`)
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "de", "Geburtstag 25 Gäste Samstag abends bowling", nil)
+	if err != nil || ans.Understood.Offer != "" || len(ans.Options) == 0 || ans.Options[0].Offer != "bowling" {
+		t.Fatalf("%+v %v", ans, err)
+	}
+}

@@ -153,7 +153,10 @@ from 14:00 to 17:00, "evening" from 17:00 to 21:00, "morning" from 09:00 to
 12:00, "noon"/"Mittag" from 12:00 to 14:00; "2 hours" means duration 120.
 A weekday with a calendar date ("Saturday 19.12.", "Thursday 17 December"):
 fill both "weekday" and "date"; a weekday alone ("kommenden Samstag", "next
-Friday") gets only "weekday", never a "date". In German "morgen"/"morgn" means tomorrow
+Friday") gets only "weekday", never a "date". "Tonight", "this evening", "heute Abend" mean day "today" with the evening.
+Holidays: Heiligabend/Christmas Eve is 12-24, Silvester/New Year's Eve 12-31,
+Neujahr/New Year's Day 01-01 (the next one in the calendar).
+In German "morgen"/"morgn" means tomorrow
 (day "tomorrow"); only "morgens", "am Morgen" or "früh" mean the morning.
 When the guest names a plain activity (bowling, minigolf) without a party,
 birthday or package, pick that activity's own offer, not a package.
@@ -231,11 +234,12 @@ func clean(in Intent, e *engine.Engine, today time.Time) Intent {
 		in.After = ""
 	}
 	in.Weekday, in.Day = "", ""
-	if _, ok := e.Offer(in.Offer); !ok {
-		in.Offer = ""
-	}
 	if in.Guests < 0 || in.Guests > engine.MaxGuests {
 		in.Guests = 0
+	}
+	// an offer that can't take the party: let the others fit instead
+	if o, ok := e.Offer(in.Offer); !ok || in.Guests > 0 && (in.Guests > o.MaxGuests || in.Guests < o.MinGuests) {
+		in.Offer = ""
 	}
 	if d, err := time.ParseInLocation("2006-01-02", in.Date, e.Location()); err != nil || d.Before(today) || d.After(today.AddDate(1, 0, 0)) {
 		in.Date = ""
