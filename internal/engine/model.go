@@ -280,6 +280,11 @@ type Venue struct {
 	// (fire safety, permit). Not enforced: staff see a warning when bookings
 	// go over it, since not every reservation turns up. 0 = no limit.
 	MaxGuestsAtOnce int `json:"maxGuestsAtOnce,omitempty"`
+	// Industry: what kind of venue this is (bowling, party, restaurant,
+	// other), chosen at signup; Description: a line about the venue for
+	// guests, shown in the widget. Both optional.
+	Industry    string `json:"industry,omitempty"`
+	Description I18n   `json:"description,omitempty"`
 	// AssistantOff hides the free-text search ("birthday on Saturday for
 	// 9 kids") in the widget.
 	AssistantOff bool `json:"assistantOff,omitempty"`
@@ -425,7 +430,7 @@ var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "e
 	"theme_mode", "theme_color", "theme_radius", "theme_font",
 	"email_address", "manage_url", "reminder_hours", "email_kind", "email_template",
 	"thank_you_hours", "summary_hour", "review_url", "contact", "website",
-	"seats_missing", "seats_too_few", "max_guests_at_once", "seats_range", "seats_pool", "count_mixed", "combo_invalid", "combo_table", "seats_too_few_combo"}
+	"seats_missing", "seats_too_few", "max_guests_at_once", "seats_range", "seats_pool", "count_mixed", "combo_invalid", "combo_table", "seats_too_few_combo", "industry", "description"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
 
@@ -446,6 +451,14 @@ func (v *Venue) Validate() error {
 	}
 	if v.MaxGuestsAtOnce < 0 || v.MaxGuestsAtOnce > 100000 {
 		return cfgErr("max_guests_at_once", A{"max": v.MaxGuestsAtOnce})
+	}
+	if v.Industry != "" && !Industries[v.Industry] {
+		return cfgErr("industry", A{"industry": v.Industry})
+	}
+	for _, d := range v.Description {
+		if len([]rune(d)) > MaxDescription {
+			return cfgErr("description", A{"max": MaxDescription})
+		}
 	}
 	if v.TimeFormat != "" && v.TimeFormat != "24h" && v.TimeFormat != "12h" {
 		return cfgErr("time_format", A{"format": v.TimeFormat})
@@ -665,3 +678,8 @@ func (v Venue) resource(id string) (Resource, bool) {
 	}
 	return Resource{}, false
 }
+
+// Industries a venue can say it is; MaxDescription: characters per language.
+var Industries = map[string]bool{"bowling": true, "party": true, "restaurant": true, "other": true}
+
+const MaxDescription = 300

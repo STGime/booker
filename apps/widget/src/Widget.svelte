@@ -457,6 +457,7 @@
   {:else}
     <header>
       <h2>{t('title')} <span class="venue">{v.name}</span></h2>
+      {#if name(v.description)}<p class="about">{name(v.description)}</p>{/if}
       <label class="lang">
         <span class="sr">{t('language')}</span>
         <select bind:value={currentLang}>
@@ -797,9 +798,10 @@
     --_on-primary: var(--w-on-primary, var(--v-on-primary, #121117));
   }
   .w :global(*) { box-sizing: border-box; }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; }
   h2 { font-size: 1.25rem; margin: 0; }
   .venue { font-weight: 400; color: var(--_muted); font-size: 0.95rem; }
+  .about { flex-basis: 100%; order: 3; margin: 2px 0 0; color: var(--_muted); font-size: 0.9rem; }
   h3 { font-size: 0.95rem; margin: 18px 0 8px; }
   h4 { font-size: 0.9rem; margin: 12px 0 6px; }
   section { margin-top: 4px; }

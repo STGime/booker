@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/STGime/booker/internal/auth"
 	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
 )
@@ -200,15 +203,36 @@ func (a *API) createVenue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Name     string `json:"name"`
-		TimeZone string `json:"timeZone"`
-		Lang     string `json:"lang"`
+		Name        string `json:"name"`
+		TimeZone    string `json:"timeZone"`
+		Lang        string `json:"lang"`
+		Kind        string `json:"kind"`  // bowling, party, restaurant
+		Units       int    `json:"units"` // lanes, rooms or tables
+		Opens       string `json:"opens"` // "14:00"
+		Closes      string `json:"closes"`
+		ClosedDays  []int  `json:"closedDays"` // 0 = Sunday … 6 = Saturday
+		Description string `json:"description"`
 	}
 	if err := decode(r, &in); err != nil {
 		bad(w, "invalid JSON: "+err.Error())
 		return
 	}
-	v, err := a.svc.CreateVenue(r.Context(), p.UserID, p.Email, in.Name, in.TimeZone, in.Lang)
+	su := fixture.Setup{Kind: in.Kind, Units: in.Units, Description: in.Description}
+	var ok1, ok2 bool
+	su.Opens, ok1 = clock(in.Opens)
+	su.Closes, ok2 = clock(in.Closes)
+	if !ok1 || !ok2 {
+		bad(w, "opens and closes are times like 14:00")
+		return
+	}
+	for _, d := range in.ClosedDays {
+		if d < 0 || d > 6 {
+			bad(w, "closedDays are 0 (Sunday) to 6 (Saturday)")
+			return
+		}
+		su.Closed = append(su.Closed, time.Weekday(d))
+	}
+	v, err := a.svc.CreateVenue(r.Context(), p.UserID, p.Email, in.Name, in.TimeZone, in.Lang, su)
 	if err != nil {
 		fail(w, err)
 		return
@@ -316,4 +340,17 @@ func (a *API) removeMember(w http.ResponseWriter, r *http.Request) {
 	}
 	a.roles.forget(userID)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// clock reads "14:00" (or "" for the template's default) as minutes after
+// midnight; "24:00" is the end of the day.
+func clock(s string) (engine.Minutes, bool) {
+	if s == "" {
+		return 0, true
+	}
+	var hh, mm int
+	if n, err := fmt.Sscanf(s, "%d:%d", &hh, &mm); n != 2 || err != nil || len(s) != 5 || hh < 0 || hh > 24 || mm < 0 || mm > 59 || hh == 24 && mm != 0 {
+		return 0, false
+	}
+	return engine.Minutes(hh*60 + mm), true
 }
