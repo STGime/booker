@@ -43,9 +43,9 @@ type Service struct {
 	locks   map[string]*sync.Mutex
 	engines map[string]cachedEngine
 	// guestCache: per venue, the bookings the guest list is built from
-	guestCache     sync.Map
+	guestCache sync.Map
 	// notesCache: per venue, the guest records for the list (same TTL)
-	notesCache sync.Map
+	notesCache     sync.Map
 	keysBackfilled sync.Map
 }
 
