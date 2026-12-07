@@ -742,6 +742,10 @@
   .subtabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; margin-bottom: -2px; padding: 10px 14px; font-size: 0.95rem; color: #6b6878; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
   .subtabs button:hover { color: #16151a; }
   .subtabs button.active { color: #3a26c9; border-bottom-color: #5b3df5; font-weight: 600; }
+  @media (max-width: 640px) {
+    .subtabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .subtabs button { flex: 0 0 auto; white-space: nowrap; padding: 10px 10px; }
+  }
   .count { background: #ece9fb; color: #3a26c9; border-radius: 999px; font-size: 0.75rem; padding: 1px 7px; font-weight: 600; }
   .panelhead { margin: 18px 0 4px; }
   .panelhead h2 { font-size: 1.45rem; margin: 0 0 4px; }

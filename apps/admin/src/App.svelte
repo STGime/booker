@@ -486,7 +486,7 @@
         <DateInput bind:value={date} onchange={load} label={t('date')} {lang} today={todayIn(tz)} labels={dateLabels} />
         <button onclick={() => shift(1)} aria-label={t('next')}>›</button>
         <button onclick={() => { date = todayIn(tz); load(); }}>{t('today')}</button>
-        <button onclick={load}>{t('refresh')}</button>
+        <button onclick={load} title={t('refresh')}><span class="ico" aria-hidden="true">↻</span><span class="txt">{t('refresh')}</span></button>
       </div>
       <div class="actions">
         <button class="primary" onclick={() => newBooking(null, null)}>{t('newBooking')}</button>
@@ -849,6 +849,7 @@
   :global(:focus-visible) { outline: 2px solid #5b3df5; outline-offset: 2px; }
   .who { font-size: 0.8rem; color: #6b6878; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .signout { font-size: 0.8rem; }
+  .ico { display: none; }
   .connect { max-width: 360px; margin-top: 24px; display: flex; flex-direction: column; gap: 10px; background: #fff; padding: 20px; border-radius: 12px; }
   .connect label, .panel label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: #6b6878; }
   .meta { color: #6b6878; font-size: 0.9rem; }
@@ -860,19 +861,43 @@
   .head, .row { display: grid; grid-template-columns: 110px 1fr; min-width: 900px; }
   .head .track { height: 22px; }
   .hour { position: absolute; transform: translateX(-50%); font-size: 0.72rem; color: #6b6878; font-variant-numeric: tabular-nums; }
-  .group { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #6b6878; padding: 10px 0 4px; min-width: 900px; }
-  .label { font-size: 0.85rem; display: flex; align-items: center; }
-  .label small { color: #6b6878; }
+  /* names and group headings stay in view while the hours scroll sideways */
+  .group { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #6b6878; padding: 10px 0 4px; position: sticky; left: 0; width: max-content; }
+  .label { font-size: 0.85rem; display: flex; align-items: center; position: sticky; left: 0; z-index: 2; background: #fff; overflow: hidden; }
+  .label small { color: #6b6878; white-space: nowrap; }
+  .head .label { background: none; }
   .track { position: relative; height: 34px; border-bottom: 1px solid #f0eef4; cursor: copy; }
   .grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid #f0eef4; pointer-events: none; }
   .bar { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; padding: 0 6px; font-size: 0.75rem; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 0; border: 0; color: #fff; background: #5b3df5; cursor: pointer; }
   @media (pointer: fine) { .bar.booking { touch-action: none; cursor: grab; } }
+  /* phones: tabs scroll sideways, the date bar wraps, narrower names */
+  @media (max-width: 640px) {
+    .app { padding: 12px; }
+    header { gap: 6px; }
+    .signout { padding: 7px 9px; }
+    h1 { font-size: 1.1rem; margin-right: 4px; }
+    .tabs { order: 1; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; }
+    .tabs button { flex: 0 0 auto; white-space: nowrap; }
+    .nav { order: 2; flex: 1 1 100%; flex-wrap: wrap; }
+    .nav :global(.di) { flex: 1 0 150px; }
+    .nav .txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .nav .ico { display: inline; }
+    .nav button { padding: 7px 9px; }
+    .nav :global(.di-input) { width: 100%; min-width: 0; }
+    .actions { order: 3; margin-left: 0; }
+    .lang, .who, .signout { order: 4; }
+    .who { display: none; }
+    .lang { margin-left: auto; }
+    .head, .row { grid-template-columns: 64px 1fr; min-width: 720px; }
+    .timeline { padding: 6px 8px 10px; }
+    .hint { display: block; margin: 4px 0 0; }
+  }
   .bar.dragging { opacity: 0.35; cursor: grabbing; }
   .ghost { position: absolute; top: 3px; bottom: 3px; border: 2px dashed #3a26c9; border-radius: 6px; background: rgba(91, 61, 245, 0.15); font-size: 0.75rem; padding: 0 6px; color: #3a26c9; pointer-events: none; display: flex; align-items: center; }
   .bar.pending_payment { background: #f0a020; }
   .bar.requested { background: #8a7cf8; border: 2px dashed #3a26c9; }
   .bar.block { background: repeating-linear-gradient(45deg, #6b6878, #6b6878 6px, #7d7a8a 6px, #7d7a8a 12px); }
-  .panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); background: #fff; box-shadow: -8px 0 24px rgba(0,0,0,0.12); padding: 20px; overflow-y: auto; }
+  .panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); box-sizing: border-box; z-index: 10; background: #fff; box-shadow: -8px 0 24px rgba(0,0,0,0.12); padding: 20px; overflow-y: auto; }
   .panel form { display: flex; flex-direction: column; gap: 10px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .buttons { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
