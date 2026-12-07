@@ -89,5 +89,6 @@
   "guestsN": "{n} people",
   "askContinue": "Continue with this time",
   "askMore": "Show more times ({n})",
-  "askFewer": "Show fewer times"
+  "askFewer": "Show fewer times",
+  "askIncludes": "Includes:"
 }

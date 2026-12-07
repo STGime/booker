@@ -464,9 +464,34 @@
                 }
                }
               }
+             },
+             "uses": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "type": {
+                 "type": "string"
+                },
+                "name": {
+                 "type": "object",
+                 "additionalProperties": {
+                  "type": "string"
+                 },
+                 "example": {
+                  "en": "Bowling lane",
+                  "de": "Bowlingbahn"
+                 }
+                },
+                "count": {
+                 "type": "integer",
+                 "description": "0 for shared areas (pools)"
+                }
+               }
+              }
              }
             },
-            "description": "one per offer (the understood one first), best time first"
+            "description": "one per offer (the understood one first), best time first; uses: e.g. 1 table + 2 lanes"
            }
           },
           "proposals": {

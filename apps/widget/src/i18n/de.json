@@ -89,5 +89,6 @@
   "guestsN": "{n} Personen",
   "askContinue": "Weiter mit dieser Zeit",
   "askMore": "Weitere Zeiten anzeigen ({n})",
-  "askFewer": "Weniger Zeiten anzeigen"
+  "askFewer": "Weniger Zeiten anzeigen",
+  "askIncludes": "Enthält:"
 }
