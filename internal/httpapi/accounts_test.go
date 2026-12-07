@@ -9,6 +9,7 @@ import (
 
 	"github.com/STGime/booker/internal/auth"
 	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/httpapi"
 	"github.com/STGime/booker/internal/store"
@@ -196,5 +197,74 @@ func TestNoCrossVenueTeamChanges(t *testing.T) {
 	ms, _ := svc.Members(context.Background(), "kugel-bahn")
 	if len(ms) != 1 || ms[0].UserID != "owner" || ms[0].Role != "owner" {
 		t.Fatalf("victim team changed: %+v", ms)
+	}
+}
+
+func TestSignupWizard(t *testing.T) {
+	base, _, _ := accountsServer(t)
+	var v booking.MyVenue
+	body := map[string]any{"name": "Trattoria Uno", "timeZone": "Europe/Berlin", "lang": "de", "kind": "restaurant", "units": 8,
+		"opens": "17:00", "closes": "01:00", "closedDays": []int{1}, "description": "Pasta am Kanal"}
+	if code := call(t, "POST", base+"/v1/me/venues", "tok-owner", body, &v); code != 201 {
+		t.Fatalf("create: %d", code)
+	}
+	var cfg engine.Venue
+	if code := call(t, "GET", base+"/v1/admin/venues/"+v.ID+"/config", "tok-owner", nil, &cfg); code != 200 {
+		t.Fatalf("config: %d", code)
+	}
+	tables := 0
+	for _, r := range cfg.Resources {
+		if r.TypeID == "table" {
+			tables++
+		}
+	}
+	if cfg.Industry != "restaurant" || tables != 8 || cfg.Description["de"] != "Pasta am Kanal" ||
+		len(cfg.Hours[time.Monday]) != 0 || cfg.Hours[time.Friday][0].From != 17*60 || cfg.Hours[time.Friday][0].To != 25*60 {
+		t.Fatalf("venue from the wizard: %+v", cfg)
+	}
+	for name, bad := range map[string]map[string]any{
+		"bad time":       {"opens": "5pm"},
+		"bad day":        {"closedDays": []int{7}},
+		"too many units": {"units": 500},
+		"always closed":  {"closedDays": []int{0, 1, 2, 3, 4, 5, 6}},
+		"opens 24:00":    {"opens": "24:00", "closes": "24:00"},
+		"same times":     {"opens": "14:00", "closes": "14:00"},
+		"too short":      {"kind": "restaurant", "opens": "22:00", "closes": "23:00"},
+		"only one time":  {"closes": "02:00"},
+		"space":          {"opens": " 9:00", "closes": "17:00"},
+		"plus":           {"opens": "+9:30", "closes": "17:00"},
+	} {
+		b := map[string]any{"name": "X " + name, "timeZone": "Europe/Berlin"}
+		for k, x := range bad {
+			b[k] = x
+		}
+		if code := call(t, "POST", base+"/v1/me/venues", "tok-owner", b, nil); code != 400 {
+			t.Errorf("%s: %d", name, code)
+		}
+	}
+}
+
+func TestSignupWizardHours(t *testing.T) {
+	base, _, _ := accountsServer(t)
+	for _, c := range []struct {
+		name, opens, closes string
+		closed              []int
+		from, to            engine.Minutes
+	}{
+		{"past midnight", "18:00", "02:00", nil, 18 * 60, 26 * 60},
+		{"until midnight", "16:00", "24:00", nil, 16 * 60, 24 * 60},
+		{"all day", "00:00", "24:00", nil, 0, 24 * 60},
+		{"same closed day twice", "10:00", "18:00", []int{1, 1, 1, 1, 1, 1, 1}, 10 * 60, 18 * 60},
+	} {
+		var v booking.MyVenue
+		b := map[string]any{"name": "Hours " + c.name, "timeZone": "Europe/Berlin", "opens": c.opens, "closes": c.closes, "closedDays": c.closed}
+		if code := call(t, "POST", base+"/v1/me/venues", "tok-owner", b, &v); code != 201 {
+			t.Fatalf("%s: %d", c.name, code)
+		}
+		var cfg engine.Venue
+		call(t, "GET", base+"/v1/admin/venues/"+v.ID+"/config", "tok-owner", nil, &cfg)
+		if w := cfg.Hours[time.Friday]; len(w) != 1 || w[0].From != c.from || w[0].To != c.to {
+			t.Errorf("%s: Friday %v", c.name, w)
+		}
 	}
 }

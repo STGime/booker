@@ -343,6 +343,7 @@ type PublicVenue struct {
 	Types       []engine.ResourceType `json:"resourceTypes"`
 	Theme       engine.Theme          `json:"theme"`
 	Contact     engine.Contact        `json:"contact"`
+	Description engine.I18n           `json:"description,omitempty"`
 	// Assistant: the widget may offer the free-text search.
 	Assistant bool `json:"assistant"`
 }
@@ -355,7 +356,7 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 	}
 	v := e.Venue()
 	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: v.Offers, Types: v.ResourceTypes, Theme: v.Theme, Contact: v.Contact,
-		Assistant: a.cfg.Assistant != nil && !v.AssistantOff})
+		Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff})
 }
 
 func parseQuery(r *http.Request) (engine.Query, error) {
