@@ -205,6 +205,18 @@
 
   // ---- resources ----
   const typeInUse = (id) => cfg.offers.some((o) => o.requirements.some((r) => r.typeId === id));
+  // Sub-tabs; the save bar below covers all of them.
+  const TABS = ['general', 'resources', 'offers', 'widget', 'backups'];
+  let sub = $state((() => {
+    try { const x = sessionStorage.getItem('admin.settingsTab'); return TABS.includes(x) ? x : 'general'; } catch { return 'general'; }
+  })());
+  function pick(x) {
+    sub = x;
+    try { sessionStorage.setItem('admin.settingsTab', x); } catch {}
+  }
+  const tabLabel = (x) => t({ general: 'general', resources: 'resources', offers: 'offers', widget: 'widgetTab', backups: 'backups' }[x]);
+  const count = (x) => (x === 'resources' ? cfg?.resourceTypes?.length : x === 'offers' ? cfg?.offers?.length : null);
+
   function addType() {
     const id = uniqueId(t('newType'), cfg.resourceTypes.map((x) => x.id));
     cfg.resourceTypes.push({ id, name: { en: t('newType'), de: t('newType') }, rule: { startEvery: 60, unit: 60 }, pool: false });
@@ -273,8 +285,19 @@
   <p class="muted">{t('loading')}</p>
 {:else}
   <div class="settings">
+    <div class="subtabs" role="tablist" aria-label={t('tabSettings')}>
+      {#each TABS as x}
+        <button role="tab" id="st-{x}" aria-selected={sub === x} aria-controls="sp-{x}" class:active={sub === x} onclick={() => pick(x)}>
+          {tabLabel(x)}{#if count(x) != null}<span class="count">{count(x)}</span>{/if}
+        </button>
+      {/each}
+    </div>
+
+    <div role="tabpanel" id="sp-{sub}" aria-labelledby="st-{sub}">
+    {#if sub === 'general'}
+    <header class="panelhead"><h2>{t('general')}</h2><p>{t('generalIntro')}</p></header>
     <section>
-      <h2>{t('general')}</h2>
+      <h3>{t('venueBasics')}</h3>
       <div class="grid3">
         <label>{t('venueName')} <input bind:value={cfg.name} /></label>
         <label>{t('timeZone')}
@@ -292,8 +315,11 @@
       </div>
     </section>
 
+    {/if}
+    {#if sub === 'widget'}
+    <header class="panelhead"><h2>{t('widgetTab')}</h2><p>{t('widgetIntro')}</p></header>
     <section>
-      <h2>{t('widgetLook')}</h2>
+      <h3>{t('widgetLook')}</h3>
       <p class="hint">{t('widgetLookHint')}</p>
       <div class="look">
         <div class="look-controls">
@@ -344,8 +370,10 @@
       </div>
     </section>
 
+    {/if}
+    {#if sub === 'general'}
     <section>
-      <h2>{t('openingHours')}</h2>
+      <h3>{t('openingHours')}</h3>
       <p class="hint">{t('nextDayHint')}</p>
       {#each WEEK as d}
         {@const ws = windowsOf(cfg.hours, d)}
@@ -368,7 +396,7 @@
     </section>
 
     <section>
-      <h2>{t('specialDays')}</h2>
+      <h3>{t('specialDays')}</h3>
       <p class="hint">{t('specialDaysHint')}</p>
       {#each specialDays as date (date)}
         {@const ws = cfg.exceptions[date]}
@@ -394,7 +422,7 @@
     </section>
 
     <section>
-      <h2>{t('onlinePauses')}</h2>
+      <h3>{t('onlinePauses')}</h3>
       <p class="hint">{t('onlinePausesHint')}</p>
       {#each WEEK as d}
         {@const ws = windowsOf(cfg.onlineBlackouts, d)}
@@ -415,10 +443,15 @@
       {/each}
     </section>
 
+    {/if}
+    {#if sub === 'resources'}
+    <header class="panelhead"><h2>{t('resources')}</h2><p>{t('resourcesIntro')}</p></header>
     <section>
-      <h2>{t('resources')}</h2>
       {#each cfg.resourceTypes as type (type.id)}
         <div class="card">
+          <h3 class="cardtitle">{name(type.name) || t('newType')}
+            <span class="meta">{type.pool ? t('poolSummary', { n: cfg.resources.filter((r) => r.typeId === type.id).reduce((a, r) => a + (+r.capacity || 0), 0) }) : t('unitsSummary', { n: cfg.resources.filter((r) => r.typeId === type.id).length })} · {t('everyMinutes', { n: type.rule.startEvery })}</span>
+          </h3>
           <div class="grid3">
             <label>{t('nameEn')} <input bind:value={type.name.en} /></label>
             <label>{t('nameDe')} <input bind:value={type.name.de} /></label>
@@ -448,10 +481,15 @@
       <button onclick={addType}>+ {t('addType')}</button>
     </section>
 
+    {/if}
+    {#if sub === 'offers'}
+    <header class="panelhead"><h2>{t('offers')}</h2><p>{t('offersIntro')}</p></header>
     <section>
-      <h2>{t('offers')}</h2>
       {#each cfg.offers as o (o.id)}
         <div class="card">
+          <h3 class="cardtitle">{name(o.name) || t('newOffer')}
+            <span class="meta">{o.requirements.length > 1 ? t('packageOf', { n: o.requirements.length }) : t('singleOffer')} · {t('guestsRange', { min: o.minGuests, max: o.maxGuests })}</span>
+          </h3>
           <div class="grid3">
             <label>{t('nameEn')} <input bind:value={o.name.en} /></label>
             <label>{t('nameDe')} <input bind:value={o.name.de} /></label>
@@ -543,7 +581,11 @@
       <button onclick={addOffer}>+ {t('addOffer')}</button>
     </section>
 
+    {/if}
+    {#if sub === 'backups'}
     <Backups {client} {lang} {t} tz={cfg.timeZone} {fmt} venueName={original?.name || cfg.name} onRestored={() => { load(); onSaved(); }} />
+    {/if}
+    </div>
 
     <div class="savebar" role="status">
       <span class="state">
@@ -571,8 +613,20 @@
   .settings { max-width: 1100px; padding-bottom: 90px; }
   section { background: #fff; border-radius: 12px; padding: 16px 18px; margin-top: 14px; }
   h2 { font-size: 1.05rem; margin: 0 0 10px; }
+  h3 { font-size: 1rem; margin: 0 0 10px; }
+  .subtabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 2px solid #e4e2ea; margin-top: 6px; position: sticky; top: 0; background: #f4f3f8; z-index: 4; padding-top: 6px; }
+  .subtabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; margin-bottom: -2px; padding: 10px 14px; font-size: 0.95rem; color: #6b6878; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .subtabs button:hover { color: #16151a; }
+  .subtabs button.active { color: #3a26c9; border-bottom-color: #5b3df5; font-weight: 600; }
+  .count { background: #ece9fb; color: #3a26c9; border-radius: 999px; font-size: 0.75rem; padding: 1px 7px; font-weight: 600; }
+  .panelhead { margin: 18px 0 4px; }
+  .panelhead h2 { font-size: 1.45rem; margin: 0 0 4px; }
+  .panelhead p { margin: 0; color: #6b6878; max-width: 760px; }
+  .cardtitle { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 1.05rem; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid #f0eef4; }
+  .cardtitle .meta { font-size: 0.8rem; font-weight: 400; color: #6b6878; }
   .hint, .muted { color: #6b6878; font-size: 0.85rem; }
   .hint { margin: -4px 0 10px; }
+  .label + .hint { margin: 3px 0 8px; }  /* under a field label: no overlap */
   label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; color: #6b6878; }
   .check { flex-direction: row; align-items: center; gap: 6px; color: #16151a; font-size: 0.88rem; }
   .inline { flex-direction: row; align-items: center; gap: 6px; }

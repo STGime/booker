@@ -345,5 +345,17 @@
   "err_too_many_venues": "You already have the most venues one account can create. Contact us for more.",
   "err_account_suspended": "This account is suspended.",
   "emailAddress": "Email",
-  "emailConfirmed": "Your email is confirmed. Please sign in."
+  "emailConfirmed": "Your email is confirmed. Please sign in.",
+  "widgetTab": "Widget",
+  "generalIntro": "Name, language, time zone, and when you're open.",
+  "venueBasics": "Venue",
+  "resourcesIntro": "What can be booked: lanes, tables, courses. Each kind has its own time grid (e.g. lanes on the full hour, minigolf every 15 minutes). A pool is shared by several groups up to its capacity.",
+  "offersIntro": "What guests book. A simple offer needs one kind of resource (e.g. bowling); a package combines several (e.g. table + lanes + minigolf) and is booked all at once.",
+  "widgetIntro": "How the booking widget looks on your website, and the code to embed it.",
+  "poolSummary": "Pool, {n} places",
+  "unitsSummary": "{n} units",
+  "everyMinutes": "start every {n} min",
+  "packageOf": "Package of {n} parts",
+  "singleOffer": "Single offer",
+  "guestsRange": "{min}–{max} guests"
 }
