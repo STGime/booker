@@ -62,7 +62,7 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     resendEmail: (id, kind) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/emails`, { kind }),
     emailDefaults: () => req('GET', `${v}/emails/defaults`),
     platformVenues: () => req('GET', `${root}/v1/platform/venues`).then((d) => d.venues),
-    setPlan: (venue, plan, trialEnds) => req('PUT', `${root}/v1/platform/venues/${encodeURIComponent(venue)}/plan`, { plan, trialEnds }),
+    setPlan: (venue, plan, trialEndDate) => req('PUT', `${root}/v1/platform/venues/${encodeURIComponent(venue)}/plan`, { plan, trialEndDate }),
     platformUsers: (q = '', page = 1) => req('GET', `${root}/v1/platform/users${qs({ q, page })}`),
     suspendUser: (id, suspended) => req('POST', `${root}/v1/platform/users/${encodeURIComponent(id)}/suspend`, { suspended }),
     platformMessage: (body) => req('POST', `${root}/v1/platform/messages`, body),

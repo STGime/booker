@@ -2738,6 +2738,9 @@
              },
              "members": {
               "type": "integer"
+             },
+             "timeZone": {
+              "type": "string"
              }
             }
            }
@@ -2836,6 +2839,12 @@
          "trialEnds": {
           "type": "string",
           "format": "date-time"
+         },
+         "trialEndDate": {
+          "type": "string",
+          "format": "date",
+          "example": "2026-12-05",
+          "description": "last day of the trial (venue time); the trial runs to its end"
          }
         },
         "required": [

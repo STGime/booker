@@ -14,23 +14,26 @@
   let venueMsg = $state('');
   async function loadVenues() {
     try {
-      venues = (await client.platformVenues()).map((v) => ({ ...v, edit: { plan: v.plan, end: v.trialEnds ? v.trialEnds.slice(0, 10) : '' } }));
+      venues = (await client.platformVenues()).map((v) => ({ ...v, endDay: dayIn(v.trialEnds, v.timeZone), edit: { plan: v.plan, end: dayIn(v.trialEnds, v.timeZone) } }));
     } catch (e) {
+      venues = [];
       venueMsg = errText(e);
     }
   }
   async function savePlan(v) {
     venueMsg = '';
     try {
-      const end = v.edit.plan === 'trial' && v.edit.end ? new Date(`${v.edit.end}T23:59:00Z`).toISOString() : null;
-      await client.setPlan(v.id, v.edit.plan, end);
+      // the server ends the trial at the end of that day, venue time
+      await client.setPlan(v.id, v.edit.plan, v.edit.plan === 'trial' ? v.edit.end : '');
       venueMsg = t('planSaved', { venue: v.name });
       await loadVenues();
     } catch (e) {
       venueMsg = errText(e);
     }
   }
-  const changed = (v) => v.edit.plan !== v.plan || (v.edit.plan === 'trial' && v.edit.end !== (v.trialEnds || '').slice(0, 10));
+  // a moment as the venue's calendar day (YYYY-MM-DD)
+  const dayIn = (iso, tz) => (iso ? new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'Europe/Berlin' }).format(new Date(iso)) : '');
+  const changed = (v) => (v.edit.plan !== v.plan || (v.edit.plan === 'trial' && v.edit.end !== v.endDay)) && !(v.edit.plan === 'trial' && !v.edit.end);
 
   // ---- users ----
   let users = $state(null);
@@ -44,6 +47,9 @@
       const d = await client.platformUsers(q.trim(), page);
       users = d.users;
       total = d.total;
+      userMsg = '';
+      // only what is on screen stays selected
+      picked = Object.fromEntries(Object.entries(picked).filter(([id, on]) => on && d.users.some((u) => u.id === id)));
     } catch (e) {
       users = [];
       userMsg = errText(e);

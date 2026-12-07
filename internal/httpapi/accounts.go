@@ -215,7 +215,8 @@ func (a *API) createVenue(w http.ResponseWriter, r *http.Request) {
 	}
 	a.roles.forget(p.UserID)
 	end := time.Now().AddDate(0, 0, booking.TrialDays)
-	a.sendPlatform(r.Context(), "platform_welcome", v.DefaultLang, p.Email, v.ID, notify.PlatformData{Venue: v.Name, TrialEnds: &end})
+	loc, _ := time.LoadLocation(v.TimeZone)
+	a.sendPlatform(r.Context(), "platform_welcome", v.DefaultLang, p.Email, v.ID, notify.PlatformData{Venue: v.Name, TrialEnds: &end, Loc: loc})
 	vs, _ := a.svc.MyVenues(r.Context(), p.UserID, false)
 	for _, mv := range vs {
 		if mv.ID == v.ID {
@@ -261,15 +262,20 @@ func (a *API) addMember(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, apiError{Code: "no_account", Message: "no confirmed account with this email: ask them to sign up and confirm it first"})
 		return
 	}
+	known := false
+	if ms, err := a.svc.Members(r.Context(), r.PathValue("venue")); err == nil {
+		known = slices.ContainsFunc(ms, func(x store.Membership) bool { return x.UserID == u.ID })
+	}
 	m, err := a.svc.SetMember(r.Context(), r.PathValue("venue"), u.ID, u.Email, in.Role)
 	if err != nil {
 		fail(w, err)
 		return
 	}
 	a.roles.forget(u.ID)
-	if e, err := a.svc.Engine(r.Context(), r.PathValue("venue")); err == nil {
+	// only newcomers hear about it (re-adding someone sends nothing)
+	if e, err := a.svc.Engine(r.Context(), r.PathValue("venue")); err == nil && !known {
 		v := e.Venue()
-		a.sendPlatform(r.Context(), "platform_member_added", v.DefaultLang, u.Email, v.ID, notify.PlatformData{Venue: v.Name, Role: m.Role})
+		a.sendPlatform(r.Context(), "platform_member_added", v.DefaultLang, u.Email, v.ID, notify.PlatformData{Venue: v.Name, Role: m.Role, Loc: e.Location()})
 	}
 	writeJSON(w, 201, m)
 }

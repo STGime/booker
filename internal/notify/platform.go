@@ -107,8 +107,22 @@ type PlatformData struct {
 	Venue     string
 	Role      string // owner | staff
 	TrialEnds *time.Time
-	Subject   string // platform_message
-	Message   string // platform_message
+	Subject   string         // platform_message
+	Message   string         // platform_message
+	Loc       *time.Location // the venue's time zone (dates); nil = Berlin
+}
+
+// PlatformDailyLimit: automatic platform emails about one venue per day.
+const PlatformDailyLimit = 20
+
+// platformLog: where platform emails are logged. Never a venue id (slugs
+// can't start with "_"), so they don't count against a venue's booking
+// emails; per venue for the automatic ones, to cap them.
+func platformLog(venueID string) string {
+	if venueID == "" || venueID == "platform" {
+		return "_platform"
+	}
+	return "_p-" + venueID
 }
 
 func (n *Notifier) platformText(ts map[string]engine.EmailTemplate, kind, lang string) Text {
@@ -131,7 +145,11 @@ func (n *Notifier) RenderPlatform(ts map[string]engine.EmailTemplate, kind, lang
 	w := &view{lang: lang, l: l, v: engine.Venue{TimeFormat: "24h"}}
 	trialEnd, days := "", ""
 	if d.TrialEnds != nil {
-		trialEnd = w.date(d.TrialEnds.In(berlin()))
+		loc := d.Loc
+		if loc == nil {
+			loc = berlin()
+		}
+		trialEnd = w.date(d.TrialEnds.In(loc))
 		days = fmt.Sprint(int(d.TrialEnds.Sub(n.now()).Hours()/24 + 0.5))
 	}
 	if kind == "platform_welcome" {
@@ -213,13 +231,24 @@ func (n *Notifier) SendPlatform(ctx context.Context, kind, lang, to, logVenue, i
 	if err != nil {
 		return err
 	}
-	if ts[kind].Off {
+	// superusers' messages always go out; the automatic ones can be off
+	if ts[kind].Off && kind != "platform_message" {
 		return ErrSkipped
+	}
+	log := platformLog(logVenue)
+	if kind != "platform_message" {
+		count, err := n.Svc.Store.CountEmails(ctx, log, n.now().Add(-24*time.Hour))
+		if err != nil {
+			return err
+		}
+		if count >= PlatformDailyLimit {
+			return ErrLimit
+		}
 	}
 	if id == "" {
 		id = newID()
 	}
-	rec := store.Email{ID: id, VenueID: logVenue, Kind: kind, Status: store.EmailPending, CreatedAt: n.now().UTC()}
+	rec := store.Email{ID: id, VenueID: log, Kind: kind, Status: store.EmailPending, CreatedAt: n.now().UTC()}
 	if err := n.Svc.Store.InsertEmail(ctx, rec); err != nil {
 		return err
 	}
@@ -253,7 +282,7 @@ func (n *Notifier) Platform(ctx context.Context, kind, lang, to, logVenue string
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
 	defer cancel()
-	if err := n.SendPlatform(ctx, kind, lang, to, logVenue, "", d); err != nil && !errors.Is(err, ErrSkipped) {
+	if err := n.SendPlatform(ctx, kind, lang, to, logVenue, "", d); err != nil && !errors.Is(err, ErrSkipped) && !errors.Is(err, ErrLimit) {
 		slog.Warn("platform email", "kind", kind, "err", err)
 	}
 }
@@ -283,7 +312,8 @@ func (n *Notifier) trialReminders(ctx context.Context) error {
 				continue
 			}
 			id := fmt.Sprintf("trial-%s-%s-%d", p.ID, m.UserID, p.TrialEnds.Unix())
-			err := n.SendPlatform(ctx, "platform_trial_ending", v.DefaultLang, m.Email, p.ID, id, PlatformData{Venue: v.Name, TrialEnds: p.TrialEnds})
+			loc, _ := time.LoadLocation(v.TimeZone)
+			err := n.SendPlatform(ctx, "platform_trial_ending", v.DefaultLang, m.Email, p.ID, id, PlatformData{Venue: v.Name, TrialEnds: p.TrialEnds, Loc: loc})
 			if err != nil && !errors.Is(err, store.ErrConflict) && !errors.Is(err, ErrSkipped) {
 				slog.Warn("trial reminder", "venue", p.ID, "err", err)
 			}

@@ -201,7 +201,7 @@
         {#each kinds as k}
           <li class:open={open === k}>
             <div class="row">
-              <label class="switch" title={isOff(k) ? t('emailOff') : t('emailOn')}>
+              <label class="switch" title={isOff(k) ? t('emailOff') : t('emailOn')} class:hidden={k === 'platform_message'}>
                 <input type="checkbox" checked={!isOff(k)} onchange={(e) => setOff(k, !e.currentTarget.checked)} aria-label={t(`email_kind_${k}`)} />
               </label>
               <button class="kind" onclick={() => toggle(k)} aria-expanded={open === k}>
@@ -290,6 +290,7 @@
   .badge.off { background: #eee; color: #6b6878; }
   .link { background: none; border: 0; color: #3a26c9; cursor: pointer; font: inherit; }
   .switch input { width: 18px; height: 18px; accent-color: #5b3df5; }
+  .switch.hidden { visibility: hidden; }
   .editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; padding: 4px 0 18px; }
   @media (max-width: 900px) { .editor { grid-template-columns: 1fr; } }
   .form { display: flex; flex-direction: column; gap: 10px; }

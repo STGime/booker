@@ -59,6 +59,7 @@ type PlatformVenue struct {
 	TrialEnds *time.Time `json:"trialEnds,omitempty"`
 	Owners    []string   `json:"owners"`
 	Members   int        `json:"members"`
+	TimeZone  string     `json:"timeZone"`
 }
 
 func (a *API) platformVenues(w http.ResponseWriter, r *http.Request) {
@@ -83,7 +84,7 @@ func (a *API) platformVenues(w http.ResponseWriter, r *http.Request) {
 			fail(w, err)
 			return
 		}
-		pv := PlatformVenue{ID: id, Name: v.Name, Plan: p.Plan, TrialEnds: p.TrialEnds, Owners: []string{}, Members: len(ms)}
+		pv := PlatformVenue{ID: id, Name: v.Name, Plan: p.Plan, TrialEnds: p.TrialEnds, Owners: []string{}, Members: len(ms), TimeZone: v.TimeZone}
 		for _, m := range ms {
 			if m.Role == booking.RoleOwner {
 				pv.Owners = append(pv.Owners, m.Email)
@@ -98,10 +99,27 @@ func (a *API) setPlan(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Plan      string     `json:"plan"`
 		TrialEnds *time.Time `json:"trialEnds"`
+		// TrialEndDate: the last day of the trial (YYYY-MM-DD, venue time);
+		// the trial runs to the end of that day.
+		TrialEndDate string `json:"trialEndDate"`
 	}
 	if err := decode(r, &in); err != nil {
 		bad(w, "invalid JSON: "+err.Error())
 		return
+	}
+	if in.TrialEndDate != "" {
+		e, err := a.svc.Engine(r.Context(), r.PathValue("venue"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		d, err := time.ParseInLocation("2006-01-02", in.TrialEndDate, e.Location())
+		if err != nil {
+			bad(w, "trialEndDate must be YYYY-MM-DD")
+			return
+		}
+		end := d.AddDate(0, 0, 1).Add(-time.Minute)
+		in.TrialEnds = &end
 	}
 	p, err := a.svc.SetPlan(r.Context(), r.PathValue("venue"), in.Plan, in.TrialEnds)
 	if err != nil {
@@ -255,7 +273,12 @@ func (a *API) platformMessage(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 404, apiError{Code: "no_account", Message: "accounts are not set up on this server"})
 			return
 		}
+		seen := map[string]bool{}
 		for _, id := range in.UserIDs {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
 			u, err := a.cfg.Auth.User(r.Context(), id)
 			if err != nil {
 				continue

@@ -82,6 +82,16 @@ func TestPlatformArea(t *testing.T) {
 	if m := capt.To("staff@x.test"); len(m) != 1 || !strings.Contains(m[0].Text, "als Mitarbeiter*in") {
 		t.Fatalf("member added: %s", subjects(capt.Sent()))
 	}
+	// adding them again (or changing the role) sends nothing more
+	call(t, "POST", base+"/v1/admin/venues/kugelbahn-nord/members", "tok-owner", map[string]string{"email": "staff@x.test", "role": "staff"}, nil)
+	api.WaitEmails()
+	if m := capt.To("staff@x.test"); len(m) != 1 {
+		t.Fatalf("re-added: %d emails", len(m))
+	}
+	// platform emails are not booking emails of the venue
+	if n, _ := svc.Store.CountEmails(context.Background(), "kugelbahn-nord", now.Add(-time.Hour)); n != 0 {
+		t.Fatalf("platform emails counted for the venue: %d", n)
+	}
 
 	// only superusers
 	if code := call(t, "GET", base+"/v1/platform/venues", "tok-owner", nil, nil); code != 403 {
@@ -98,6 +108,10 @@ func TestPlatformArea(t *testing.T) {
 	}
 	// owners can't make themselves paid through their config
 	var p store.Plan
+	if code := call(t, "PUT", base+"/v1/platform/venues/kugelbahn-nord/plan", "tok-boss", map[string]string{"plan": "trial", "trialEndDate": "2026-12-31"}, &p); code != 200 || p.TrialEnds == nil ||
+		p.TrialEnds.In(berlin).Format("2006-01-02 15:04") != "2026-12-31 23:59" {
+		t.Fatalf("trial end: %d %+v", code, p)
+	}
 	if code := call(t, "PUT", base+"/v1/platform/venues/kugelbahn-nord/plan", "tok-boss", map[string]string{"plan": "paid"}, &p); code != 200 || p.Plan != store.PlanPaid {
 		t.Fatalf("set plan: %d %+v", code, p)
 	}
