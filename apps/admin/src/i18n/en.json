@@ -321,7 +321,7 @@
   "auth_rate_limited": "Too many attempts. Please wait a moment.",
   "auth_weak_password": "The password needs at least 8 characters.",
   "auth_email_not_confirmed": "Please confirm your email first (see the link we sent).",
-  "auth_email_exists": "There is already an account with this email. Sign in instead.",
+  "auth_email_exists": "There's already an account with this email. Sign in, or use \"Forgot password?\" to set a password (for example if you signed up with Apple or GitHub).",
   "auth_invalid_token": "This link is no longer valid. Request a new one.",
   "createVenue": "Create venue",
   "createVenueHint": "Your venue starts with four bowling lanes, opening hours and one offer. Change everything in Settings afterwards.",
