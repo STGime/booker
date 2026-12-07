@@ -683,7 +683,7 @@ func (n *Notifier) thankYou(ctx context.Context, venueID string) error {
 		return err
 	}
 	for _, b := range bs {
-		if b.Status != store.Confirmed || !engine.ValidEmail(b.Email) || b.End.After(now.Add(-delay)) || b.End.Before(now.Add(-delay-24*time.Hour)) {
+		if b.Status != store.Confirmed || b.Stage == store.StageNoShow || !engine.ValidEmail(b.Email) || b.End.After(now.Add(-delay)) || b.End.Before(now.Add(-delay-24*time.Hour)) {
 			continue
 		}
 		if _, err := n.Send(ctx, b, "thank_you", "thx-"+b.ID); err != nil &&

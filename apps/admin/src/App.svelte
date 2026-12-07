@@ -155,6 +155,8 @@
     panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', resources: [], repeat: '', every: 1, ends: 'count', count: 10, until: '', check: null, notify: true, seriesId: crypto.randomUUID?.() || `s${Date.now()}${Math.random().toString(36).slice(2)}`, error: '' };
   }
 
+  // seated / no-show / completed can be marked from an hour before the start
+  const stageOpen = (bk) => new Date(bk.start_at).getTime() - Date.now() <= 3600e3;
   const bookingBody = (p) => ({ offer: p.offer, guests: Number(p.guests), duration: Number(p.duration), date, start: isoAt(date, p.start, tz), name: p.name, phone: p.phone, email: p.email, notes: p.notes, lang, resources: p.resources });
   // seriesId makes "Book series" safe to retry after a network error
   const seriesBody = (p, dryRun) => ({ ...bookingBody(p), repeat: p.repeat, every: Number(p.every), ...(p.ends === 'until' ? { until: p.until } : { count: Number(p.count) }), dryRun, ...(dryRun ? {} : { seriesId: p.seriesId }) });
@@ -449,6 +451,21 @@
     }
   }
 
+  // record seated / no-show / completed and keep the panel open
+  async function setStage(bk, st) {
+    busy = true;
+    try {
+      const nb = await c.stage(bk.id, st);
+      panel.bar = { ...panel.bar, booking: nb };
+      panel.error = '';
+      await load();
+    } catch (err) {
+      panel.error = errText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
   async function act(fn) {
     busy = true;
     try {
@@ -567,7 +584,7 @@
           <div class="track" data-resource={r.id} onclick={(e) => clickRow(e, r)}>
             {#each labels as l}<span class="grid" style:left="{l.left}%"></span>{/each}
             {#each barList.filter((b) => b.resourceId === r.id) as b (b.id)}
-              <button class="bar {b.kind} {b.booking?.status}" class:dragging={drag?.active && drag.bar.booking?.id === b.booking?.id && drag.bar.id === b.id}
+              <button class="bar {b.kind} {b.booking?.status} {b.booking?.stage || ''}" class:dragging={drag?.active && drag.bar.booking?.id === b.booking?.id && drag.bar.id === b.id}
                 style:left="{b.left}%" style:width="{b.width}%" onclick={() => openBar(b)}
                 onpointerdown={(e) => dragStart(e, b)} onpointermove={dragMove} onpointerup={dragEnd} onpointercancel={cancelDrag} onlostpointercapture={() => drag && !drag.active && (drag = null)}
                 title={b.kind === 'block' ? b.block.reason : `${b.booking.name} · ${t('guestsCount', { n: b.booking.guests })}`}>
@@ -780,7 +797,7 @@
           {@const bk = b.booking}
           {@const offer = venue.offers.find((o) => o.id === bk.offer_id)}
           <h2>{bk.name}</h2>
-          <p class="pill {bk.status}">{t(`status_${bk.status}`)}</p>{#if bk.series_id} <p class="pill">{t('partOfSeries')}</p>{/if}
+          <p class="pill {bk.status} {bk.stage || ''}">{t(`status_${bk.stage || bk.status}`)}</p>{#if bk.series_id} <p class="pill">{t('partOfSeries')}</p>{/if}
           <dl>
             <dt>{t('offer')}</dt><dd>{name(offer?.name)}</dd>
             <dt>{t('guests')}</dt><dd>{bk.guests}</dd>
@@ -857,12 +874,24 @@
           {#if bk.email && (bk.status === 'requested' || bk.status !== 'cancelled')}
             <label class="check"><input type="checkbox" bind:checked={panel.notify} /> {t('notifyGuest')}</label>
           {/if}
+          {#if bk.status === 'confirmed' && stageOpen(bk)}
+            <div class="stages" role="group" aria-label={t('visit')}>
+              {#each ['seated', 'no_show', 'completed'] as st}
+                {#if st !== 'no_show' || new Date(bk.start_at) <= new Date()}
+                  <button class:on={bk.stage === st} aria-pressed={bk.stage === st} disabled={busy} onclick={() => setStage(bk, bk.stage === st ? '' : st)}>{t(`mark_${st}`)}</button>
+                {/if}
+              {/each}
+            </div>
+          {/if}
           <div class="buttons">
             <button onclick={() => (panel = null)}>{t('close')}</button>
             {#if bk.status !== 'cancelled'}<button disabled={busy} onclick={() => openChange(bk)}>{t('changeBooking')}</button>{/if}
             {#if bk.email || bk.phone || bk.name}<button disabled={busy} onclick={() => { guestQuery = bk.email || bk.phone || bk.name; panel = null; tab = 'guests'; }}>{t('guestHistory')}</button>{/if}
-            {#if bk.status === 'requested'}<button class="primary" disabled={busy} onclick={() => act(() => c.confirm(bk.id, panel.notify))}>{t('confirmRequest')}</button>{/if}
-            <button class="danger" disabled={busy || bk.status === 'cancelled'} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id, false, panel.notify))}>{bk.series_id ? t('cancelThisDate') : t('cancelBooking')}</button>
+            {#if bk.status === 'requested'}
+              <button class="primary" disabled={busy} onclick={() => act(() => c.confirm(bk.id, panel.notify))}>{t('confirmRequest')}</button>
+              <button class="danger" disabled={busy} onclick={() => confirm(t('confirmDecline')) && act(() => c.decline(bk.id, panel.notify))}>{t('declineRequest')}</button>
+            {/if}
+            <button class="danger" disabled={busy || bk.status === 'cancelled' || bk.status === 'requested'} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id, false, panel.notify))}>{bk.series_id ? t('cancelThisDate') : t('cancelBooking')}</button>
             {#if bk.series_id && bk.status !== 'cancelled'}<button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancelFollowing')) && act(() => c.cancel(bk.id, true, panel.notify))}>{t('cancelFollowing')}</button>{/if}
           </div>
         {/if}
@@ -942,6 +971,12 @@
   .bar.dragging { opacity: 0.35; cursor: grabbing; }
   .ghost { position: absolute; top: 3px; bottom: 3px; border: 2px dashed #3a26c9; border-radius: 6px; background: rgba(91, 61, 245, 0.15); font-size: 0.75rem; padding: 0 6px; color: #3a26c9; pointer-events: none; display: flex; align-items: center; }
   .bar.pending_payment { background: #f0a020; }
+  /* what happened: seated (solid green), no-show (faded, struck), completed (grey) */
+  .bar.seated { background: #2e7d32; }
+  .bar.no_show { background: repeating-linear-gradient(45deg, #c62828, #c62828 6px, #d84848 6px, #d84848 12px); opacity: 0.7; text-decoration: line-through; }
+  .bar.completed { background: #8d8a99; }
+  .stages { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .stages button.on { background: #2e7d32; border-color: #2e7d32; color: #fff; }
   .bar.requested { background: #8a7cf8; border: 2px dashed #3a26c9; }
   .bar.block { background: repeating-linear-gradient(45deg, #6b6878, #6b6878 6px, #7d7a8a 6px, #7d7a8a 12px); }
   .panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); box-sizing: border-box; z-index: 10; background: #fff; box-shadow: -8px 0 24px rgba(0,0,0,0.12); padding: 20px; overflow-y: auto; }
