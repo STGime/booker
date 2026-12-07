@@ -688,6 +688,11 @@ func (s *Service) SetStage(ctx context.Context, bookingID, stage string) (store.
 	if err != nil {
 		return b, err
 	}
+	endWrite, err := s.beginWrite(ctx, b.VenueID) // not during a restore
+	if err != nil {
+		return store.Booking{}, err
+	}
+	defer endWrite()
 	release, err := s.lockBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
@@ -740,9 +745,14 @@ func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channe
 		return b, err
 	}
 	*before = b.Status
+	if decline && b.Status == store.Cancelled && b.Stage == store.StageDeclined {
+		return b, nil // a retried decline
+	}
 	if decline && b.Status != store.Requested {
 		return b, ErrWrongState
 	}
+	// staff cancelling a request is declining it (the guest gets that email)
+	decline = decline || ch == engine.Staff && b.Status == store.Requested
 	if b.Status == store.Cancelled {
 		return b, nil
 	}
@@ -947,6 +957,11 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	if r.Channel != engine.Staff && offer.RequestOnly && nb.Status == store.Confirmed {
 		nb.Status = store.Requested // staff must approve the new time/size
 		fields = append(append([]string{}, fields...), "status")
+	}
+	// seated / no-show / completed belonged to the old time
+	if nb.Stage != "" && (!nb.Start.Equal(b.Start) || nb.Date != b.Date || nb.Status != store.Confirmed) {
+		nb.Stage = ""
+		fields = append(append([]string{}, fields...), "stage")
 	}
 	if err := s.Store.UpdateBooking(ctx, nb, fields...); err != nil && !s.changeApplied(ctx, b, nb, newIDs, err) {
 		return b, err

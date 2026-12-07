@@ -84,3 +84,38 @@ func TestDeclineRequest(t *testing.T) {
 		t.Fatalf("restored keeps stage %q", r.Stage)
 	}
 }
+
+func TestStageClearedWhenMovedAndDeclineRetry(t *testing.T) {
+	s, _, c := setup(t, func(v *engine.Venue) {
+		for i := range v.Offers {
+			if v.Offers[i].ID == "minigolf" {
+				v.Offers[i].RequestOnly = true
+			}
+		}
+	})
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("bowling", 4, 60, at(16, 0)))
+	c.set(at(16, 30))
+	if _, err := s.SetStage(ctx, b.ID, store.StageNoShow); err != nil {
+		t.Fatal(err)
+	}
+	// rebooked for later: no longer a no-show
+	nb, err := s.Change(ctx, b.ID, booking.ChangeRequest{Start: at(20, 0), Channel: engine.Staff})
+	if err != nil || nb.Stage != "" {
+		t.Fatalf("moved: %+v %v", nb, err)
+	}
+	if got, _ := s.Store.GetBooking(ctx, b.ID); got.Stage != "" {
+		t.Fatalf("stored stage %q", got.Stage)
+	}
+	// a request cancelled by staff counts as declined; a retried decline is fine
+	r, err := s.Book(ctx, "schwarzlicht-insel", req("minigolf", 2, 45, at(18, 0)))
+	if err != nil || r.Status != store.Requested {
+		t.Fatalf("%+v %v", r, err)
+	}
+	cr, _ := s.Cancel(ctx, r.ID)
+	if cr.Stage != store.StageDeclined {
+		t.Fatalf("staff cancel of a request: %q", cr.Stage)
+	}
+	if again, err := s.Decline(ctx, r.ID); err != nil || again.Stage != store.StageDeclined {
+		t.Fatalf("retried decline: %+v %v", again, err)
+	}
+}

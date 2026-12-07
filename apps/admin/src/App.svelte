@@ -430,6 +430,21 @@
     }
   }
 
+  // record seated / no-show / completed and keep the panel open
+  async function setStage(bk, st) {
+    busy = true;
+    try {
+      const nb = await c.stage(bk.id, st);
+      panel.bar = { ...panel.bar, booking: nb };
+      panel.error = '';
+      await load();
+    } catch (err) {
+      panel.error = errText(err);
+    } finally {
+      busy = false;
+    }
+  }
+
   async function act(fn) {
     busy = true;
     try {
@@ -821,7 +836,7 @@
             <div class="stages" role="group" aria-label={t('visit')}>
               {#each ['seated', 'no_show', 'completed'] as st}
                 {#if st !== 'no_show' || new Date(bk.start_at) <= new Date()}
-                  <button class:on={bk.stage === st} aria-pressed={bk.stage === st} disabled={busy} onclick={() => act(() => c.stage(bk.id, bk.stage === st ? '' : st))}>{t(`mark_${st}`)}</button>
+                  <button class:on={bk.stage === st} aria-pressed={bk.stage === st} disabled={busy} onclick={() => setStage(bk, bk.stage === st ? '' : st)}>{t(`mark_${st}`)}</button>
                 {/if}
               {/each}
             </div>
