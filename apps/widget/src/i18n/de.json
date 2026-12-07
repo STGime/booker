@@ -87,5 +87,7 @@
   "askError": "Die Suche ist gerade nicht verfügbar – bitte wähle unten.",
   "askOr": "oder selbst auswählen",
   "guestsN": "{n} Personen",
-  "askContinue": "Weiter mit dieser Zeit"
+  "askContinue": "Weiter mit dieser Zeit",
+  "askMore": "Weitere Zeiten anzeigen ({n})",
+  "askFewer": "Weniger Zeiten anzeigen"
 }

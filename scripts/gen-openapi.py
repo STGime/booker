@@ -152,6 +152,8 @@ paths = {
         json_body(obj({"text": {**S, "maxLength": 500}, "lang": {**S, "enum": ["en", "de"]},
                        "offers": {**arr(S), "description": "only these offers (the widget's filter)"}}, ["text"])),
         ok(obj({"understood": obj({"offer": S, "guests": I, "date": S, "from": S, "to": S, "duration": I}),
+                "options": arr(obj({"offer": S, "guests": I, "date": DATE, "duration": I,
+                                    "times": arr(obj({"start": DT, "end": DT, "price": CENTS, "deposit": CENTS}))}, desc="one per offer (the understood one first), best time first")),
                 "proposals": arr(obj({"offer": S, "guests": I, "date": DATE, "duration": I, "start": DT, "end": DT, "price": CENTS, "deposit": CENTS}))})),
         desc="A language model reads the text; times and prices come from the engine (only bookable times). 404 assistant_off, 503 assistant_unavailable, 429 rate_limited (10 per minute per client, 500 per venue and day, 50 on a trial).")},
     "/v1/venues/{venue}/bookings": {"post": op("widget", "Book (guest)", [P_VENUE], json_body(ref("GuestBookingRequest")),

@@ -422,6 +422,53 @@
             }
            }
           },
+          "options": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "offer": {
+              "type": "string"
+             },
+             "guests": {
+              "type": "integer"
+             },
+             "date": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-12-05"
+             },
+             "duration": {
+              "type": "integer"
+             },
+             "times": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "start": {
+                 "type": "string",
+                 "format": "date-time"
+                },
+                "end": {
+                 "type": "string",
+                 "format": "date-time"
+                },
+                "price": {
+                 "type": "integer",
+                 "description": "amount in euro cents"
+                },
+                "deposit": {
+                 "type": "integer",
+                 "description": "amount in euro cents"
+                }
+               }
+              }
+             }
+            },
+            "description": "one per offer (the understood one first), best time first"
+           }
+          },
           "proposals": {
            "type": "array",
            "items": {

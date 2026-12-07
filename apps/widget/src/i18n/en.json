@@ -87,5 +87,7 @@
   "askError": "The search isn't available right now – please choose below.",
   "askOr": "or choose yourself",
   "guestsN": "{n} people",
-  "askContinue": "Continue with this time"
+  "askContinue": "Continue with this time",
+  "askMore": "Show more times ({n})",
+  "askFewer": "Show fewer times"
 }
