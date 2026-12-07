@@ -13,7 +13,7 @@ func TestTemplatesAreValidAndBookable(t *testing.T) {
 	for kind := range Kinds {
 		for _, units := range []int{0, MinUnits, 2, 7, MaxUnits, MaxUnits + 5} {
 			for _, hours := range [][2]engine.Minutes{{0, 0}, {h(9), h(17)}, {h(18), h(2)}} {
-				v := Template("v", "V", "Europe/Berlin", "de", Setup{Kind: kind, Units: units, Opens: hours[0], Closes: hours[1], Closed: []time.Weekday{time.Monday}, Description: "Bowling am See"})
+				v := Template("v", "V", "Europe/Berlin", "de", Setup{Kind: kind, Units: units, Opens: hours[0], Closes: hours[1], DefaultHours: hours[0] == 0 && hours[1] == 0, Closed: []time.Weekday{time.Monday}, Description: "Bowling am See"})
 				e, err := engine.New(v)
 				if err != nil {
 					t.Fatalf("%s/%d/%v: %v", kind, units, hours, err)

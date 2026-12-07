@@ -140,7 +140,7 @@ func (s *Service) MyVenues(ctx context.Context, userID string, super bool) ([]My
 // setup: the signup wizard's answers (kind of venue, size, hours); none
 // gives the bowling template with its defaults.
 func (s *Service) CreateVenue(ctx context.Context, userID, email, name, timeZone, lang string, setup ...fixture.Setup) (engine.Venue, error) {
-	var su fixture.Setup
+	su := fixture.Setup{DefaultHours: true}
 	if len(setup) > 0 {
 		su = setup[0]
 	}
@@ -148,13 +148,30 @@ func (s *Service) CreateVenue(ctx context.Context, userID, email, name, timeZone
 	if len([]rune(su.Description)) > engine.MaxDescription {
 		return engine.Venue{}, fmt.Errorf("%w: the description can have at most %d characters", ErrInvalid, engine.MaxDescription)
 	}
-	if su.Opens < 0 || su.Opens > 24*60 || su.Closes < 0 || su.Closes > 24*60 || su.Opens%15 != 0 || su.Closes%15 != 0 {
-		return engine.Venue{}, fmt.Errorf("%w: opening hours must be times of day in steps of 15 minutes", ErrInvalid)
+	if !su.DefaultHours {
+		if su.Opens < 0 || su.Opens >= 24*60 || su.Closes < 0 || su.Closes > 24*60 || su.Opens%15 != 0 || su.Closes%15 != 0 || su.Opens == su.Closes {
+			return engine.Venue{}, fmt.Errorf("%w: opening hours must be two different times of day in steps of 15 minutes", ErrInvalid)
+		}
+		open := su.Closes - su.Opens
+		if open <= 0 {
+			open += 24 * 60 // past midnight
+		}
+		kind := su.Kind
+		if _, ok := fixture.Kinds[kind]; !ok {
+			kind = "bowling"
+		}
+		if need := fixture.MinOpen[kind]; open < need {
+			return engine.Venue{}, fmt.Errorf("%w: open at least %d minutes a day, or nothing can be booked", ErrInvalid, need)
+		}
 	}
 	if su.Units < 0 || su.Units > fixture.MaxUnits {
 		return engine.Venue{}, fmt.Errorf("%w: between %d and %d lanes, rooms or tables", ErrInvalid, fixture.MinUnits, fixture.MaxUnits)
 	}
-	if len(su.Closed) >= 7 {
+	shut := map[time.Weekday]bool{}
+	for _, d := range su.Closed {
+		shut[d] = true
+	}
+	if len(shut) >= 7 {
 		return engine.Venue{}, fmt.Errorf("%w: the venue must be open on at least one day", ErrInvalid)
 	}
 	name = strings.TrimSpace(name)

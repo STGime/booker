@@ -324,7 +324,6 @@
   "auth_email_exists": "Mit dieser E-Mail gibt es schon ein Konto. Bitte anmelden oder über „Passwort vergessen?“ ein Passwort festlegen (zum Beispiel, wenn du dich mit Apple oder GitHub registriert hast).",
   "auth_invalid_token": "Dieser Link ist nicht mehr gültig. Fordere einen neuen an.",
   "createVenue": "Location anlegen",
-  "createVenueHint": "Deine Location startet mit vier Bowlingbahnen, Öffnungszeiten und einem Angebot. Alles lässt sich danach in den Einstellungen ändern.",
   "venueLanguage": "Sprache für Gäste",
   "team": "Team",
   "teamHint": "Personen, die diese Location öffnen dürfen. Sie brauchen zuerst ein Konto (Anmelden → Konto erstellen).",
@@ -578,7 +577,7 @@
   "opens": "Öffnet",
   "closes": "Schließt",
   "industry": "Art des Betriebs",
-  "descriptionIn": "Zeile für Gäste ({lang})",
+  "descriptionIn": "Kurzbeschreibung für Gäste ({lang})",
   "descriptionHint": "z. B. Schwarzlicht-Bowling in Friedrichshain",
   "kind_bowling": "Bowling & Minigolf",
   "kind_party": "Party-Location",
@@ -598,5 +597,6 @@
   "wizardHours": "Öffnungszeiten",
   "wizardHoursHint": "Eine Schließzeit vor der Öffnungszeit bedeutet den nächsten Tag (z. B. 18:00–02:00). Entferne den Haken bei Ruhetagen.",
   "wizardNoDay": "Wähle mindestens einen Tag, an dem geöffnet ist.",
-  "wizardAfter": "Danach landest du in den Einstellungen: Namen, Preise und Zeiten prüfen, dann das Widget auf deiner Website einbinden. Deine 7-Tage-Testphase beginnt jetzt."
+  "wizardAfter": "Danach landest du in den Einstellungen: Namen, Preise und Zeiten prüfen, dann das Widget auf deiner Website einbinden. Deine kostenlose Testphase beginnt jetzt.",
+  "wizardHoursShort": "Bitte mindestens {h} Stunden am Tag öffnen, damit jedes Angebot hineinpasst."
 }

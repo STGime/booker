@@ -12,11 +12,12 @@
     'Europe/Madrid', 'Europe/Lisbon', 'Europe/Rome', 'Europe/Dublin', 'Europe/London', 'Europe/Tallinn', 'Europe/Riga', 'Europe/Vilnius', 'Europe/Athens'];
   const guess = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-  // the templates, with the defaults the server uses (fixture.Kinds)
+  // the templates, with the defaults the server uses (fixture.Kinds,
+  // defaultHours, MinOpen: shortest opening so every offer fits)
   const kinds = [
-    { id: 'bowling', units: 6, opens: 14 * 60, closes: 23 * 60 },
-    { id: 'party', units: 3, opens: 10 * 60, closes: 22 * 60 },
-    { id: 'restaurant', units: 12, opens: 12 * 60, closes: 23 * 60 },
+    { id: 'bowling', units: 6, opens: 14 * 60, closes: 23 * 60, minOpen: 120 },
+    { id: 'party', units: 3, opens: 10 * 60, closes: 22 * 60, minOpen: 180 },
+    { id: 'restaurant', units: 12, opens: 12 * 60, closes: 23 * 60, minOpen: 90 },
   ];
   const MAX_UNITS = 60;
   const days = [1, 2, 3, 4, 5, 6, 0]; // Monday first
@@ -44,13 +45,17 @@
   const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   const unitsOk = $derived(Number.isInteger(+units) && +units >= 1 && +units <= MAX_UNITS);
   const openSomeDay = $derived(closed.length < 7);
+  // minutes open a day (a close before the open runs past midnight)
+  const openFor = $derived(opens === closes % 1440 && closes !== 1440 ? 0 : ((closes - opens + 1440) % 1440) || 1440);
+  const minOpen = $derived(kinds.find((k) => k.id === kind)?.minOpen || 0);
+  const hoursOk = $derived(opens < 1440 && openFor >= minOpen);
   function toggleDay(d) {
     closed = closed.includes(d) ? closed.filter((x) => x !== d) : [...closed, d];
   }
 
   async function submit(e) {
     e.preventDefault();
-    if (!unitsOk || !openSomeDay) return;
+    if (!unitsOk || !openSomeDay || !hoursOk) return;
     busy = true;
     err = '';
     try {
@@ -116,12 +121,13 @@
             <label class="day"><input type="checkbox" checked={!closed.includes(d)} onchange={() => toggleDay(d)} /> {weekdayName(d, lang)}</label>
           {/each}
         </div>
+        {#if !hoursOk}<p class="error">{t('wizardHoursShort', { h: minOpen / 60 })}</p>{/if}
         {#if !openSomeDay}<p class="error">{t('wizardNoDay')}</p>{/if}
       </fieldset>
       <p class="hint">{t('wizardAfter')}</p>
       <div class="row">
         <button type="button" onclick={() => (step = 2)}>{t('back')}</button>
-        <button class="primary" disabled={busy || !unitsOk || !openSomeDay}>{busy ? t('creating') : t('createVenue')}</button>
+        <button class="primary" disabled={busy || !unitsOk || !openSomeDay || !hoursOk}>{busy ? t('creating') : t('createVenue')}</button>
       </div>
     </form>
   {/if}

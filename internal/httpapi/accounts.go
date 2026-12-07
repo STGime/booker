@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -218,12 +217,16 @@ func (a *API) createVenue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	su := fixture.Setup{Kind: in.Kind, Units: in.Units, Description: in.Description}
-	var ok1, ok2 bool
-	su.Opens, ok1 = clock(in.Opens)
-	su.Closes, ok2 = clock(in.Closes)
-	if !ok1 || !ok2 {
-		bad(w, "opens and closes are times like 14:00")
-		return
+	if in.Opens == "" && in.Closes == "" {
+		su.DefaultHours = true
+	} else {
+		var ok1, ok2 bool
+		su.Opens, ok1 = clock(in.Opens)
+		su.Closes, ok2 = clock(in.Closes)
+		if !ok1 || !ok2 {
+			bad(w, "opens and closes are both times like 14:00")
+			return
+		}
 	}
 	for _, d := range in.ClosedDays {
 		if d < 0 || d > 6 {
@@ -342,14 +345,20 @@ func (a *API) removeMember(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// clock reads "14:00" (or "" for the template's default) as minutes after
-// midnight; "24:00" is the end of the day.
+// clock reads "14:00" as minutes after midnight; "24:00" is the end of
+// the day.
 func clock(s string) (engine.Minutes, bool) {
-	if s == "" {
-		return 0, true
+	if len(s) != 5 || s[2] != ':' {
+		return 0, false
 	}
-	var hh, mm int
-	if n, err := fmt.Sscanf(s, "%d:%d", &hh, &mm); n != 2 || err != nil || len(s) != 5 || hh < 0 || hh > 24 || mm < 0 || mm > 59 || hh == 24 && mm != 0 {
+	d := func(c byte) int { return int(c - '0') }
+	for _, i := range []int{0, 1, 3, 4} {
+		if s[i] < '0' || s[i] > '9' {
+			return 0, false
+		}
+	}
+	hh, mm := d(s[0])*10+d(s[1]), d(s[3])*10+d(s[4])
+	if hh > 24 || mm > 59 || hh == 24 && mm != 0 {
 		return 0, false
 	}
 	return engine.Minutes(hh*60 + mm), true

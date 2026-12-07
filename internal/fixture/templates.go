@@ -10,12 +10,14 @@ import (
 // Setup is what a new venue says about itself in the signup wizard. The
 // template turns it into a working configuration to adapt in Settings.
 type Setup struct {
-	Kind        string         // bowling, party, restaurant (anything else: bowling)
-	Units       int            // lanes, party rooms or tables; 0: the template's default
-	Opens       engine.Minutes // daily opening hours; Closes <= Opens: past midnight
-	Closes      engine.Minutes
-	Closed      []time.Weekday // days the venue is closed
-	Description string         // one line for guests, in the venue's language
+	Kind   string         // bowling, party, restaurant (anything else: bowling)
+	Units  int            // lanes, party rooms or tables; 0: the template's default
+	Opens  engine.Minutes // daily opening hours; Closes <= Opens: past midnight
+	Closes engine.Minutes
+	Closed []time.Weekday // days the venue is closed
+	// DefaultHours: use the template's opening hours instead of Opens/Closes.
+	DefaultHours bool
+	Description  string // one line for guests, in the venue's language
 }
 
 // Template limits, so a wizard typo can't create 10,000 lanes.
@@ -23,6 +25,10 @@ const (
 	MinUnits = 1
 	MaxUnits = 60
 )
+
+// MinOpen: how long a template's venue must be open a day so that every
+// offer can be booked at least once (its longest shortest duration).
+var MinOpen = map[string]engine.Minutes{"bowling": 120, "party": 180, "restaurant": 90}
 
 // Kinds lists the templates with their default number of units.
 var Kinds = map[string]int{"bowling": 6, "party": 3, "restaurant": 12}
@@ -42,7 +48,7 @@ func Template(id, name, timeZone, lang string, s Setup) engine.Venue {
 		v.Description = engine.I18n{lang: s.Description}
 	}
 	opens, closes := s.Opens, s.Closes
-	if opens == 0 && closes == 0 {
+	if s.DefaultHours {
 		opens, closes = defaultHours(s.Kind)
 	}
 	if closes <= opens {
@@ -139,12 +145,12 @@ func partyVenue(v *engine.Venue, rooms int) {
 		{
 			ID: "kids-party", Name: name("Kids' birthday party", "Kindergeburtstag"),
 			Requirements: room, Durations: []engine.Minutes{120, 180}, MinGuests: 4, MaxGuests: 20,
-			Price: engine.Price{PerPerson: 1500, Deposit: 5000},
+			Price: engine.Price{PerPerson: 1500}, // deposits once payments are connected
 		},
 		{
 			ID: "party", Name: name("Party room", "Partyraum"),
 			Requirements: room, Durations: []engine.Minutes{180, 240}, MinGuests: 6, MaxGuests: 20,
-			Price: engine.Price{PerUnit: 4000, UnitType: "room", PerHour: true, Deposit: 5000},
+			Price: engine.Price{PerUnit: 4000, UnitType: "room", PerHour: true},
 		},
 	}
 }

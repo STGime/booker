@@ -324,7 +324,6 @@
   "auth_email_exists": "There's already an account with this email. Sign in, or use \"Forgot password?\" to set a password (for example if you signed up with Apple or GitHub).",
   "auth_invalid_token": "This link is no longer valid. Request a new one.",
   "createVenue": "Create venue",
-  "createVenueHint": "Your venue starts with four bowling lanes, opening hours and one offer. Change everything in Settings afterwards.",
   "venueLanguage": "Language for guests",
   "team": "Team",
   "teamHint": "People who may open this venue. They need an account first (Sign in → Create account).",
@@ -598,5 +597,6 @@
   "wizardHours": "Opening hours",
   "wizardHoursHint": "A closing time before the opening time means the next day (e.g. 18:00–02:00). Untick the days you are closed.",
   "wizardNoDay": "Choose at least one day you are open.",
-  "wizardAfter": "After this you land in Settings: check names, prices and times, then embed the widget on your website. Your 7-day trial starts now."
+  "wizardAfter": "After this you land in Settings: check names, prices and times, then embed the widget on your website. Your free trial starts now.",
+  "wizardHoursShort": "Please open for at least {h} hours a day, so every offer fits."
 }
