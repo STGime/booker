@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
-	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
@@ -96,7 +96,8 @@ func (a *API) emailTest(w http.ResponseWriter, r *http.Request) {
 		to = d.To
 	}
 	err := n.Test(r.Context(), r.PathValue("venue"), d.Kind, notify.Lang(d.Lang, "en"), to, d.Template)
-	if err != nil && !errors.Is(err, booking.ErrInvalid) && !errors.Is(err, store.ErrNotFound) {
+	var se notify.SendError
+	if errors.As(err, &se) {
 		writeJSON(w, 502, apiError{Code: "email_failed", Message: notify.Redact(err.Error())})
 		return
 	}
@@ -126,7 +127,7 @@ func (a *API) bookingEmails(w http.ResponseWriter, r *http.Request) {
 	}
 	var resend []string
 	if engine.ValidEmail(b.Email) {
-		resend = notify.Resendable(b)
+		resend = notify.Resendable(b, time.Now())
 	}
 	writeJSON(w, 200, BookingEmails{Emails: es, Resendable: append([]string{}, resend...)})
 }
@@ -149,7 +150,7 @@ func (a *API) resendEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	allowed := false
-	for _, k := range notify.Resendable(b) {
+	for _, k := range notify.Resendable(b, time.Now()) {
 		allowed = allowed || k == in.Kind
 	}
 	if !allowed || !engine.ValidEmail(b.Email) {
@@ -159,6 +160,10 @@ func (a *API) resendEmail(w http.ResponseWriter, r *http.Request) {
 	rec, err := n.Send(r.Context(), b, in.Kind, "")
 	if errors.Is(err, notify.ErrSkipped) {
 		writeJSON(w, 409, apiError{Code: "email_off", Message: "this email is switched off in the settings"})
+		return
+	}
+	if errors.Is(err, notify.ErrLimit) {
+		writeJSON(w, 429, apiError{Code: "email_limit", Message: err.Error()})
 		return
 	}
 	if err != nil && rec.ID == "" {

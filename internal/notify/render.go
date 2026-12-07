@@ -344,7 +344,7 @@ func Render(v engine.Venue, loc *time.Location, b store.Booking, kind, lang stri
 }
 
 // calendar returns an iCalendar file for the booking.
-func calendar(v engine.Venue, b store.Booking, lang string) []byte {
+func calendar(v engine.Venue, b store.Booking, lang string, stamp time.Time) []byte {
 	esc := strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\n", `\n`, "\r", "")
 	offer := b.OfferID
 	for _, o := range v.Offers {
@@ -355,7 +355,7 @@ func calendar(v engine.Venue, b store.Booking, lang string) []byte {
 	f := func(t time.Time) string { return t.UTC().Format("20060102T150405Z") }
 	lines := []string{
 		"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//" + esc.Replace(brand.Get().Name) + "//booking//EN", "METHOD:PUBLISH",
-		"BEGIN:VEVENT", "UID:" + b.ID + "@" + brand.Get().Domain, "DTSTAMP:" + f(time.Now()),
+		"BEGIN:VEVENT", "UID:" + b.ID + "@" + brand.Get().Domain, "DTSTAMP:" + f(stamp),
 		"DTSTART:" + f(b.Start), "DTEND:" + f(b.End),
 		"SUMMARY:" + esc.Replace(offer+" – "+v.Name),
 		"DESCRIPTION:" + esc.Replace(catalog[lang].Labels["reference"]+": "+Reference(b.ID)),

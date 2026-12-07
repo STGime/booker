@@ -2991,7 +2991,7 @@
       }
      }
     },
-    "description": "409 wrong_state when the email doesn't fit the booking's state, 409 email_off when it is switched off.",
+    "description": "409 wrong_state when the email doesn't fit the booking's state, 409 email_off when it is switched off, 429 email_limit when the venue (500 a day) or the booking (10 a day) reached its limit.",
     "security": [
      {
       "admin": []
@@ -4166,7 +4166,8 @@
       "enum": [
        "pending",
        "sent",
-       "failed"
+       "failed",
+       "gave_up"
       ]
      },
      "attempts": {

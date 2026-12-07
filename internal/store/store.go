@@ -211,6 +211,8 @@ type Store interface {
 	BookingEmails(ctx context.Context, venueID, bookingID string) ([]Email, error)
 	// OpenEmails lists a venue's pending and failed emails.
 	OpenEmails(ctx context.Context, venueID string) ([]Email, error)
+	// CountEmails counts a venue's emails recorded since a time (send caps).
+	CountEmails(ctx context.Context, venueID string, since time.Time) (int, error)
 	// Leases are shared, many at a time: PutLease registers one under a
 	// scope until ttl or DeleteLease; Leases counts the unexpired ones.
 	PutLease(ctx context.Context, scope, id string, ttl time.Duration) error
@@ -290,7 +292,8 @@ type Erasure struct {
 const (
 	EmailPending = "pending" // recorded, not sent yet (or the sender crashed)
 	EmailSent    = "sent"
-	EmailFailed  = "failed" // retried by the emails job until MaxEmailAttempts
+	EmailFailed  = "failed"  // retried by the emails job until MaxEmailAttempts
+	EmailGaveUp  = "gave_up" // not sent and not retried any more
 )
 
 // MaxEmailAttempts: sends tried before an email is given up.

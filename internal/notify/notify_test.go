@@ -220,7 +220,7 @@ func TestFailedSendsAreRetriedUnlessOutdated(t *testing.T) {
 		t.Fatalf("retried log: %+v", log)
 	}
 	log, _ = s.Store.BookingEmails(ctx, "schwarzlicht-insel", b2.ID)
-	if log[0].Status != store.EmailFailed || log[0].Attempts != store.MaxEmailAttempts {
+	if log[0].Status != store.EmailGaveUp {
 		t.Fatalf("outdated log: %+v", log)
 	}
 	n.Retry(ctx)
@@ -347,5 +347,61 @@ func TestResendSender(t *testing.T) {
 	status = 503
 	if _, err = r.Send(ctx, m); err == nil || errors.As(err, &pe) {
 		t.Fatalf("503 should be retryable: %v", err)
+	}
+}
+
+func TestRetriesSendTheSamePayload(t *testing.T) {
+	n, capt, s, c := setup(t, func(v *engine.Venue) { v.Emails.StaffTo = nil })
+	capt.Fail = errors.New("timeout")
+	b, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "a@example.com", "en"))
+	n.Notify(ctx, notify.Booked, b, engine.Staff, "", true)
+	capt.Fail = nil
+	c.set(c.now().Add(time.Hour))
+	n.Retry(ctx)
+	first := capt.Sent()[0]
+	// a staff resend is a new email (new key); the retry kept its stamp
+	if !strings.Contains(string(first.Attachments[0].Content), "DTSTAMP:20261201T090000Z") {
+		t.Fatalf("calendar stamp should be the record's time:\n%s", first.Attachments[0].Content)
+	}
+}
+
+func TestSendLimits(t *testing.T) {
+	n, capt, s, _ := setup(t, func(v *engine.Venue) { v.Emails.StaffTo = nil })
+	n.DailyLimit = 3
+	b, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "a@example.com", "en"))
+	for i := 0; i < 3; i++ {
+		if _, err := n.Send(ctx, b, "confirmation", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := n.Send(ctx, b, "confirmation", ""); !errors.Is(err, notify.ErrLimit) {
+		t.Fatalf("venue limit: %v", err)
+	}
+	n.DailyLimit = 100
+	for i := 3; i < notify.MaxBookingEmails; i++ {
+		_, _ = n.Send(ctx, b, "confirmation", "")
+	}
+	if _, err := n.Send(ctx, b, "confirmation", ""); !errors.Is(err, notify.ErrLimit) || len(capt.Sent()) != notify.MaxBookingEmails {
+		t.Fatalf("booking limit: %v %d", err, len(capt.Sent()))
+	}
+}
+
+func TestTransientStoreErrorsDontDropEmails(t *testing.T) {
+	n, capt, s, c := setup(t, func(v *engine.Venue) { v.Emails.StaffTo = nil })
+	capt.Fail = errors.New("down")
+	b, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "a@example.com", "en"))
+	n.Notify(ctx, notify.Booked, b, engine.Staff, "", true)
+	capt.Fail = nil
+	// the booking disappears for real: given up, not retried forever
+	mem := s.Store.(*store.Memory)
+	_ = mem.DeleteVenueData(ctx, "schwarzlicht-insel")
+	c.set(c.now().Add(time.Hour))
+	n.Retry(ctx)
+	log, _ := s.Store.BookingEmails(ctx, "schwarzlicht-insel", b.ID)
+	if len(log) != 1 || log[0].Status != store.EmailGaveUp {
+		t.Fatalf("log %+v", log)
+	}
+	if open, _ := s.Store.OpenEmails(ctx, "schwarzlicht-insel"); len(open) != 0 {
+		t.Fatalf("open %+v", open)
 	}
 }

@@ -109,9 +109,10 @@ func (r *Resend) Send(ctx context.Context, m Message) (string, error) {
 		return out.ID, nil
 	}
 	err = fmt.Errorf("resend: HTTP %d %s: %s", res.StatusCode, out.Name, Redact(out.Message))
-	// 4xx other than rate limits and conflicts (an idempotent request still
-	// in flight) won't succeed on retry
-	if res.StatusCode/100 == 4 && res.StatusCode != 429 && res.StatusCode != 409 && res.StatusCode != 408 {
+	// 4xx other than rate limits and an idempotent request still in flight
+	// won't succeed on retry (a reused key with another payload neither)
+	if res.StatusCode/100 == 4 && res.StatusCode != 429 && res.StatusCode != 408 &&
+		!(res.StatusCode == 409 && out.Name == "concurrent_idempotent_requests") {
 		return "", PermanentError{err}
 	}
 	return "", err
@@ -133,7 +134,8 @@ func Redact(s string) string {
 type LogSender struct{}
 
 func (LogSender) Send(_ context.Context, m Message) (string, error) {
-	slog.Info("email (not sent: no RESEND_API_KEY)", "subject", m.Subject, "attachments", len(m.Attachments))
+	// no subject or addresses: they carry guests' names
+	slog.Info("email (not sent: no RESEND_API_KEY)", "recipients", len(m.To), "attachments", len(m.Attachments))
 	return "log", nil
 }
 

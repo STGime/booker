@@ -18,6 +18,7 @@
 //	SIMULATE_PAYMENTS    1 = enable the dev payment endpoint
 //	RESEND_API_KEY       send booking emails through Resend (else they are only logged)
 //	MAIL_FROM            sending address (default reservations@ the brand domain)
+//	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
 package main
 
 import (
@@ -130,7 +131,8 @@ func main() {
 	if k := os.Getenv("RESEND_API_KEY"); k != "" {
 		sender = &notify.Resend{APIKey: k}
 	}
-	cfg.Notifier = &notify.Notifier{Svc: svc, Sender: sender, From: env("MAIL_FROM", "reservations@"+brand.Get().Domain)}
+	limit, _ := strconv.Atoi(env("MAIL_DAILY_LIMIT", "0"))
+	cfg.Notifier = &notify.Notifier{Svc: svc, Sender: sender, From: env("MAIL_FROM", "reservations@"+brand.Get().Domain), DailyLimit: limit}
 	log.Info("email", "provider", map[bool]string{true: "resend", false: "log only"}[os.Getenv("RESEND_API_KEY") != ""], "from", cfg.Notifier.From)
 	// Reminders and retries: the "emails" cron job on serverless hosting,
 	// else a loop in this process.
@@ -158,6 +160,8 @@ func main() {
 		log.Error("server", "err", err)
 		os.Exit(1)
 	}
+	// let background email sends finish (each has its own timeout)
+	api.WaitEmails()
 }
 
 func origins(s string) []string {

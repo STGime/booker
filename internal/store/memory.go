@@ -622,3 +622,7 @@ func (m *Memory) OpenEmails(_ context.Context, venueID string) ([]Email, error) 
 		return e.VenueID == venueID && (e.Status == EmailPending || e.Status == EmailFailed)
 	}), nil
 }
+
+func (m *Memory) CountEmails(_ context.Context, venueID string, since time.Time) (int, error) {
+	return len(m.emailsWhere(func(e Email) bool { return e.VenueID == venueID && !e.CreatedAt.Before(since) })), nil
+}

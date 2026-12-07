@@ -520,8 +520,7 @@ func (a *API) cancelBooking(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	before := b.Status
-	b, err = a.svc.CancelAs(r.Context(), b.ID, engine.Online)
+	b, before, err := a.svc.CancelReport(r.Context(), b.ID, engine.Online)
 	if err != nil {
 		fail(w, err)
 		return
@@ -746,19 +745,12 @@ func (a *API) adminCancel(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, res)
 		return
 	}
-	old, err := a.svc.Store.GetBooking(r.Context(), r.PathValue("id"))
+	b, before, err := a.svc.CancelReport(r.Context(), r.PathValue("id"), engine.Staff)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	b, err := a.svc.Cancel(r.Context(), r.PathValue("id"))
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	if old.Status != store.Cancelled {
-		a.notify(r.Context(), notify.Cancelled, b, engine.Staff, old.Status, emailGuest(r))
-	}
+	a.notify(r.Context(), notify.Cancelled, b, engine.Staff, before, emailGuest(r))
 	writeJSON(w, 200, staffView(b))
 }
 

@@ -633,6 +633,9 @@ func TestStoreEmails(t *testing.T) {
 					t.Fatalf("insert %s: %v", e.ID, err)
 				}
 			}
+			if n, err := s.CountEmails(ctx, "ma", now.Add(-90*time.Minute)); err != nil || n != 2 {
+				t.Fatalf("count: %d %v", n, err)
+			}
 			if err := s.InsertEmail(ctx, mk("m1", "b1", store.EmailPending, 0)); !errors.Is(err, store.ErrConflict) {
 				t.Fatalf("duplicate id: %v", err)
 			}

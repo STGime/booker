@@ -37,7 +37,26 @@ type Notifier struct {
 	// name is the venue's.
 	From string
 	Now  func() time.Time
+	// DailyLimit: emails per venue and 24 hours (0 = DefaultDailyLimit), a
+	// brake on a venue account abused to send mail to anyone.
+	DailyLimit int
 }
+
+// Limits against abuse of the shared sending domain.
+const (
+	DefaultDailyLimit = 500
+	// MaxBookingEmails: emails about one booking per 24 hours.
+	MaxBookingEmails = 10
+)
+
+// ErrLimit: the venue or the booking has reached its email limit.
+var ErrLimit = errors.New("email limit reached, try again later")
+
+// SendError: the email provider refused or failed.
+type SendError struct{ Err error }
+
+func (e SendError) Error() string { return e.Err.Error() }
+func (e SendError) Unwrap() error { return e.Err }
 
 func (n *Notifier) now() time.Time {
 	if n.Now != nil {
@@ -144,14 +163,47 @@ func (n *Notifier) Send(ctx context.Context, b store.Booking, kind, id string) (
 	if _, _, ok := n.recipients(v, b, kind); !ok || v.Emails.Templates[kind].Off {
 		return store.Email{}, ErrSkipped
 	}
+	if err := n.withinLimits(ctx, b); err != nil {
+		return store.Email{}, err
+	}
 	if id == "" {
 		id = newID()
 	}
 	rec := store.Email{ID: id, VenueID: b.VenueID, BookingID: b.ID, Kind: kind, Status: store.EmailPending, CreatedAt: n.now().UTC()}
 	if err := n.Svc.Store.InsertEmail(ctx, rec); err != nil {
-		return rec, err
+		return store.Email{}, err
 	}
 	return n.deliver(ctx, e, rec, b)
+}
+
+func (n *Notifier) withinLimits(ctx context.Context, b store.Booking) error {
+	day := n.now().Add(-24 * time.Hour)
+	limit := n.DailyLimit
+	if limit <= 0 {
+		limit = DefaultDailyLimit
+	}
+	count, err := n.Svc.Store.CountEmails(ctx, b.VenueID, day)
+	if err != nil {
+		return err
+	}
+	if count >= limit {
+		slog.Warn("email limit reached", "venue", b.VenueID, "limit", limit)
+		return ErrLimit
+	}
+	es, err := n.Svc.Store.BookingEmails(ctx, b.VenueID, b.ID)
+	if err != nil {
+		return err
+	}
+	recent := 0
+	for _, e := range es {
+		if e.CreatedAt.After(day) {
+			recent++
+		}
+	}
+	if recent >= MaxBookingEmails {
+		return ErrLimit
+	}
+	return nil
 }
 
 func (n *Notifier) recipients(v engine.Venue, b store.Booking, kind string) (to []string, replyTo string, ok bool) {
@@ -167,7 +219,7 @@ func (n *Notifier) recipients(v engine.Venue, b store.Booking, kind string) (to 
 	return []string{b.Email}, v.Emails.ReplyTo, true
 }
 
-func (n *Notifier) message(e *engine.Engine, b store.Booking, kind string, test bool) (Message, bool) {
+func (n *Notifier) message(e *engine.Engine, b store.Booking, kind string, test bool, stamp time.Time) (Message, bool) {
 	v := e.Venue()
 	to, replyTo, ok := n.recipients(v, b, kind)
 	lang := Lang(b.Lang, v.DefaultLang)
@@ -179,7 +231,7 @@ func (n *Notifier) message(e *engine.Engine, b store.Booking, kind string, test 
 	switch kind {
 	case "confirmation", "request_accepted", "changed", "reminder":
 		if b.Status == store.Confirmed {
-			m.Attachments = []Attachment{{Filename: "booking.ics", ContentType: "text/calendar", Content: calendar(v, b, lang)}}
+			m.Attachments = []Attachment{{Filename: "booking.ics", ContentType: "text/calendar", Content: calendar(v, b, lang, stamp)}}
 		}
 	}
 	return m, ok
@@ -202,10 +254,12 @@ func fromHeader(name, addr string) string {
 }
 
 func (n *Notifier) deliver(ctx context.Context, e *engine.Engine, rec store.Email, b store.Booking) (store.Email, error) {
-	m, ok := n.message(e, b, rec.Kind, false)
+	// the same message on every try (the provider's idempotency key
+	// rejects a different payload)
+	m, ok := n.message(e, b, rec.Kind, false, rec.CreatedAt)
 	rec.Attempts++
 	if !ok {
-		rec.Status, rec.Error, rec.Attempts = store.EmailFailed, "no recipient", store.MaxEmailAttempts
+		rec.Status, rec.Error = store.EmailGaveUp, "no recipient"
 		_ = n.Svc.Store.UpdateEmail(ctx, rec)
 		return rec, ErrSkipped
 	}
@@ -214,8 +268,8 @@ func (n *Notifier) deliver(ctx context.Context, e *engine.Engine, rec store.Emai
 	if err != nil {
 		rec.Status, rec.Error = store.EmailFailed, Redact(err.Error())
 		var pe PermanentError
-		if errors.As(err, &pe) {
-			rec.Attempts = store.MaxEmailAttempts
+		if errors.As(err, &pe) || rec.Attempts >= store.MaxEmailAttempts {
+			rec.Status = store.EmailGaveUp
 		}
 	} else {
 		t := n.now().UTC()
@@ -276,12 +330,20 @@ func (n *Notifier) retryVenue(ctx context.Context, venueID string) error {
 	now := n.now()
 	for _, rec := range open {
 		// a pending record younger than this may still be sending
-		if rec.Attempts >= store.MaxEmailAttempts || rec.Status == store.EmailPending && now.Sub(rec.CreatedAt) < 10*time.Minute {
+		if rec.Attempts >= store.MaxEmailAttempts {
+			rec.Status = store.EmailGaveUp
+			_ = n.Svc.Store.UpdateEmail(ctx, rec)
+			continue
+		}
+		if rec.Status == store.EmailPending && now.Sub(rec.CreatedAt) < 10*time.Minute {
 			continue
 		}
 		b, err := n.Svc.Store.GetBooking(ctx, rec.BookingID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return err // try again next time
+		}
 		if err != nil || now.Sub(rec.CreatedAt) > 24*time.Hour || !stillTrue(rec.Kind, b, now) {
-			rec.Status, rec.Attempts, rec.Error = store.EmailFailed, store.MaxEmailAttempts, "given up: outdated"
+			rec.Status, rec.Error = store.EmailGaveUp, "outdated"
 			_ = n.Svc.Store.UpdateEmail(ctx, rec)
 			continue
 		}
@@ -314,7 +376,7 @@ func (n *Notifier) remind(ctx context.Context, venueID string) error {
 			continue
 		}
 		if _, err := n.Send(ctx, b, "reminder", reminderID(b)); err != nil &&
-			!errors.Is(err, store.ErrConflict) && !errors.Is(err, ErrSkipped) {
+			!errors.Is(err, store.ErrConflict) && !errors.Is(err, ErrSkipped) && !errors.Is(err, ErrLimit) {
 			slog.Warn("reminder", "booking", b.ID, "err", err)
 		}
 	}
@@ -373,9 +435,11 @@ func (n *Notifier) Test(ctx context.Context, venueID, kind, lang, to string, t *
 		return err
 	}
 	r := Render(v, e.Location(), Sample(e, lang, n.now()), kind, lang, true)
-	_, err = n.Sender.Send(ctx, Message{From: fromHeader(v.Name, n.From), To: []string{to}, ReplyTo: v.Emails.ReplyTo,
-		Subject: r.Subject, HTML: r.HTML, Text: r.Text})
-	return err
+	if _, err = n.Sender.Send(ctx, Message{From: fromHeader(v.Name, n.From), To: []string{to}, ReplyTo: v.Emails.ReplyTo,
+		Subject: r.Subject, HTML: r.HTML, Text: r.Text}); err != nil {
+		return SendError{err}
+	}
+	return nil
 }
 
 func (n *Notifier) withTemplate(ctx context.Context, venueID, kind string, t *engine.EmailTemplate) (*engine.Engine, engine.Venue, error) {
@@ -404,10 +468,10 @@ func (n *Notifier) withTemplate(ctx context.Context, venueID, kind string, t *en
 
 // Resendable: the guest emails staff can send again for a booking in its
 // current state.
-func Resendable(b store.Booking) []string {
+func Resendable(b store.Booking, now time.Time) []string {
 	var out []string
 	for _, k := range []string{"confirmation", "request_received", "request_accepted", "changed", "cancelled", "request_declined", "reminder"} {
-		if stillTrue(k, b, time.Time{}) {
+		if stillTrue(k, b, now) {
 			out = append(out, k)
 		}
 	}

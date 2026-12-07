@@ -880,3 +880,12 @@ func (s *Eurobase) OpenEmails(ctx context.Context, venueID string) ([]Email, err
 	}
 	return out, nil
 }
+
+func (s *Eurobase) CountEmails(ctx context.Context, venueID string, since time.Time) (int, error) {
+	var p page[Email]
+	q := url.Values{"venue_id": eq(venueID), "created_at": {"gte." + ts(since)}, "limit": {"1"}, "order": {"id.asc"}}
+	if err := s.do(ctx, http.MethodGet, "/v1/db/"+s.t("emails"), q, nil, &p); err != nil {
+		return 0, err
+	}
+	return p.Count, nil
+}

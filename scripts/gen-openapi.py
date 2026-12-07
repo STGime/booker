@@ -96,7 +96,7 @@ schemas = {
                           "manageUrl": {**S, "description": "https page with the booking widget; emails link there for changes"},
                           "reminderHours": {**I, "description": "0 = 24"}, "templates": {"type": "object", "additionalProperties": ref("EmailTemplate"),
                           "description": "by kind: confirmation, request_received, request_accepted, request_declined, changed, cancelled, reminder, staff_new, staff_changed, staff_cancelled"}}),
-    "Email": obj({"id": S, "venue_id": S, "booking_id": S, "kind": S, "status": {**S, "enum": ["pending", "sent", "failed"]},
+    "Email": obj({"id": S, "venue_id": S, "booking_id": S, "kind": S, "status": {**S, "enum": ["pending", "sent", "failed", "gave_up"]},
                   "attempts": I, "error": S, "provider_id": S, "created_at": DT, "sent_at": DT}),
     "EmailDraft": obj({"kind": S, "lang": {**S, "enum": ["en", "de"]}, "template": ref("EmailTemplate"),
                        "to": {**S, "description": "test recipient, admin token only (signed-in users get it at their own address)"}}, ["kind"]),
@@ -245,7 +245,7 @@ paths = {
         "get": op("admin", "A booking's emails and the ones that can be sent again", [P_ID],
             resp=ok(obj({"emails": arr(ref("Email")), "resendable": arr(S)})), admin=True),
         "post": op("admin", "Send a guest email again", [P_ID], json_body(obj({"kind": S}, ["kind"])), ok(ref("Email")), admin=True,
-            desc="409 wrong_state when the email doesn't fit the booking's state, 409 email_off when it is switched off."),
+            desc="409 wrong_state when the email doesn't fit the booking's state, 409 email_off when it is switched off, 429 email_limit when the venue (500 a day) or the booking (10 a day) reached its limit."),
     },
     "/v1/admin/bookings/{id}/restore": {"post": op("admin", "Restore a cancelled future booking", [P_ID], resp=ok(ref("Booking")), admin=True)},
 }
