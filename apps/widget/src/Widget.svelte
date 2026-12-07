@@ -389,7 +389,7 @@
     asking = true;
     askResult = null;
     try {
-      const a = await c.ask(askText.trim(), currentLang);
+      const a = await c.ask(askText.trim(), currentLang, v.offers.map((o) => o.id));
       // only offers this widget shows
       askResult = { proposals: a.proposals.filter((p) => v.offers.some((o) => o.id === p.offer)) };
     } catch {

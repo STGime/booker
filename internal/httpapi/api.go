@@ -71,6 +71,8 @@ type API struct {
 	mails    sync.WaitGroup
 	askLim   *limiter
 	askDay   *limiter
+	askTrial *limiter
+	askAll   *limiter
 }
 
 // New builds the handler.
@@ -80,7 +82,8 @@ func New(svc *booking.Service, cfg Config) *API {
 	}
 	a := &API{svc: svc, cfg: cfg, mux: http.NewServeMux(), lim: newLimiter(cfg.BookingsPerMinute, time.Minute),
 		quoteLim: newLimiter(240, time.Minute),
-		askLim:   newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour)}
+		askLim:   newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
+		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour)}
 	m := idMux{a.mux}
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]string{"status": "ok", "product": brand.Get().Name})
@@ -268,14 +271,24 @@ func (a *API) limited(h http.HandlerFunc) http.HandlerFunc { return a.limitedBy(
 func (a *API) clientIP(r *http.Request) string {
 	if a.cfg.ProxySecret != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Proxy-Secret")), []byte(a.cfg.ProxySecret)) == 1 {
 		if ip := strings.TrimSpace(r.Header.Get("X-Client-IP")); net.ParseIP(ip) != nil {
-			return ip
+			return limitKey(ip)
 		}
 	}
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
-	return ip
+	return limitKey(ip)
+}
+
+// limitKey: one key per IPv4 address, per /64 for IPv6 (one connection
+// usually has a whole /64).
+func limitKey(ip string) string {
+	p := net.ParseIP(ip)
+	if p == nil || p.To4() != nil {
+		return ip
+	}
+	return p.Mask(net.CIDRMask(64, 128)).String() + "/64"
 }
 
 func (a *API) limitedBy(lim *limiter, h http.HandlerFunc) http.HandlerFunc {

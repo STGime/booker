@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -93,8 +94,14 @@ func prompt(v engine.Venue, today time.Time, lang, text string) string {
 		offers = append(offers, off{ID: o.ID, Name: name, Guests: fmt.Sprintf("%d-%d", o.MinGuests, o.MaxGuests), Durations: o.Durations})
 	}
 	raw, _ := json.Marshal(offers)
-	return fmt.Sprintf("Venue: %s\nOffers: %s\nToday: %s (%s)\nGuest question:\n%s",
-		v.Name, raw, today.Format("2006-01-02"), today.Weekday(), text)
+	// a calendar of the next weeks: models are bad at date arithmetic
+	var cal []string
+	for i := 0; i < 21; i++ {
+		d := today.AddDate(0, 0, i)
+		cal = append(cal, d.Format("2006-01-02 Monday"))
+	}
+	return fmt.Sprintf("Venue: %s\nOffers: %s\nToday: %s (%s)\nCalendar (date weekday):\n%s\nGuest question:\n%s",
+		v.Name, raw, today.Format("2006-01-02"), today.Weekday(), strings.Join(cal, "\n"), text)
 }
 
 // parse reads the model's JSON (also inside a ```json fence).
@@ -144,7 +151,7 @@ func clean(in Intent, e *engine.Engine, today time.Time) Intent {
 }
 
 // Ask answers a guest's question with bookable proposals.
-func (a *Assistant) Ask(ctx context.Context, venueID, lang, text string) (Answer, error) {
+func (a *Assistant) Ask(ctx context.Context, venueID, lang, text string, only []string) (Answer, error) {
 	text = strings.TrimSpace(text)
 	if text == "" || len([]rune(text)) > MaxText {
 		return Answer{}, fmt.Errorf("%w: ask in 1 to %d characters", booking.ErrInvalid, MaxText)
@@ -173,7 +180,7 @@ func (a *Assistant) Ask(ctx context.Context, venueID, lang, text string) (Answer
 		return Answer{}, err
 	}
 	in = clean(in, e, today)
-	ps, err := a.propose(ctx, e, in, today)
+	ps, err := a.propose(ctx, e, in, today, only)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -183,10 +190,13 @@ func (a *Assistant) Ask(ctx context.Context, venueID, lang, text string) (Answer
 // propose asks the engine: the understood offer (else every offer that
 // fits the party), on the understood date (else the next 7 days), within
 // the time window (else the nearest times), at most MaxProposals.
-func (a *Assistant) propose(ctx context.Context, e *engine.Engine, in Intent, today time.Time) ([]Proposal, error) {
+func (a *Assistant) propose(ctx context.Context, e *engine.Engine, in Intent, today time.Time, only []string) ([]Proposal, error) {
 	v := e.Venue()
 	var offers []engine.Offer
 	for _, o := range v.Offers {
+		if len(only) > 0 && !slices.Contains(only, o.ID) {
+			continue // the widget shows only these
+		}
 		if in.Offer != "" && o.ID != in.Offer {
 			continue
 		}
@@ -215,21 +225,24 @@ func (a *Assistant) propose(ctx context.Context, e *engine.Engine, in Intent, to
 	if hasTo && !hasFrom {
 		from, hasFrom = max(0, to-3*60), true
 	}
+	if hasFrom && to < from {
+		to += 24 * 60 // e.g. 21:00–01:00
+	}
 	inWindow := func(t time.Time) bool {
 		if !hasFrom {
 			return true
 		}
 		m := t.In(e.Location()).Hour()*60 + t.In(e.Location()).Minute()
-		return m >= from && m <= to
+		return m >= from && m <= to || m+24*60 >= from && m+24*60 <= to
 	}
 	var out []Proposal
-	add := func(o engine.Offer, guests int, d engine.Minutes, opt engine.Option) {
+	add := func(o engine.Offer, guests int, d engine.Minutes, opt engine.Option, date string) {
 		for _, p := range out {
 			if p.Offer == o.ID && p.Start.Equal(opt.Start) {
 				return
 			}
 		}
-		out = append(out, Proposal{Offer: o.ID, Guests: guests, Date: opt.Start.In(e.Location()).Format("2006-01-02"),
+		out = append(out, Proposal{Offer: o.ID, Guests: guests, Date: date,
 			Duration: d, Start: opt.Start, End: opt.End, Price: opt.Price, Deposit: opt.Deposit})
 	}
 	for _, day := range days {
@@ -257,15 +270,15 @@ func (a *Assistant) propose(ctx context.Context, e *engine.Engine, in Intent, to
 			}
 			// spread over the window: first, middle, last
 			for _, i := range spread(len(fit)) {
-				add(o, guests, d, fit[i])
+				add(o, guests, d, fit[i], q.Date) // the business date (starts past midnight belong to it)
 			}
 			if len(fit) == 0 && hasFrom && in.Date != "" {
 				// nothing in the window: the nearest times that day
-				desired := day.Add(time.Duration(from) * time.Minute)
+				desired := time.Date(day.Year(), day.Month(), day.Day(), from/60, from%60, 0, 0, e.Location())
 				alts, err := a.Svc.Suggest(ctx, v.ID, q, desired, MaxProposals)
 				if err == nil {
 					for _, opt := range alts {
-						add(o, guests, d, opt)
+						add(o, guests, d, opt, businessDate(opt.Start.In(e.Location())))
 					}
 				}
 			}
@@ -282,6 +295,14 @@ func (a *Assistant) propose(ctx context.Context, e *engine.Engine, in Intent, to
 		out = []Proposal{}
 	}
 	return out, nil
+}
+
+// businessDate: starts in the small hours belong to the day before.
+func businessDate(t time.Time) string {
+	if t.Hour() < 6 {
+		t = t.AddDate(0, 0, -1)
+	}
+	return t.Format("2006-01-02")
 }
 
 // spread picks up to MaxProposals indexes from n: first, middle, last.

@@ -39,11 +39,11 @@ func setup(t *testing.T, answer string) (*assistant.Assistant, *string) {
 
 func TestBirthdayProposals(t *testing.T) {
 	a, seen := setup(t, "```json\n{\"offer\":\"kids-party\",\"guests\":9,\"date\":\"2026-12-05\",\"from\":\"14:00\",\"to\":\"17:00\",\"duration\":120}\n```")
-	ans, err := a.Ask(ctx, "schwarzlicht-insel", "de", "Kindergeburtstag am Samstag nachmittag mit 9 Kindern")
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "de", "Kindergeburtstag am Samstag nachmittag mit 9 Kindern", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(*seen, "Today: 2026-12-04 (Friday)") || !strings.Contains(*seen, "kids-party") {
+	if !strings.Contains(*seen, "Today: 2026-12-04 (Friday)") || !strings.Contains(*seen, "2026-12-05 Saturday") || !strings.Contains(*seen, "kids-party") {
 		t.Errorf("prompt lacks today or offers:\n%s", *seen)
 	}
 	if len(ans.Proposals) == 0 || len(ans.Proposals) > 3 {
@@ -59,7 +59,7 @@ func TestBirthdayProposals(t *testing.T) {
 
 func TestInventedValuesAreDropped(t *testing.T) {
 	a, _ := setup(t, `{"offer":"free-pizza","guests":-3,"date":"2020-01-01","from":"25:99","to":"","duration":9999}`)
-	ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "anything")
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "anything", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestInventedValuesAreDropped(t *testing.T) {
 
 func TestPartySizeNoOfferTakes(t *testing.T) {
 	a, _ := setup(t, `{"offer":"","guests":500,"date":"2026-12-05","from":"","to":"","duration":0}`)
-	ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "500 people saturday")
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "500 people saturday", nil)
 	if err != nil || len(ans.Proposals) != 0 {
 		t.Fatalf("%+v %v", ans, err)
 	}
@@ -83,7 +83,7 @@ func TestPartySizeNoOfferTakes(t *testing.T) {
 func TestNothingInWindowSuggestsNearest(t *testing.T) {
 	// the venue is closed in the morning: the nearest times that day
 	a, _ := setup(t, `{"offer":"bowling","guests":4,"date":"2026-12-05","from":"07:00","to":"08:00","duration":60}`)
-	ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "bowling saturday 7am for 4")
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "bowling saturday 7am for 4", nil)
 	if err != nil || len(ans.Proposals) == 0 {
 		t.Fatalf("%+v %v", ans, err)
 	}
@@ -91,14 +91,14 @@ func TestNothingInWindowSuggestsNearest(t *testing.T) {
 
 func TestErrors(t *testing.T) {
 	a, _ := setup(t, "sorry, I can't")
-	if _, err := a.Ask(ctx, "schwarzlicht-insel", "en", "hi"); !errors.Is(err, assistant.ErrLLM) {
+	if _, err := a.Ask(ctx, "schwarzlicht-insel", "en", "hi", nil); !errors.Is(err, assistant.ErrLLM) {
 		t.Fatalf("unreadable: %v", err)
 	}
-	if _, err := a.Ask(ctx, "schwarzlicht-insel", "en", strings.Repeat("x", 501)); !errors.Is(err, booking.ErrInvalid) {
+	if _, err := a.Ask(ctx, "schwarzlicht-insel", "en", strings.Repeat("x", 501), nil); !errors.Is(err, booking.ErrInvalid) {
 		t.Fatalf("too long: %v", err)
 	}
 	a.LLM = assistant.Func(func(context.Context, string, string) (string, error) { return "", errors.New("timeout") })
-	if _, err := a.Ask(ctx, "schwarzlicht-insel", "en", "hi"); !errors.Is(err, assistant.ErrLLM) {
+	if _, err := a.Ask(ctx, "schwarzlicht-insel", "en", "hi", nil); !errors.Is(err, assistant.ErrLLM) {
 		t.Fatalf("llm down: %v", err)
 	}
 }
@@ -122,5 +122,18 @@ func TestFalClient(t *testing.T) {
 	f.URL = bad.URL
 	if _, err := f.Complete(ctx, "s", "p"); !errors.Is(err, assistant.ErrLLM) {
 		t.Fatalf("500: %v", err)
+	}
+}
+
+func TestOnlyTheWidgetsOffers(t *testing.T) {
+	a, _ := setup(t, `{"offer":"","guests":4,"date":"2026-12-05","from":"","to":"","duration":0}`)
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "saturday for 4", []string{"minigolf"})
+	if err != nil || len(ans.Proposals) == 0 {
+		t.Fatalf("%+v %v", ans, err)
+	}
+	for _, p := range ans.Proposals {
+		if p.Offer != "minigolf" {
+			t.Fatalf("offer outside the widget: %+v", p)
+		}
 	}
 }

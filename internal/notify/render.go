@@ -585,8 +585,9 @@ func (in Invite) ics() []byte {
 		}
 		lines = append(lines, "BEGIN:VEVENT",
 			"UID:"+b.ID+"@"+br.Domain,
-			// grows with time in 1/10 s (fits 32 bits until 2033)
-			"SEQUENCE:"+fmt.Sprint(max(0, (in.Stamp.UnixMilli()-1_790_000_000_000)/100)),
+			// grows with time in 1/10 s (above the earlier seconds-based
+			// values; fits 32 bits until 2030)
+			"SEQUENCE:"+fmt.Sprint(max(0, (in.Stamp.UnixMilli()-1_700_000_000_000)/100)),
 			"DTSTAMP:"+f(in.Stamp), "DTSTART:"+f(b.Start), "DTEND:"+f(b.End),
 			"SUMMARY:"+esc.Replace(offer+" – "+v.Name),
 			"LOCATION:"+esc.Replace(where),

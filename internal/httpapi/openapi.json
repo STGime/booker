@@ -503,6 +503,13 @@
            "en",
            "de"
           ]
+         },
+         "offers": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "only these offers (the widget's filter)"
          }
         },
         "required": [
@@ -512,7 +519,7 @@
       }
      }
     },
-    "description": "A language model reads the text; times and prices come from the engine (only bookable times). 404 assistant_off, 503 assistant_unavailable, 429 rate_limited (10 per minute per client, 500 per venue and day)."
+    "description": "A language model reads the text; times and prices come from the engine (only bookable times). 404 assistant_off, 503 assistant_unavailable, 429 rate_limited (10 per minute per client, 500 per venue and day, 50 on a trial)."
    }
   },
   "/v1/venues/{venue}/bookings": {

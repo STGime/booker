@@ -158,6 +158,9 @@ func main() {
 	switch provider := env("LLM_PROVIDER", map[bool]string{true: "scaleway", false: "fal"}[os.Getenv("SCALEWAY_LLM_KEY") != ""]); {
 	case provider == "scaleway" && os.Getenv("SCALEWAY_LLM_KEY") != "":
 		cfg.Assistant = &assistant.Assistant{Svc: svc, LLM: &assistant.Scaleway{Key: os.Getenv("SCALEWAY_LLM_KEY"), URL: os.Getenv("LLM_URL"), Model: env("LLM_MODEL", "mistral-small-3.2-24b-instruct-2506")}}
+	case provider == "fal" && os.Getenv("FAL_AI_KEY") != "" && os.Getenv("ENVIRONMENT") == "prod":
+		// fal.ai is US-hosted: development and staging (test data) only
+		log.Error("assistant off: fal.ai is not allowed in production, set SCALEWAY_LLM_KEY")
 	case provider == "fal" && os.Getenv("FAL_AI_KEY") != "":
 		cfg.Assistant = &assistant.Assistant{Svc: svc, LLM: &assistant.Fal{Key: os.Getenv("FAL_AI_KEY"), URL: os.Getenv("LLM_URL"), Model: env("LLM_MODEL", "mistralai/mistral-small-3.2-24b-instruct")}}
 	}

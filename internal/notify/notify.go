@@ -327,7 +327,9 @@ func (n *Notifier) extras(ctx context.Context, kind string, b store.Booking) (Ex
 		if err != nil {
 			return Extras{}, err
 		}
-		x := Extras{}
+		// recurring dates were invited with the series email (logged on the
+		// first date): a calendar cancel for them is due
+		x := Extras{Invited: b.SeriesID != ""}
 		for _, e := range es {
 			switch e.Kind {
 			case "confirmation", "request_accepted", "changed", "reminder", "series_confirmation", "series_changed":
