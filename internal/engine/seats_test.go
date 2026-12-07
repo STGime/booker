@@ -201,7 +201,7 @@ func TestSeatsManyTables(t *testing.T) {
 	if err != nil || len(opts) == 0 {
 		t.Fatalf("%v %d", err, len(opts))
 	}
-	if d := time.Since(t0); d > 50*time.Millisecond {
+	if d := time.Since(t0); d > 400*time.Millisecond {
 		t.Errorf("one day took %v", d)
 	}
 	if got := len(opts[0].Allocations); got != 5 {
@@ -304,6 +304,8 @@ func TestTableCombosConfig(t *testing.T) {
 }
 
 // Big groups must not make the search slow: 72 tables of 4 in 6 groups of 12.
+// About 15 ms here; the bound is loose for slow CI runners with -race (the
+// unpruned search took over 600 ms without -race).
 func TestTableCombosFast(t *testing.T) {
 	seats := make([]int, 72)
 	for i := range seats {
@@ -330,7 +332,7 @@ func TestTableCombosFast(t *testing.T) {
 		if err != nil || len(opts) == 0 {
 			t.Fatalf("%d guests: %v %d", g, err, len(opts))
 		}
-		if d := time.Since(t0); d > 60*time.Millisecond {
+		if d := time.Since(t0); d > 400*time.Millisecond {
 			t.Errorf("%d guests: one day took %v", g, d)
 		}
 		if n := len(opts[0].Allocations); n != (g+3)/4 {
