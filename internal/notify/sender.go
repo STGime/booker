@@ -20,9 +20,9 @@ import (
 type Message struct {
 	From, ReplyTo string
 	To            []string
-	Subject           string
-	HTML, Text        string
-	Attachments       []Attachment
+	Subject       string
+	HTML, Text    string
+	Attachments   []Attachment
 	// IdempotencyKey: the provider sends a message with the same key only
 	// once (retries after a timeout must not send twice).
 	IdempotencyKey string

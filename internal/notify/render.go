@@ -19,7 +19,7 @@ import (
 var files embed.FS
 
 type texts struct {
-	Templates map[string]Text `json:"templates"`
+	Templates map[string]Text   `json:"templates"`
 	Labels    map[string]string `json:"labels"`
 	Weekdays  []string          `json:"weekdays"`
 }
