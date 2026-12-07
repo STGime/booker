@@ -828,6 +828,8 @@ func TestGuestRecordEndpoints(t *testing.T) {
 	}
 	if code := call(t, "POST", gb, "", map[string]any{"profile": map[string]any{"name": "X"}}, nil); code != 401 {
 		t.Fatalf("anonymous: %d", code)
+	}
+}
 
 func TestStageAndDeclineEndpoints(t *testing.T) {
 	ts, _ := server(t)
