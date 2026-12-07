@@ -217,6 +217,7 @@ func TestQuotePerLanePerHour(t *testing.T) {
 		{36, 60, nil, 6, 18000},
 		{4, 60, []string{"lane-1", "lane-2"}, 2, 6000},  // staff gave them two lanes
 		{4, 60, []string{"lane-3", "table-1"}, 1, 3000}, // only lanes count
+		{14, 60, []string{"lane-6"}, 3, 9000},           // staff picks one lane, the party still needs 3
 	}
 	for _, c := range cases {
 		q, err := e.Quote(o, c.guests, c.d, engine.Selection{}, c.exact)

@@ -58,19 +58,20 @@ func (o Offer) Quote(guests int, d Minutes, sel Selection) (Quote, error) {
 	return o.quote(guests, d, sel, o.units(guests), nil)
 }
 
-// Quote prices a booking like Offer.Quote, counting the resources staff
-// chose (exact) for a per-unit price, and naming the unit line.
+// Quote prices a booking like Offer.Quote, but counts units the way the
+// allocator books them: staff-chosen (exact) resources raise each
+// requirement's count to at least their number. It also names the unit line.
 func (e *Engine) Quote(o Offer, guests int, d Minutes, sel Selection, exact []string) (Quote, error) {
-	units := o.units(guests)
-	if o.Price.UnitType != "" && len(exact) > 0 {
-		n := 0
-		for _, id := range exact {
-			if r, ok := e.resByID[id]; ok && r.TypeID == o.Price.UnitType {
-				n++
-			}
+	n := 0
+	for _, id := range exact {
+		if r, ok := e.resByID[id]; ok && r.TypeID == o.Price.UnitType {
+			n++
 		}
-		if n > 0 {
-			units = n
+	}
+	units := 0
+	for _, rq := range o.Requirements {
+		if rq.TypeID == o.Price.UnitType {
+			units += max(rq.Count.Resolve(guests), n)
 		}
 	}
 	return o.quote(guests, d, sel, units, e.types[o.Price.UnitType].Name)
