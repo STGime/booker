@@ -56,6 +56,45 @@ type Option struct {
 	Date     string         `json:"date"` // the business date of the times
 	Duration engine.Minutes `json:"duration"`
 	Times    []Time         `json:"times"`
+	// Uses: what the booking takes, e.g. 1 party table + 2 lanes for 9
+	// people (count 0 for shared areas such as the minigolf course).
+	Uses []Use `json:"uses"`
+}
+
+// Use: a kind of resource a booking takes and how many.
+type Use struct {
+	Type  string      `json:"type"`
+	Name  engine.I18n `json:"name"`
+	Count int         `json:"count"`
+}
+
+// uses counts the resources of a booking option by type (in the venue's
+// order of types).
+func uses(e *engine.Engine, allocs []engine.Allocation) []Use {
+	byType := map[string]map[string]bool{}
+	for _, a := range allocs {
+		r, ok := e.Resource(a.ResourceID)
+		if !ok {
+			continue
+		}
+		if byType[r.TypeID] == nil {
+			byType[r.TypeID] = map[string]bool{}
+		}
+		byType[r.TypeID][r.ID] = true
+	}
+	out := []Use{}
+	for _, ty := range e.Venue().ResourceTypes {
+		ids, ok := byType[ty.ID]
+		if !ok {
+			continue
+		}
+		n := len(ids)
+		if ty.Pool {
+			n = 0
+		}
+		out = append(out, Use{Type: ty.ID, Name: ty.Name, Count: n})
+	}
+	return out
 }
 
 // Time: one bookable start of an option.
@@ -342,7 +381,7 @@ func (a *Assistant) propose(ctx context.Context, e *engine.Engine, in Intent, to
 				}
 				return opts[i].Start.Before(opts[j].Start)
 			})
-			op := Option{Offer: o.ID, Guests: guests, Date: q.Date, Duration: d}
+			op := Option{Offer: o.ID, Guests: guests, Date: q.Date, Duration: d, Uses: uses(e, opts[0].Allocations)}
 			for _, x := range opts {
 				if len(op.Times) == MaxTimes {
 					break

@@ -63,6 +63,14 @@ func TestBirthdayProposals(t *testing.T) {
 	if k := ans.Options[0]; k.Duration != 120 || len(k.Times) < 2 {
 		t.Errorf("kids party %+v", k)
 	}
+	// 9 kids: 1 party table and 2 lanes (6 per lane)
+	got := map[string]int{}
+	for _, u := range ans.Options[0].Uses {
+		got[u.Type] = u.Count
+	}
+	if got["table"] != 1 || got["lane"] != 2 || len(got) != 2 {
+		t.Errorf("uses %+v", ans.Options[0].Uses)
+	}
 	if len(ans.Proposals) != len(ans.Options) || !ans.Proposals[0].Start.Equal(ans.Options[0].Times[0].Start) {
 		t.Errorf("flat list %+v", ans.Proposals)
 	}

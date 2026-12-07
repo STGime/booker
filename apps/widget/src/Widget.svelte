@@ -491,6 +491,9 @@
                     <strong>{name(o.name)}</strong>
                     <span class="muted">{t('guestsN', { n: op.guests })} · {day(first.start, v.timeZone, currentLang)}</span>
                   </div>
+                  {#if op.uses?.length}
+                    <span class="small">{t('askIncludes')} {op.uses.map((u) => (u.count ? `${u.count} × ${name(u.name)}` : name(u.name))).join(', ')}</span>
+                  {/if}
                   <div class="ptimes">
                     {#each expanded[op.offer] ? [...op.times].sort((x, y) => x.start.localeCompare(y.start)) : [first] as tm (tm.start)}
                       <button type="button" class="ptime" class:active={picked === tm} aria-pressed={picked === tm} onclick={() => toggleProposal(tm)}>
