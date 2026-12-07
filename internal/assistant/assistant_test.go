@@ -184,3 +184,43 @@ func TestPeriodWithoutWeekday(t *testing.T) {
 		t.Fatalf("%+v %v", ans, err)
 	}
 }
+
+// "Saturday 19.12." keeps the date; "at 6" at a venue that opens at 14:00
+// means 18:00; a morning range stays a morning range.
+func TestWeekdayWithDateAndPm(t *testing.T) {
+	for _, c := range []struct{ answer, date, from, to string }{
+		{`{"offer":"bowling","guests":25,"weekday":"saturday","date":"2026-12-19"}`, "2026-12-19", "", ""},
+		{`{"offer":"bowling","guests":25,"weekday":"saturday","date":"2026-12-17"}`, "2026-12-05", "", ""},
+		{`{"offer":"bowling","guests":10,"date":"2026-12-15","from":"06:00","to":"06:00"}`, "2026-12-15", "18:00", "18:00"},
+		{`{"offer":"bowling","guests":10,"date":"2026-12-15","from":"06:00"}`, "2026-12-15", "18:00", ""},
+		{`{"offer":"minigolf","guests":3,"day":"tomorrow","from":"09:00","to":"12:00"}`, "2026-12-05", "09:00", "12:00"},
+		{`{"offer":"bowling","guests":2,"date":"2026-12-15","from":"03:00"}`, "2026-12-15", "15:00", ""},
+		{`{"offer":"bowling","guests":2,"date":"2026-12-15","from":"16:00"}`, "2026-12-15", "16:00", ""},
+	} {
+		a, _ := setup(t, c.answer)
+		ans, err := a.Ask(ctx, "schwarzlicht-insel", "de", "egal", nil)
+		u := ans.Understood
+		if err != nil || u.Date != c.date || u.From != c.from || u.To != c.to {
+			t.Errorf("%s: %s %s–%s %v", c.answer, u.Date, u.From, u.To, err)
+		}
+	}
+}
+
+// Without a date, "at 11" stays 11:00 when the weekend opens at 11:00,
+// even though today (a Friday) opens at 14:00.
+func TestPmShiftLooksAtTheSearchedDays(t *testing.T) {
+	a, _ := setup(t, `{"offer":"bowling","guests":4,"from":"11:00","to":"11:00"}`)
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "bowling at 11", nil)
+	if err != nil || ans.Understood.From != "11:00" {
+		t.Fatalf("%+v %v", ans.Understood, err)
+	}
+}
+
+// A package too small for the party is dropped, so offers that fit come first.
+func TestOfferTooSmallForTheParty(t *testing.T) {
+	a, _ := setup(t, `{"offer":"olympic-party","guests":25,"weekday":"saturday","from":"17:00","to":"21:00"}`)
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "de", "Geburtstag 25 Gäste Samstag abends bowling", nil)
+	if err != nil || ans.Understood.Offer != "" || len(ans.Options) == 0 || ans.Options[0].Offer != "bowling" {
+		t.Fatalf("%+v %v", ans, err)
+	}
+}

@@ -142,6 +142,16 @@ func (e *Engine) at(day time.Time, m Minutes) time.Time {
 	return time.Date(day.Year(), day.Month(), day.Day(), 0, int(m), 0, 0, e.loc)
 }
 
+// OpenWindows: the opening hours of a date (YYYY-MM-DD) in minutes after
+// midnight, special days included; nil when closed or unknown.
+func (e *Engine) OpenWindows(date string) []Window {
+	d, err := time.ParseInLocation("2006-01-02", date, e.loc)
+	if err != nil {
+		return nil
+	}
+	return e.windows(d)
+}
+
 func (e *Engine) windows(day time.Time) []Window {
 	if ws, ok := e.v.Exceptions[day.Format("2006-01-02")]; ok {
 		return ws
