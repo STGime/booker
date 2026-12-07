@@ -112,7 +112,8 @@ export function createSession({ apiUrl, storage = globalThis.localStorage, tab =
       const d = await eb('/v1/auth/signup', { email, password, email_redirect_to: back('verify'), locale });
       return !keep(d);
     },
-    async verify(token) { keep(await eb('/v1/auth/verify-email', { token })); },
+    // true when the confirmation also signed in (Eurobase only confirms)
+    async verify(token) { return keep(await eb('/v1/auth/verify-email', { token })); },
     async forgot(email, locale) { await eb('/v1/auth/forgot-password', { email, email_redirect_to: back('reset'), locale }); },
     async reset(token, password) { await eb('/v1/auth/reset-password', { token, password }); },
     useDevToken(token) { write(storage, tab, { dev: token }); changed(); },

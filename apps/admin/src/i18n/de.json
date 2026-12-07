@@ -344,5 +344,6 @@
   "err_last_owner": "Eine Location braucht mindestens einen Inhaber.",
   "err_too_many_venues": "Du hast schon die maximale Zahl an Locations für ein Konto. Melde dich bei uns für mehr.",
   "err_account_suspended": "Dieses Konto ist gesperrt.",
-  "emailAddress": "E-Mail"
+  "emailAddress": "E-Mail",
+  "emailConfirmed": "Deine E-Mail ist bestätigt. Bitte melde dich an."
 }
