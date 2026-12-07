@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -664,6 +665,46 @@ func TestStoreEmails(t *testing.T) {
 			_ = s.DeleteVenueData(ctx, "ma")
 			if es, _ := s.BookingEmails(ctx, "ma", "b1"); len(es) != 2 {
 				t.Fatalf("after wipe: %+v", es)
+			}
+		})
+	}
+}
+
+func TestStorePlansAndSettings(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			if _, err := s.GetPlan(ctx, "pa"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("missing plan: %v", err)
+			}
+			now := time.Now().UTC().Truncate(time.Second)
+			end := now.Add(7 * 24 * time.Hour)
+			if err := s.PutPlan(ctx, store.Plan{ID: "pa", Plan: store.PlanTrial, TrialEnds: &end, UpdatedAt: now}); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.PutPlan(ctx, store.Plan{ID: "pa", Plan: store.PlanPaid, UpdatedAt: now.Add(time.Hour)}); err != nil {
+				t.Fatal(err)
+			}
+			p, err := s.GetPlan(ctx, "pa")
+			if err != nil || p.Plan != store.PlanPaid || p.TrialEnds != nil {
+				t.Fatalf("plan: %+v %v", p, err)
+			}
+			ps, _ := s.Plans(ctx)
+			if len(ps) != 1 {
+				t.Fatalf("plans %+v", ps)
+			}
+			if _, err := s.GetSetting(ctx, "platform-emails"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("missing setting: %v", err)
+			}
+			for _, v := range []string{`{"a":1}`, `{"a":2,"b":"x"}`} {
+				if err := s.PutSetting(ctx, "platform-emails", []byte(v)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var got map[string]any
+			raw, err := s.GetSetting(ctx, "platform-emails")
+			if err != nil || json.Unmarshal(raw, &got) != nil || got["a"] != float64(2) || got["b"] != "x" {
+				t.Fatalf("setting %s %v", raw, err)
 			}
 		})
 	}

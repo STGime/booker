@@ -131,6 +131,8 @@ func (s *Eurobase) schema() map[string][]col {
 		// member_id, not user_id: that column is the RLS owner
 		s.t("memberships"): {id, txt("venue_id"), txt("member_id"), txt("email"), txt("role"), ts("created_at"), owner},
 		s.t("erasures"):    {id, txt("venue_id"), txt("guest_key"), ts("created_at"), owner},
+		s.t("plans"):       {id, txt("plan"), tsN("trial_ends"), ts("updated_at"), owner},
+		s.t("settings"):    {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
 		s.t("emails"): {id, txt("venue_id"), txt("booking_id"), txt("kind"), txt("status"), num("attempts"),
 			txt("error"), txt("provider_id"), ts("created_at"), tsN("sent_at"), owner},
 		s.t("locks"): {id, txt("token"), ts("expires_at"), owner,
@@ -888,4 +890,55 @@ func (s *Eurobase) CountEmails(ctx context.Context, venueID string, since time.T
 		return 0, err
 	}
 	return p.Count, nil
+}
+
+func (s *Eurobase) GetPlan(ctx context.Context, venueID string) (Plan, error) {
+	rows, err := list[Plan](ctx, s, s.t("plans"), url.Values{"id": eq(venueID)})
+	if err != nil {
+		return Plan{}, err
+	}
+	if len(rows) == 0 {
+		return Plan{}, ErrNotFound
+	}
+	return rows[0], nil
+}
+
+func (s *Eurobase) PutPlan(ctx context.Context, p Plan) error {
+	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("plans"), nil, p, nil)
+	if errors.Is(err, ErrConflict) {
+		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("plans")+"/"+url.PathEscape(p.ID), nil,
+			map[string]any{"plan": p.Plan, "trial_ends": p.TrialEnds, "updated_at": p.UpdatedAt}, nil)
+	}
+	return err
+}
+
+func (s *Eurobase) Plans(ctx context.Context) ([]Plan, error) {
+	return list[Plan](ctx, s, s.t("plans"), url.Values{})
+}
+
+type settingRow struct {
+	ID        string          `json:"id"`
+	Value     json.RawMessage `json:"value"`
+	UpdatedAt time.Time       `json:"updated_at"`
+}
+
+func (s *Eurobase) GetSetting(ctx context.Context, key string) ([]byte, error) {
+	rows, err := list[settingRow](ctx, s, s.t("settings"), url.Values{"id": eq(key)})
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, ErrNotFound
+	}
+	return rows[0].Value, nil
+}
+
+func (s *Eurobase) PutSetting(ctx context.Context, key string, value []byte) error {
+	row := settingRow{ID: key, Value: value, UpdatedAt: time.Now().UTC()}
+	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("settings"), nil, row, nil)
+	if errors.Is(err, ErrConflict) {
+		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("settings")+"/"+url.PathEscape(key), nil,
+			map[string]any{"value": row.Value, "updated_at": row.UpdatedAt}, nil)
+	}
+	return err
 }

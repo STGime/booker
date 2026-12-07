@@ -126,6 +126,15 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.staff(a.adminCancel))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/confirm", a.staff(a.adminConfirm))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/change", a.staff(a.adminChange))
+	m.HandleFunc("GET /v1/platform/venues", a.super(a.platformVenues))
+	m.HandleFunc("PUT /v1/platform/venues/{venue}/plan", a.super(a.setPlan))
+	m.HandleFunc("GET /v1/platform/users", a.super(a.platformUsers))
+	m.HandleFunc("POST /v1/platform/users/{user}/suspend", a.super(a.suspendUser))
+	m.HandleFunc("POST /v1/platform/messages", a.super(a.platformMessage))
+	m.HandleFunc("GET /v1/platform/emails", a.super(a.platformEmails))
+	m.HandleFunc("PUT /v1/platform/emails", a.super(a.putPlatformEmails))
+	m.HandleFunc("POST /v1/platform/emails/preview", a.super(a.platformPreview))
+	m.HandleFunc("POST /v1/platform/emails/test", a.super(a.platformTest))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/emails/defaults", a.staff(a.emailDefaults))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/emails/preview", a.owner(a.emailPreview))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/emails/test", a.owner(a.emailTest))
@@ -567,6 +576,7 @@ func (a *API) adminChange(w http.ResponseWriter, r *http.Request) {
 			fail(w, err)
 			return
 		}
+		a.notifySeries(r, notify.SeriesChanged, res, "")
 		writeJSON(w, 200, res)
 		return
 	}
@@ -728,6 +738,10 @@ func (a *API) bookSeries(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	if !req.DryRun {
+		// one fixed id per series: a retried request sends nothing more
+		a.notifySeries(r, notify.SeriesBooked, res, "ser-"+r.PathValue("venue")+"-"+res.SeriesID)
+	}
 	status := 201
 	if req.DryRun {
 		status = 200
@@ -741,6 +755,9 @@ func (a *API) adminCancel(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			fail(w, err)
 			return
+		}
+		if res.Changed() > 0 {
+			a.notifySeries(r, notify.SeriesCancelled, res, "")
 		}
 		writeJSON(w, 200, res)
 		return
@@ -771,7 +788,12 @@ func Seed(ctx context.Context, svc *booking.Service, v engine.Venue) error {
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
-	return svc.SetVenue(ctx, v)
+	if err := svc.SetVenue(ctx, v); err != nil {
+		return err
+	}
+	// the demo venue is a full account (emails on)
+	_, err := svc.SetPlan(ctx, v.ID, store.PlanPaid, nil)
+	return err
 }
 
 // timeFormat defaults to 24-hour time (Europe).

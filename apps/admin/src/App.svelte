@@ -2,6 +2,7 @@
   import { adminClient, ApiError } from './lib/api.js';
   import { t as translate, languages } from './lib/i18n.js';
   import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget, todayIn } from './lib/timeline.js';
+  import Platform from './Platform.svelte';
   import Settings from './Settings.svelte';
   import Guests from './Guests.svelte';
   import Login from './Login.svelte';
@@ -74,6 +75,11 @@
     if (!isOwnerOf(id) && (tab === 'settings' || tab === 'team')) tab = 'day';
     load();
   }
+  const trialText = (v) => {
+    if (!v.trialEnds) return t('trialBannerOpen');
+    const days = Math.ceil((new Date(v.trialEnds) - Date.now()) / 86400000);
+    return days > 0 ? t('trialBanner', { days }) : t('trialEndedBanner');
+  };
   const isOwnerOf = (id) => me?.venues?.find((v) => v.id === id)?.role === 'owner';
 
   function signOut() {
@@ -156,7 +162,7 @@
     const p = panel;
     try {
       if (Number(p.repeat) > 0) {
-        const res = await c.series(seriesBody(p, false));
+        const res = await c.series(seriesBody(p, false), p.notify);
         panel = { kind: 'report', title: t('seriesBooked', { n: res.ok, total: res.occurrences.length }), res };
       } else {
         await c.book(bookingBody(p), p.notify);
@@ -359,7 +365,7 @@
     try {
       const body = { date: day.date, start: p.target.startIso, resources: p.target.resources };
       if (p.following) {
-        const res = await c.change(bk.id, body, true);
+        const res = await c.change(bk.id, body, true, p.notify);
         panel = { kind: 'report', title: t('seriesChanged', { n: res.ok, total: res.occurrences.length }), res };
       } else {
         await c.change(bk.id, body, false, p.notify);
@@ -405,7 +411,7 @@
         body.selection = { ...(p.selection || {}), categories: cats }; // keep the guest's extras
       }
       if (p.following) {
-        const res = await c.change(p.id, body, true);
+        const res = await c.change(p.id, body, true, p.notify);
         panel = { kind: 'report', title: t('seriesChanged', { n: res.ok, total: res.occurrences.length }), res };
       } else {
         await c.change(p.id, body, false, p.notify);
@@ -452,7 +458,7 @@
 
 <div class="app">
   <header>
-    <h1>{!me ? brand.name : tab === 'settings' && connected ? t('tabSettings') : tab === 'guests' && connected ? t('tabGuests') : tab === 'team' && connected ? t('team') : t('title')}</h1>
+    <h1>{!me ? brand.name : tab === 'settings' && connected ? t('tabSettings') : tab === 'guests' && connected ? t('tabGuests') : tab === 'team' && connected ? t('team') : tab === 'platform' && connected ? t('platformTab') : t('title')}</h1>
     {#if me && (me.venues.length > 1 || me.venues.length && !creating)}
       <label class="venuepick"><span class="sr">{t('venue')}</span>
         <select value={creating ? '+' : venueId} onchange={(e) => pickVenue(e.currentTarget.value)}>
@@ -468,6 +474,9 @@
         {#if isOwner}
           <button class:active={tab === 'settings'} aria-current={tab === 'settings'} onclick={() => (tab = 'settings')}>{t('tabSettings')}</button>
           <button class:active={tab === 'team'} aria-current={tab === 'team'} onclick={() => (tab = 'team')}>{t('team')}</button>
+        {/if}
+        {#if me?.super}
+          <button class:active={tab === 'platform'} aria-current={tab === 'platform'} onclick={() => (tab = 'platform')}>{t('platformTab')}</button>
         {/if}
       </nav>
     {/if}
@@ -492,6 +501,9 @@
       <button class="signout" onclick={signOut}>{t('signOut')}</button>
     {/if}
   </header>
+  {#if me && myVenue && myVenue.plan !== 'paid'}
+    <p class="trialbar" role="note">{trialText(myVenue)}</p>
+  {/if}
 
   {#if !me}
     <Login {session} {t} {lang} bind:apiUrl onDone={() => { save('admin.api', apiUrl); status = ''; start(); }} />
@@ -506,7 +518,9 @@
       <Guests client={c} {lang} {t} {tz} {tf} {errText} canGdpr={isOwner} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
     {/key}
   {:else if tab === 'settings' && isOwner}
-    <Settings client={c} {lang} {t} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} />
+    <Settings client={c} {lang} {t} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} />
+  {:else if tab === 'platform' && me.super}
+    <Platform client={c} {t} {lang} {errText} />
   {:else if tab === 'team' && isOwner}
     {#key venueId}<Team client={c} {t} me={me.user.id} />{/key}
   {:else if day && rng}
@@ -601,10 +615,8 @@
               </ul>
             {/if}
           {/if}
-          {#if panel.email && Number(panel.repeat) === 0}
+          {#if panel.email}
             <label class="check"><input type="checkbox" bind:checked={panel.notify} /> {t('sendConfirmation')}</label>
-          {:else if panel.email}
-            <p class="hint-text">{t('seriesNoEmails')}</p>
           {/if}
           {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
           <div class="buttons">
@@ -621,7 +633,7 @@
         {#if bk.series_id}
           <label class="check"><input type="checkbox" bind:checked={panel.following} /> {t('applyFollowing')}</label>
         {/if}
-        {#if bk.email && !panel.following}
+        {#if bk.email}
           <label class="check"><input type="checkbox" bind:checked={panel.notify} /> {t('notifyGuest')}</label>
         {/if}
         {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
@@ -701,7 +713,7 @@
           {#if panel.series}
             <label class="check"><input type="checkbox" bind:checked={panel.following} /> {t('applyFollowing')}</label>
           {/if}
-          {#if panel.email && !panel.following}
+          {#if panel.email}
             <label class="check"><input type="checkbox" bind:checked={panel.notify} /> {t('notifyGuest')}</label>
           {/if}
           {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
@@ -806,7 +818,7 @@
             {#if bk.email || bk.phone || bk.name}<button disabled={busy} onclick={() => { guestQuery = bk.email || bk.phone || bk.name; panel = null; tab = 'guests'; }}>{t('guestHistory')}</button>{/if}
             {#if bk.status === 'requested'}<button class="primary" disabled={busy} onclick={() => act(() => c.confirm(bk.id, panel.notify))}>{t('confirmRequest')}</button>{/if}
             <button class="danger" disabled={busy || bk.status === 'cancelled'} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id, false, panel.notify))}>{bk.series_id ? t('cancelThisDate') : t('cancelBooking')}</button>
-            {#if bk.series_id && bk.status !== 'cancelled'}<button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancelFollowing')) && act(() => c.cancel(bk.id, true))}>{t('cancelFollowing')}</button>{/if}
+            {#if bk.series_id && bk.status !== 'cancelled'}<button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancelFollowing')) && act(() => c.cancel(bk.id, true, panel.notify))}>{t('cancelFollowing')}</button>{/if}
           </div>
         {/if}
       {/if}
@@ -815,6 +827,7 @@
 </div>
 
 <style>
+  .trialbar { background: #fff6d6; border-radius: 10px; padding: 8px 14px; margin: 10px 0 0; font-size: 0.9rem; }
   :global(body) { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #16151a; background: #f6f5f9; }
   .app { padding: 16px 20px; }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

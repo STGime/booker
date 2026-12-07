@@ -11,7 +11,7 @@
     weekdayName, isDirty, DURATION_CHOICES, STEP_CHOICES, WEEK,
   } from './lib/config.js';
 
-  let { client, lang, t, onSaved = () => {}, api = '', venueId = '' } = $props();
+  let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null } = $props();
 
   let cfg = $state(null);
   let original = $state(null);
@@ -40,6 +40,9 @@
     c.emails.staffTo ??= [];
     c.emails.manageUrl ??= '';
     c.emails.reminderHours ??= 0;
+    c.emails.thankYouHours ??= 0;
+    c.emails.reviewUrl ??= '';
+    c.emails.summaryHour ??= 0;
     c.emails.templates ??= {};
     for (const o of c.offers) {
       o.requestOnly ??= false;
@@ -611,7 +614,7 @@
 
     {/if}
     {#if sub === 'emails'}
-      {#key cfg}<Emails emails={cfg.emails} {client} {t} defaultLang={cfg.defaultLang} />{/key}
+      {#key cfg}<Emails emails={cfg.emails} {client} {t} defaultLang={cfg.defaultLang} timeFormat={cfg.timeFormat} {plan} {trialEnds} />{/key}
     {/if}
     {#if sub === 'backups'}
     <Backups {client} {lang} {t} tz={cfg.timeZone} {fmt} venueName={original?.name || cfg.name} onRestored={() => { load(); onSaved(); }} />

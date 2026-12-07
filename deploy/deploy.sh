@@ -148,7 +148,8 @@ upsert() {
 
 say "api"
 API=$(upsert "$SLUG-api" "$REGISTRY/api:$TAG" 512 "$MIN" "$MAX" /healthz timeout=900s \
-	environment-variables.STORE=eurobase environment-variables.BACKUPS=0 "${SECRETS[@]}")
+	environment-variables.STORE=eurobase environment-variables.BACKUPS=0 \
+	${WEB_DOMAIN:+environment-variables.APP_URL=https://$WEB_DOMAIN} "${SECRETS[@]}")
 read -r API_ID API_HOST <<<"$API"
 
 # Scheduled jobs (the secret travels in the trigger's body, never in a URL):

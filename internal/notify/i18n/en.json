@@ -39,6 +39,42 @@
     "staff_cancelled": {
       "subject": "Booking cancelled: {name}, {date} {time}",
       "body": "A guest has cancelled their booking online.\n\n{details}\n\nGuest: {name}\nEmail: {email}\nPhone: {phone}"
+    },
+    "thank_you": {
+      "subject": "Thank you for your visit to {venue}!",
+      "body": "Hi {name},\n\nthank you for visiting us on {date} – we hope you had a great time!\n\n{review}\n\nWe would love to see you again soon.\n{venue}"
+    },
+    "series_confirmation": {
+      "subject": "Your recurring booking at {venue}: {count} dates",
+      "body": "Hi {name},\n\nthank you – your recurring booking is confirmed: {offer} for {guests} guests, {time}–{end}, on these dates:\n\n{dates}\n\n{manage}\n\nSee you soon,\n{venue}"
+    },
+    "series_changed": {
+      "subject": "Your recurring booking has been changed",
+      "body": "Hi {name},\n\nyour recurring booking has been changed. These are the dates from now on: {offer} for {guests} guests, {time}–{end}.\n\n{dates}\n\nSee you soon,\n{venue}"
+    },
+    "series_cancelled": {
+      "subject": "Your recurring booking has been cancelled",
+      "body": "Hi {name},\n\nthese dates of your recurring booking have been cancelled:\n\n{dates}\n\nBest regards,\n{venue}"
+    },
+    "staff_daily": {
+      "subject": "Today at {venue}: {count} bookings, {guests} guests",
+      "body": "Good morning!\n\nThese are today's bookings ({date}):\n\n{bookings}"
+    },
+    "platform_welcome": {
+      "subject": "Welcome to {brand}, {venue} is ready",
+      "body": "Hello,\n\nthank you for signing up! Your venue {venue} is set up with a {days}-day test period: you can try everything – the reservation book, the booking widget and the email settings.\n\nEmails to your guests and your team are sent with a paid plan.\n\n{button}\n\nQuestions? Just reply to this email.\nThe {brand} team"
+    },
+    "platform_trial_ending": {
+      "subject": "Your {brand} test period ends on {trial_end}",
+      "body": "Hello,\n\nthe test period of {venue} ends on {trial_end}. To keep using {brand} and to send emails to your guests, choose a paid plan – just reply to this email.\n\n{button}\n\nThe {brand} team"
+    },
+    "platform_member_added": {
+      "subject": "You now have access to {venue}",
+      "body": "Hello,\n\nyou have been added to {venue} on {brand} as {role}.\n\n{button}\n\nThe {brand} team"
+    },
+    "platform_message": {
+      "subject": "{subject}",
+      "body": "Hello,\n\n{message}\n\nThe {brand} team"
     }
   },
   "labels": {
@@ -62,7 +98,18 @@
     "line_category": "Persons",
     "line_addon": "Extra",
     "sample_name": "Alex Example",
-    "sample_notes": "Birthday party"
+    "sample_notes": "Birthday party",
+    "review": "Leave a review",
+    "review_text": "Leave a review: {link}",
+    "no_bookings": "No bookings today.",
+    "requested_short": "request",
+    "guests_short": "{n} guests",
+    "open_app": "Open {brand}",
+    "role_owner": "owner",
+    "role_staff": "staff",
+    "platform_footer": "Sent by {brand}.",
+    "sample_subject": "News from the team",
+    "sample_message": "This is an example message.\n\nIt can have several paragraphs."
   },
   "weekdays": [
     "Sun",

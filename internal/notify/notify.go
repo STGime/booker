@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sort"
 	"strings"
 	"time"
 
@@ -27,6 +28,11 @@ const (
 	Accepted  Event = "accepted"  // staff confirmed a request
 	Changed   Event = "changed"   // moved or resized
 	Cancelled Event = "cancelled" // cancelled (or a request declined)
+	// Recurring bookings (staff): one email for all dates, sent about the
+	// first date concerned.
+	SeriesBooked    Event = "series_booked"
+	SeriesChanged   Event = "series_changed"
+	SeriesCancelled Event = "series_cancelled"
 )
 
 // Notifier sends booking emails. A nil *Notifier sends nothing.
@@ -40,6 +46,8 @@ type Notifier struct {
 	// DailyLimit: emails per venue and 24 hours (0 = DefaultDailyLimit), a
 	// brake on a venue account abused to send mail to anyone.
 	DailyLimit int
+	// AppURL: the admin app, for buttons in platform emails ("" = none).
+	AppURL string
 }
 
 // Limits against abuse of the shared sending domain.
@@ -95,6 +103,12 @@ func Kinds(ev Event, b store.Booking, by engine.Channel, before store.Status, gu
 		if by == engine.Online {
 			staff = "staff_changed"
 		}
+	case SeriesBooked:
+		g = "series_confirmation"
+	case SeriesChanged:
+		g = "series_changed"
+	case SeriesCancelled:
+		g = "series_cancelled"
 	case Cancelled:
 		if before == store.Cancelled {
 			return nil
@@ -131,14 +145,37 @@ func (n *Notifier) Notify(ctx context.Context, ev Event, b store.Booking, by eng
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
 	defer cancel()
 	for _, k := range Kinds(ev, b, by, before, guest) {
-		if _, err := n.Send(ctx, b, k, ""); err != nil && !errors.Is(err, ErrSkipped) {
+		if _, err := n.Send(ctx, b, k, ""); err != nil && !errors.Is(err, ErrSkipped) && !errors.Is(err, ErrNotPaid) {
 			slog.Warn("email", "kind", k, "booking", b.ID, "err", err)
+		}
+	}
+}
+
+// NotifySeries sends the one email about a recurring booking. first: the
+// first date concerned; id: "" or a fixed id that makes retries of the
+// same request send nothing more.
+func (n *Notifier) NotifySeries(ctx context.Context, ev Event, first store.Booking, guest bool, id string, only []store.Booking) {
+	if n == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	defer cancel()
+	for _, k := range Kinds(ev, first, engine.Staff, "", guest) {
+		var x *Extras
+		if len(only) > 0 {
+			x = &Extras{Series: only}
+		}
+		if _, err := n.SendWith(ctx, first, k, id, x); err != nil && !errors.Is(err, ErrSkipped) && !errors.Is(err, ErrNotPaid) && !errors.Is(err, store.ErrConflict) {
+			slog.Warn("email", "kind", k, "booking", first.ID, "err", err)
 		}
 	}
 }
 
 // ErrSkipped: the email is switched off or has no recipient.
 var ErrSkipped = errors.New("email not sent: switched off or no recipient")
+
+// ErrNotPaid: the venue is on trial; emails need a paid plan.
+var ErrNotPaid = errors.New("emails need a paid plan")
 
 func newID() string {
 	var b [12]byte
@@ -155,25 +192,43 @@ func reminderID(b store.Booking) string {
 // random id. It answers store.ErrConflict when an email with that id was
 // recorded before (so it is never sent twice).
 func (n *Notifier) Send(ctx context.Context, b store.Booking, kind, id string) (store.Email, error) {
+	return n.SendWith(ctx, b, kind, id, nil)
+}
+
+// SendWith sends like Send; x (optional) fixes what the first try shows
+// (e.g. exactly the dates a cancel touched). Retries load them again.
+func (n *Notifier) SendWith(ctx context.Context, b store.Booking, kind, id string, x *Extras) (store.Email, error) {
 	e, err := n.Svc.Engine(ctx, b.VenueID)
 	if err != nil {
 		return store.Email{}, err
 	}
 	v := e.Venue()
-	if _, _, ok := n.recipients(v, b, kind); !ok || v.Emails.Templates[kind].Off {
+	if _, _, ok := n.recipients(v, b, kind); !ok || !Enabled(v, kind) {
 		return store.Email{}, ErrSkipped
-	}
-	if err := n.withinLimits(ctx, b); err != nil {
-		return store.Email{}, err
 	}
 	if id == "" {
 		id = newID()
 	}
 	rec := store.Email{ID: id, VenueID: b.VenueID, BookingID: b.ID, Kind: kind, Status: store.EmailPending, CreatedAt: n.now().UTC()}
+	// emails need a paid plan (trials can look at everything else)
+	paid, err := n.Svc.Paid(ctx, b.VenueID)
+	if err != nil {
+		// can't tell now: keep it pending, the emails job tries again
+		if ierr := n.Svc.Store.InsertEmail(ctx, rec); ierr != nil {
+			return store.Email{}, ierr
+		}
+		return rec, err
+	}
+	if !paid {
+		return store.Email{}, ErrNotPaid
+	}
+	if err := n.withinLimits(ctx, b); err != nil {
+		return store.Email{}, err
+	}
 	if err := n.Svc.Store.InsertEmail(ctx, rec); err != nil {
 		return store.Email{}, err
 	}
-	return n.deliver(ctx, e, rec, b)
+	return n.deliver(ctx, e, rec, b, x)
 }
 
 func (n *Notifier) withinLimits(ctx context.Context, b store.Booking) error {
@@ -219,22 +274,53 @@ func (n *Notifier) recipients(v engine.Venue, b store.Booking, kind string) (to 
 	return []string{b.Email}, v.Emails.ReplyTo, true
 }
 
-func (n *Notifier) message(e *engine.Engine, b store.Booking, kind string, test bool, stamp time.Time) (Message, bool) {
+// Enabled reports whether the venue sends this kind of email.
+func Enabled(v engine.Venue, kind string) bool { return v.Emails.Enabled(kind) }
+
+func (n *Notifier) message(e *engine.Engine, b store.Booking, kind string, test bool, stamp time.Time, x Extras) (Message, bool) {
 	v := e.Venue()
 	to, replyTo, ok := n.recipients(v, b, kind)
 	lang := Lang(b.Lang, v.DefaultLang)
 	if strings.HasPrefix(kind, "staff_") {
 		lang = Lang(v.DefaultLang, "")
 	}
-	r := Render(v, e.Location(), b, kind, lang, test)
+	r := RenderWith(v, e.Location(), b, kind, lang, test, x)
 	m := Message{From: fromHeader(v.Name, n.From), To: to, ReplyTo: replyTo, Subject: r.Subject, HTML: r.HTML, Text: r.Text}
+	ics := func(bs []store.Booking) {
+		if len(bs) > 0 {
+			m.Attachments = []Attachment{{Filename: "booking.ics", ContentType: "text/calendar", Content: calendar(v, bs, lang, stamp)}}
+		}
+	}
 	switch kind {
 	case "confirmation", "request_accepted", "changed", "reminder":
 		if b.Status == store.Confirmed {
-			m.Attachments = []Attachment{{Filename: "booking.ics", ContentType: "text/calendar", Content: calendar(v, b, lang, stamp)}}
+			ics([]store.Booking{b})
 		}
+	case "series_confirmation", "series_changed":
+		ics(x.Series)
 	}
 	return m, ok
+}
+
+// extras loads what a kind shows besides its booking: a recurring
+// booking's dates from b on (the cancelled ones for series_cancelled).
+func (n *Notifier) extras(ctx context.Context, kind string, b store.Booking) (Extras, error) {
+	if !strings.HasPrefix(kind, "series_") || b.SeriesID == "" {
+		return Extras{}, nil
+	}
+	all, err := n.Svc.Store.SeriesBookings(ctx, b.VenueID, b.SeriesID)
+	if err != nil {
+		return Extras{}, err
+	}
+	var x Extras
+	for _, s := range all {
+		if s.SeriesNo < b.SeriesNo || (s.Status == store.Cancelled) != (kind == "series_cancelled") {
+			continue
+		}
+		x.Series = append(x.Series, s)
+	}
+	sort.Slice(x.Series, func(i, j int) bool { return x.Series[i].Start.Before(x.Series[j].Start) })
+	return x, nil
 }
 
 // fromHeader: "Venue Name <address>", with characters that would break
@@ -253,17 +339,30 @@ func fromHeader(name, addr string) string {
 	return name + " <" + addr + ">"
 }
 
-func (n *Notifier) deliver(ctx context.Context, e *engine.Engine, rec store.Email, b store.Booking) (store.Email, error) {
+func (n *Notifier) deliver(ctx context.Context, e *engine.Engine, rec store.Email, b store.Booking, fixed *Extras) (store.Email, error) {
 	// the same message on every try (the provider's idempotency key
 	// rejects a different payload)
-	m, ok := n.message(e, b, rec.Kind, false, rec.CreatedAt)
+	var x Extras
+	if fixed != nil {
+		x = *fixed
+	} else {
+		var err error
+		if x, err = n.extras(ctx, rec.Kind, b); err != nil {
+			return rec, err // stays pending: retried later
+		}
+	}
+	m, ok := n.message(e, b, rec.Kind, false, rec.CreatedAt, x)
 	rec.Attempts++
 	if !ok {
 		rec.Status, rec.Error = store.EmailGaveUp, "no recipient"
 		_ = n.Svc.Store.UpdateEmail(ctx, rec)
 		return rec, ErrSkipped
 	}
-	m.IdempotencyKey = rec.ID
+	// series dates are loaded on every try and may change: no key then
+	// (the provider refuses a key reused with another payload)
+	if !strings.HasPrefix(rec.Kind, "series_") {
+		m.IdempotencyKey = rec.ID
+	}
 	id, err := n.Sender.Send(ctx, m)
 	if err != nil {
 		rec.Status, rec.Error = store.EmailFailed, Redact(err.Error())
@@ -293,8 +392,12 @@ func stillTrue(kind string, b store.Booking, now time.Time) bool {
 		return b.Status == store.Requested
 	case "reminder":
 		return b.Status == store.Confirmed && now.Before(b.Start)
-	case "cancelled", "request_declined", "staff_cancelled":
+	case "cancelled", "request_declined", "staff_cancelled", "series_cancelled":
 		return b.Status == store.Cancelled
+	case "series_confirmation", "series_changed":
+		return b.Status != store.Cancelled
+	case "thank_you":
+		return b.Status == store.Confirmed && !now.Before(b.End)
 	}
 	return false
 }
@@ -307,12 +410,27 @@ func (n *Notifier) Retry(ctx context.Context) []error {
 		return []error{err}
 	}
 	var errs []error
+	if err := n.trialReminders(ctx); err != nil {
+		errs = append(errs, fmt.Errorf("trial reminders: %w", err))
+	}
 	for _, vid := range ids {
+		if paid, err := n.Svc.Paid(ctx, vid); err != nil {
+			errs = append(errs, fmt.Errorf("%s: plan: %w", vid, err))
+			continue
+		} else if !paid {
+			continue
+		}
 		if err := n.retryVenue(ctx, vid); err != nil {
 			errs = append(errs, fmt.Errorf("%s: retry: %w", vid, err))
 		}
 		if err := n.remind(ctx, vid); err != nil {
 			errs = append(errs, fmt.Errorf("%s: reminders: %w", vid, err))
+		}
+		if err := n.thankYou(ctx, vid); err != nil {
+			errs = append(errs, fmt.Errorf("%s: thank-you: %w", vid, err))
+		}
+		if err := n.summary(ctx, vid); err != nil {
+			errs = append(errs, fmt.Errorf("%s: daily summary: %w", vid, err))
 		}
 	}
 	return errs
@@ -338,6 +456,18 @@ func (n *Notifier) retryVenue(ctx context.Context, venueID string) error {
 		if rec.Status == store.EmailPending && now.Sub(rec.CreatedAt) < 10*time.Minute {
 			continue
 		}
+		if rec.Kind == "staff_daily" {
+			date := strings.TrimPrefix(rec.ID, "day-"+venueID+"-")
+			if date != now.In(e.Location()).Format("2006-01-02") || !Enabled(e.Venue(), "staff_daily") {
+				rec.Status, rec.Error = store.EmailGaveUp, "outdated"
+				_ = n.Svc.Store.UpdateEmail(ctx, rec)
+				continue
+			}
+			if err := n.deliverSummary(ctx, e, rec, date); err != nil {
+				slog.Warn("daily summary retry", "venue", venueID, "err", err)
+			}
+			continue
+		}
 		b, err := n.Svc.Store.GetBooking(ctx, rec.BookingID)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return err // try again next time
@@ -347,7 +477,12 @@ func (n *Notifier) retryVenue(ctx context.Context, venueID string) error {
 			_ = n.Svc.Store.UpdateEmail(ctx, rec)
 			continue
 		}
-		if _, err := n.deliver(ctx, e, rec, b); err != nil && !errors.Is(err, ErrSkipped) {
+		if !Enabled(e.Venue(), rec.Kind) {
+			rec.Status, rec.Error = store.EmailGaveUp, "switched off"
+			_ = n.Svc.Store.UpdateEmail(ctx, rec)
+			continue
+		}
+		if _, err := n.deliver(ctx, e, rec, b, nil); err != nil && !errors.Is(err, ErrSkipped) {
 			slog.Warn("email retry", "kind", rec.Kind, "booking", b.ID, "err", err)
 		}
 	}
@@ -362,7 +497,7 @@ func (n *Notifier) remind(ctx context.Context, venueID string) error {
 		return err
 	}
 	v := e.Venue()
-	if v.Emails.Templates["reminder"].Off {
+	if !Enabled(v, "reminder") {
 		return nil
 	}
 	lead := time.Duration(v.Emails.Reminder()) * time.Hour
@@ -422,7 +557,24 @@ func (n *Notifier) Preview(ctx context.Context, venueID, kind, lang string, t *e
 	if err != nil {
 		return Rendered{}, err
 	}
-	return Render(v, e.Location(), Sample(e, lang, n.now()), kind, lang, false), nil
+	b := Sample(e, lang, n.now())
+	return RenderWith(v, e.Location(), b, kind, lang, false, sampleExtras(kind, b)), nil
+}
+
+// sampleExtras: three weekly dates, or a day with the sample booking.
+func sampleExtras(kind string, b store.Booking) Extras {
+	var x Extras
+	if strings.HasPrefix(kind, "series_") {
+		for i := 0; i < 3; i++ {
+			o := b
+			o.Start, o.End = b.Start.AddDate(0, 0, 7*i), b.End.AddDate(0, 0, 7*i)
+			x.Series = append(x.Series, o)
+		}
+	}
+	if kind == "staff_daily" {
+		x.Day, x.Date = []store.Booking{b}, b.Start
+	}
+	return x
 }
 
 // Test sends kind for an example booking to one address.
@@ -434,7 +586,8 @@ func (n *Notifier) Test(ctx context.Context, venueID, kind, lang, to string, t *
 	if err != nil {
 		return err
 	}
-	r := Render(v, e.Location(), Sample(e, lang, n.now()), kind, lang, true)
+	sb := Sample(e, lang, n.now())
+	r := RenderWith(v, e.Location(), sb, kind, lang, true, sampleExtras(kind, sb))
 	if _, err = n.Sender.Send(ctx, Message{From: fromHeader(v.Name, n.From), To: []string{to}, ReplyTo: v.Emails.ReplyTo,
 		Subject: r.Subject, HTML: r.HTML, Text: r.Text}); err != nil {
 		return SendError{err}
@@ -476,4 +629,105 @@ func Resendable(b store.Booking, now time.Time) []string {
 		}
 	}
 	return out
+}
+
+// thankYou sends the thank-you emails that are due: confirmed visits that
+// ended the venue's delay ago (not older than a day beyond it, so switching
+// the email on doesn't write to last month's guests).
+func (n *Notifier) thankYou(ctx context.Context, venueID string) error {
+	e, err := n.Svc.Engine(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	v := e.Venue()
+	if !Enabled(v, "thank_you") {
+		return nil
+	}
+	delay := time.Duration(v.Emails.ThankYou()) * time.Hour
+	now := n.now()
+	bs, err := n.Svc.Store.Bookings(ctx, venueID, now.Add(-delay-48*time.Hour), now)
+	if err != nil {
+		return err
+	}
+	for _, b := range bs {
+		if b.Status != store.Confirmed || !engine.ValidEmail(b.Email) || b.End.After(now.Add(-delay)) || b.End.Before(now.Add(-delay-24*time.Hour)) {
+			continue
+		}
+		if _, err := n.Send(ctx, b, "thank_you", "thx-"+b.ID); err != nil &&
+			!errors.Is(err, store.ErrConflict) && !errors.Is(err, ErrSkipped) && !errors.Is(err, ErrLimit) {
+			slog.Warn("thank-you", "booking", b.ID, "err", err)
+		}
+	}
+	return nil
+}
+
+// summary sends the team's daily summary once a day, after the venue's
+// summary hour (venue time).
+func (n *Notifier) summary(ctx context.Context, venueID string) error {
+	e, err := n.Svc.Engine(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	v := e.Venue()
+	if !Enabled(v, "staff_daily") || len(v.Emails.StaffTo) == 0 {
+		return nil
+	}
+	local := n.now().In(e.Location())
+	if local.Hour() < v.Emails.Summary() {
+		return nil
+	}
+	date := local.Format("2006-01-02")
+	rec := store.Email{ID: "day-" + venueID + "-" + date, VenueID: venueID, Kind: "staff_daily", Status: store.EmailPending, CreatedAt: n.now().UTC()}
+	if err := n.Svc.Store.InsertEmail(ctx, rec); errors.Is(err, store.ErrConflict) {
+		return nil // sent (or being sent) today
+	} else if err != nil {
+		return err
+	}
+	if err := n.withinLimits(ctx, store.Booking{VenueID: venueID, ID: rec.ID}); err != nil {
+		rec.Status, rec.Error = store.EmailGaveUp, err.Error()
+		_ = n.Svc.Store.UpdateEmail(ctx, rec)
+		return nil
+	}
+	return n.deliverSummary(ctx, e, rec, date)
+}
+
+func (n *Notifier) deliverSummary(ctx context.Context, e *engine.Engine, rec store.Email, date string) error {
+	day, err := time.ParseInLocation("2006-01-02", date, e.Location())
+	if err != nil {
+		return err
+	}
+	// bookings of the business day (late ones may start after midnight)
+	bs, err := n.Svc.Store.Bookings(ctx, rec.VenueID, day, day.Add(36*time.Hour))
+	if err != nil {
+		return err
+	}
+	var list []store.Booking
+	for _, b := range bs {
+		if b.Date == date && (b.Status == store.Confirmed || b.Status == store.Requested) {
+			list = append(list, b)
+		}
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].Start.Before(list[j].Start) })
+	m, ok := n.message(e, store.Booking{VenueID: rec.VenueID}, "staff_daily", false, rec.CreatedAt, Extras{Day: list, Date: day})
+	rec.Attempts++
+	if !ok {
+		rec.Status, rec.Error = store.EmailGaveUp, "no recipient"
+		return n.Svc.Store.UpdateEmail(ctx, rec)
+	}
+	// no idempotency key: the day's list may change between tries
+	id, err := n.Sender.Send(ctx, m)
+	if err != nil {
+		rec.Status, rec.Error = store.EmailFailed, Redact(err.Error())
+		var pe PermanentError
+		if errors.As(err, &pe) || rec.Attempts >= store.MaxEmailAttempts {
+			rec.Status = store.EmailGaveUp
+		}
+	} else {
+		t := n.now().UTC()
+		rec.Status, rec.Error, rec.ProviderID, rec.SentAt = store.EmailSent, "", id, &t
+	}
+	if uerr := n.Svc.Store.UpdateEmail(ctx, rec); uerr != nil && err == nil {
+		err = uerr
+	}
+	return err
 }

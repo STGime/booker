@@ -30,6 +30,10 @@ func TestValidateEmailSettings(t *testing.T) {
 		{"manage url scheme", engine.EmailSettings{ManageURL: "javascript:alert(1)"}, "manage_url"},
 		{"manage url http", engine.EmailSettings{ManageURL: "http://venue.de"}, "manage_url"},
 		{"reminder hours", engine.EmailSettings{ReminderHours: 200}, "reminder_hours"},
+		{"thank-you hours", engine.EmailSettings{ThankYouHours: 100}, "thank_you_hours"},
+		{"summary hour", engine.EmailSettings{SummaryHour: 24}, "summary_hour"},
+		{"review url", engine.EmailSettings{ReviewURL: "http://g.co/r"}, "review_url"},
+		{"review ok", engine.EmailSettings{ReviewURL: "https://g.page/r/abc/review", ThankYouHours: 3, SummaryHour: 8}, ""},
 		{"unknown kind", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"spam": {}}}, "email_kind"},
 		{"unknown lang", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"confirmation": {Subject: engine.I18n{"fr": "x"}}}}, "email_template"},
 		{"subject newline", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"confirmation": {Subject: engine.I18n{"en": "a\nb"}}}}, "email_template"},
@@ -55,6 +59,10 @@ func TestEmailKinds(t *testing.T) {
 		if !engine.IsEmailKind(k) {
 			t.Errorf("missing kind %s", k)
 		}
+	}
+	off := engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"thank_you": {On: true}, "reminder": {Off: true}}}
+	if (engine.EmailSettings{}).Enabled("thank_you") || !off.Enabled("thank_you") || off.Enabled("reminder") || !off.Enabled("confirmation") {
+		t.Error("enabled")
 	}
 	if (engine.EmailSettings{}).Reminder() != 24 || (engine.EmailSettings{ReminderHours: 3}).Reminder() != 3 {
 		t.Error("reminder default")

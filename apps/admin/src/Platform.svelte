@@ -1,0 +1,288 @@
+<script>
+  // The platform area (superusers): venues and their plans, accounts
+  // (suspend, message) and the platform's own emails.
+  import DateInput from '../../../packages/dateinput/DateInput.svelte';
+  import Emails from './Emails.svelte';
+
+  let { client, t, lang, errText } = $props();
+
+  const TABS = ['venues', 'users', 'platformEmailsTab'];
+  let sub = $state('venues');
+
+  // ---- venues ----
+  let venues = $state(null);
+  let venueMsg = $state('');
+  async function loadVenues() {
+    try {
+      venues = (await client.platformVenues()).map((v) => ({ ...v, endDay: dayIn(v.trialEnds, v.timeZone), edit: { plan: v.plan, end: dayIn(v.trialEnds, v.timeZone) } }));
+    } catch (e) {
+      venues = [];
+      venueMsg = errText(e);
+    }
+  }
+  async function savePlan(v) {
+    venueMsg = '';
+    try {
+      // the server ends the trial at the end of that day, venue time
+      await client.setPlan(v.id, v.edit.plan, v.edit.plan === 'trial' ? v.edit.end : '');
+      venueMsg = t('planSaved', { venue: v.name });
+      await loadVenues();
+    } catch (e) {
+      venueMsg = errText(e);
+    }
+  }
+  // a moment as the venue's calendar day (YYYY-MM-DD)
+  const dayIn = (iso, tz) => (iso ? new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'Europe/Berlin' }).format(new Date(iso)) : '');
+  const changed = (v) => (v.edit.plan !== v.plan || (v.edit.plan === 'trial' && v.edit.end !== v.endDay)) && !(v.edit.plan === 'trial' && !v.edit.end);
+
+  // ---- users ----
+  let users = $state(null);
+  let total = $state(0);
+  let page = $state(1);
+  let q = $state('');
+  let userMsg = $state('');
+  let picked = $state({});
+  async function loadUsers() {
+    try {
+      const d = await client.platformUsers(q.trim(), page);
+      users = d.users;
+      total = d.total;
+      userMsg = '';
+      // only what is on screen stays selected
+      picked = Object.fromEntries(Object.entries(picked).filter(([id, on]) => on && d.users.some((u) => u.id === id)));
+    } catch (e) {
+      users = [];
+      userMsg = errText(e);
+    }
+  }
+  async function suspend(u, on) {
+    if (on && !confirm(t('suspendConfirm', { email: u.email }))) return;
+    userMsg = '';
+    try {
+      await client.suspendUser(u.id, on);
+      await loadUsers();
+    } catch (e) {
+      userMsg = errText(e);
+    }
+  }
+  const pickedIds = $derived(Object.keys(picked).filter((id) => picked[id]));
+
+  // ---- message ----
+  let msg = $state(null); // { to: 'users' | venue, label, subject, message, lang }
+  let sending = $state(false);
+  function messageUsers() {
+    msg = { userIds: pickedIds, label: t('messageToUsers', { n: pickedIds.length }), subject: '', message: '', lang, result: '' };
+  }
+  function messageVenue(v) {
+    msg = { venueId: v.id, label: t('messageToTeam', { venue: v.name }), subject: '', message: '', lang, result: '' };
+  }
+  async function sendMessage(e) {
+    e.preventDefault();
+    sending = true;
+    try {
+      const body = { subject: msg.subject, message: msg.message, lang: msg.lang, ...(msg.venueId ? { venueId: msg.venueId } : { userIds: msg.userIds }) };
+      const r = await client.platformMessage(body);
+      msg.result = r.failed ? t('messageSentPartly', { sent: r.sent, failed: r.failed }) : t('messageSent', { n: r.sent });
+    } catch (err) {
+      msg.result = errText(err);
+    } finally {
+      sending = false;
+    }
+  }
+
+  // ---- platform emails ----
+  let holder = $state(null); // { templates }
+  let original = '';
+  let emailMsg = $state('');
+  let saving = $state(false);
+  async function loadEmails() {
+    try {
+      const d = await client.platformEmails();
+      holder = { templates: d.templates || {} };
+      original = JSON.stringify(holder.templates);
+    } catch (e) {
+      emailMsg = errText(e);
+    }
+  }
+  const emailsDirty = $derived(holder && JSON.stringify(holder.templates) !== original);
+  async function saveEmails() {
+    saving = true;
+    emailMsg = '';
+    try {
+      const d = await client.savePlatformEmails($state.snapshot(holder.templates));
+      holder = { templates: d.templates || {} };
+      original = JSON.stringify(holder.templates);
+      emailMsg = t('saved');
+    } catch (e) {
+      emailMsg = errText(e);
+    } finally {
+      saving = false;
+    }
+  }
+
+  $effect(() => {
+    if (sub === 'venues' && venues === null) loadVenues();
+    if (sub === 'users' && users === null) loadUsers();
+    if (sub === 'platformEmailsTab' && holder === null) loadEmails();
+  });
+
+  const fmtDate = (iso) => (iso ? new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }).format(new Date(iso)) : '–');
+  const todayISO = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+  const dateLabels = $derived({ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') });
+</script>
+
+<div class="platform">
+  <header class="panelhead"><h2>{t('platformTab')}</h2><p>{t('platformIntro')}</p></header>
+  <div class="subtabs" role="tablist" aria-label={t('platformTab')}>
+    {#each TABS as x}
+      <button role="tab" aria-selected={sub === x} class:active={sub === x} onclick={() => (sub = x)}>{t(x === 'venues' ? 'platformVenues' : x === 'users' ? 'platformUsers' : x)}</button>
+    {/each}
+  </div>
+
+  {#if sub === 'venues'}
+    <section>
+      {#if venueMsg}<p class="note" role="status">{venueMsg}</p>{/if}
+      {#if venues === null}
+        <p class="muted">{t('loading')}</p>
+      {:else}
+        <table>
+          <thead><tr><th>{t('venueName')}</th><th>{t('owners')}</th><th>{t('plan')}</th><th>{t('trialEndsCol')}</th><th></th></tr></thead>
+          <tbody>
+            {#each venues as v (v.id)}
+              <tr>
+                <td><strong>{v.name}</strong><br /><span class="muted">{v.id} · {t('membersCount', { n: v.members })}</span></td>
+                <td>{v.owners.join(', ') || '–'}</td>
+                <td>
+                  <select bind:value={v.edit.plan} aria-label={t('plan')}>
+                    <option value="trial">{t('plan_trial')}</option>
+                    <option value="paid">{t('plan_paid')}</option>
+                  </select>
+                </td>
+                <td>
+                  {#if v.edit.plan === 'trial'}
+                    <DateInput bind:value={v.edit.end} {lang} today={todayISO} label={t('trialEndsCol')} labels={dateLabels} future />
+                  {:else}–{/if}
+                </td>
+                <td class="acts">
+                  <button class="primary" disabled={!changed(v)} onclick={() => savePlan(v)}>{t('save')}</button>
+                  <button onclick={() => messageVenue(v)}>{t('messageTeam')}</button>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {/if}
+    </section>
+  {:else if sub === 'users'}
+    <section>
+      <form class="search" onsubmit={(e) => { e.preventDefault(); page = 1; loadUsers(); }}>
+        <input type="search" placeholder={t('searchEmail')} bind:value={q} aria-label={t('searchEmail')} />
+        <button>{t('search')}</button>
+        <button type="button" disabled={!pickedIds.length} onclick={messageUsers}>{t('messageSelected', { n: pickedIds.length })}</button>
+      </form>
+      {#if userMsg}<p class="note" role="status">{userMsg}</p>{/if}
+      {#if users === null}
+        <p class="muted">{t('loading')}</p>
+      {:else}
+        <table>
+          <thead><tr><th></th><th>{t('email')}</th><th>{t('venues')}</th><th>{t('signedUp')}</th><th>{t('lastSignIn')}</th><th></th></tr></thead>
+          <tbody>
+            {#each users as u (u.id)}
+              <tr class:off={u.suspended}>
+                <td><input type="checkbox" aria-label={u.email} bind:checked={picked[u.id]} /></td>
+                <td>
+                  {u.email}
+                  {#if u.super}<span class="badge">{t('superuser')}</span>{/if}
+                  {#if u.suspended}<span class="badge warn">{t('suspended')}</span>{/if}
+                  {#if !u.confirmedAt}<span class="badge">{t('unconfirmed')}</span>{/if}
+                </td>
+                <td>{u.venues.map((v) => `${v.name} (${t(`role_${v.role}`)})`).join(', ') || '–'}</td>
+                <td>{fmtDate(u.createdAt)}</td>
+                <td>{fmtDate(u.lastSignIn)}</td>
+                <td class="acts">
+                  {#if !u.super}
+                    {#if u.suspended}
+                      <button onclick={() => suspend(u, false)}>{t('unsuspend')}</button>
+                    {:else}
+                      <button class="danger" onclick={() => suspend(u, true)}>{t('suspend')}</button>
+                    {/if}
+                  {/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        <div class="pager">
+          <button disabled={page <= 1} onclick={() => { page--; loadUsers(); }}>‹</button>
+          <span class="muted">{t('pageOf', { page, pages: Math.max(1, Math.ceil(total / 50)) })}</span>
+          <button disabled={page * 50 >= total} onclick={() => { page++; loadUsers(); }}>›</button>
+        </div>
+      {/if}
+    </section>
+  {:else}
+    {#if holder}
+      <Emails emails={holder} {client} {t} defaultLang={lang} mode="platform" />
+      <div class="savebar">
+        {#if emailMsg}<span class="muted">{emailMsg}</span>{/if}
+        {#if emailsDirty}<span class="muted">{t('unsaved')}</span>{/if}
+        <button class="primary" disabled={!emailsDirty || saving} onclick={saveEmails}>{t('save')}</button>
+      </div>
+    {:else if emailMsg}
+      <p class="note">{emailMsg}</p>
+    {:else}
+      <p class="muted">{t('loading')}</p>
+    {/if}
+  {/if}
+
+  {#if msg}
+    <div class="overlay" role="dialog" aria-modal="true" aria-label={msg.label}>
+      <form class="dialog" onsubmit={sendMessage}>
+        <h3>{msg.label}</h3>
+        <label>{t('emailSubject')} <input required maxlength="200" bind:value={msg.subject} /></label>
+        <label>{t('messageText')} <textarea required rows="8" maxlength="5000" bind:value={msg.message}></textarea></label>
+        <label>{t('emailLanguage')}
+          <select bind:value={msg.lang}><option value="en">{t('lang_en')}</option><option value="de">{t('lang_de')}</option></select>
+        </label>
+        <p class="muted">{t('messageHint')}</p>
+        {#if msg.result}<p class="note" role="status">{msg.result}</p>{/if}
+        <div class="acts">
+          <button type="button" onclick={() => (msg = null)}>{t('close')}</button>
+          <button class="primary" disabled={sending || !!msg.result}>{t('send')}</button>
+        </div>
+      </form>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .platform { max-width: 1120px; }
+  .panelhead { margin: 18px 0 4px; }
+  .panelhead h2 { font-size: 1.45rem; margin: 0 0 4px; }
+  .panelhead p { margin: 0; color: #6b6878; max-width: 760px; }
+  .subtabs { display: flex; gap: 4px; border-bottom: 2px solid #e4e2ea; margin-top: 10px; }
+  .subtabs button { background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: 10px 14px; font-size: 0.95rem; color: #6b6878; cursor: pointer; }
+  .subtabs button.active { color: #3a26c9; border-bottom-color: #5b3df5; font-weight: 600; }
+  section { background: #fff; border-radius: 12px; padding: 16px 18px; margin-top: 14px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th { text-align: left; color: #6b6878; font-weight: 500; padding: 6px 8px; border-bottom: 1px solid #eeecf3; }
+  td { padding: 8px; border-bottom: 1px solid #f2f1f6; vertical-align: top; }
+  tr.off td { color: #8a8794; }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  button { border: 1px solid #d4d1dc; background: #fff; border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; }
+  button.primary { background: #5b3df5; border-color: #5b3df5; color: #fff; }
+  button.danger { color: #b3261e; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  select, input:not([type=checkbox]), textarea { font: inherit; padding: 7px 10px; border: 1px solid #d4d1dc; border-radius: 8px; box-sizing: border-box; }
+  .search { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .search input { flex: 1; min-width: 200px; }
+  .badge { font-size: 0.72rem; background: #ece8ff; color: #3a26c9; border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
+  .badge.warn { background: #fde2e0; color: #b3261e; }
+  .muted { color: #6b6878; font-size: 0.85rem; }
+  .note { background: #f7f6fb; border-radius: 8px; padding: 8px 12px; }
+  .pager { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 10px; }
+  .savebar { position: sticky; bottom: 0; display: flex; gap: 12px; justify-content: flex-end; align-items: center; background: #fff; padding: 12px 16px; margin-top: 14px; border-radius: 12px; box-shadow: 0 -2px 10px rgba(0,0,0,.05); }
+  .overlay { position: fixed; inset: 0; background: rgba(22, 21, 26, 0.35); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .dialog { background: #fff; border-radius: 14px; padding: 20px; width: min(560px, 92vw); display: flex; flex-direction: column; gap: 10px; }
+  .dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+  .dialog h3 { margin: 0; }
+</style>

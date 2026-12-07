@@ -350,7 +350,8 @@ var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "e
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
 	"negative_price", "unit_type", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy",
 	"theme_mode", "theme_color", "theme_radius", "theme_font",
-	"email_address", "manage_url", "reminder_hours", "email_kind", "email_template"}
+	"email_address", "manage_url", "reminder_hours", "email_kind", "email_template",
+	"thank_you_hours", "summary_hour", "review_url"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
 

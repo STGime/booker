@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/httpapi"
 	"github.com/STGime/booker/internal/notify"
@@ -139,7 +140,7 @@ func TestEmailEditorEndpoints(t *testing.T) {
 	ts, _, capt, _ := mailServer(t)
 	var d httpapi.EmailDefaults
 	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/emails/defaults", "secret", nil, &d); code != 200 ||
-		len(d.Kinds) != 10 || d.Defaults["de"]["reminder"].Subject == "" || len(d.Placeholders) == 0 {
+		len(d.Kinds) != len(engine.EmailKinds) || d.Defaults["de"]["reminder"].Subject == "" || len(d.Placeholders) == 0 {
 		t.Fatalf("defaults: %d %+v", code, d)
 	}
 	var r notify.Rendered
@@ -164,5 +165,21 @@ func TestEmailEditorEndpoints(t *testing.T) {
 	var out map[string]any
 	if code := call(t, "POST", ts.URL+"/", "", map[string]string{"job": "emails", "secret": "cs"}, &out); code != 200 {
 		t.Fatalf("cron: %d %v", code, out)
+	}
+}
+
+func TestSeriesEmailsThroughTheAPI(t *testing.T) {
+	ts, api, capt, _ := mailServer(t)
+	body := map[string]any{"offer": "bowling", "guests": 4, "date": "2026-12-08", "duration": 60,
+		"start": time.Date(2026, 12, 8, 19, 0, 0, 0, berlin), "name": "Club", "email": "club@example.com", "lang": "en",
+		"everyWeeks": 1, "count": 3, "seriesId": "club-tue"}
+	for i := 0; i < 2; i++ { // the second is a retry
+		if code := call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/series", "secret", body, nil); code != 201 {
+			t.Fatalf("series: %d", code)
+		}
+		api.WaitEmails()
+	}
+	if s := subjects(capt.To("club@example.com")); s != "Your recurring booking at Schwarzlicht-Insel: 3 dates" {
+		t.Fatalf("series emails: %s", s)
 	}
 }

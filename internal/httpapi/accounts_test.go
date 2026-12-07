@@ -79,7 +79,7 @@ func TestAccountsAndRoles(t *testing.T) {
 
 	// self-service signup
 	var v booking.MyVenue
-	if code := call(t, "POST", base+"/v1/me/venues", "tok-owner", map[string]any{"name": "Kugelbahn Nord", "timeZone": "Europe/Berlin", "lang": "de"}, &v); code != 201 || v.ID != "kugelbahn-nord" {
+	if code := call(t, "POST", base+"/v1/me/venues", "tok-owner", map[string]any{"name": "Kugelbahn Nord", "timeZone": "Europe/Berlin", "lang": "de"}, &v); code != 201 || v.ID != "kugelbahn-nord" || v.Plan != store.PlanTrial || v.TrialEnds == nil {
 		t.Fatalf("create venue: %d %+v", code, v)
 	}
 	if code := call(t, "POST", base+"/v1/me/venues", "secret", map[string]any{"name": "X", "timeZone": "Europe/Berlin"}, nil); code != 403 {
