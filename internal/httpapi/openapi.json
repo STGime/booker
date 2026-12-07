@@ -4277,7 +4277,38 @@
      "resourceTypes": {
       "type": "array",
       "items": {
-       "type": "object"
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "name": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         },
+         "example": {
+          "en": "Bowling lane",
+          "de": "Bowlingbahn"
+         }
+        },
+        "pool": {
+         "type": "boolean"
+        },
+        "rule": {
+         "type": "object"
+        },
+        "combos": {
+         "type": "array",
+         "items": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "description": "groups of resource ids that may be pushed together (2-12 each); tables by seats combine only within one group. Without: any tables, neighbours in list order preferred"
+        }
+       }
       }
      },
      "theme": {

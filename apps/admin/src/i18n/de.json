@@ -560,5 +560,13 @@
   "overLimitAt": "{from}–{to} ({guests} Gäste)",
   "cfg_seats_range": "{resource}: Die Plätze müssen zwischen 0 und {max} liegen.",
   "cfg_seats_pool": "{offer}: „Nach Sitzplätzen“ geht nur für Tische und anderes, das einzeln gebucht wird, nicht für {type}.",
-  "cfg_count_mixed": "{offer}: Der Teil {type} wird auf mehr als eine Art gezählt. Wähle eine."
+  "cfg_count_mixed": "{offer}: Der Teil {type} wird auf mehr als eine Art gezählt. Wähle eine.",
+  "cfg_combo_invalid": "{type}: Jede Kombination braucht 2 bis 12 Tische, höchstens {max} Kombinationen, und Tische in einem Kontingent lassen sich nicht kombinieren.",
+  "combos": "Tische, die zusammengestellt werden können",
+  "combosHint": "Klicke die Tische einer Gruppe an. Größere Gruppen bekommen einen Tisch oder Tische aus einer Gruppe. Ohne Gruppen werden beliebige Tische kombiniert, bevorzugt Nachbarn in der Reihenfolge der Liste.",
+  "addCombo": "+ Kombination hinzufügen",
+  "comboEmpty": "Mindestens 2 Tische wählen",
+  "seatsTotal": "{n} Plätze",
+  "cfg_combo_table": "{type}: Eine Kombination nennt {resource} doppelt oder einen Tisch, der nicht zu diesen Tischen gehört.",
+  "cfg_seats_too_few_combo": "{offer}: Der größte Tisch oder die größte Kombination ({type}) hat {seats} Plätze, weniger als das Angebot erlaubt ({max} Personen)."
 }

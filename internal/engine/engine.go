@@ -436,7 +436,16 @@ func (e *Engine) allocateSeats(t ResourceType, guests int, rs, re time.Time, occ
 		return a.first < b.first
 	}
 	var best *pick
+	combos := e.types[t.ID].Combos
+	grouped := len(combos) > 0
 	consider := func(add []Resource) {
+		sum := have
+		for _, r := range add {
+			sum += r.Seats
+		}
+		if sum < guests {
+			return
+		}
 		set := append(append([]Resource{}, base...), add...)
 		sum, kept := 0, 0
 		idx := make([]int, len(set))
@@ -457,10 +466,96 @@ func (e *Engine) allocateSeats(t ResourceType, guests int, rs, re time.Time, occ
 				adjacent = false
 			}
 		}
+		if grouped { // the venue said these may stand together
+			adjacent = true
+		}
 		p := pick{rs: set, kept: kept, adjacent: adjacent, waste: sum - guests, first: idx[0]}
 		if best == nil || better(p, *best) {
 			best = &p
 		}
+	}
+	// The venue's combinations: one free table, or tables of one group, as
+	// few as possible (sizes are tried from small to big; a size stops the
+	// search once it has a hit). Tables staff chose across groups, or outside
+	// any, may still be combined freely; staff tables of one group stay in it.
+	if grouped {
+		if len(base) == 0 {
+			for _, r := range pool {
+				if r.Seats >= guests {
+					consider([]Resource{r})
+				}
+			}
+		}
+		inAny := map[string]bool{}
+		type group struct{ free []Resource } // free tables beyond base, most seats first
+		var groups []group
+		for _, g := range combos {
+			inG := map[string]bool{}
+			for _, id := range g {
+				inG[id] = true
+				inAny[id] = true
+			}
+			fits := true
+			for _, r := range base {
+				fits = fits && inG[r.ID]
+			}
+			if !fits {
+				continue
+			}
+			var fm []Resource
+			for _, id := range g {
+				if isFree[id] && !inBase[id] {
+					fm = append(fm, e.resByID[id])
+				}
+			}
+			sort.SliceStable(fm, func(i, j int) bool { return fm[i].Seats > fm[j].Seats })
+			groups = append(groups, group{fm})
+		}
+		// choose k more tables from fm[i:] (most seats first), pruning sets
+		// that can't seat the party even with the biggest tables left
+		var chosen []Resource
+		var choose func(fm []Resource, i, k, sum int)
+		choose = func(fm []Resource, i, k, sum int) {
+			if k == 0 {
+				if sum >= guests {
+					consider(append([]Resource{}, chosen...))
+				}
+				return
+			}
+			for j := i; j <= len(fm)-k; j++ {
+				top := sum
+				for _, r := range fm[j : j+k] {
+					top += r.Seats
+				}
+				if top < guests {
+					return // later tables have fewer seats
+				}
+				chosen = append(chosen, fm[j])
+				choose(fm, j+1, k-1, sum+fm[j].Seats)
+				chosen = chosen[:len(chosen)-1]
+			}
+		}
+		for k := 1; best == nil && k <= MaxComboSize; k++ {
+			if len(base)+k < 2 {
+				continue
+			}
+			for _, g := range groups {
+				if k <= len(g.free) {
+					choose(g.free, 0, k, have)
+				}
+			}
+		}
+		if best == nil {
+			oneGroup := len(groups) > 0 // some group holds all staff tables
+			outside := false
+			for _, r := range base {
+				outside = outside || !inAny[r.ID]
+			}
+			if len(base) == 0 || (oneGroup && !outside) {
+				return nil, false
+			}
+		}
+		grouped = false
 	}
 	// every set of up to 3 more tables; beyond that, the biggest first.
 	// A size is skipped when even its k biggest tables can't seat the party,
@@ -481,7 +576,7 @@ func (e *Engine) allocateSeats(t ResourceType, guests int, rs, re time.Time, occ
 		}
 		return sum >= guests
 	}
-	if reach(1) {
+	if best == nil && reach(1) {
 		for i := 0; i < n; i++ {
 			consider([]Resource{pool[i]})
 		}
@@ -530,6 +625,36 @@ const maxSeatSearch = 40
 // SeatTables: the fewest tables of a type the party needs by seats (for
 // prices per table before the tables are picked).
 func (e *Engine) SeatTables(typeID string, guests int) int {
+	if combos := e.types[typeID].Combos; len(combos) > 0 {
+		least := 0
+		try := func(rs []Resource) {
+			sort.SliceStable(rs, func(i, j int) bool { return rs[i].Seats > rs[j].Seats })
+			n, sum := 0, 0
+			for _, r := range rs {
+				if sum >= guests {
+					break
+				}
+				sum += r.Seats
+				n++
+			}
+			if sum >= guests && (least == 0 || n < least) {
+				least = n
+			}
+		}
+		for _, r := range e.byType[typeID] {
+			try([]Resource{r})
+		}
+		for _, g := range combos {
+			var rs []Resource
+			for _, id := range g {
+				rs = append(rs, e.resByID[id])
+			}
+			try(rs)
+		}
+		if least > 0 {
+			return least
+		}
+	}
 	all := append([]Resource{}, e.byType[typeID]...)
 	sort.SliceStable(all, func(i, j int) bool { return all[i].Seats > all[j].Seats })
 	n, sum := 0, 0

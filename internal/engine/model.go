@@ -41,7 +41,19 @@ type ResourceType struct {
 	// sold per person up to a resource's capacity. Non-pool resources are
 	// exclusive: one booking at a time.
 	Pool bool `json:"pool"`
+	// Combos lists which resources (tables) may be pushed together, e.g.
+	// [["t3","t4"],["t4","t5","t6"]]. With combos, tables booked by seats are
+	// combined only within one group; without, any tables may be combined and
+	// neighbours in the venue's order are preferred.
+	Combos [][]string `json:"combos,omitempty"`
 }
+
+// MaxComboSize: the most tables one combination group may hold;
+// MaxCombos: the most groups per type.
+const (
+	MaxComboSize = 12
+	MaxCombos    = 50
+)
 
 // Resource is a concrete unit (Lane 3) or a capacity pool (Minigolf course).
 type Resource struct {
@@ -413,7 +425,7 @@ var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "e
 	"theme_mode", "theme_color", "theme_radius", "theme_font",
 	"email_address", "manage_url", "reminder_hours", "email_kind", "email_template",
 	"thank_you_hours", "summary_hour", "review_url", "contact", "website",
-	"seats_missing", "seats_too_few", "max_guests_at_once", "seats_range", "seats_pool", "count_mixed"}
+	"seats_missing", "seats_too_few", "max_guests_at_once", "seats_range", "seats_pool", "count_mixed", "combo_invalid", "combo_table", "seats_too_few_combo"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
 
@@ -503,6 +515,40 @@ func (v *Venue) Validate() error {
 			maxCap[r.TypeID] = r.Capacity
 		}
 	}
+	// the most guests one set of tables can seat: all tables, or with
+	// combos the biggest single table or group
+	reach := map[string]int{}
+	for _, t := range v.ResourceTypes {
+		reach[t.ID] = seats[t.ID]
+		if len(t.Combos) == 0 {
+			continue
+		}
+		if t.Pool || len(t.Combos) > MaxCombos {
+			return cfgErr("combo_invalid", A{"type": t.ID, "max": MaxCombos})
+		}
+		best := 0
+		for _, r := range v.Resources {
+			if r.TypeID == t.ID {
+				best = max(best, r.Seats)
+			}
+		}
+		for _, g := range t.Combos {
+			if len(g) < 2 || len(g) > MaxComboSize {
+				return cfgErr("combo_invalid", A{"type": t.ID, "max": MaxCombos})
+			}
+			in, sum := map[string]bool{}, 0
+			for _, id := range g {
+				r, ok := v.resource(id)
+				if !ok || r.TypeID != t.ID || in[id] {
+					return cfgErr("combo_table", A{"type": t.ID, "resource": id})
+				}
+				in[id] = true
+				sum += r.Seats
+			}
+			best = max(best, sum)
+		}
+		reach[t.ID] = best
+	}
 	offerIDs := map[string]bool{}
 	for _, o := range v.Offers {
 		if offerIDs[o.ID] {
@@ -564,8 +610,11 @@ func (v *Venue) Validate() error {
 				if seatless[rq.TypeID] != "" {
 					return cfgErr("seats_missing", A{"offer": o.ID, "type": t.ID, "resource": seatless[rq.TypeID]})
 				}
-				if seats[rq.TypeID] < o.MaxGuests {
-					return cfgErr("seats_too_few", A{"offer": o.ID, "type": t.ID, "seats": seats[rq.TypeID], "max": o.MaxGuests})
+				if reach[rq.TypeID] < o.MaxGuests && len(t.Combos) > 0 {
+					return cfgErr("seats_too_few_combo", A{"offer": o.ID, "type": t.ID, "seats": reach[rq.TypeID], "max": o.MaxGuests})
+				}
+				if reach[rq.TypeID] < o.MaxGuests {
+					return cfgErr("seats_too_few", A{"offer": o.ID, "type": t.ID, "seats": reach[rq.TypeID], "max": o.MaxGuests})
 				}
 			} else if !t.Pool && rq.Count.Resolve(o.MaxGuests) > counts[rq.TypeID] {
 				return cfgErr("too_few_resources", A{"offer": o.ID, "type": t.ID, "max": o.MaxGuests, "needed": rq.Count.Resolve(o.MaxGuests), "have": counts[rq.TypeID]})
@@ -606,4 +655,13 @@ func jointlyAligned(o Offer, types map[string]ResourceType) bool {
 		}
 	}
 	return false
+}
+
+func (v Venue) resource(id string) (Resource, bool) {
+	for _, r := range v.Resources {
+		if r.ID == id {
+			return r, true
+		}
+	}
+	return Resource{}, false
 }
