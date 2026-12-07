@@ -321,7 +321,7 @@
   "auth_rate_limited": "Zu viele Versuche. Bitte kurz warten.",
   "auth_weak_password": "Das Passwort braucht mindestens 8 Zeichen.",
   "auth_email_not_confirmed": "Bitte bestätige zuerst deine E-Mail (siehe den Link, den wir geschickt haben).",
-  "auth_email_exists": "Mit dieser E-Mail gibt es schon ein Konto. Bitte melde dich an.",
+  "auth_email_exists": "Mit dieser E-Mail gibt es schon ein Konto. Bitte anmelden oder über „Passwort vergessen?“ ein Passwort festlegen (zum Beispiel, wenn du dich mit Apple oder GitHub registriert hast).",
   "auth_invalid_token": "Dieser Link ist nicht mehr gültig. Fordere einen neuen an.",
   "createVenue": "Location anlegen",
   "createVenueHint": "Deine Location startet mit vier Bowlingbahnen, Öffnungszeiten und einem Angebot. Alles lässt sich danach in den Einstellungen ändern.",

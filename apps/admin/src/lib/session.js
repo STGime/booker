@@ -19,11 +19,29 @@ function write(storage, tab, s) {
   } catch {}
 }
 
+// Eurobase answers some errors with a code, others only with a sentence:
+// both become one of our codes (auth_<code> in the translations).
+const messages = [
+  [/already (registered|exists)|email_exists|user_already_exists/i, 'email_exists'],
+  [/not.?confirmed/i, 'email_not_confirmed'],
+  [/password must be|weak_password|password.*(short|characters)/i, 'weak_password'],
+  [/invalid.?(credentials|login|password)/i, 'failed'],
+  [/(invalid|expired).?(token|link)|token.*(invalid|expired)/i, 'invalid_token'],
+  [/rate|too many/i, 'rate_limited'],
+];
+
+export function authCode(status, body) {
+  const raw = `${body?.code || ''} ${body?.error || ''} ${body?.message || ''}`;
+  for (const [re, code] of messages) if (re.test(raw)) return code;
+  if (status === 429) return 'rate_limited';
+  return body?.code || 'failed';
+}
+
 export class AuthError extends Error {
   constructor(status, body) {
-    super(body?.error || `HTTP ${status}`);
+    super(body?.error || body?.message || `HTTP ${status}`);
     this.status = status;
-    this.code = body?.code || body?.error || 'error';
+    this.code = authCode(status, body);
   }
 }
 

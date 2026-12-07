@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createSession } from '../src/lib/session.js';
+import { createSession, authCode } from '../src/lib/session.js';
 import { adminClient } from '../src/lib/api.js';
 
 const mem = () => {
@@ -120,5 +120,16 @@ describe('email links', () => {
     await s.forgot('a@x.test', 'de');
     expect(bodies.map((b) => b.email_redirect_to)).toEqual(['https://staging.example/verify', 'https://staging.example/reset']);
     delete globalThis.location;
+  });
+});
+
+describe('auth errors', () => {
+  it("maps Eurobase's sentences to our codes", () => {
+    expect(authCode(400, { error: 'email already registered' })).toBe('email_exists');
+    expect(authCode(403, { error: 'email_not_confirmed' })).toBe('email_not_confirmed');
+    expect(authCode(400, { error: 'password must be at least 8 characters' })).toBe('weak_password');
+    expect(authCode(401, { error: 'invalid credentials' })).toBe('failed');
+    expect(authCode(429, {})).toBe('rate_limited');
+    expect(authCode(500, {})).toBe('failed');
   });
 });
