@@ -828,5 +828,21 @@ func TestGuestRecordEndpoints(t *testing.T) {
 	}
 	if code := call(t, "POST", gb, "", map[string]any{"profile": map[string]any{"name": "X"}}, nil); code != 401 {
 		t.Fatalf("anonymous: %d", code)
+
+func TestStageAndDeclineEndpoints(t *testing.T) {
+	ts, _ := server(t)
+	var e map[string]any
+	body := map[string]any{"offer": "bowling", "guests": 2, "date": "2026-12-05", "duration": 60,
+		"start": time.Date(2026, 12, 5, 16, 0, 0, 0, berlin), "name": "A", "email": "a@example.com"}
+	var b httpapi.GuestBooking
+	call(t, "POST", ts.URL+v+"/bookings", "", body, &b)
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/decline", "secret", nil, &e); code != 409 || e["error"] != "wrong_state" {
+		t.Fatalf("decline a confirmed booking: %d %v", code, e)
+	}
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/stage", "secret", map[string]any{"stage": "dancing"}, &e); code != 400 {
+		t.Fatalf("unknown stage: %d %v", code, e)
+	}
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/stage", "", map[string]any{"stage": "seated"}, &e); code != 401 {
+		t.Fatalf("guests can't set stages: %d", code)
 	}
 }

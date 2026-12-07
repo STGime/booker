@@ -138,6 +138,8 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/blocks/{id}", a.staff(a.removeBlock))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.staff(a.adminCancel))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/confirm", a.staff(a.adminConfirm))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/decline", a.staff(a.adminDecline))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/stage", a.staff(a.adminStage))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/change", a.staff(a.adminChange))
 	m.HandleFunc("GET /v1/platform/venues", a.super(a.platformVenues))
 	m.HandleFunc("PUT /v1/platform/venues/{venue}/plan", a.super(a.setPlan))
@@ -796,6 +798,34 @@ func (a *API) adminCancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.notify(r.Context(), notify.Cancelled, b, engine.Staff, before, emailGuest(r))
+	writeJSON(w, 200, staffView(b))
+}
+
+// adminDecline turns a request down; the guest gets the declined email.
+func (a *API) adminDecline(w http.ResponseWriter, r *http.Request) {
+	b, before, err := a.svc.DeclineReport(r.Context(), r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	a.notify(r.Context(), notify.Cancelled, b, engine.Staff, before, emailGuest(r))
+	writeJSON(w, 200, staffView(b))
+}
+
+// adminStage records seated, no_show, completed (or "" to clear).
+func (a *API) adminStage(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Stage string `json:"stage"`
+	}
+	if err := decode(r, &in); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	b, err := a.svc.SetStage(r.Context(), r.PathValue("id"), in.Stage)
+	if err != nil {
+		fail(w, err)
+		return
+	}
 	writeJSON(w, 200, staffView(b))
 }
 

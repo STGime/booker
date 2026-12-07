@@ -80,6 +80,7 @@ schemas = {
     "Booking": obj({"id": S, "venue_id": S, "offer_id": S, "status": {**S, "enum": ["confirmed", "pending_payment", "requested", "cancelled"]},
                     "channel": {**S, "enum": ["online", "staff"]}, "guests": I, "date": DATE, "start_at": DT, "end_at": DT,
                     "duration": I, "name": S, "email": S, "phone": S, "notes": S, "lang": S, "price": CENTS, "deposit": CENTS, "refund_due": CENTS,
+                    "stage": {**S, "enum": ["", "seated", "no_show", "completed", "declined"], "description": "what happened: seated/no_show/completed on confirmed bookings, declined on a cancelled request"},
                     "lines": arr({"$ref": "#/components/schemas/Line"}), "selection": {"$ref": "#/components/schemas/Selection"},
                     "hold_expires_at": {"type": ["string", "null"], "format": "date-time"},
                     "payment_id": S, "series_id": S, "series_no": I, "guest_key": S, "created_at": DT},
@@ -121,7 +122,7 @@ schemas = {
                        "to": {**S, "description": "test recipient, admin token only (signed-in users get it at their own address)"}}, ["kind"]),
     "PlatformEmails": obj({"templates": {"type": "object", "additionalProperties": ref("EmailTemplate")}, "kinds": arr(S), "langs": arr(S),
                            "placeholders": arr(S), "defaults": {"type": "object", "description": "language → kind → {subject, body}"}}),
-    "Guest": obj({"key": S, "name": S, "email": S, "phone": S, "visits": I, "upcoming": I, "cancelled": I, "spent": CENTS,
+    "Guest": obj({"key": S, "name": S, "email": S, "phone": S, "visits": I, "upcoming": I, "cancelled": I, "noShows": I, "spent": CENTS,
                   "lastVisit": DT, "nextVisit": DT, "note": S}),
 }
 
@@ -256,6 +257,11 @@ paths = {
     "/v1/admin/bookings/{id}/cancel": {"post": op("admin", "Cancel (staff)", [P_ID, NOTIFY, q("scope", {**S, "enum": ["following"]}, desc="this and all following dates of a series")],
         resp=ok({"oneOf": [ref("Booking"), ref("SeriesResult")]}, desc="the booking; with scope=following a SeriesResult"), admin=True)},
     "/v1/admin/bookings/{id}/confirm": {"post": op("admin", "Confirm a requested booking", [P_ID, NOTIFY], resp=ok(ref("Booking")), admin=True)},
+    "/v1/admin/bookings/{id}/decline": {"post": op("admin", "Decline a requested booking (the guest gets the declined email)", [P_ID, NOTIFY], resp=ok(ref("Booking")), admin=True,
+        desc="409 wrong_state unless the booking is a request.")},
+    "/v1/admin/bookings/{id}/stage": {"post": op("admin", "Record what happened: seated, no_show, completed, or \"\" to clear", [P_ID],
+        json_body(obj({"stage": {**S, "enum": ["", "seated", "no_show", "completed"]}}, ["stage"])), ok(ref("Booking")), admin=True,
+        desc="Confirmed bookings only; seated/completed from an hour before the start, no_show once it started (409 wrong_state otherwise).")},
     "/v1/admin/bookings/{id}/change": {"post": op("admin", "Change or move a booking (staff)", [P_ID, NOTIFY, q("scope", {**S, "enum": ["following"]})],
         json_body(ref("ChangeRequest")), ok({"oneOf": [ref("Booking"), ref("SeriesResult")]}, desc="the booking; with scope=following a SeriesResult"), admin=True)},
     "/v1/admin/bookings/{id}/attachments": {

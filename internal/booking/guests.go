@@ -128,6 +128,7 @@ type Guest struct {
 	Visits    int        `json:"visits"`    // past bookings that took place
 	Upcoming  int        `json:"upcoming"`  // future active bookings
 	Cancelled int        `json:"cancelled"` // cancelled bookings
+	NoShows   int        `json:"noShows"`   // confirmed bookings nobody came to
 	Spent     int64      `json:"spent"`     // price of past visits (cents)
 	LastVisit *time.Time `json:"lastVisit,omitempty"`
 	NextVisit *time.Time `json:"nextVisit,omitempty"`
@@ -216,6 +217,8 @@ func summarize(key string, bs []store.Booking, now time.Time) Guest {
 		switch {
 		case b.Status == store.Cancelled:
 			g.Cancelled++
+		case b.Stage == store.StageNoShow:
+			g.NoShows++
 		case !active(b, now):
 		case b.Start.Before(now):
 			g.Visits++
@@ -599,7 +602,7 @@ func (s *Service) Restore(ctx context.Context, bookingID string) (store.Booking,
 	// Refunds aren't paid out yet (no payment provider), so a due refund is
 	// simply cleared. Once refunds are paid, a refunded booking must not be
 	// restored as paid.
-	b.Status, b.HoldExpires, b.RefundDue = store.Confirmed, nil, 0
+	b.Status, b.HoldExpires, b.RefundDue, b.Stage = store.Confirmed, nil, 0, ""
 	if offer.RequestOnly && b.Channel != engine.Staff {
 		b.Status = store.Requested
 	}

@@ -45,6 +45,15 @@ const (
 	Cancelled Status = "cancelled"
 )
 
+// Stage: what happened at the venue (confirmed bookings) or why a booking
+// was cancelled. Empty: nothing recorded.
+const (
+	StageSeated    = "seated"    // the guests arrived
+	StageNoShow    = "no_show"   // nobody came
+	StageCompleted = "completed" // the visit is over
+	StageDeclined  = "declined"  // staff turned the request down (with Cancelled)
+)
+
 // Booking is one guest intent: one confirmation, one payment.
 type Booking struct {
 	ID        string           `json:"id"`
@@ -69,6 +78,8 @@ type Booking struct {
 	// RefundDue: deposit amount to pay back after a cancellation (paid out
 	// through the payment provider).
 	RefundDue int64 `json:"refund_due"`
+	// Stage: seated, no_show, completed (confirmed) or declined (cancelled).
+	Stage string `json:"stage"`
 	// SeriesID links the occurrences of a recurring booking.
 	SeriesID string `json:"series_id"`
 	// SeriesNo is the date's position in its series (0, 1, …); it stays
@@ -232,7 +243,7 @@ type Store interface {
 
 // Groups of booking fields for partial updates.
 var (
-	StatusFields   = []string{"status", "hold_expires_at", "payment_id", "refund_due"}
+	StatusFields   = []string{"status", "hold_expires_at", "payment_id", "refund_due", "stage"}
 	ScheduleFields = []string{"date", "start_at", "end_at", "duration", "guests", "price", "lines", "selection"}
 )
 
@@ -244,7 +255,7 @@ func BookingFields(b Booking, only ...string) (map[string]any, error) {
 		"name": b.Name, "email": b.Email, "phone": b.Phone, "notes": b.Notes,
 		"date": b.Date, "start_at": b.Start, "end_at": b.End, "duration": b.Duration, "guests": b.Guests,
 		"price": b.Price, "deposit": b.Deposit, "lines": b.Lines, "selection": b.Selection,
-		"refund_due": b.RefundDue, "series_id": b.SeriesID, "guest_key": b.GuestKey, "manage_token": b.ManageToken,
+		"refund_due": b.RefundDue, "stage": b.Stage, "series_id": b.SeriesID, "guest_key": b.GuestKey, "manage_token": b.ManageToken,
 	}
 	if len(only) == 0 {
 		return all, nil
