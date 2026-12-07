@@ -64,7 +64,8 @@ func Defaults() map[string]map[string]Text {
 // blocks: alone in a paragraph they render as a table, a button and a
 // sentence (and the paragraph is dropped when empty).
 var Placeholders = []string{"name", "venue", "offer", "date", "time", "end", "guests", "total", "deposit",
-	"reference", "details", "manage", "refund", "review", "dates", "count", "bookings", "email", "phone", "notes"}
+	"reference", "details", "manage", "refund", "review", "dates", "count", "bookings", "email", "phone", "notes",
+	"venue_address", "venue_phone", "venue_email", "venue_website"}
 
 // blocks render as more than text when alone in a paragraph.
 var blocks = map[string]bool{"details": true, "manage": true, "refund": true, "review": true, "dates": true, "bookings": true}
@@ -124,12 +125,8 @@ func newView(v engine.Venue, loc *time.Location, b store.Booking, kind, lang str
 	if kind == "thank_you" {
 		w.review = v.Emails.ReviewURL
 	}
-	if !strings.HasPrefix(kind, "staff_") && v.Emails.ManageURL != "" && b.ManageToken != "" && b.Status != store.Cancelled {
-		if u, err := url.Parse(v.Emails.ManageURL); err == nil {
-			u.Fragment = ""
-			u.RawFragment = ""
-			w.manage = u.String() + "#" + url.Values{"booking": {b.ID}, "token": {b.ManageToken}, "venue": {v.ID}}.Encode()
-		}
+	if !strings.HasPrefix(kind, "staff_") {
+		w.manage = manageLink(v, b)
 	}
 	dash := func(s string) string {
 		if strings.TrimSpace(s) == "" {
@@ -152,6 +149,7 @@ func newView(v engine.Venue, loc *time.Location, b store.Booking, kind, lang str
 		"reference": Reference(b.ID), "email": dash(b.Email), "phone": dash(b.Phone), "notes": dash(b.Notes),
 		"refund": refund, "manage": manage, "details": w.detailsText(),
 		"count": fmt.Sprint(len(x.Series)), "dates": strings.Join(w.dateLines(), "\n"), "review": "",
+		"venue_address": v.Contact.Address(), "venue_phone": v.Contact.Phone, "venue_email": v.Contact.Email, "venue_website": v.Contact.Website,
 	}
 	if w.review != "" {
 		w.values["review"] = strings.ReplaceAll(w.l["review_text"], "{link}", w.review)
@@ -203,6 +201,21 @@ func (w *view) dayLines() []string {
 		out = append(out, when+"  "+what)
 	}
 	return out
+}
+
+// manageLink: the guest's change/cancel link on the venue's booking page
+// ("" without a page, a token, or for a cancelled booking).
+func manageLink(v engine.Venue, b store.Booking) string {
+	if v.Emails.ManageURL == "" || b.ManageToken == "" || b.Status == store.Cancelled {
+		return ""
+	}
+	u, err := url.Parse(v.Emails.ManageURL)
+	if err != nil {
+		return ""
+	}
+	u.Fragment = ""
+	u.RawFragment = ""
+	return u.String() + "#" + url.Values{"booking": {b.ID}, "token": {b.ManageToken}, "venue": {v.ID}}.Encode()
 }
 
 // Reference is the short booking number guests see.
@@ -275,6 +288,9 @@ func (w *view) rows() []row {
 		{w.l["what"], w.offer()},
 		{w.l["when"], fmt.Sprintf("%s, %s–%s", w.date(start), w.clock(start), w.clock(end))},
 		{w.l["guests"], fmt.Sprint(b.Guests)},
+	}
+	if a := w.v.Contact.Address(); a != "" {
+		rs = append(rs, row{w.l["where"], w.v.Name + ", " + a})
 	}
 	for _, ln := range b.Lines {
 		name := ln.Name.Get(w.lang)
@@ -427,6 +443,34 @@ func (w *view) render(t Text, test bool) Rendered {
 		htm = append(htm, `<p style="margin:0 0 18px">`+strings.ReplaceAll(h, "\n", "<br>")+`</p>`)
 	}
 	footer := strings.NewReplacer("{brand}", brand.Get().Name, "{venue}", w.v.Name).Replace(w.l["footer"])
+	// the venue's address and contact details under every email
+	if c := w.contactLines(); len(c) > 0 {
+		txt = append(txt, strings.Join(c, "\n"))
+		var b strings.Builder
+		b.WriteString(`<p style="margin:8px 0 0;padding-top:16px;border-top:1px solid #eeecf3;color:#6b6878;font-size:13px;line-height:1.5">`)
+		b.WriteString(`<strong style="color:#16151a">` + html.EscapeString(w.v.Name) + `</strong>`)
+		ct := w.v.Contact
+		if a := ct.Address(); a != "" {
+			b.WriteString("<br>" + html.EscapeString(a))
+		}
+		if ct.Phone != "" {
+			tel := strings.Map(func(r rune) rune {
+				if r == '+' || r >= '0' && r <= '9' {
+					return r
+				}
+				return -1
+			}, ct.Phone)
+			b.WriteString(`<br>` + html.EscapeString(w.l["phone"]) + `: <a href="tel:` + html.EscapeString(tel) + `" style="color:inherit">` + html.EscapeString(ct.Phone) + `</a>`)
+		}
+		if ct.Email != "" {
+			b.WriteString(`<br>` + html.EscapeString(w.l["email"]) + `: <a href="mailto:` + html.EscapeString(ct.Email) + `" style="color:inherit">` + html.EscapeString(ct.Email) + `</a>`)
+		}
+		if ct.Website != "" {
+			b.WriteString(`<br><a href="` + html.EscapeString(ct.Website) + `" style="color:inherit">` + html.EscapeString(ct.Website) + `</a>`)
+		}
+		b.WriteString(`</p>`)
+		htm = append(htm, b.String())
+	}
 	txt = append(txt, "--\n"+footer)
 	page := fmt.Sprintf(`<!doctype html><html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title></head>`+
 		`<body style="margin:0;padding:0;background:#f4f3f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">`+
@@ -437,6 +481,28 @@ func (w *view) render(t Text, test bool) Rendered {
 		`<p style="color:#8a8794;font-size:12px;margin:16px 0 0">%s</p></td></tr></table></body></html>`,
 		w.lang, html.EscapeString(subject), primary, onPrimary, html.EscapeString(w.v.Name), strings.Join(htm, ""), html.EscapeString(footer))
 	return Rendered{Subject: subject, HTML: page, Text: strings.Join(txt, "\n\n") + "\n"}
+}
+
+// contactLines: the venue's name, address and contact details (text).
+func (w *view) contactLines() []string {
+	ct := w.v.Contact
+	if ct == (engine.Contact{}) {
+		return nil
+	}
+	out := []string{w.v.Name}
+	if a := ct.Address(); a != "" {
+		out = append(out, a)
+	}
+	if ct.Phone != "" {
+		out = append(out, w.l["phone"]+": "+ct.Phone)
+	}
+	if ct.Email != "" {
+		out = append(out, w.l["email"]+": "+ct.Email)
+	}
+	if ct.Website != "" {
+		out = append(out, ct.Website)
+	}
+	return out
 }
 
 // Render builds an email of kind about booking b.
@@ -450,37 +516,111 @@ func RenderWith(v engine.Venue, loc *time.Location, b store.Booking, kind, lang 
 	return newView(v, loc, b, kind, lang, x).render(template(v, kind, lang), test)
 }
 
-// calendar returns an iCalendar file for the booking.
-func calendar(v engine.Venue, bs []store.Booking, lang string, stamp time.Time) []byte {
+// Invite is a calendar invitation (iCalendar, RFC 5545/5546) for one or
+// more bookings: METHOD:REQUEST to add or update the events, METHOD:CANCEL
+// to remove them. Events keep their UID (booking id), and SEQUENCE grows
+// with time, so a later email updates or removes what an earlier one added.
+type Invite struct {
+	Venue     engine.Venue
+	Bookings  []store.Booking
+	Lang      string
+	Stamp     time.Time
+	Cancel    bool
+	Organizer string // the venue's address (ORGANIZER)
+	Manage    func(store.Booking) string
+}
+
+func (in Invite) ics() []byte {
 	esc := strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\n", `\n`, "\r", "")
-	offer := bs[0].OfferID
-	for _, o := range v.Offers {
-		if o.ID == bs[0].OfferID {
-			offer = o.Name.Get(lang)
-		}
-	}
+	param := strings.NewReplacer(`"`, "", ";", " ", ":", " ", ",", " ", "\n", " ", "\r", "")
+	l := catalog[in.Lang].Labels
+	v, br := in.Venue, brand.Get()
 	f := func(t time.Time) string { return t.UTC().Format("20060102T150405Z") }
-	lines := []string{"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//" + esc.Replace(brand.Get().Name) + "//booking//EN", "METHOD:PUBLISH"}
-	for _, b := range bs {
-		lines = append(lines, "BEGIN:VEVENT", "UID:"+b.ID+"@"+brand.Get().Domain, "DTSTAMP:"+f(stamp),
-			"DTSTART:"+f(b.Start), "DTEND:"+f(b.End),
+	method := "REQUEST"
+	if in.Cancel {
+		method = "CANCEL"
+	}
+	lines := []string{"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//" + esc.Replace(br.Name) + "//booking//EN", "CALSCALE:GREGORIAN", "METHOD:" + method}
+	where := v.Name
+	if a := v.Contact.Address(); a != "" {
+		where += ", " + a
+	}
+	for _, b := range in.Bookings {
+		offer := b.OfferID
+		for _, o := range v.Offers {
+			if o.ID == b.OfferID {
+				offer = o.Name.Get(in.Lang)
+			}
+		}
+		desc := []string{l["reference"] + ": " + Reference(b.ID), strings.ReplaceAll(l["guests_line"], "{n}", fmt.Sprint(b.Guests))}
+		if v.Contact.Phone != "" {
+			desc = append(desc, l["phone"]+": "+v.Contact.Phone)
+		}
+		if v.Contact.Email != "" {
+			desc = append(desc, l["email"]+": "+v.Contact.Email)
+		}
+		manage := ""
+		if in.Manage != nil && !in.Cancel {
+			manage = in.Manage(b)
+		}
+		if manage != "" {
+			desc = append(desc, l["manage_plain"]+": "+manage)
+		}
+		status := "CONFIRMED"
+		if in.Cancel {
+			status = "CANCELLED"
+		}
+		lines = append(lines, "BEGIN:VEVENT",
+			"UID:"+b.ID+"@"+br.Domain,
+			"SEQUENCE:"+fmt.Sprint(in.Stamp.Unix()-1_700_000_000), // grows with time, fits 32 bits
+			"DTSTAMP:"+f(in.Stamp), "DTSTART:"+f(b.Start), "DTEND:"+f(b.End),
 			"SUMMARY:"+esc.Replace(offer+" – "+v.Name),
-			"DESCRIPTION:"+esc.Replace(catalog[lang].Labels["reference"]+": "+Reference(b.ID)),
-			"END:VEVENT")
+			"LOCATION:"+esc.Replace(where),
+			"DESCRIPTION:"+esc.Replace(strings.Join(desc, "\n")),
+			"STATUS:"+status, "TRANSP:OPAQUE")
+		if in.Organizer != "" {
+			lines = append(lines, `ORGANIZER;CN="`+param.Replace(v.Name)+`":mailto:`+in.Organizer)
+		}
+		if engine.ValidEmail(b.Email) {
+			lines = append(lines, `ATTENDEE;CN="`+param.Replace(b.Name)+`";ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:`+b.Email)
+		}
+		if manage != "" {
+			lines = append(lines, "URL:"+manage)
+		}
+		if v.Contact.Website != "" && manage == "" {
+			lines = append(lines, "URL:"+v.Contact.Website)
+		}
+		if !in.Cancel {
+			alarm := strings.NewReplacer("{offer}", offer, "{venue}", v.Name).Replace(l["invite_alarm"])
+			lines = append(lines, "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT1H", "DESCRIPTION:"+esc.Replace(alarm), "END:VALARM")
+		}
+		lines = append(lines, "END:VEVENT")
 	}
 	lines = append(lines, "END:VCALENDAR")
 	var out strings.Builder
-	for _, l := range lines {
-		// fold lines longer than 75 octets (RFC 5545), not inside a UTF-8 sequence
-		for len(l) > 75 {
-			cut := 75
-			for cut > 1 && l[cut]&0xC0 == 0x80 {
+	for _, line := range lines {
+		// fold lines longer than 75 octets (RFC 5545), not inside a UTF-8
+		// sequence; continuation lines start with a space
+		max := 75
+		for len(line) > max {
+			cut := max
+			for cut > 1 && line[cut]&0xC0 == 0x80 {
 				cut--
 			}
-			out.WriteString(l[:cut] + "\r\n ")
-			l = l[cut:]
+			out.WriteString(line[:cut] + "\r\n ")
+			line = line[cut:]
+			max = 74
 		}
-		out.WriteString(l + "\r\n")
+		out.WriteString(line + "\r\n")
 	}
 	return []byte(out.String())
+}
+
+// Attachment returns the invitation as an email attachment.
+func (in Invite) Attachment() Attachment {
+	method, name := "REQUEST", "invite.ics"
+	if in.Cancel {
+		method, name = "CANCEL", "cancel.ics"
+	}
+	return Attachment{Filename: name, ContentType: "text/calendar; charset=utf-8; method=" + method, Content: in.ics()}
 }

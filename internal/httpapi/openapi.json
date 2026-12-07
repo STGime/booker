@@ -4076,8 +4076,39 @@
      },
      "emails": {
       "$ref": "#/components/schemas/EmailSettings"
+     },
+     "contact": {
+      "$ref": "#/components/schemas/Contact"
      }
     }
+   },
+   "Contact": {
+    "type": "object",
+    "properties": {
+     "street": {
+      "type": "string"
+     },
+     "zip": {
+      "type": "string"
+     },
+     "city": {
+      "type": "string"
+     },
+     "country": {
+      "type": "string"
+     },
+     "phone": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string",
+      "format": "email"
+     },
+     "website": {
+      "type": "string"
+     }
+    },
+    "description": "the venue's address and contact details (emails, calendar invitations)"
    },
    "Slot": {
     "type": "object",

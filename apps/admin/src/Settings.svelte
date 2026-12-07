@@ -35,6 +35,8 @@
   function normalize(c) {
     c.timeFormat ||= '24h';
     for (const ty of c.resourceTypes) ty.pool ??= false;
+    c.contact ??= {};
+    for (const k of ['street', 'zip', 'city', 'country', 'phone', 'email', 'website']) c.contact[k] ??= '';
     c.emails ??= {};
     c.emails.replyTo ??= '';
     c.emails.staffTo ??= [];
@@ -334,6 +336,19 @@
             <option value="12h">{t('time12')}</option>
           </select>
         </label>
+      </div>
+    </section>
+    <section>
+      <h3>{t('venueContact')}</h3>
+      <p class="hint">{t('venueContactHint')}</p>
+      <div class="grid3">
+        <label>{t('street')} <input autocomplete="street-address" bind:value={cfg.contact.street} /></label>
+        <label>{t('zip')} <input autocomplete="postal-code" bind:value={cfg.contact.zip} /></label>
+        <label>{t('city')} <input autocomplete="address-level2" bind:value={cfg.contact.city} /></label>
+        <label>{t('country')} <input autocomplete="country-name" bind:value={cfg.contact.country} /></label>
+        <label>{t('phone')} <input type="tel" bind:value={cfg.contact.phone} /></label>
+        <label>{t('contactEmail')} <input type="email" bind:value={cfg.contact.email} /></label>
+        <label>{t('website')} <input type="url" placeholder="https://…" bind:value={cfg.contact.website} /></label>
       </div>
     </section>
 

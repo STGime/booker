@@ -570,3 +570,55 @@ func TestSeriesCancelListsOnlyThisCall(t *testing.T) {
 		t.Fatalf("cancel mail:\n%s", m[0].Text)
 	}
 }
+
+func TestInvitationsAndVenueContact(t *testing.T) {
+	n, capt, s, _ := setup(t, func(v *engine.Venue) {
+		v.Emails.StaffTo = nil
+		v.Contact = engine.Contact{Street: "Lichterfelder Ring 1", Zip: "12209", City: "Berlin", Phone: "+49 30 7654321",
+			Email: "info@venue.example", Website: "https://venue.example"}
+	})
+	b, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "anna@example.com", "de"))
+	n.Notify(ctx, notify.Booked, b, engine.Online, "", true)
+	m := capt.To("anna@example.com")[0]
+	for _, want := range []string{"Lichterfelder Ring 1, 12209 Berlin", "Telefon: +49 30 7654321", "E-Mail: info@venue.example", "https://venue.example"} {
+		if !strings.Contains(m.Text, want) || !strings.Contains(m.HTML, strings.TrimPrefix(strings.TrimPrefix(want, "Telefon: "), "E-Mail: ")) {
+			t.Errorf("contact %q missing", want)
+		}
+	}
+	if !strings.Contains(m.Text, "Wo: Schwarzlicht-Insel, Lichterfelder Ring 1") || !strings.Contains(m.HTML, `href="tel:+49307654321"`) {
+		t.Errorf("where/tel:\n%s", m.Text)
+	}
+	if len(m.Attachments) != 1 {
+		t.Fatal("no invitation")
+	}
+	inv := m.Attachments[0]
+	ics := string(inv.Content)
+	unfolded := strings.ReplaceAll(ics, "\r\n ", "")
+	for _, want := range []string{"METHOD:REQUEST", "UID:" + b.ID + "@", "LOCATION:Schwarzlicht-Insel\\, Lichterfelder Ring 1\\, 12209 Berlin",
+		`ORGANIZER;CN="Schwarzlicht-Insel":mailto:info@venue.example`, "ATTENDEE;", "RSVP=FALSE:mailto:anna@example.com", "STATUS:CONFIRMED",
+		"BEGIN:VALARM", "Telefon: +49 30 7654321", "token=" + b.ManageToken} {
+		if !strings.Contains(unfolded, want) {
+			t.Errorf("ics lacks %q:\n%s", want, ics)
+		}
+	}
+	if inv.ContentType != "text/calendar; charset=utf-8; method=REQUEST" || inv.Filename != "invite.ics" {
+		t.Errorf("attachment %+v", inv.ContentType)
+	}
+	for _, line := range strings.Split(ics, "\r\n") {
+		if len(line) > 75 {
+			t.Errorf("unfolded line of %d octets: %q", len(line), line)
+		}
+	}
+	// the cancellation removes it from the calendar
+	cb, _ := s.CancelAs(ctx, b.ID, engine.Online)
+	n.Notify(ctx, notify.Cancelled, cb, engine.Online, store.Confirmed, true)
+	ms := capt.To("anna@example.com")
+	c := ms[len(ms)-1]
+	if len(c.Attachments) != 1 || c.Attachments[0].Filename != "cancel.ics" {
+		t.Fatalf("cancel invite: %+v", c.Attachments)
+	}
+	cics := strings.ReplaceAll(string(c.Attachments[0].Content), "\r\n ", "")
+	if !strings.Contains(cics, "METHOD:CANCEL") || !strings.Contains(cics, "STATUS:CANCELLED") || !strings.Contains(cics, "UID:"+b.ID+"@") || strings.Contains(cics, "VALARM") {
+		t.Fatalf("cancel ics:\n%s", cics)
+	}
+}
