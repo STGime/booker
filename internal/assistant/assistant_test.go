@@ -137,3 +137,19 @@ func TestOnlyTheWidgetsOffers(t *testing.T) {
 		}
 	}
 }
+
+func TestRelativeDatesAreResolvedHere(t *testing.T) {
+	for answer, want := range map[string]string{
+		`{"offer":"bowling","guests":4,"weekday":"friday","date":"2026-12-12"}`: "2026-12-04", // today is Friday
+		`{"offer":"bowling","guests":4,"weekday":"Saturday"}`:                   "2026-12-05",
+		`{"offer":"bowling","guests":4,"weekday":"thursday"}`:                   "2026-12-10",
+		`{"offer":"bowling","guests":4,"day":"tomorrow","date":"2027-01-01"}`:   "2026-12-05",
+		`{"offer":"bowling","guests":4,"date":"2026-12-24"}`:                    "2026-12-24",
+	} {
+		a, _ := setup(t, answer)
+		ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "x", nil)
+		if err != nil || ans.Understood.Date != want {
+			t.Errorf("%s: %q %v", answer, ans.Understood.Date, err)
+		}
+	}
+}
