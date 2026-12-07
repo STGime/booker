@@ -2639,6 +2639,135 @@
     ]
    }
   },
+  "/v1/admin/bookings/{id}/decline": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Decline a requested booking (the guest gets the declined email)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Booking"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "notify",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "0",
+        "1"
+       ]
+      },
+      "description": "0 = don't email the guest (default: email)"
+     }
+    ],
+    "description": "409 wrong_state unless the booking is a request.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/bookings/{id}/stage": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Record what happened: seated, no_show, completed, or \"\" to clear",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Booking"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "stage": {
+          "type": "string",
+          "enum": [
+           "",
+           "seated",
+           "no_show",
+           "completed"
+          ]
+         }
+        },
+        "required": [
+         "stage"
+        ]
+       }
+      }
+     }
+    },
+    "description": "Confirmed bookings only; seated/completed from an hour before the start, no_show once it started (409 wrong_state otherwise).",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
   "/v1/admin/bookings/{id}/change": {
    "post": {
     "tags": [
@@ -4738,6 +4867,17 @@
       "type": "integer",
       "description": "amount in euro cents"
      },
+     "stage": {
+      "type": "string",
+      "enum": [
+       "",
+       "seated",
+       "no_show",
+       "completed",
+       "declined"
+      ],
+      "description": "what happened: seated/no_show/completed on confirmed bookings, declined on a cancelled request"
+     },
      "lines": {
       "type": "array",
       "items": {
@@ -5313,6 +5453,9 @@
       "type": "integer"
      },
      "cancelled": {
+      "type": "integer"
+     },
+     "noShows": {
       "type": "integer"
      },
      "spent": {

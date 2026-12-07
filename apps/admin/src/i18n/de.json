@@ -598,5 +598,16 @@
   "wizardHoursHint": "Eine Schließzeit vor der Öffnungszeit bedeutet den nächsten Tag (z. B. 18:00–02:00). Entferne den Haken bei Ruhetagen.",
   "wizardNoDay": "Wähle mindestens einen Tag, an dem geöffnet ist.",
   "wizardAfter": "Danach landest du in den Einstellungen: Namen, Preise und Zeiten prüfen, dann das Widget auf deiner Website einbinden. Deine kostenlose Testphase beginnt jetzt.",
-  "wizardHoursShort": "Bitte mindestens {h} Stunden am Tag öffnen, damit jedes Angebot hineinpasst."
+  "wizardHoursShort": "Bitte mindestens {h} Stunden am Tag öffnen, damit jedes Angebot hineinpasst.",
+  "status_seated": "Angekommen",
+  "status_no_show": "Nicht erschienen",
+  "status_completed": "Abgeschlossen",
+  "status_declined": "Abgelehnt",
+  "mark_seated": "Gäste da",
+  "mark_no_show": "Nicht erschienen",
+  "mark_completed": "Abgeschlossen",
+  "visit": "Besuch",
+  "declineRequest": "Anfrage ablehnen",
+  "confirmDecline": "Diese Anfrage ablehnen? Bahnen/Tische werden wieder frei.",
+  "noShowsCount": "{n} × nicht erschienen"
 }

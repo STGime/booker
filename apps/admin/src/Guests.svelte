@@ -145,7 +145,7 @@
     <aside class="detail" aria-label={t('guestDetails')}>
       <h2>{sel.guest.name || t('guestUnnamed')}</h2>
       <p class="muted">{[sel.guest.email, sel.guest.phone].filter(Boolean).join(' · ') || '—'}</p>
-      <p>{t('guestStats', { visits: sel.guest.visits, upcoming: sel.guest.upcoming, cancelled: sel.guest.cancelled, spent: money(sel.guest.spent) })}</p>
+      <p>{t('guestStats', { visits: sel.guest.visits, upcoming: sel.guest.upcoming, cancelled: sel.guest.cancelled, spent: money(sel.guest.spent) })}{#if sel.guest.noShows} · <strong class="noshow">{t('noShowsCount', { n: sel.guest.noShows })}</strong>{/if}</p>
       <label>{t('guestNote')}
         <textarea rows="3" bind:value={note} maxlength="2000" placeholder={t('guestNoteHint')}></textarea>
       </label>
@@ -156,7 +156,7 @@
           <li class={b.status}>
             <button class="link" onclick={() => onOpenDay(b.date)}>{when(b)}</button>
             · {name(offers[b.offer_id]?.name) || b.offer_id} · {t('guestsCount', { n: b.guests })} · {money(b.price)}
-            <span class="pill {b.status}">{t(`status_${b.status}`)}</span>
+            <span class="pill {b.status} {b.stage || ''}">{t(`status_${b.stage || b.status}`)}</span>
             {#if canRestore(b)}<button disabled={busy} onclick={() => restore(b)}>{t('restore')}</button>{/if}
           </li>
         {/each}
@@ -192,6 +192,8 @@
   .history li.cancelled { color: #6b6878; }
   .pill { display: inline-block; font-size: 0.7rem; padding: 1px 6px; border-radius: 99px; background: #eceaf3; margin-left: 4px; }
   .pill.cancelled { background: #fde8e8; color: #9b1c1c; }
+  .pill.no_show, .noshow { color: #9b1c1c; }
+  .pill.seated, .pill.completed { background: #e6f4ea; color: #1e5b26; }
   .buttons { display: flex; gap: 8px; margin-top: 12px; }
   .danger { color: #c62828; }
   .hint { font-size: 0.78rem; color: #6b6878; }

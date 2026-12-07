@@ -598,5 +598,16 @@
   "wizardHoursHint": "A closing time before the opening time means the next day (e.g. 18:00–02:00). Untick the days you are closed.",
   "wizardNoDay": "Choose at least one day you are open.",
   "wizardAfter": "After this you land in Settings: check names, prices and times, then embed the widget on your website. Your free trial starts now.",
-  "wizardHoursShort": "Please open for at least {h} hours a day, so every offer fits."
+  "wizardHoursShort": "Please open for at least {h} hours a day, so every offer fits.",
+  "status_seated": "Seated",
+  "status_no_show": "No-show",
+  "status_completed": "Completed",
+  "status_declined": "Declined",
+  "mark_seated": "Guests arrived",
+  "mark_no_show": "No-show",
+  "mark_completed": "Completed",
+  "visit": "Visit",
+  "declineRequest": "Decline request",
+  "confirmDecline": "Decline this request? The lanes/tables become free again.",
+  "noShowsCount": "{n} × no-show"
 }

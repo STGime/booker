@@ -653,7 +653,61 @@ func (s *Service) Cancel(ctx context.Context, bookingID string) (store.Booking, 
 // rule; when staff cancel, a paid deposit is always due back. RefundDue
 // records the amount; paying it out is the payment provider's job.
 func (s *Service) CancelAs(ctx context.Context, bookingID string, ch engine.Channel) (store.Booking, error) {
-	return s.cancel(ctx, bookingID, ch, new(store.Status))
+	return s.cancel(ctx, bookingID, ch, new(store.Status), false)
+}
+
+// Decline turns a request (request-only offer) down: it is cancelled with
+// the stage "declined", so the guest gets the declined email and the guest
+// history shows it apart from cancellations. Only requests can be declined.
+func (s *Service) Decline(ctx context.Context, bookingID string) (store.Booking, error) {
+	b, _, err := s.DeclineReport(ctx, bookingID)
+	return b, err
+}
+
+// DeclineReport declines like Decline and returns the status before (for
+// the guest's email).
+func (s *Service) DeclineReport(ctx context.Context, bookingID string) (store.Booking, store.Status, error) {
+	var before store.Status
+	b, err := s.cancel(ctx, bookingID, engine.Staff, &before, true)
+	return b, before, err
+}
+
+// Stages staff can record on a confirmed booking, and how early: from an
+// hour before the start (guests arrive early), no-show only once it began.
+var stageFrom = map[string]time.Duration{"": 0, store.StageSeated: time.Hour, store.StageCompleted: time.Hour, store.StageNoShow: 0}
+
+// SetStage records what happened at the venue: seated, no_show, completed,
+// or "" to clear it. Only confirmed bookings, and not long before they start.
+// A no-show keeps its lanes: staff move or shorten it to free them.
+func (s *Service) SetStage(ctx context.Context, bookingID, stage string) (store.Booking, error) {
+	early, ok := stageFrom[stage]
+	if !ok {
+		return store.Booking{}, fmt.Errorf("%w: unknown stage %q", ErrInvalid, stage)
+	}
+	b, err := s.Store.GetBooking(ctx, bookingID)
+	if err != nil {
+		return b, err
+	}
+	release, err := s.lockBooking(ctx, bookingID)
+	if err != nil {
+		return b, err
+	}
+	defer release()
+	if b, err = s.Store.GetBooking(ctx, bookingID); err != nil {
+		return b, err
+	}
+	if b.Status != store.Confirmed {
+		return b, ErrWrongState
+	}
+	if stage != "" && s.Now().Before(b.Start.Add(-early)) {
+		return b, fmt.Errorf("%w: too early to mark this booking", ErrWrongState)
+	}
+	if b.Stage == stage {
+		return b, nil
+	}
+	b.Stage = stage
+	defer s.guestsChanged(b.VenueID)
+	return b, s.Store.UpdateBooking(ctx, b, "stage")
 }
 
 // CancelReport cancels like CancelAs and also returns the status the
@@ -661,11 +715,11 @@ func (s *Service) CancelAs(ctx context.Context, bookingID string, ch engine.Chan
 // this call changed nothing (e.g. a concurrent cancel won).
 func (s *Service) CancelReport(ctx context.Context, bookingID string, ch engine.Channel) (store.Booking, store.Status, error) {
 	var before store.Status
-	b, err := s.cancel(ctx, bookingID, ch, &before)
+	b, err := s.cancel(ctx, bookingID, ch, &before, false)
 	return b, before, err
 }
 
-func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channel, before *store.Status) (store.Booking, error) {
+func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channel, before *store.Status, decline bool) (store.Booking, error) {
 	b, err := s.Store.GetBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
@@ -686,6 +740,9 @@ func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channe
 		return b, err
 	}
 	*before = b.Status
+	if decline && b.Status != store.Requested {
+		return b, ErrWrongState
+	}
 	if b.Status == store.Cancelled {
 		return b, nil
 	}
@@ -711,7 +768,10 @@ func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channe
 	if err := s.Store.DeleteBookingAllocations(ctx, b.ID); err != nil {
 		return b, err
 	}
-	b.Status, b.HoldExpires = store.Cancelled, nil
+	b.Status, b.HoldExpires, b.Stage = store.Cancelled, nil, ""
+	if decline {
+		b.Stage = store.StageDeclined
+	}
 	defer s.guestsChanged(b.VenueID)
 	return b, s.Store.UpdateBooking(ctx, b, store.StatusFields...)
 }
