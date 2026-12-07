@@ -21,9 +21,13 @@ const MaxText = 500
 // against the venue before it is used; unknown or impossible values are
 // dropped, never trusted.
 type Intent struct {
-	Offer    string `json:"offer"`    // an offer id of the venue, or ""
-	Guests   int    `json:"guests"`   // 0 = not said
-	Date     string `json:"date"`     // YYYY-MM-DD, "" = not said
+	Offer  string `json:"offer"`  // an offer id of the venue, or ""
+	Guests int    `json:"guests"` // 0 = not said
+	Date   string `json:"date"`   // YYYY-MM-DD, "" = not said
+	// Weekday ("monday"…) or Day ("today", "tomorrow", "day_after_tomorrow"):
+	// relative dates the server resolves (models are bad at date maths)
+	Weekday  string `json:"weekday,omitempty"`
+	Day      string `json:"day,omitempty"`
 	From     string `json:"from"`     // earliest start HH:MM, "" = any
 	To       string `json:"to"`       // latest start HH:MM, "" = any
 	Duration int    `json:"duration"` // minutes, 0 = not said
@@ -67,12 +71,15 @@ func (a *Assistant) now() time.Time {
 const system = `You turn a guest's booking question for a leisure venue into JSON.
 Answer with one JSON object only, no text around it:
 {"offer": "<offer id from the list, or empty>", "guests": <number of people or 0>,
- "date": "<YYYY-MM-DD or empty>", "from": "<earliest start HH:MM or empty>",
- "to": "<latest start HH:MM or empty>", "duration": <minutes or 0>}
+ "weekday": "<monday..sunday if the guest names a weekday, else empty>",
+ "day": "<today, tomorrow or day_after_tomorrow if the guest says so, else empty>",
+ "date": "<YYYY-MM-DD only for a calendar date like 'on the 5th' or '24.12.', else empty>",
+ "from": "<earliest start HH:MM or empty>", "to": "<latest start HH:MM or empty>",
+ "duration": <minutes or 0>}
 Rules: pick the offer whose description fits best (a birthday or party with kids
-fits a party offer); leave fields empty when the guest didn't say them; resolve
-relative dates ("Saturday", "tomorrow", "on the 5th") from today's date given
-below, always the next such date that is today or later; "afternoon" means
+fits a party offer); leave fields empty when the guest didn't say them; for a
+weekday, today or tomorrow fill "weekday" or "day" and leave "date" empty; for
+a calendar date use the calendar below (the next such date); "afternoon" means
 from 14:00 to 17:00, "evening" from 17:00 to 21:00, "morning" from 09:00 to
 12:00; "2 hours" means duration 120. The guest may write German or English.
 Never invent offers that are not in the list.`
@@ -129,6 +136,13 @@ func clock(s string) (int, bool) {
 
 // clean drops what the venue can't do.
 func clean(in Intent, e *engine.Engine, today time.Time) Intent {
+	// relative dates first: they win over a date the model worked out
+	if n, ok := map[string]int{"today": 0, "tomorrow": 1, "day_after_tomorrow": 2}[strings.ToLower(in.Day)]; ok {
+		in.Date = today.AddDate(0, 0, n).Format("2006-01-02")
+	} else if wd, ok := weekdays[strings.ToLower(in.Weekday)]; ok {
+		in.Date = today.AddDate(0, 0, (int(wd)-int(today.Weekday())+7)%7).Format("2006-01-02")
+	}
+	in.Weekday, in.Day = "", ""
 	if _, ok := e.Offer(in.Offer); !ok {
 		in.Offer = ""
 	}
@@ -149,6 +163,9 @@ func clean(in Intent, e *engine.Engine, today time.Time) Intent {
 	}
 	return in
 }
+
+var weekdays = map[string]time.Weekday{"sunday": time.Sunday, "monday": time.Monday, "tuesday": time.Tuesday,
+	"wednesday": time.Wednesday, "thursday": time.Thursday, "friday": time.Friday, "saturday": time.Saturday}
 
 // Ask answers a guest's question with bookable proposals.
 func (a *Assistant) Ask(ctx context.Context, venueID, lang, text string, only []string) (Answer, error) {
