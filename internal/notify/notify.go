@@ -286,18 +286,35 @@ func (n *Notifier) message(e *engine.Engine, b store.Booking, kind string, test 
 	}
 	r := RenderWith(v, e.Location(), b, kind, lang, test, x)
 	m := Message{From: fromHeader(v.Name, n.From), To: to, ReplyTo: replyTo, Subject: r.Subject, HTML: r.HTML, Text: r.Text}
-	ics := func(bs []store.Booking) {
+	// guests get a calendar invitation with every confirmation (and its
+	// cancellation when the booking goes)
+	organizer := v.Contact.Email
+	if organizer == "" {
+		organizer = v.Emails.ReplyTo
+	}
+	if organizer == "" {
+		organizer = n.From
+	}
+	manage := func(bk store.Booking) string { return manageLink(v, bk) }
+	ics := func(bs []store.Booking, cancel bool) {
 		if len(bs) > 0 {
-			m.Attachments = []Attachment{{Filename: "booking.ics", ContentType: "text/calendar", Content: calendar(v, bs, lang, stamp)}}
+			m.Attachments = Invite{Venue: v, Bookings: bs, Lang: lang, Stamp: stamp, Cancel: cancel, Organizer: organizer, Manage: manage}.Attachments()
 		}
 	}
 	switch kind {
 	case "confirmation", "request_accepted", "changed", "reminder":
 		if b.Status == store.Confirmed {
-			ics([]store.Booking{b})
+			ics([]store.Booking{b}, false)
 		}
 	case "series_confirmation", "series_changed":
-		ics(x.Series)
+		ics(x.Series, false)
+	case "cancelled":
+		// only an invitation that went out needs cancelling
+		if x.Invited {
+			ics([]store.Booking{b}, true)
+		}
+	case "series_cancelled":
+		ics(x.Series, true)
 	}
 	return m, ok
 }
@@ -305,6 +322,22 @@ func (n *Notifier) message(e *engine.Engine, b store.Booking, kind string, test 
 // extras loads what a kind shows besides its booking: a recurring
 // booking's dates from b on (the cancelled ones for series_cancelled).
 func (n *Notifier) extras(ctx context.Context, kind string, b store.Booking) (Extras, error) {
+	if kind == "cancelled" {
+		es, err := n.Svc.Store.BookingEmails(ctx, b.VenueID, b.ID)
+		if err != nil {
+			return Extras{}, err
+		}
+		// recurring dates were invited with the series email (logged on the
+		// first date): a calendar cancel for them is due
+		x := Extras{Invited: b.SeriesID != ""}
+		for _, e := range es {
+			switch e.Kind {
+			case "confirmation", "request_accepted", "changed", "reminder", "series_confirmation", "series_changed":
+				x.Invited = x.Invited || e.Status == store.EmailSent
+			}
+		}
+		return x, nil
+	}
 	if !strings.HasPrefix(kind, "series_") || b.SeriesID == "" {
 		return Extras{}, nil
 	}

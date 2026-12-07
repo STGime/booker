@@ -109,7 +109,13 @@
     "role_staff": "Mitarbeiter*in",
     "platform_footer": "Gesendet von {brand}.",
     "sample_subject": "Neuigkeiten vom Team",
-    "sample_message": "Das ist eine Beispielnachricht.\n\nSie kann mehrere Absätze haben."
+    "sample_message": "Das ist eine Beispielnachricht.\n\nSie kann mehrere Absätze haben.",
+    "where": "Wo",
+    "phone": "Telefon",
+    "email": "E-Mail",
+    "invite_alarm": "Erinnerung: {offer} bei {venue}",
+    "manage_plain": "Ändern oder stornieren",
+    "guests_line": "Personen: {n}"
   },
   "weekdays": [
     "So.",

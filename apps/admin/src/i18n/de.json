@@ -534,5 +534,18 @@
   "ph_subject": "Betreff einer Nachricht",
   "ph_message": "Die Nachricht",
   "ph_button": "Button, der die App öffnet",
-  "ph_brand": "Produktname"
+  "ph_brand": "Produktname",
+  "cfg_contact": "Kontaktdaten: höchstens 200 Zeichen pro Feld, jeweils eine Zeile.",
+  "cfg_website": "Die Website muss eine http://- oder https://-Adresse sein.",
+  "venueContact": "Adresse und Kontakt",
+  "venueContactHint": "Steht in jeder E-Mail an Gäste und in ihrer Kalendereinladung.",
+  "street": "Straße und Hausnummer",
+  "zip": "PLZ",
+  "city": "Ort",
+  "country": "Land",
+  "website": "Website",
+  "contactEmail": "E-Mail",
+  "assistantTitle": "Freitextsuche",
+  "assistantOn": "Gäste können beschreiben, was sie suchen („Kindergeburtstag am Samstag mit 9 Kindern“)",
+  "assistantHint": "Eine KI liest den Text; vorgeschlagen werden nur Zeiten, die wirklich frei sind, mit ihren Preisen."
 }

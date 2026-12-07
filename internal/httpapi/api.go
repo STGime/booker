@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/STGime/booker/internal/assistant"
 	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/notify"
@@ -55,6 +56,8 @@ type Config struct {
 	ProxySecret string
 	// Notifier sends booking emails; nil sends none.
 	Notifier *notify.Notifier
+	// Assistant answers free-text questions in the widget; nil = off.
+	Assistant *assistant.Assistant
 }
 
 // API is the HTTP handler.
@@ -66,6 +69,10 @@ type API struct {
 	quoteLim *limiter
 	roles    roleCache
 	mails    sync.WaitGroup
+	askLim   *limiter
+	askDay   *limiter
+	askTrial *limiter
+	askAll   *limiter
 }
 
 // New builds the handler.
@@ -74,7 +81,9 @@ func New(svc *booking.Service, cfg Config) *API {
 		cfg.BookingsPerMinute = 20
 	}
 	a := &API{svc: svc, cfg: cfg, mux: http.NewServeMux(), lim: newLimiter(cfg.BookingsPerMinute, time.Minute),
-		quoteLim: newLimiter(240, time.Minute)}
+		quoteLim: newLimiter(240, time.Minute),
+		askLim:   newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
+		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour)}
 	m := idMux{a.mux}
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]string{"status": "ok", "product": brand.Get().Name})
@@ -85,6 +94,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/venues/{venue}/suggest", a.suggest)
 	m.HandleFunc("POST /v1/venues/{venue}/bookings", a.limited(a.createBooking))
 	m.HandleFunc("POST /v1/venues/{venue}/quote", a.limitedBy(a.quoteLim, a.quote))
+	m.HandleFunc("POST /v1/venues/{venue}/ask", a.limitedBy(a.askLim, a.ask))
 	m.HandleFunc("GET /v1/bookings/{id}", a.getBooking)
 	m.HandleFunc("POST /v1/bookings/{id}/cancel", a.cancelBooking)
 	m.HandleFunc("PATCH /v1/bookings/{id}", a.limited(a.changeBooking))
@@ -261,14 +271,24 @@ func (a *API) limited(h http.HandlerFunc) http.HandlerFunc { return a.limitedBy(
 func (a *API) clientIP(r *http.Request) string {
 	if a.cfg.ProxySecret != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Proxy-Secret")), []byte(a.cfg.ProxySecret)) == 1 {
 		if ip := strings.TrimSpace(r.Header.Get("X-Client-IP")); net.ParseIP(ip) != nil {
-			return ip
+			return limitKey(ip)
 		}
 	}
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
-	return ip
+	return limitKey(ip)
+}
+
+// limitKey: one key per IPv4 address, per /64 for IPv6 (one connection
+// usually has a whole /64).
+func limitKey(ip string) string {
+	p := net.ParseIP(ip)
+	if p == nil || p.To4() != nil {
+		return ip
+	}
+	return p.Mask(net.CIDRMask(64, 128)).String() + "/64"
 }
 
 func (a *API) limitedBy(lim *limiter, h http.HandlerFunc) http.HandlerFunc {
@@ -322,6 +342,9 @@ type PublicVenue struct {
 	Offers      []engine.Offer        `json:"offers"`
 	Types       []engine.ResourceType `json:"resourceTypes"`
 	Theme       engine.Theme          `json:"theme"`
+	Contact     engine.Contact        `json:"contact"`
+	// Assistant: the widget may offer the free-text search.
+	Assistant bool `json:"assistant"`
 }
 
 func (a *API) venue(w http.ResponseWriter, r *http.Request) {
@@ -331,7 +354,8 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := e.Venue()
-	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: v.Offers, Types: v.ResourceTypes, Theme: v.Theme})
+	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: v.Offers, Types: v.ResourceTypes, Theme: v.Theme, Contact: v.Contact,
+		Assistant: a.cfg.Assistant != nil && !v.AssistantOff})
 }
 
 func parseQuery(r *http.Request) (engine.Query, error) {

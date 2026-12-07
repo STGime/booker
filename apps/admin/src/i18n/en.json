@@ -534,5 +534,18 @@
   "ph_subject": "Subject of a message",
   "ph_message": "The message",
   "ph_button": "Button that opens the app",
-  "ph_brand": "Product name"
+  "ph_brand": "Product name",
+  "cfg_contact": "Contact details: at most 200 characters per field, one line each.",
+  "cfg_website": "The website must be a http:// or https:// address.",
+  "venueContact": "Address and contact",
+  "venueContactHint": "Shown in every email to guests and in their calendar invitation.",
+  "street": "Street and number",
+  "zip": "Postcode",
+  "city": "City",
+  "country": "Country",
+  "website": "Website",
+  "contactEmail": "Email",
+  "assistantTitle": "Free-text search",
+  "assistantOn": "Guests can describe what they want (\"birthday on Saturday with 9 kids\")",
+  "assistantHint": "An AI reads the text; only times that are really free are proposed, with their prices."
 }

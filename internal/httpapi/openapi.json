@@ -385,6 +385,143 @@
     }
    }
   },
+  "/v1/venues/{venue}/ask": {
+   "post": {
+    "tags": [
+     "widget"
+    ],
+    "summary": "Free-text search: bookable proposals for a guest's question",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "understood": {
+           "type": "object",
+           "properties": {
+            "offer": {
+             "type": "string"
+            },
+            "guests": {
+             "type": "integer"
+            },
+            "date": {
+             "type": "string"
+            },
+            "from": {
+             "type": "string"
+            },
+            "to": {
+             "type": "string"
+            },
+            "duration": {
+             "type": "integer"
+            }
+           }
+          },
+          "proposals": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "offer": {
+              "type": "string"
+             },
+             "guests": {
+              "type": "integer"
+             },
+             "date": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-12-05"
+             },
+             "duration": {
+              "type": "integer"
+             },
+             "start": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "end": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "price": {
+              "type": "integer",
+              "description": "amount in euro cents"
+             },
+             "deposit": {
+              "type": "integer",
+              "description": "amount in euro cents"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string",
+          "maxLength": 500
+         },
+         "lang": {
+          "type": "string",
+          "enum": [
+           "en",
+           "de"
+          ]
+         },
+         "offers": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "only these offers (the widget's filter)"
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      }
+     }
+    },
+    "description": "A language model reads the text; times and prices come from the engine (only bookable times). 404 assistant_off, 503 assistant_unavailable, 429 rate_limited (10 per minute per client, 500 per venue and day, 50 on a trial)."
+   }
+  },
   "/v1/venues/{venue}/bookings": {
    "post": {
     "tags": [
@@ -4076,8 +4213,43 @@
      },
      "emails": {
       "$ref": "#/components/schemas/EmailSettings"
+     },
+     "contact": {
+      "$ref": "#/components/schemas/Contact"
+     },
+     "assistantOff": {
+      "type": "boolean",
+      "description": "hide the free-text search in the widget"
      }
     }
+   },
+   "Contact": {
+    "type": "object",
+    "properties": {
+     "street": {
+      "type": "string"
+     },
+     "zip": {
+      "type": "string"
+     },
+     "city": {
+      "type": "string"
+     },
+     "country": {
+      "type": "string"
+     },
+     "phone": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string",
+      "format": "email"
+     },
+     "website": {
+      "type": "string"
+     }
+    },
+    "description": "the venue's address and contact details (emails, calendar invitations)"
    },
    "Slot": {
     "type": "object",

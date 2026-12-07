@@ -5,6 +5,7 @@ package engine
 
 import (
 	"fmt"
+	"net/url"
 	"slices"
 	"sort"
 	"strings"
@@ -254,6 +255,56 @@ type Venue struct {
 	// Emails: reply address, staff recipients, reminder time and the
 	// venue's own email texts.
 	Emails EmailSettings `json:"emails,omitempty"`
+	// Contact: the venue's address and contact details (emails, calendar
+	// invitations, the widget).
+	Contact Contact `json:"contact,omitempty"`
+	// AssistantOff hides the free-text search ("birthday on Saturday for
+	// 9 kids") in the widget.
+	AssistantOff bool `json:"assistantOff,omitempty"`
+}
+
+// Contact details of a venue. All optional.
+type Contact struct {
+	Street  string `json:"street,omitempty"`
+	Zip     string `json:"zip,omitempty"`
+	City    string `json:"city,omitempty"`
+	Country string `json:"country,omitempty"`
+	Phone   string `json:"phone,omitempty"`
+	Email   string `json:"email,omitempty"`
+	Website string `json:"website,omitempty"`
+}
+
+// Address returns the address on one line ("Street 1, 12345 City").
+func (c Contact) Address() string {
+	var parts []string
+	if c.Street != "" {
+		parts = append(parts, c.Street)
+	}
+	if city := strings.TrimSpace(c.Zip + " " + c.City); city != "" {
+		parts = append(parts, city)
+	}
+	if c.Country != "" {
+		parts = append(parts, c.Country)
+	}
+	return strings.Join(parts, ", ")
+}
+
+func (c Contact) validate() error {
+	for _, f := range []string{c.Street, c.Zip, c.City, c.Country, c.Phone, c.Email, c.Website} {
+		if len([]rune(f)) > 200 || strings.ContainsAny(f, "\r\n<>") {
+			return cfgErr("contact", A{})
+		}
+	}
+	if c.Email != "" && !ValidEmail(c.Email) {
+		return cfgErr("email_address", A{"address": c.Email})
+	}
+	if c.Website != "" {
+		u, err := url.Parse(c.Website)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil {
+			return cfgErr("website", A{"url": c.Website})
+		}
+	}
+	return nil
 }
 
 // Theme for the booking widget. Empty fields use the widget defaults.
@@ -351,7 +402,7 @@ var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "e
 	"negative_price", "unit_type", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy",
 	"theme_mode", "theme_color", "theme_radius", "theme_font",
 	"email_address", "manage_url", "reminder_hours", "email_kind", "email_template",
-	"thank_you_hours", "summary_hour", "review_url"}
+	"thank_you_hours", "summary_hour", "review_url", "contact", "website"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
 
@@ -365,6 +416,9 @@ func (v *Venue) Validate() error {
 		return err
 	}
 	if err := v.Emails.validate(); err != nil {
+		return err
+	}
+	if err := v.Contact.validate(); err != nil {
 		return err
 	}
 	if v.TimeFormat != "" && v.TimeFormat != "24h" && v.TimeFormat != "12h" {

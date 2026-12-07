@@ -68,3 +68,27 @@ func TestEmailKinds(t *testing.T) {
 		t.Error("reminder default")
 	}
 }
+
+func TestVenueContact(t *testing.T) {
+	ok := engine.Contact{Street: "Hauptstr. 1", Zip: "12205", City: "Berlin", Phone: "+49 30 123", Email: "info@venue.de", Website: "https://venue.de"}
+	if ok.Address() != "Hauptstr. 1, 12205 Berlin" {
+		t.Errorf("address %q", ok.Address())
+	}
+	for name, c := range map[string]struct {
+		c    engine.Contact
+		code string
+	}{
+		"ok":      {ok, ""},
+		"email":   {engine.Contact{Email: "nope"}, "email_address"},
+		"website": {engine.Contact{Website: "javascript:alert(1)"}, "website"},
+		"newline": {engine.Contact{Street: "a\nb"}, "contact"},
+	} {
+		v := fixture.Schwarzlicht()
+		v.Contact = c.c
+		err := v.Validate()
+		var ce *engine.ConfigError
+		if (c.code == "" && err != nil) || (c.code != "" && (!errors.As(err, &ce) || ce.Code != c.code)) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

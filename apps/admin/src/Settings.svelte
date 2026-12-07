@@ -35,6 +35,9 @@
   function normalize(c) {
     c.timeFormat ||= '24h';
     for (const ty of c.resourceTypes) ty.pool ??= false;
+    c.assistantOff ??= false;
+    c.contact ??= {};
+    for (const k of ['street', 'zip', 'city', 'country', 'phone', 'email', 'website']) c.contact[k] ??= '';
     c.emails ??= {};
     c.emails.replyTo ??= '';
     c.emails.staffTo ??= [];
@@ -336,10 +339,28 @@
         </label>
       </div>
     </section>
+    <section>
+      <h3>{t('venueContact')}</h3>
+      <p class="hint">{t('venueContactHint')}</p>
+      <div class="grid3">
+        <label>{t('street')} <input autocomplete="street-address" bind:value={cfg.contact.street} /></label>
+        <label>{t('zip')} <input autocomplete="postal-code" bind:value={cfg.contact.zip} /></label>
+        <label>{t('city')} <input autocomplete="address-level2" bind:value={cfg.contact.city} /></label>
+        <label>{t('country')} <input autocomplete="country-name" bind:value={cfg.contact.country} /></label>
+        <label>{t('phone')} <input type="tel" bind:value={cfg.contact.phone} /></label>
+        <label>{t('contactEmail')} <input type="email" bind:value={cfg.contact.email} /></label>
+        <label>{t('website')} <input type="url" placeholder="https://…" bind:value={cfg.contact.website} /></label>
+      </div>
+    </section>
 
     {/if}
     {#if sub === 'widget'}
     <header class="panelhead"><h2>{t('widgetTab')}</h2><p>{t('widgetIntro')}</p></header>
+    <section>
+      <h3>{t('assistantTitle')}</h3>
+      <label class="check"><input type="checkbox" checked={!cfg.assistantOff} onchange={(e) => (cfg.assistantOff = !e.currentTarget.checked)} /> {t('assistantOn')}</label>
+      <p class="hint">{t('assistantHint')}</p>
+    </section>
     <section>
       <h3>{t('widgetLook')}</h3>
       <p class="hint">{t('widgetLookHint')}</p>

@@ -109,7 +109,13 @@
     "role_staff": "staff",
     "platform_footer": "Sent by {brand}.",
     "sample_subject": "News from the team",
-    "sample_message": "This is an example message.\n\nIt can have several paragraphs."
+    "sample_message": "This is an example message.\n\nIt can have several paragraphs.",
+    "where": "Where",
+    "phone": "Phone",
+    "email": "Email",
+    "invite_alarm": "Reminder: {offer} at {venue}",
+    "manage_plain": "Change or cancel",
+    "guests_line": "Guests: {n}"
   },
   "weekdays": [
     "Sun",

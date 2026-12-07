@@ -109,7 +109,7 @@ func (e EmailSettings) Reminder() int {
 
 // ValidEmail: one plain address (no display name, no line breaks).
 func ValidEmail(s string) bool {
-	if s == "" || len(s) > 254 || strings.ContainsAny(s, "\r\n<>,;\" ") {
+	if s == "" || len(s) > 254 || strings.ContainsAny(s, "\r\n<>,;\" ?%") {
 		return false
 	}
 	a, err := mail.ParseAddress(s)
