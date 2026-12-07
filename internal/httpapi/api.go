@@ -914,13 +914,8 @@ func (a *API) createGuest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g, err := a.svc.CreateGuest(r.Context(), r.PathValue("venue"), body.Profile, body.Note)
-	var ex booking.GuestExistsError
-	if errors.As(err, &ex) {
-		writeJSON(w, 409, apiError{Code: "guest_exists", Message: err.Error(), Details: map[string]string{"key": ex.Key}})
-		return
-	}
 	if err != nil {
-		fail(w, err)
+		failGuest(w, err)
 		return
 	}
 	writeJSON(w, 201, g)
@@ -935,10 +930,20 @@ func (a *API) guestProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	g, err := a.svc.SetGuestProfile(r.Context(), r.PathValue("venue"), r.PathValue("key"), p)
 	if err != nil {
-		fail(w, err)
+		failGuest(w, err)
 		return
 	}
 	writeJSON(w, 200, g)
+}
+
+// failGuest: like fail, with the known guest's key for guest_exists.
+func failGuest(w http.ResponseWriter, err error) {
+	var ex booking.GuestExistsError
+	if errors.As(err, &ex) {
+		writeJSON(w, 409, apiError{Code: "guest_exists", Message: err.Error(), Details: map[string]string{"key": ex.Key}})
+		return
+	}
+	fail(w, err)
 }
 
 // mergeGuest makes the guest {from} part of {key}.

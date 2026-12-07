@@ -625,9 +625,20 @@ func (s *Eurobase) PutGuestNote(ctx context.Context, n GuestNote) error {
 	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("guest_notes"), nil, n, nil)
 	if errors.Is(err, ErrConflict) {
 		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("guest_notes")+"/"+url.PathEscape(n.ID), nil,
-			map[string]any{"note": n.Note, "profile": n.Profile, "merged_into": n.MergedInto, "updated_at": n.UpdatedAt}, nil)
+			patchNote(n), nil)
 	}
 	return err
+}
+
+// patchNote: the fields an update writes. A merge pointer is never cleared
+// by an update (a slow write that read the row before the merge must not
+// undo it); a merged row is deleted, not un-merged.
+func patchNote(n GuestNote) map[string]any {
+	m := map[string]any{"note": n.Note, "profile": n.Profile, "updated_at": n.UpdatedAt}
+	if n.MergedInto != "" {
+		m["merged_into"] = n.MergedInto
+	}
+	return m
 }
 
 func (s *Eurobase) DeleteGuestNote(ctx context.Context, venueID, key string) error {

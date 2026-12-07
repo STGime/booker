@@ -187,7 +187,31 @@ type guestCacheEntry struct {
 }
 
 // guestsChanged drops the cached guest list after a write on this instance.
-func (s *Service) guestsChanged(venueID string) { s.guestCache.Delete(venueID) }
+func (s *Service) guestsChanged(venueID string) {
+	s.guestCache.Delete(venueID)
+	s.notesCache.Delete(venueID)
+}
+
+type notesCacheEntry struct {
+	at     time.Time
+	notes  map[string]store.GuestNote
+	merged map[string]string
+}
+
+// listNotes: guestNotes for the guest list, cached briefly like its
+// bookings (details always read fresh).
+func (s *Service) listNotes(ctx context.Context, venueID string) (map[string]store.GuestNote, map[string]string, error) {
+	if c, ok := s.notesCache.Load(venueID); ok {
+		if e := c.(notesCacheEntry); s.Now().Sub(e.at) < guestCacheTTL && s.Now().Sub(e.at) >= 0 {
+			return e.notes, e.merged, nil
+		}
+	}
+	notes, merged, err := s.guestNotes(ctx, venueID)
+	if err == nil {
+		s.notesCache.Store(venueID, notesCacheEntry{at: s.Now(), notes: notes, merged: merged})
+	}
+	return notes, merged, err
+}
 
 // active: confirmed, requested, or pending payment with a live hold.
 func active(b store.Booking, now time.Time) bool {
@@ -263,7 +287,7 @@ func (s *Service) Guests(ctx context.Context, venueID, q string, limit int) ([]G
 	}
 	qp := intlPhone(q, cc) // a phone number in any form
 	qd := strings.TrimLeft(digitsOnly(q), "0")
-	notes, merged, err := s.guestNotes(ctx, venueID)
+	notes, merged, err := s.listNotes(ctx, venueID)
 	if err != nil {
 		return nil, err
 	}
@@ -462,9 +486,25 @@ func (s *Service) ForgetGuest(ctx context.Context, venueID, key string) (int, er
 // a recorded deletion after a restore), it refuses guests with bookings
 // still to come and records the deletion first, so it is never lost.
 func (s *Service) forgetGuest(ctx context.Context, venueID, key string) (int, error) {
-	bs, err := s.Store.GuestBookings(ctx, venueID, key)
-	if err != nil {
+	// the guest and everyone merged into them: their bookings may still
+	// carry the old key, and their pointer rows link email and phone
+	keys := []string{key}
+	if _, merged, err := s.guestNotes(ctx, venueID); err != nil {
 		return 0, err
+	} else {
+		for k := range merged {
+			if k != key && follow(merged, k) == key {
+				keys = append(keys, k)
+			}
+		}
+	}
+	var bs []store.Booking
+	for _, k := range keys {
+		more, err := s.Store.GuestBookings(ctx, venueID, k)
+		if err != nil {
+			return 0, err
+		}
+		bs = append(bs, more...)
 	}
 	now := s.Now()
 	for _, b := range bs {
@@ -474,11 +514,16 @@ func (s *Service) forgetGuest(ctx context.Context, venueID, key string) (int, er
 	}
 	// recorded first, so it is never lost; a repeated deletion moves the
 	// time forward (it covers everything up to now)
-	if err := s.Store.PutErasure(ctx, store.Erasure{VenueID: venueID, Key: key, CreatedAt: now.UTC()}); err != nil {
-		return 0, err
+	// (for every key, so a restored backup from before a merge is erased too)
+	for _, k := range keys {
+		if err := s.Store.PutErasure(ctx, store.Erasure{VenueID: venueID, Key: k, CreatedAt: now.UTC()}); err != nil {
+			return 0, err
+		}
 	}
-	if err := s.Store.DeleteGuestNote(ctx, venueID, key); err != nil {
-		return 0, err
+	for _, k := range keys {
+		if err := s.Store.DeleteGuestNote(ctx, venueID, k); err != nil {
+			return 0, err
+		}
 	}
 	for _, b := range bs {
 		if err := s.anonymize(ctx, b); err != nil {

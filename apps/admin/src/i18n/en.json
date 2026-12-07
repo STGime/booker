@@ -641,5 +641,6 @@
   "mergeHere": "Merge into this guest",
   "confirmMerge": "Merge “{other}” into “{name}”? Their bookings move here and “{other}” disappears from the list.",
   "guestsMerged": "Guests merged.",
-  "err_guest_exists": "A guest with this email or phone number exists – it is opened now."
+  "err_guest_exists": "A guest with this email or phone number exists – it is opened now.",
+  "err_guest_exists_edit": "Another guest already has this email or phone number – merge the two guests instead."
 }

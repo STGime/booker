@@ -427,6 +427,9 @@ func (m *Memory) PutGuestNote(_ context.Context, n GuestNote) error {
 		p := *n.Profile
 		n.Profile = &p
 	}
+	if cur, ok := m.notes[n.ID]; ok && n.MergedInto == "" {
+		n.MergedInto = cur.MergedInto // like Eurobase: an update never un-merges
+	}
 	m.notes[n.ID] = n
 	return nil
 }

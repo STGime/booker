@@ -142,10 +142,19 @@
       }
     }, t('guestCreated'));
   const clean = (r) => Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'manual' && v !== ''));
+  // another guest has the new email/phone: say so (merging is the way)
   const saveRecord = () =>
     act(async () => {
-      const g = await client.guestProfile(sel.guest.key, clean(rec));
-      sel.guest = { ...sel.guest, ...g };
+      let g;
+      try {
+        g = await client.guestProfile(sel.guest.key, clean(rec));
+      } catch (e) {
+        if (e?.code === 'guest_exists') throw { code: 'guest_exists_edit' };
+        throw e;
+      }
+      if (g.key !== sel.guest.key) return open(g.key); // a new email/phone moved the guest
+      sel.guest = g;
+      rec = { ...blank(), ...(g.profile || {}) };
       await search();
     }, t('guestSaved'));
   let mergeTimer;
@@ -179,7 +188,7 @@
       <button onclick={startCreate}>+ {t('newGuest')}</button>
     </div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
-    {#if !sel && msg}<p role="status" class="msg">{msg}</p>{/if}
+    {#if !sel && !creating && msg}<p role="status" class="msg">{msg}</p>{/if}
     {#if list === null}
       <p class="muted">{t('loading')}</p>
     {:else if !list.length}
