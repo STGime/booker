@@ -125,16 +125,17 @@ upsert() {
 	# Scaleway pairs CPU with memory: 70 mvCPU per 128 MB.
 	# the CLI takes sizes in GB only (512 MB = 0.512GB)
 	local args=(image="$image" memory-limit-bytes="$(printf '0.%03dGB' "$mem")" mvcpu-limit=$((mem * 70 / 128))
-		min-scale="$min" max-scale="$max" port=8080 privacy=public https-connections-only=true
+		min-scale="$min" max-scale="$max" port=8080 privacy=public
 		startup-probe.http.path="$health" startup-probe.failure-threshold=30 startup-probe.interval=10s startup-probe.timeout=5s
 		liveness-probe.http.path="$health" liveness-probe.failure-threshold=3 liveness-probe.interval=30s liveness-probe.timeout=5s
 		region=$REGION "$@")
 	local id out
 	id=$(scw container container list namespace-id="$NS_ID" name="$name" region=$REGION -o json | jq -r '.[0].id // empty')
 	if [[ -z $id ]]; then
-		out=$(scw container container create namespace-id="$NS_ID" name="$name" "${args[@]}" -w -o json)
+		out=$(scw container container create namespace-id="$NS_ID" name="$name" https-connections-only=true "${args[@]}" -w -o json)
 	else
-		out=$(scw container container update "$id" "${args[@]}" -w -o json)
+		# (update spells it https-connection-only)
+		out=$(scw container container update "$id" https-connection-only=true "${args[@]}" -w -o json)
 	fi
 	jq -r '"\(.name): \(.status)"' <<<"$out" >&2
 	[[ $(jq -r .status <<<"$out") == ready ]] || {
