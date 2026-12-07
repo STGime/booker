@@ -284,7 +284,7 @@
   .kinds > li { border-top: 1px solid #eeecf3; }
   .kinds > li:first-child { border-top: 0; }
   .row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
-  .kind { flex: 1; text-align: left; background: none; border: 0; padding: 4px 0; cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font: inherit; color: inherit; }
+  .kind { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: left; background: none; border: 0; padding: 4px 0; cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font: inherit; color: inherit; }
   .desc { flex-basis: 100%; color: #6b6878; font-size: 0.85rem; }
   .badge { font-size: 0.72rem; background: #ece8ff; color: #3a26c9; border-radius: 999px; padding: 1px 8px; }
   .badge.off { background: #eee; color: #6b6878; }

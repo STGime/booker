@@ -743,7 +743,7 @@
   .subtabs button:hover { color: #16151a; }
   .subtabs button.active { color: #3a26c9; border-bottom-color: #5b3df5; font-weight: 600; }
   @media (max-width: 640px) {
-    .subtabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .subtabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 85%, transparent); }
     .subtabs button { flex: 0 0 auto; white-space: nowrap; padding: 10px 10px; }
   }
   .count { background: #ece9fb; color: #3a26c9; border-radius: 999px; font-size: 0.75rem; padding: 1px 7px; font-weight: 600; }
@@ -765,7 +765,7 @@
   .day { font-weight: 600; font-size: 0.9rem; }
   .windows { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .window { display: inline-flex; align-items: center; gap: 4px; }
-  .add { display: flex; gap: 8px; margin-top: 10px; }
+  .add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .card { border: 1px solid #e4e2ea; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
   .cardfoot { display: flex; justify-content: flex-end; margin-top: 6px; }
   .combos { margin-top: 12px; }
@@ -796,6 +796,7 @@
   .error { color: #c62828; }
   .orphans { background: #fff4e5; border-radius: 8px; padding: 6px 10px; font-size: 0.85rem; display: flex; gap: 8px; align-items: center; }
   @media (max-width: 700px) { .dayrow { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 400px) { .dayrow, .dayrow.pause { grid-template-columns: minmax(0, 1fr); } .dayrow > * { min-width: 0; } }
   .look { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 20px; align-items: start; }
   .look-controls { display: flex; flex-direction: column; gap: 10px; }
   .color { display: grid; grid-template-columns: 1fr auto 8em; align-items: center; gap: 8px; }

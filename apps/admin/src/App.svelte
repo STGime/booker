@@ -13,6 +13,8 @@
   import TimeInput from './TimeInput.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
+  // phones and tablets: bookings are moved by tapping, not dragging
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
   const saved = (k, d) => {
     try { return sessionStorage.getItem(k) ?? d; } catch { return d; }
@@ -524,7 +526,7 @@
   {:else if tab === 'team' && isOwner}
     {#key venueId}<Team client={c} {t} me={me.user.id} />{/key}
   {:else if day && rng}
-    <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{t('hint')}</span></p>
+    <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{t(touch ? 'hintTouch' : 'hint')}</span></p>
     {#if status}<p class="status">{status}</p>{/if}
     {#if day.over?.length}<p class="overlimit" role="status">⚠ {t('overLimit', { limit: day.venue.maxGuestsAtOnce, times: day.over.map((o) => t('overLimitAt', { from: tf(minuteOf(o.start, tz, day.date)), to: tf(minuteOf(o.end, tz, day.date)), guests: o.guests })).join(', ') })}</p>{/if}
     <div class="timeline" role="grid">
@@ -865,7 +867,9 @@
   .group { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #6b6878; padding: 10px 0 4px; position: sticky; left: 0; width: max-content; }
   .label { font-size: 0.85rem; display: flex; align-items: center; position: sticky; left: 0; z-index: 2; background: #fff; overflow: hidden; }
   .label small { color: #6b6878; white-space: nowrap; }
-  .head .label { background: none; }
+  .label { flex-wrap: wrap; line-height: 1.15; }
+  .head .label { z-index: 3; }
+  .head .track .hour:first-child { transform: none; } /* the first hour starts at the line, not under the names */
   .track { position: relative; height: 34px; border-bottom: 1px solid #f0eef4; cursor: copy; }
   .grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid #f0eef4; pointer-events: none; }
   .bar { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; padding: 0 6px; font-size: 0.75rem; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 0; border: 0; color: #fff; background: #5b3df5; cursor: pointer; }
@@ -876,7 +880,8 @@
     header { gap: 6px; }
     .signout { padding: 7px 9px; }
     h1 { font-size: 1.1rem; margin-right: 4px; }
-    .tabs { order: 1; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; }
+    .tabs { order: 1; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 85%, transparent); }
+    .tabs:has(button:last-child.active) { mask-image: none; }
     .tabs button { flex: 0 0 auto; white-space: nowrap; }
     .nav { order: 2; flex: 1 1 100%; flex-wrap: wrap; }
     .nav :global(.di) { flex: 1 0 150px; }
@@ -899,7 +904,8 @@
   .bar.block { background: repeating-linear-gradient(45deg, #6b6878, #6b6878 6px, #7d7a8a 6px, #7d7a8a 12px); }
   .panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); box-sizing: border-box; z-index: 10; background: #fff; box-shadow: -8px 0 24px rgba(0,0,0,0.12); padding: 20px; overflow-y: auto; }
   .panel form { display: flex; flex-direction: column; gap: 10px; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .two :global(select), .two :global(input) { width: 100%; min-width: 0; box-sizing: border-box; }
   .buttons { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
   fieldset { border: 1px solid #e4e2ea; border-radius: 8px; }
   .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; max-height: 220px; overflow-y: auto; }
