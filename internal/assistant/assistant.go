@@ -152,7 +152,8 @@ is weekday "saturday" with after = the 1st of the next January; "afternoon" mean
 from 14:00 to 17:00, "evening" from 17:00 to 21:00, "morning" from 09:00 to
 12:00, "noon"/"Mittag" from 12:00 to 14:00; "2 hours" means duration 120.
 A weekday with a calendar date ("Saturday 19.12.", "Thursday 17 December"):
-fill both "weekday" and "date". In German "morgen"/"morgn" means tomorrow
+fill both "weekday" and "date"; a weekday alone ("kommenden Samstag", "next
+Friday") gets only "weekday", never a "date". In German "morgen"/"morgn" means tomorrow
 (day "tomorrow"); only "morgens", "am Morgen" or "früh" mean the morning.
 When the guest names a plain activity (bowling, minigolf) without a party,
 birthday or package, pick that activity's own offer, not a package.
