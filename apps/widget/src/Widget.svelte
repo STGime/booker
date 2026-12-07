@@ -38,6 +38,7 @@
   let askText = $state('');
   let asking = $state(false);
   let askResult = $state(null); // { proposals } | { error }
+  let picked = $state(null); // the proposal the guest selected
   let reqSeq = 0;
 
   const t = (key, vars) => translate(currentLang, key, vars);
@@ -388,6 +389,7 @@
     if (!askText.trim() || asking) return;
     asking = true;
     askResult = null;
+    picked = null;
     try {
       const a = await c.ask(askText.trim(), currentLang, v.offers.map((o) => o.id));
       // only offers this widget shows
@@ -397,6 +399,25 @@
     } finally {
       asking = false;
     }
+  }
+
+  // a click selects a proposal (and fills in the form below), a second
+  // click deselects it; "continue" takes it to the details step
+  function toggleProposal(p) {
+    if (picked === p) {
+      picked = null;
+      return;
+    }
+    const o = v.offers.find((x) => x.id === p.offer);
+    if (!o) return;
+    picked = p;
+    offerId = o.id;
+    guests = p.guests;
+    duration = p.duration;
+    date = p.date;
+    cats = o.price.categories?.length ? { [o.price.categories[0].id]: p.guests } : {};
+    addons = {};
+    refresh();
   }
 
   function takeProposal(p) {
@@ -458,13 +479,16 @@
             <div class="proposals">
               {#each askResult.proposals as p}
                 {@const o = v.offers.find((x) => x.id === p.offer)}
-                <button type="button" class="proposal" onclick={() => takeProposal(p)}>
+                <button type="button" class="proposal" class:active={picked === p} aria-pressed={picked === p} onclick={() => toggleProposal(p)}>
                   <strong>{day(p.start, v.timeZone, currentLang)}, {time(p.start, v.timeZone, currentLang, v.timeFormat)}–{time(p.end, v.timeZone, currentLang, v.timeFormat)}</strong>
                   <span>{name(o.name)} · {t('guestsN', { n: p.guests })}</span>
                   <span class="muted">{money(p.price, currentLang) + (p.deposit ? ` · ${t('deposit')} ${money(p.deposit, currentLang)}` : '')}</span>
                 </button>
               {/each}
             </div>
+            {#if picked}
+              <button type="button" class="primary next" onclick={() => takeProposal(picked)}>{t('askContinue')}</button>
+            {/if}
           {/if}
           <p class="muted small or">{t('askOr')}</p>
         </section>
@@ -766,7 +790,9 @@
   .askrow input { flex: 1; min-width: 0; }
   .small { font-size: 0.8em; margin: 4px 0 0; }
   .proposals { display: grid; gap: 6px; margin-top: 8px; }
-  .proposal { text-align: left; background: var(--_surface); border: 2px solid var(--_primary); border-radius: var(--_radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; color: var(--_fg); cursor: pointer; }
+  .proposal { text-align: left; background: var(--_surface); border: 2px solid transparent; border-radius: var(--_radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; color: var(--_fg); cursor: pointer; }
+  .proposal.active { border-color: var(--_primary); }
+  .next { margin-top: 8px; width: 100%; }
   .or { text-align: center; margin-top: 10px; }
   .offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
   .offer { text-align: left; background: var(--_surface); border: 2px solid transparent; border-radius: var(--_radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }

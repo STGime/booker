@@ -86,5 +86,6 @@
   "askNone": "Nichts Passendes frei. Versuch einen anderen Tag oder eine andere Zeit, oder wähle unten.",
   "askError": "Die Suche ist gerade nicht verfügbar – bitte wähle unten.",
   "askOr": "oder selbst auswählen",
-  "guestsN": "{n} Personen"
+  "guestsN": "{n} Personen",
+  "askContinue": "Weiter mit dieser Zeit"
 }
