@@ -233,6 +233,9 @@ func TestTableCombos(t *testing.T) {
 		{"part of a big group", [][]string{{"t1", "t2", "t3", "t4", "t5"}}, 15, nil, nil, "[t1 t2]"},
 		{"staff table grows within its group", [][]string{{"t1", "t2"}, {"t4", "t5"}}, 15, nil, []string{"t4"}, "[t4 t5]"},
 		{"staff tables outside groups", [][]string{{"t1", "t2"}}, 15, nil, []string{"t3", "t5"}, "[t3 t5]"},
+		{"staff tables across groups", [][]string{{"t1", "t2"}, {"t3", "t4"}}, 15, nil, []string{"t1", "t3"}, "[t1 t3]"},
+		{"staff table stays in its full group", [][]string{{"t1", "t2"}, {"t3", "t4"}}, 15, []string{"t2"}, []string{"t1"}, ""},
+		{"staff table outside groups grows freely", [][]string{{"t1", "t2"}}, 15, nil, []string{"t5"}, "[t4 t5]"},
 	}
 	for _, c := range cases {
 		v := combosVenue([]int{10, 10, 10, 10, 10}, c.combos...)
@@ -268,20 +271,23 @@ func TestTableCombosConfig(t *testing.T) {
 		}
 		return ""
 	}
-	bad := map[string][][]string{
-		"one table":      {{"t1"}},
-		"unknown table":  {{"t1", "t9"}},
-		"twice the same": {{"t1", "t1"}},
+	bad := map[string]struct {
+		combos [][]string
+		code   string
+	}{
+		"one table":      {[][]string{{"t1"}}, "combo_invalid"},
+		"unknown table":  {[][]string{{"t1", "t9"}}, "combo_table"},
+		"twice the same": {[][]string{{"t1", "t1"}}, "combo_table"},
 	}
-	for name, combos := range bad {
-		if c := code(combosVenue([]int{10, 10, 10}, combos...)); c != "combo_invalid" {
-			t.Errorf("%s: %q", name, c)
+	for name, c := range bad {
+		if got := code(combosVenue([]int{10, 10, 10}, c.combos...)); got != c.code {
+			t.Errorf("%s: %q, want %q", name, got, c.code)
 		}
 	}
 	// seats count only within a group: 3×10 seats, but groups of 2 seat 20
 	v := combosVenue([]int{10, 10, 10}, []string{"t1", "t2"}, []string{"t2", "t3"})
 	v.Offers[0].MaxGuests = 25
-	if c := code(v); c != "seats_too_few" {
+	if c := code(v); c != "seats_too_few_combo" {
 		t.Errorf("group too small for the offer: %q", c)
 	}
 	v.Offers[0].MaxGuests = 20
@@ -294,5 +300,64 @@ func TestTableCombosConfig(t *testing.T) {
 	}
 	if n := e.SeatTables("table", 15); n != 2 {
 		t.Errorf("tables for 15: %d", n)
+	}
+}
+
+// Big groups must not make the search slow: 72 tables of 4 in 6 groups of 12.
+func TestTableCombosFast(t *testing.T) {
+	seats := make([]int, 72)
+	for i := range seats {
+		seats[i] = 4
+	}
+	var combos [][]string
+	for g := 0; g < 6; g++ {
+		var ids []string
+		for i := 0; i < 12; i++ {
+			ids = append(ids, fmt.Sprintf("t%d", g*12+i+1))
+		}
+		combos = append(combos, ids)
+	}
+	v := combosVenue(seats, combos...)
+	v.ResourceTypes[0].Rule = engine.SlotRule{StartEvery: 15, Unit: 15}
+	v.Offers[0].MaxGuests = 48
+	e, err := engine.New(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range []int{3, 8, 40} {
+		t0 := time.Now()
+		opts, err := e.Options(engine.Query{OfferID: "party", Guests: g, Date: "2026-12-12", Duration: 120, Channel: engine.Online}, nil)
+		if err != nil || len(opts) == 0 {
+			t.Fatalf("%d guests: %v %d", g, err, len(opts))
+		}
+		if d := time.Since(t0); d > 60*time.Millisecond {
+			t.Errorf("%d guests: one day took %v", g, d)
+		}
+		if n := len(opts[0].Allocations); n != (g+3)/4 {
+			t.Errorf("%d guests: %d tables", g, n)
+		}
+	}
+}
+
+func BenchmarkTableCombos(b *testing.B) {
+	seats := make([]int, 72)
+	for i := range seats {
+		seats[i] = 4
+	}
+	var combos [][]string
+	for g := 0; g < 6; g++ {
+		var ids []string
+		for i := 0; i < 12; i++ {
+			ids = append(ids, fmt.Sprintf("t%d", g*12+i+1))
+		}
+		combos = append(combos, ids)
+	}
+	v := combosVenue(seats, combos...)
+	v.ResourceTypes[0].Rule = engine.SlotRule{StartEvery: 15, Unit: 15}
+	v.Offers[0].MaxGuests = 48
+	e, _ := engine.New(v)
+	q := engine.Query{OfferID: "party", Guests: 40, Date: "2026-12-12", Duration: 120, Channel: engine.Online}
+	for i := 0; i < b.N; i++ {
+		_, _ = e.Options(q, nil)
 	}
 }

@@ -439,6 +439,13 @@ func (e *Engine) allocateSeats(t ResourceType, guests int, rs, re time.Time, occ
 	combos := e.types[t.ID].Combos
 	grouped := len(combos) > 0
 	consider := func(add []Resource) {
+		sum := have
+		for _, r := range add {
+			sum += r.Seats
+		}
+		if sum < guests {
+			return
+		}
 		set := append(append([]Resource{}, base...), add...)
 		sum, kept := 0, 0
 		idx := make([]int, len(set))
@@ -467,18 +474,26 @@ func (e *Engine) allocateSeats(t ResourceType, guests int, rs, re time.Time, occ
 			best = &p
 		}
 	}
-	// The venue's combinations: one free table, or tables of one group.
-	// Tables staff chose outside any group may still be combined freely.
+	// The venue's combinations: one free table, or tables of one group, as
+	// few as possible (sizes are tried from small to big; a size stops the
+	// search once it has a hit). Tables staff chose across groups, or outside
+	// any, may still be combined freely; staff tables of one group stay in it.
 	if grouped {
 		if len(base) == 0 {
 			for _, r := range pool {
-				consider([]Resource{r})
+				if r.Seats >= guests {
+					consider([]Resource{r})
+				}
 			}
 		}
+		inAny := map[string]bool{}
+		type group struct{ free []Resource } // free tables beyond base, most seats first
+		var groups []group
 		for _, g := range combos {
 			inG := map[string]bool{}
 			for _, id := range g {
 				inG[id] = true
+				inAny[id] = true
 			}
 			fits := true
 			for _, r := range base {
@@ -493,20 +508,52 @@ func (e *Engine) allocateSeats(t ResourceType, guests int, rs, re time.Time, occ
 					fm = append(fm, e.resByID[id])
 				}
 			}
-			for m := 1; m < 1<<len(fm); m++ {
-				var add []Resource
-				for i, r := range fm {
-					if m&(1<<i) != 0 {
-						add = append(add, r)
-					}
+			sort.SliceStable(fm, func(i, j int) bool { return fm[i].Seats > fm[j].Seats })
+			groups = append(groups, group{fm})
+		}
+		// choose k more tables from fm[i:] (most seats first), pruning sets
+		// that can't seat the party even with the biggest tables left
+		var chosen []Resource
+		var choose func(fm []Resource, i, k, sum int)
+		choose = func(fm []Resource, i, k, sum int) {
+			if k == 0 {
+				if sum >= guests {
+					consider(append([]Resource{}, chosen...))
 				}
-				if len(base)+len(add) >= 2 {
-					consider(add)
+				return
+			}
+			for j := i; j <= len(fm)-k; j++ {
+				top := sum
+				for _, r := range fm[j : j+k] {
+					top += r.Seats
+				}
+				if top < guests {
+					return // later tables have fewer seats
+				}
+				chosen = append(chosen, fm[j])
+				choose(fm, j+1, k-1, sum+fm[j].Seats)
+				chosen = chosen[:len(chosen)-1]
+			}
+		}
+		for k := 1; best == nil && k <= MaxComboSize; k++ {
+			if len(base)+k < 2 {
+				continue
+			}
+			for _, g := range groups {
+				if k <= len(g.free) {
+					choose(g.free, 0, k, have)
 				}
 			}
 		}
-		if best == nil && len(base) == 0 {
-			return nil, false
+		if best == nil {
+			oneGroup := len(groups) > 0 // some group holds all staff tables
+			outside := false
+			for _, r := range base {
+				outside = outside || !inAny[r.ID]
+			}
+			if len(base) == 0 || (oneGroup && !outside) {
+				return nil, false
+			}
 		}
 		grouped = false
 	}

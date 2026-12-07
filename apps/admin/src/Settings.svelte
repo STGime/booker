@@ -144,10 +144,22 @@
     } catch {}
   }
 
+  // What goes to the API: combination groups still being picked (under 2
+  // tables) are left out, without touching the form.
+  function outgoing(c) {
+    const out = JSON.parse(JSON.stringify(c));
+    for (const ty of out.resourceTypes || []) {
+      if (!ty.combos) continue;
+      ty.combos = ty.combos.filter((g) => g.length >= 2);
+      if (!ty.combos.length) delete ty.combos;
+    }
+    return out;
+  }
+
   // Live validation through the API (same rules as saving), debounced.
   $effect(() => {
     if (!cfg) return;
-    const snapshot = JSON.stringify(cfg);
+    const snapshot = JSON.stringify(outgoing(cfg));
     clearTimeout(timer);
     pending = true;
     const my = ++seq;
@@ -168,9 +180,7 @@
     saving = true;
     message = '';
     try {
-      // groups still being picked (under 2 tables) are not saved
-      for (const ty of cfg.resourceTypes) if (ty.combos) setCombos(ty, ty.combos.filter((g) => g.length >= 2));
-      await client.saveConfig($state.snapshot(cfg), force);
+      await client.saveConfig(outgoing($state.snapshot(cfg)), force);
       original = structuredClone($state.snapshot(cfg));
       orphans = [];
       message = 'saved';
@@ -267,9 +277,11 @@
   function removeCombo(type, i) {
     setCombos(type, type.combos.filter((_, j) => j !== i));
   }
+  const MAX_COMBO = 12; // tables per group, as the API allows
   const comboSeats = (g) => g.reduce((a, id) => a + (cfg.resources.find((r) => r.id === id)?.seats || 0), 0);
   function setPool(type, pool) {
     type.pool = pool;
+    if (pool) setCombos(type, []); // pools can't be pushed together
     for (const r of cfg.resources) if (r.typeId === type.id) r.capacity = pool ? Math.max(r.capacity, 10) : 1;
   }
 
@@ -555,14 +567,14 @@
             {/each}
             <button class="link" onclick={() => addResource(type)}>+ {t('addResource', { type: name(type.name) })}</button>
           </div>
-          {#if !type.pool && seatedType(type.id)}
+          {#if !type.pool && (seatedType(type.id) || type.combos?.length)}
             <div class="field combos">
               <span class="label">{t('combos')}</span>
               <p class="hint">{t('combosHint')}</p>
               {#each type.combos || [] as g, i}
                 <div class="combo">
                   {#each cfg.resources.filter((r) => r.typeId === type.id) as r (r.id)}
-                    <button class="tog" class:on={g.includes(r.id)} aria-pressed={g.includes(r.id)} onclick={() => toggleCombo(type, i, r.id)}>{r.name || r.id}</button>
+                    <button class="tog" class:on={g.includes(r.id)} aria-pressed={g.includes(r.id)} disabled={!g.includes(r.id) && g.length >= MAX_COMBO} onclick={() => toggleCombo(type, i, r.id)}>{r.name || r.id}</button>
                   {/each}
                   <span class="muted">{g.length < 2 ? t('comboEmpty') : t('seatsTotal', { n: comboSeats(g) })}</span>
                   <button class="x" onclick={() => removeCombo(type, i)} aria-label={t('remove')}>×</button>
