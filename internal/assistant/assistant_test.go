@@ -1,0 +1,126 @@
+package assistant_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/STGime/booker/internal/assistant"
+	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/fixture"
+	"github.com/STGime/booker/internal/store"
+)
+
+var berlin, _ = time.LoadLocation("Europe/Berlin")
+var ctx = context.Background()
+
+// friday 4 Dec 2026, 10:00
+var now = time.Date(2026, 12, 4, 10, 0, 0, 0, berlin)
+
+func setup(t *testing.T, answer string) (*assistant.Assistant, *string) {
+	t.Helper()
+	svc := booking.New(store.NewMemory())
+	svc.Now = func() time.Time { return now }
+	if err := svc.SetVenue(ctx, fixture.Schwarzlicht()); err != nil {
+		t.Fatal(err)
+	}
+	var seen string
+	llm := assistant.Func(func(_ context.Context, system, prompt string) (string, error) {
+		seen = prompt
+		return answer, nil
+	})
+	return &assistant.Assistant{Svc: svc, LLM: llm, Now: func() time.Time { return now }}, &seen
+}
+
+func TestBirthdayProposals(t *testing.T) {
+	a, seen := setup(t, "```json\n{\"offer\":\"kids-party\",\"guests\":9,\"date\":\"2026-12-05\",\"from\":\"14:00\",\"to\":\"17:00\",\"duration\":120}\n```")
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "de", "Kindergeburtstag am Samstag nachmittag mit 9 Kindern")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(*seen, "Today: 2026-12-04 (Friday)") || !strings.Contains(*seen, "kids-party") {
+		t.Errorf("prompt lacks today or offers:\n%s", *seen)
+	}
+	if len(ans.Proposals) == 0 || len(ans.Proposals) > 3 {
+		t.Fatalf("proposals %+v", ans.Proposals)
+	}
+	for _, p := range ans.Proposals {
+		h := p.Start.In(berlin).Hour()
+		if p.Offer != "kids-party" || p.Guests != 9 || p.Duration != 120 || p.Date != "2026-12-05" || h < 14 || h > 17 || p.Price <= 0 || p.Start.Minute() != 0 {
+			t.Errorf("proposal %+v", p)
+		}
+	}
+}
+
+func TestInventedValuesAreDropped(t *testing.T) {
+	a, _ := setup(t, `{"offer":"free-pizza","guests":-3,"date":"2020-01-01","from":"25:99","to":"","duration":9999}`)
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "anything")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ans.Understood != (assistant.Intent{}) {
+		t.Fatalf("kept invented values: %+v", ans.Understood)
+	}
+	// nothing understood: the next bookable times of the venue's offers
+	if len(ans.Proposals) == 0 {
+		t.Fatal("expected some proposals")
+	}
+}
+
+func TestPartySizeNoOfferTakes(t *testing.T) {
+	a, _ := setup(t, `{"offer":"","guests":500,"date":"2026-12-05","from":"","to":"","duration":0}`)
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "500 people saturday")
+	if err != nil || len(ans.Proposals) != 0 {
+		t.Fatalf("%+v %v", ans, err)
+	}
+}
+
+func TestNothingInWindowSuggestsNearest(t *testing.T) {
+	// the venue is closed in the morning: the nearest times that day
+	a, _ := setup(t, `{"offer":"bowling","guests":4,"date":"2026-12-05","from":"07:00","to":"08:00","duration":60}`)
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "bowling saturday 7am for 4")
+	if err != nil || len(ans.Proposals) == 0 {
+		t.Fatalf("%+v %v", ans, err)
+	}
+}
+
+func TestErrors(t *testing.T) {
+	a, _ := setup(t, "sorry, I can't")
+	if _, err := a.Ask(ctx, "schwarzlicht-insel", "en", "hi"); !errors.Is(err, assistant.ErrLLM) {
+		t.Fatalf("unreadable: %v", err)
+	}
+	if _, err := a.Ask(ctx, "schwarzlicht-insel", "en", strings.Repeat("x", 501)); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("too long: %v", err)
+	}
+	a.LLM = assistant.Func(func(context.Context, string, string) (string, error) { return "", errors.New("timeout") })
+	if _, err := a.Ask(ctx, "schwarzlicht-insel", "en", "hi"); !errors.Is(err, assistant.ErrLLM) {
+		t.Fatalf("llm down: %v", err)
+	}
+}
+
+func TestFalClient(t *testing.T) {
+	var got map[string]any
+	var auth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header.Get("Authorization")
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_, _ = w.Write([]byte(`{"output":"{\"guests\":2}"}`))
+	}))
+	defer srv.Close()
+	f := &assistant.Fal{Key: "k1", Model: "mistralai/mistral-small-3.2-24b-instruct", URL: srv.URL}
+	out, err := f.Complete(ctx, "sys", "hello")
+	if err != nil || out != `{"guests":2}` || auth != "Key k1" || got["model"] != "mistralai/mistral-small-3.2-24b-instruct" || got["system_prompt"] != "sys" || got["temperature"] != float64(0) {
+		t.Fatalf("%q %v %q %v", out, err, auth, got)
+	}
+	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(500) }))
+	defer bad.Close()
+	f.URL = bad.URL
+	if _, err := f.Complete(ctx, "s", "p"); !errors.Is(err, assistant.ErrLLM) {
+		t.Fatalf("500: %v", err)
+	}
+}

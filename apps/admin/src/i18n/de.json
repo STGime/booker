@@ -544,5 +544,8 @@
   "city": "Ort",
   "country": "Land",
   "website": "Website",
-  "contactEmail": "E-Mail"
+  "contactEmail": "E-Mail",
+  "assistantTitle": "Freitextsuche",
+  "assistantOn": "Gäste können beschreiben, was sie suchen („Kindergeburtstag am Samstag mit 9 Kindern“)",
+  "assistantHint": "Eine KI liest den Text; vorgeschlagen werden nur Zeiten, die wirklich frei sind, mit ihren Preisen."
 }

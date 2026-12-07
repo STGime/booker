@@ -298,7 +298,7 @@ func (n *Notifier) message(e *engine.Engine, b store.Booking, kind string, test 
 	manage := func(bk store.Booking) string { return manageLink(v, bk) }
 	ics := func(bs []store.Booking, cancel bool) {
 		if len(bs) > 0 {
-			m.Attachments = []Attachment{Invite{Venue: v, Bookings: bs, Lang: lang, Stamp: stamp, Cancel: cancel, Organizer: organizer, Manage: manage}.Attachment()}
+			m.Attachments = Invite{Venue: v, Bookings: bs, Lang: lang, Stamp: stamp, Cancel: cancel, Organizer: organizer, Manage: manage}.Attachments()
 		}
 	}
 	switch kind {
@@ -309,7 +309,10 @@ func (n *Notifier) message(e *engine.Engine, b store.Booking, kind string, test 
 	case "series_confirmation", "series_changed":
 		ics(x.Series, false)
 	case "cancelled":
-		ics([]store.Booking{b}, true)
+		// only an invitation that went out needs cancelling
+		if x.Invited {
+			ics([]store.Booking{b}, true)
+		}
 	case "series_cancelled":
 		ics(x.Series, true)
 	}
@@ -319,6 +322,20 @@ func (n *Notifier) message(e *engine.Engine, b store.Booking, kind string, test 
 // extras loads what a kind shows besides its booking: a recurring
 // booking's dates from b on (the cancelled ones for series_cancelled).
 func (n *Notifier) extras(ctx context.Context, kind string, b store.Booking) (Extras, error) {
+	if kind == "cancelled" {
+		es, err := n.Svc.Store.BookingEmails(ctx, b.VenueID, b.ID)
+		if err != nil {
+			return Extras{}, err
+		}
+		x := Extras{}
+		for _, e := range es {
+			switch e.Kind {
+			case "confirmation", "request_accepted", "changed", "reminder", "series_confirmation", "series_changed":
+				x.Invited = x.Invited || e.Status == store.EmailSent
+			}
+		}
+		return x, nil
+	}
 	if !strings.HasPrefix(kind, "series_") || b.SeriesID == "" {
 		return Extras{}, nil
 	}

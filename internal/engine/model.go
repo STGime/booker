@@ -258,6 +258,9 @@ type Venue struct {
 	// Contact: the venue's address and contact details (emails, calendar
 	// invitations, the widget).
 	Contact Contact `json:"contact,omitempty"`
+	// AssistantOff hides the free-text search ("birthday on Saturday for
+	// 9 kids") in the widget.
+	AssistantOff bool `json:"assistantOff,omitempty"`
 }
 
 // Contact details of a venue. All optional.

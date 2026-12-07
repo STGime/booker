@@ -20,6 +20,9 @@
 //	MAIL_FROM            sending address (default reservations@ the brand domain)
 //	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
 //	APP_URL              the admin app's address, for buttons in platform emails
+//	FAL_AI_KEY           free-text search in the widget via fal.ai (development)
+//	SCALEWAY_LLM_KEY          … via Scaleway Generative APIs (production, EU); LLM_PROVIDER=fal|scaleway
+//	LLM_MODEL            model id (default Mistral Small 3.2)
 package main
 
 import (
@@ -33,6 +36,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/STGime/booker/internal/assistant"
 	"github.com/STGime/booker/internal/auth"
 	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/fixture"
@@ -148,6 +152,16 @@ func main() {
 			}
 		}()
 	}
+	// The free-text search in the widget: the model only reads the text;
+	// times and prices come from the engine. Production: Mistral via
+	// Scaleway (EU); development: via fal.ai, with fixture data only.
+	switch provider := env("LLM_PROVIDER", map[bool]string{true: "scaleway", false: "fal"}[os.Getenv("SCALEWAY_LLM_KEY") != ""]); {
+	case provider == "scaleway" && os.Getenv("SCALEWAY_LLM_KEY") != "":
+		cfg.Assistant = &assistant.Assistant{Svc: svc, LLM: &assistant.Scaleway{Key: os.Getenv("SCALEWAY_LLM_KEY"), URL: os.Getenv("LLM_URL"), Model: env("LLM_MODEL", "mistral-small-3.2-24b-instruct-2506")}}
+	case provider == "fal" && os.Getenv("FAL_AI_KEY") != "":
+		cfg.Assistant = &assistant.Assistant{Svc: svc, LLM: &assistant.Fal{Key: os.Getenv("FAL_AI_KEY"), URL: os.Getenv("LLM_URL"), Model: env("LLM_MODEL", "mistralai/mistral-small-3.2-24b-instruct")}}
+	}
+	log.Info("assistant", "on", cfg.Assistant != nil, "model", env("LLM_MODEL", "default"))
 	api := httpapi.New(svc, cfg)
 	srv := &http.Server{Addr: ":" + env("PORT", "8080"), Handler: api, ReadTimeout: 5 * time.Minute, // uploads of up to 20 MB on slow lines
 		ReadHeaderTimeout: 10 * time.Second}

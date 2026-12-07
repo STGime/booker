@@ -77,5 +77,14 @@
   "prevMonth": "Previous month",
   "nextMonth": "Next month",
   "invalidDate": "Please enter a valid date",
-  "line_unit": "Per unit"
+  "line_unit": "Per unit",
+  "askTitle": "Describe what you are looking for",
+  "askPlaceholder": "e.g. Birthday on Saturday afternoon with 9 kids",
+  "askButton": "Find",
+  "askBusy": "Searching…",
+  "askHint": "An AI reads your text to find free times. Please don't enter personal details here.",
+  "askNone": "Nothing free matches. Try another day or time, or choose below.",
+  "askError": "The search isn't available right now – please choose below.",
+  "askOr": "or choose yourself",
+  "guestsN": "{n} people"
 }

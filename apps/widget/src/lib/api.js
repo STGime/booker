@@ -30,6 +30,7 @@ export function client(base, venue, fetchImpl = globalThis.fetch.bind(globalThis
     suggest: (p, start) => req('GET', `${v}/suggest?${qs({ ...p, start })}`).then((d) => d.slots),
     book: (body) => req('POST', `${v}/bookings`, body),
     quote: (body) => req('POST', `${v}/quote`, body),
+    ask: (text, lang) => req('POST', `${v}/ask`, { text, lang }),
     booking: (id, token) => req('GET', `${root}/v1/bookings/${encodeURIComponent(id)}`, undefined, token),
     change: (id, token, body) => req('PATCH', `${root}/v1/bookings/${encodeURIComponent(id)}`, body, token),
     cancel: (id, token) => req('POST', `${root}/v1/bookings/${encodeURIComponent(id)}/cancel`, undefined, token),

@@ -458,8 +458,8 @@ func TestSeriesEmails(t *testing.T) {
 			t.Errorf("missing date %s:\n%s", d, ms[0].Text)
 		}
 	}
-	if len(ms[0].Attachments) != 1 || strings.Count(string(ms[0].Attachments[0].Content), "BEGIN:VEVENT") != 3 {
-		t.Error("calendar should hold all dates")
+	if len(ms[0].Attachments) != 3 || ms[0].Attachments[2].Filename != "invite-3.ics" || strings.Count(string(ms[0].Attachments[1].Content), "BEGIN:VEVENT") != 1 {
+		t.Error("one invitation per date")
 	}
 	// cancel the last two dates
 	second, _ := s.Store.GetBooking(ctx, res.Occurrences[1].BookingID)
@@ -620,5 +620,22 @@ func TestInvitationsAndVenueContact(t *testing.T) {
 	cics := strings.ReplaceAll(string(c.Attachments[0].Content), "\r\n ", "")
 	if !strings.Contains(cics, "METHOD:CANCEL") || !strings.Contains(cics, "STATUS:CANCELLED") || !strings.Contains(cics, "UID:"+b.ID+"@") || strings.Contains(cics, "VALARM") {
 		t.Fatalf("cancel ics:\n%s", cics)
+	}
+}
+
+func TestNoCalendarCancelWithoutInvite(t *testing.T) {
+	n, capt, s, _ := setup(t, func(v *engine.Venue) {
+		v.Emails.StaffTo = nil
+		for i := range v.Offers {
+			v.Offers[i].RequestOnly = true
+		}
+	})
+	b, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "req@example.com", "en"))
+	n.Notify(ctx, notify.Booked, b, engine.Online, "", true)
+	cb, _ := s.CancelAs(ctx, b.ID, engine.Online)
+	n.Notify(ctx, notify.Cancelled, cb, engine.Online, store.Requested, true)
+	ms := capt.To("req@example.com")
+	if len(ms) != 2 || len(ms[0].Attachments) != 0 || len(ms[1].Attachments) != 0 {
+		t.Fatalf("request: no invitation, so no cancellation: %+v", ms)
 	}
 }

@@ -35,6 +35,7 @@
   function normalize(c) {
     c.timeFormat ||= '24h';
     for (const ty of c.resourceTypes) ty.pool ??= false;
+    c.assistantOff ??= false;
     c.contact ??= {};
     for (const k of ['street', 'zip', 'city', 'country', 'phone', 'email', 'website']) c.contact[k] ??= '';
     c.emails ??= {};
@@ -355,6 +356,11 @@
     {/if}
     {#if sub === 'widget'}
     <header class="panelhead"><h2>{t('widgetTab')}</h2><p>{t('widgetIntro')}</p></header>
+    <section>
+      <h3>{t('assistantTitle')}</h3>
+      <label class="check"><input type="checkbox" checked={!cfg.assistantOff} onchange={(e) => (cfg.assistantOff = !e.currentTarget.checked)} /> {t('assistantOn')}</label>
+      <p class="hint">{t('assistantHint')}</p>
+    </section>
     <section>
       <h3>{t('widgetLook')}</h3>
       <p class="hint">{t('widgetLookHint')}</p>

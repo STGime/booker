@@ -544,5 +544,8 @@
   "city": "City",
   "country": "Country",
   "website": "Website",
-  "contactEmail": "Email"
+  "contactEmail": "Email",
+  "assistantTitle": "Free-text search",
+  "assistantOn": "Guests can describe what they want (\"birthday on Saturday with 9 kids\")",
+  "assistantHint": "An AI reads the text; only times that are really free are proposed, with their prices."
 }

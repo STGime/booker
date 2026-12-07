@@ -75,6 +75,9 @@ type Extras struct {
 	Series []store.Booking // the dates of a recurring booking
 	Day    []store.Booking // the day's bookings (daily summary)
 	Date   time.Time       // the summary's day
+	// Invited: the guest got a calendar invitation for this booking (so a
+	// cancellation sends a calendar cancellation)
+	Invited bool
 }
 
 // Rendered is a finished email.
@@ -531,8 +534,18 @@ type Invite struct {
 }
 
 func (in Invite) ics() []byte {
-	esc := strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\n", `\n`, "\r", "")
-	param := strings.NewReplacer(`"`, "", ";", " ", ":", " ", ",", " ", "\n", " ", "\r", "")
+	ctl := func(s string) string { // RFC 5545 forbids control characters in TEXT
+		return strings.Map(func(r rune) rune {
+			if r < 0x20 && r != '\n' || r == 0x7f {
+				return -1
+			}
+			return r
+		}, s)
+	}
+	escR := strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\n", `\n`)
+	paramR := strings.NewReplacer(`"`, "", ";", " ", ":", " ", ",", " ", "\n", " ")
+	esc := struct{ Replace func(string) string }{func(s string) string { return escR.Replace(ctl(s)) }}
+	param := struct{ Replace func(string) string }{func(s string) string { return paramR.Replace(ctl(s)) }}
 	l := catalog[in.Lang].Labels
 	v, br := in.Venue, brand.Get()
 	f := func(t time.Time) string { return t.UTC().Format("20060102T150405Z") }
@@ -572,7 +585,8 @@ func (in Invite) ics() []byte {
 		}
 		lines = append(lines, "BEGIN:VEVENT",
 			"UID:"+b.ID+"@"+br.Domain,
-			"SEQUENCE:"+fmt.Sprint(in.Stamp.Unix()-1_700_000_000), // grows with time, fits 32 bits
+			// grows with time in 1/10 s (fits 32 bits until 2033)
+			"SEQUENCE:"+fmt.Sprint(max(0, (in.Stamp.UnixMilli()-1_790_000_000_000)/100)),
 			"DTSTAMP:"+f(in.Stamp), "DTSTART:"+f(b.Start), "DTEND:"+f(b.End),
 			"SUMMARY:"+esc.Replace(offer+" – "+v.Name),
 			"LOCATION:"+esc.Replace(where),
@@ -616,11 +630,24 @@ func (in Invite) ics() []byte {
 	return []byte(out.String())
 }
 
-// Attachment returns the invitation as an email attachment.
-func (in Invite) Attachment() Attachment {
-	method, name := "REQUEST", "invite.ics"
+// Attachments returns the invitation as email attachments: one file per
+// booking (calendar apps take one event per invitation). Sent as plain
+// attachments: Gmail and Apple Calendar offer to add them; Outlook shows
+// a file rather than a meeting card (Resend can't send a calendar part).
+func (in Invite) Attachments() []Attachment {
+	method, name := "REQUEST", "invite"
 	if in.Cancel {
-		method, name = "CANCEL", "cancel.ics"
+		method, name = "CANCEL", "cancel"
 	}
-	return Attachment{Filename: name, ContentType: "text/calendar; charset=utf-8; method=" + method, Content: in.ics()}
+	var out []Attachment
+	for i, b := range in.Bookings {
+		one := in
+		one.Bookings = []store.Booking{b}
+		file := name + ".ics"
+		if len(in.Bookings) > 1 {
+			file = fmt.Sprintf("%s-%d.ics", name, i+1)
+		}
+		out = append(out, Attachment{Filename: file, ContentType: "text/calendar; charset=utf-8; method=" + method, Content: one.ics()})
+	}
+	return out
 }

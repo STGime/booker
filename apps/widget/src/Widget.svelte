@@ -34,6 +34,10 @@
   let formError = $state('');
   let submitting = $state(false);
   let result = $state(null);
+  // free-text search
+  let askText = $state('');
+  let asking = $state(false);
+  let askResult = $state(null); // { proposals } | { error }
   let reqSeq = 0;
 
   const t = (key, vars) => translate(currentLang, key, vars);
@@ -379,6 +383,35 @@
     refresh();
   }
 
+  async function ask(e) {
+    e.preventDefault();
+    if (!askText.trim() || asking) return;
+    asking = true;
+    askResult = null;
+    try {
+      const a = await c.ask(askText.trim(), currentLang);
+      // only offers this widget shows
+      askResult = { proposals: a.proposals.filter((p) => v.offers.some((o) => o.id === p.offer)) };
+    } catch {
+      askResult = { error: true };
+    } finally {
+      asking = false;
+    }
+  }
+
+  function takeProposal(p) {
+    const o = v.offers.find((x) => x.id === p.offer);
+    if (!o) return;
+    offerId = o.id;
+    guests = p.guests;
+    duration = p.duration;
+    date = p.date;
+    cats = o.price.categories?.length ? { [o.price.categories[0].id]: p.guests } : {};
+    addons = {};
+    refresh();
+    choose({ start: p.start, end: p.end, price: p.price, deposit: p.deposit });
+  }
+
   function pickAlternative(slot) {
     date = slot.start.slice(0, 10);
     // the API returns venue-local offsets, so the local date is the prefix
@@ -407,6 +440,35 @@
     </header>
 
     {#if step === 'pick'}
+      {#if v.assistant}
+        <section class="ask">
+          <form onsubmit={ask}>
+            <label for="ask-{venue}">{t('askTitle')}</label>
+            <div class="askrow">
+              <input id="ask-{venue}" maxlength="500" placeholder={t('askPlaceholder')} bind:value={askText} />
+              <button type="submit" class="primary" disabled={asking || !askText.trim()}>{asking ? t('askBusy') : t('askButton')}</button>
+            </div>
+            <p class="muted small">{t('askHint')}</p>
+          </form>
+          {#if askResult?.error}
+            <p class="notice">{t('askError')}</p>
+          {:else if askResult && !askResult.proposals.length}
+            <p class="notice">{t('askNone')}</p>
+          {:else if askResult}
+            <div class="proposals">
+              {#each askResult.proposals as p}
+                {@const o = v.offers.find((x) => x.id === p.offer)}
+                <button type="button" class="proposal" onclick={() => takeProposal(p)}>
+                  <strong>{day(p.start, v.timeZone, currentLang)}, {time(p.start, v.timeZone, currentLang, v.timeFormat)}–{time(p.end, v.timeZone, currentLang, v.timeFormat)}</strong>
+                  <span>{name(o.name)} · {t('guestsN', { n: p.guests })}</span>
+                  <span class="muted">{money(p.price, currentLang) + (p.deposit ? ` · ${t('deposit')} ${money(p.deposit, currentLang)}` : '')}</span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+          <p class="muted small or">{t('askOr')}</p>
+        </section>
+      {/if}
       <section>
         <h3>{t('chooseOffer')}</h3>
         <div class="offers" role="radiogroup">
@@ -699,6 +761,13 @@
   button { font: inherit; cursor: pointer; color: inherit; }
   button:disabled { opacity: 0.4; cursor: default; }
   .field :global(.di-input:focus-visible), .field :global(.di-day:focus-visible), button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--_primary); outline-offset: 2px; }
+  .ask label { font-weight: 600; display: block; margin-bottom: 6px; }
+  .askrow { display: flex; gap: 6px; }
+  .askrow input { flex: 1; min-width: 0; }
+  .small { font-size: 0.8em; margin: 4px 0 0; }
+  .proposals { display: grid; gap: 6px; margin-top: 8px; }
+  .proposal { text-align: left; background: var(--_surface); border: 2px solid var(--_primary); border-radius: var(--_radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; color: var(--_fg); cursor: pointer; }
+  .or { text-align: center; margin-top: 10px; }
   .offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
   .offer { text-align: left; background: var(--_surface); border: 2px solid transparent; border-radius: var(--_radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
   .offer.active { border-color: var(--_primary); }
