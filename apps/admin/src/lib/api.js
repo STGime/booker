@@ -32,6 +32,14 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     if (!res.ok) throw new ApiError(res.status, data);
     return data;
   }
+  // staff actions email the guest unless notify is false
+  const qs = (o) => {
+    const q = new URLSearchParams();
+    for (const [k, val] of Object.entries(o)) if (val != null && val !== '') q.set(k, val);
+    const x = q.toString();
+    return x ? `?${x}` : '';
+  };
+  const mail = (notify) => (notify === false ? '0' : null);
   return {
     me: () => req('GET', `${root}/v1/me`),
     createVenue: (body) => req('POST', `${root}/v1/me/venues`, body),
@@ -43,13 +51,18 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     validate: (cfg) => req('POST', `${v}/config/validate`, cfg),
     saveConfig: (cfg, force = false) => req('PUT', `${v}/config${force ? '?force=1' : ''}`, cfg),
     day: (date) => req('GET', `${v}/day?date=${encodeURIComponent(date)}`),
-    book: (body) => req('POST', `${v}/bookings`, body),
+    book: (body, notify) => req('POST', `${v}/bookings${qs({ notify: mail(notify) })}`, body),
     block: (body) => req('POST', `${v}/blocks`, body),
     removeBlock: (id) => req('DELETE', `${v}/blocks/${encodeURIComponent(id)}`),
-    cancel: (id, following = false) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/cancel${following ? '?scope=following' : ''}`),
+    cancel: (id, following = false, notify) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/cancel${qs({ scope: following ? 'following' : null, notify: mail(notify) })}`),
     series: (body) => req('POST', `${v}/series`, body),
-    change: (id, body, following = false) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/change${following ? '?scope=following' : ''}`, body),
-    confirm: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/confirm`),
+    change: (id, body, following = false, notify) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/change${qs({ scope: following ? 'following' : null, notify: mail(notify) })}`, body),
+    confirm: (id, notify) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/confirm${qs({ notify: mail(notify) })}`),
+    emails: (id) => req('GET', `${a}/bookings/${encodeURIComponent(id)}/emails`),
+    resendEmail: (id, kind) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/emails`, { kind }),
+    emailDefaults: () => req('GET', `${v}/emails/defaults`),
+    emailPreview: (draft) => req('POST', `${v}/emails/preview`, draft),
+    emailTest: (draft) => req('POST', `${v}/emails/test`, draft),
     attachments: (id) => req('GET', `${a}/bookings/${encodeURIComponent(id)}/attachments`).then((d) => d.attachments),
     attach: async (id, file) => {
       const fd = new FormData();

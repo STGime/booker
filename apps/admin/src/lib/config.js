@@ -72,6 +72,10 @@ export function describeError(err, venue, lang, t) {
     a.from = formatMinutes(a.from, venue.timeFormat);
     a.to = formatMinutes(a.to, venue.timeFormat);
   }
+  if (err.code === 'email_kind' || err.code === 'email_template') {
+    const k = t(`email_kind_${a.kind}`);
+    if (k !== `email_kind_${a.kind}`) a.kind = k;
+  }
   return t(`cfg_${err.code}`, a);
 }
 
