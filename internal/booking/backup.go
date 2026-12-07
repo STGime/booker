@@ -181,7 +181,8 @@ func checkBackupRows(b Backup) error {
 		}
 	}
 	for _, x := range b.GuestNotes {
-		if x.VenueID != b.VenueID || !guestKeyOK(x.Key) || x.ID != store.GuestNoteID(x.VenueID, x.Key) || !unique("n", x.ID) {
+		if x.VenueID != b.VenueID || !guestKeyOK(x.Key) || x.ID != store.GuestNoteID(x.VenueID, x.Key) || !unique("n", x.ID) ||
+			x.MergedInto != "" && (!guestKeyOK(x.MergedInto) || x.MergedInto == x.Key) {
 			return bad("a guest note of another venue or a duplicate")
 		}
 	}

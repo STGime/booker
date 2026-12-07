@@ -14,6 +14,14 @@
   let msg = $state('');
   let seq = 0;
   let openSeq = 0;
+  // the guest record being edited (or created: creating = true)
+  const FIELDS = ['name', 'company', 'street', 'zip', 'city', 'country', 'email', 'phone', 'phone2'];
+  const blank = () => Object.fromEntries([['salutation', ''], ...FIELDS.map((f) => [f, ''])]);
+  let rec = $state(blank());
+  let creating = $state(false);
+  let newNote = $state('');
+  let mergeQ = $state('');
+  let mergeList = $state([]);
 
   const name = (i18n) => i18n?.[lang] || i18n?.en || '';
   const money = (cents) => new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-GB', { style: 'currency', currency: 'EUR' }).format((cents || 0) / 100);
@@ -59,6 +67,10 @@
       if (s !== openSeq) return;
       sel = d;
       note = d.guest.note || '';
+      rec = { ...blank(), ...(d.guest.profile || {}) };
+      creating = false;
+      mergeQ = '';
+      mergeList = [];
     } catch (e) {
       if (s === openSeq) error = errText(e);
     }
@@ -109,14 +121,74 @@
     }, t('forgotten'));
   }
 
+  function startCreate() {
+    sel = null;
+    creating = true;
+    rec = blank();
+    newNote = '';
+    msg = '';
+  }
+  // a guest by hand; if the email or phone is known, open that guest
+  const createGuest = () =>
+    act(async () => {
+      try {
+        const g = await client.createGuest(clean(rec), newNote);
+        await search();
+        await open(g.key);
+      } catch (e) {
+        if (e?.code !== 'guest_exists') throw e;
+        await open(e.details.key);
+        throw e;
+      }
+    }, t('guestCreated'));
+  const clean = (r) => Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'manual' && v !== ''));
+  // another guest has the new email/phone: say so (merging is the way)
+  const saveRecord = () =>
+    act(async () => {
+      let g;
+      try {
+        g = await client.guestProfile(sel.guest.key, clean(rec));
+      } catch (e) {
+        if (e?.code === 'guest_exists') throw { code: 'guest_exists_edit' };
+        throw e;
+      }
+      if (g.key !== sel.guest.key) return open(g.key); // a new email/phone moved the guest
+      sel.guest = g;
+      rec = { ...blank(), ...(g.profile || {}) };
+      await search();
+    }, t('guestSaved'));
+  let mergeTimer;
+  $effect(() => {
+    const term = mergeQ.trim();
+    clearTimeout(mergeTimer);
+    if (!sel || term.length < 2) { mergeList = []; return; }
+    mergeTimer = setTimeout(async () => {
+      try {
+        mergeList = (await client.guests(term)).filter((g) => g.key !== sel?.guest.key).slice(0, 6);
+      } catch {}
+    }, 250);
+    return () => clearTimeout(mergeTimer);
+  });
+  function mergeFrom(g) {
+    if (!confirm(t('confirmMerge', { other: g.name || t('guestUnnamed'), name: sel.guest.name || t('guestUnnamed') }))) return;
+    act(async () => {
+      await client.mergeGuest(sel.guest.key, g.key);
+      await open(sel.guest.key);
+      await search();
+    }, t('guestsMerged'));
+  }
+
   const canRestore = (b) => b.status === 'cancelled' && new Date(b.start_at) > new Date();
 </script>
 
 <div class="guests">
   <div class="list">
-    <input type="search" bind:value={q} placeholder={t('searchGuests')} aria-label={t('searchGuests')} />
+    <div class="bar">
+      <input type="search" bind:value={q} placeholder={t('searchGuests')} aria-label={t('searchGuests')} />
+      <button onclick={startCreate}>+ {t('newGuest')}</button>
+    </div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
-    {#if !sel && msg}<p role="status" class="msg">{msg}</p>{/if}
+    {#if !sel && !creating && msg}<p role="status" class="msg">{msg}</p>{/if}
     {#if list === null}
       <p class="muted">{t('loading')}</p>
     {:else if !list.length}
@@ -129,7 +201,7 @@
         <tbody>
           {#each list as g (g.key)}
             <tr class:sel={sel?.guest.key === g.key}>
-              <td><button class="link" onclick={() => open(g.key)}>{g.name || t('guestUnnamed')}</button></td>
+              <td><button class="link" onclick={() => open(g.key)}>{g.name || t('guestUnnamed')}</button>{#if g.company}<br /><small class="muted">{g.company}</small>{/if}</td>
               <td class="muted">{g.email || g.phone || '—'}</td>
               <td class="num">{g.visits}{#if g.upcoming} <small>+{g.upcoming}</small>{/if}</td>
               <td>{#if g.nextVisit}{instant(g.nextVisit)}{:else if g.lastVisit}<span class="muted">{instant(g.lastVisit)}</span>{:else}—{/if}</td>
@@ -141,7 +213,41 @@
     {/if}
   </div>
 
-  {#if sel}
+  {#snippet record(manual)}
+    <div class="rec">
+      <label>{t('salutation')}
+        <select bind:value={rec.salutation}>
+          <option value="">–</option>
+          {#each ['ms', 'mr', 'mx'] as s}<option value={s}>{t(`salutation_${s}`)}</option>{/each}
+        </select>
+      </label>
+      <label>{t('guestName')} <input maxlength="200" bind:value={rec.name} autocomplete="off" /></label>
+      <label class="wide">{t('company')} <input maxlength="200" bind:value={rec.company} autocomplete="off" /></label>
+      <label class="wide">{t('street')} <input maxlength="200" bind:value={rec.street} autocomplete="off" /></label>
+      <label>{t('zip')} <input maxlength="200" bind:value={rec.zip} autocomplete="off" /></label>
+      <label>{t('city')} <input maxlength="200" bind:value={rec.city} autocomplete="off" /></label>
+      <label>{t('country')} <input maxlength="200" bind:value={rec.country} autocomplete="off" /></label>
+      {#if manual}
+        <label>{t('email')} <input type="email" maxlength="200" bind:value={rec.email} autocomplete="off" /></label>
+        <label>{t('phone')} <input maxlength="200" bind:value={rec.phone} autocomplete="off" /></label>
+      {/if}
+      <label>{t('phone2')} <input maxlength="200" bind:value={rec.phone2} autocomplete="off" /></label>
+    </div>
+  {/snippet}
+
+  {#if creating}
+    <aside class="detail" aria-label={t('newGuest')}>
+      <h2>{t('newGuest')}</h2>
+      <p class="hint">{t('newGuestHint')}</p>
+      {@render record(true)}
+      <label>{t('guestNote')} <textarea rows="2" maxlength="2000" bind:value={newNote}></textarea></label>
+      <div class="buttons">
+        <button onclick={() => (creating = false)}>{t('cancel')}</button>
+        <button class="primary" disabled={busy || !(rec.name.trim() || rec.company.trim())} onclick={createGuest}>{t('createGuest')}</button>
+      </div>
+      <p role="status" class="msg">{msg}</p>
+    </aside>
+  {:else if sel}
     <aside class="detail" aria-label={t('guestDetails')}>
       <h2>{sel.guest.name || t('guestUnnamed')}</h2>
       <p class="muted">{[sel.guest.email, sel.guest.phone].filter(Boolean).join(' · ') || '—'}</p>
@@ -150,6 +256,22 @@
         <textarea rows="3" bind:value={note} maxlength="2000" placeholder={t('guestNoteHint')}></textarea>
       </label>
       <button disabled={busy || note.trim() === (sel.guest.note || '')} onclick={saveNote}>{t('save')}</button>
+      <details class="recbox" open={!!sel.guest.profile}>
+        <summary>{t('guestRecord')}</summary>
+        {@render record(!!sel.guest.profile?.manual)}
+        <button disabled={busy} onclick={saveRecord}>{t('save')}</button>
+      </details>
+      <details class="recbox">
+        <summary>{t('mergeGuests')}</summary>
+        <p class="hint">{t('mergeHint')}</p>
+        <input type="search" bind:value={mergeQ} placeholder={t('searchGuests')} aria-label={t('mergeGuests')} />
+        <ul class="merge">
+          {#each mergeList as g (g.key)}
+            <li><span>{g.name || t('guestUnnamed')} <small class="muted">{g.email || g.phone || ''}</small></span>
+              <button disabled={busy} onclick={() => mergeFrom(g)}>{t('mergeHere')}</button></li>
+          {/each}
+        </ul>
+      </details>
       <h3>{t('history')}</h3>
       <ul class="history">
         {#each sel.bookings as b (b.id)}
@@ -174,6 +296,16 @@
 </div>
 
 <style>
+  .bar { display: flex; gap: 8px; margin-bottom: 10px; }
+  .bar input { flex: 1; margin: 0 !important; }
+  .rec { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .rec label { margin: 6px 0 2px !important; }
+  .rec .wide { grid-column: 1 / -1; }
+  .rec input, .rec select { min-width: 0; width: 100%; box-sizing: border-box; }
+  .recbox { margin: 10px 0; border-top: 1px solid #f0eef4; padding-top: 8px; }
+  .recbox summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+  .merge { list-style: none; padding: 0; margin: 6px 0; }
+  .merge li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #f0eef4; }
   .guests { display: grid; grid-template-columns: 1fr minmax(320px, 420px); gap: 16px; align-items: start; }
   .list { background: #fff; border-radius: 12px; padding: 12px; overflow-x: auto; }
   .list input[type='search'] { width: 100%; margin-bottom: 10px; }

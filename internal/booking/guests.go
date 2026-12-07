@@ -116,7 +116,7 @@ func (s *Service) guestKeyFor(ctx context.Context, b store.Booking) string {
 	if e, err := s.Engine(ctx, b.VenueID); err == nil {
 		cc = CountryCode(e.Venue().TimeZone)
 	}
-	return GuestKey(b, cc)
+	return s.resolveGuest(ctx, b.VenueID, GuestKey(b, cc))
 }
 
 // Guest is a summary of one guest's bookings at a venue.
@@ -133,6 +133,29 @@ type Guest struct {
 	LastVisit *time.Time `json:"lastVisit,omitempty"`
 	NextVisit *time.Time `json:"nextVisit,omitempty"`
 	Note      string     `json:"note,omitempty"`
+	Company   string     `json:"company,omitempty"`
+	// Profile: the details staff keep (salutation, address …); nil if none.
+	Profile *store.GuestProfile `json:"profile,omitempty"`
+}
+
+// withNote adds what staff keep about the guest to the summary from
+// bookings: the note, and the record's name, contact and company.
+func (g *Guest) withNote(n store.GuestNote) {
+	g.Note = n.Note
+	if n.Profile.Empty() {
+		return
+	}
+	p := *n.Profile
+	g.Profile, g.Company = &p, p.Company
+	if p.Name != "" {
+		g.Name = p.Name
+	}
+	if g.Email == "" {
+		g.Email = p.Email
+	}
+	if g.Phone == "" {
+		g.Phone = p.Phone
+	}
 }
 
 // recentBookings: the bookings the guest list is built from (the last
@@ -164,7 +187,31 @@ type guestCacheEntry struct {
 }
 
 // guestsChanged drops the cached guest list after a write on this instance.
-func (s *Service) guestsChanged(venueID string) { s.guestCache.Delete(venueID) }
+func (s *Service) guestsChanged(venueID string) {
+	s.guestCache.Delete(venueID)
+	s.notesCache.Delete(venueID)
+}
+
+type notesCacheEntry struct {
+	at     time.Time
+	notes  map[string]store.GuestNote
+	merged map[string]string
+}
+
+// listNotes: guestNotes for the guest list, cached briefly like its
+// bookings (details always read fresh).
+func (s *Service) listNotes(ctx context.Context, venueID string) (map[string]store.GuestNote, map[string]string, error) {
+	if c, ok := s.notesCache.Load(venueID); ok {
+		if e := c.(notesCacheEntry); s.Now().Sub(e.at) < guestCacheTTL && s.Now().Sub(e.at) >= 0 {
+			return e.notes, e.merged, nil
+		}
+	}
+	notes, merged, err := s.guestNotes(ctx, venueID)
+	if err == nil {
+		s.notesCache.Store(venueID, notesCacheEntry{at: s.Now(), notes: notes, merged: merged})
+	}
+	return notes, merged, err
+}
 
 // active: confirmed, requested, or pending payment with a live hold.
 func active(b store.Booking, now time.Time) bool {
@@ -213,14 +260,14 @@ func summarize(key string, bs []store.Booking, now time.Time) Guest {
 	return g
 }
 
-func (s *Service) groupByGuest(ctx context.Context, bs []store.Booking) map[string][]store.Booking {
+func (s *Service) groupByGuest(ctx context.Context, bs []store.Booking, merged map[string]string) map[string][]store.Booking {
 	out := map[string][]store.Booking{}
 	for _, b := range bs {
 		k := b.GuestKey
 		if k == "" {
 			k = s.guestKeyFor(ctx, b) // written before guest keys existed
 		}
-		out[k] = append(out[k], b)
+		out[follow(merged, k)] = append(out[follow(merged, k)], b)
 	}
 	return out
 }
@@ -240,11 +287,33 @@ func (s *Service) Guests(ctx context.Context, venueID, q string, limit int) ([]G
 	}
 	qp := intlPhone(q, cc) // a phone number in any form
 	qd := strings.TrimLeft(digitsOnly(q), "0")
+	notes, merged, err := s.listNotes(ctx, venueID)
+	if err != nil {
+		return nil, err
+	}
+	groups := s.groupByGuest(ctx, bs, merged)
+	for k, n := range notes { // guests created by hand, without bookings yet
+		if _, ok := groups[k]; !ok && n.Profile != nil && n.Profile.Manual {
+			groups[k] = nil
+		}
+	}
+	match := func(g Guest) bool {
+		phone := func(p string) bool {
+			return p != "" && (qp != "" && intlPhone(p, cc) == qp || len(qd) >= 3 && strings.Contains(digitsOnly(p), qd))
+		}
+		if q == "" || strings.Contains(strings.ToLower(g.Name), q) || strings.Contains(strings.ToLower(g.Email), q) ||
+			strings.Contains(strings.ToLower(g.Company), q) || phone(g.Phone) {
+			return true
+		}
+		return g.Profile != nil && phone(g.Profile.Phone2)
+	}
 	var out []Guest
-	for k, list := range s.groupByGuest(ctx, bs) {
+	for k, list := range groups {
 		g := summarize(k, list, now)
-		if q != "" && !strings.Contains(strings.ToLower(g.Name), q) && !strings.Contains(strings.ToLower(g.Email), q) &&
-			!(qp != "" && intlPhone(g.Phone, cc) == qp) && !(len(qd) >= 3 && strings.Contains(digitsOnly(g.Phone), qd)) {
+		if n, ok := notes[k]; ok {
+			g.withNote(n)
+		}
+		if !match(g) {
 			continue
 		}
 		out = append(out, g)
@@ -296,11 +365,28 @@ func (s *Service) GuestDetail(ctx context.Context, venueID, key string) (Guest, 
 	if err != nil {
 		return Guest{}, nil, err
 	}
-	g := summarize(key, append([]store.Booking(nil), list...), s.Now())
 	n, err := s.Store.GetGuestNote(ctx, venueID, key)
+	if err == nil && n.MergedInto != "" {
+		return Guest{}, nil, store.ErrNotFound // merged into another guest
+	}
+	// bookings of guests merged into this one that still carry their old
+	// key (written by an instance that hadn't seen the merge yet)
+	if _, merged, merr := s.guestNotes(ctx, venueID); merr == nil {
+		for from, to := range merged {
+			if to == "" || follow(merged, from) != key {
+				continue
+			}
+			more, err := s.Store.GuestBookings(ctx, venueID, from)
+			if err != nil {
+				return Guest{}, nil, err
+			}
+			list = append(list, more...)
+		}
+	}
+	g := summarize(key, append([]store.Booking(nil), list...), s.Now())
 	switch {
 	case err == nil:
-		g.Note = n.Note
+		g.withNote(n)
 	case !errors.Is(err, store.ErrNotFound):
 		return g, nil, err
 	case len(list) == 0:
@@ -321,10 +407,17 @@ func (s *Service) SetGuestNote(ctx context.Context, venueID, key, note string) e
 	}
 	defer endWrite()
 	note = strings.TrimSpace(note)
-	if note == "" {
-		if !guestKeyOK(key) {
-			return store.ErrNotFound
-		}
+	if !guestKeyOK(key) {
+		return store.ErrNotFound
+	}
+	cur, err := s.Store.GetGuestNote(ctx, venueID, key)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	if cur.MergedInto != "" {
+		return store.ErrNotFound
+	}
+	if note == "" && cur.Profile.Empty() {
 		return s.Store.DeleteGuestNote(ctx, venueID, key) // also when no bookings are left
 	}
 	if _, _, err := s.GuestDetail(ctx, venueID, key); err != nil {
@@ -333,7 +426,9 @@ func (s *Service) SetGuestNote(ctx context.Context, venueID, key, note string) e
 	if len([]rune(note)) > MaxGuestNote {
 		return fmt.Errorf("%w: note longer than %d characters", ErrInvalid, MaxGuestNote)
 	}
-	return s.Store.PutGuestNote(ctx, store.GuestNote{VenueID: venueID, Key: key, Note: note, UpdatedAt: s.Now()})
+	cur.VenueID, cur.Key, cur.Note, cur.UpdatedAt = venueID, key, note, s.Now()
+	defer s.guestsChanged(venueID)
+	return s.Store.PutGuestNote(ctx, cur)
 }
 
 // GuestExport is everything stored about a guest (GDPR art. 15/20).
@@ -391,9 +486,25 @@ func (s *Service) ForgetGuest(ctx context.Context, venueID, key string) (int, er
 // a recorded deletion after a restore), it refuses guests with bookings
 // still to come and records the deletion first, so it is never lost.
 func (s *Service) forgetGuest(ctx context.Context, venueID, key string) (int, error) {
-	bs, err := s.Store.GuestBookings(ctx, venueID, key)
-	if err != nil {
+	// the guest and everyone merged into them: their bookings may still
+	// carry the old key, and their pointer rows link email and phone
+	keys := []string{key}
+	if _, merged, err := s.guestNotes(ctx, venueID); err != nil {
 		return 0, err
+	} else {
+		for k := range merged {
+			if k != key && follow(merged, k) == key {
+				keys = append(keys, k)
+			}
+		}
+	}
+	var bs []store.Booking
+	for _, k := range keys {
+		more, err := s.Store.GuestBookings(ctx, venueID, k)
+		if err != nil {
+			return 0, err
+		}
+		bs = append(bs, more...)
 	}
 	now := s.Now()
 	for _, b := range bs {
@@ -403,11 +514,16 @@ func (s *Service) forgetGuest(ctx context.Context, venueID, key string) (int, er
 	}
 	// recorded first, so it is never lost; a repeated deletion moves the
 	// time forward (it covers everything up to now)
-	if err := s.Store.PutErasure(ctx, store.Erasure{VenueID: venueID, Key: key, CreatedAt: now.UTC()}); err != nil {
-		return 0, err
+	// (for every key, so a restored backup from before a merge is erased too)
+	for _, k := range keys {
+		if err := s.Store.PutErasure(ctx, store.Erasure{VenueID: venueID, Key: k, CreatedAt: now.UTC()}); err != nil {
+			return 0, err
+		}
 	}
-	if err := s.Store.DeleteGuestNote(ctx, venueID, key); err != nil {
-		return 0, err
+	for _, k := range keys {
+		if err := s.Store.DeleteGuestNote(ctx, venueID, k); err != nil {
+			return 0, err
+		}
 	}
 	for _, b := range bs {
 		if err := s.anonymize(ctx, b); err != nil {

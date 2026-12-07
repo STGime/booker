@@ -111,6 +111,9 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     guests: (q = '') => req('GET', `${v}/guests?q=${encodeURIComponent(q)}`).then((d) => d.guests),
     guest: (key) => req('GET', `${v}/guests/${encodeURIComponent(key)}`),
     guestNote: (key, note) => req('PUT', `${v}/guests/${encodeURIComponent(key)}/note`, { note }),
+    guestProfile: (key, profile) => req('PUT', `${v}/guests/${encodeURIComponent(key)}/profile`, profile),
+    createGuest: (profile, note) => req('POST', `${v}/guests`, { profile, note }),
+    mergeGuest: (key, from) => req('POST', `${v}/guests/${encodeURIComponent(key)}/merge`, { from }),
     guestExport: (key) => req('GET', `${v}/guests/${encodeURIComponent(key)}/export`),
     forgetGuest: (key) => req('DELETE', `${v}/guests/${encodeURIComponent(key)}`),
   };

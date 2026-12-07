@@ -408,13 +408,28 @@ func (m *Memory) GetGuestNote(_ context.Context, venueID, key string) (GuestNote
 	if !ok {
 		return GuestNote{}, ErrNotFound
 	}
-	return n, nil
+	return n.clone(), nil
+}
+
+func (n GuestNote) clone() GuestNote {
+	if n.Profile != nil {
+		p := *n.Profile
+		n.Profile = &p
+	}
+	return n
 }
 
 func (m *Memory) PutGuestNote(_ context.Context, n GuestNote) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	n.ID = GuestNoteID(n.VenueID, n.Key)
+	if n.Profile != nil { // a copy: callers keep theirs
+		p := *n.Profile
+		n.Profile = &p
+	}
+	if cur, ok := m.notes[n.ID]; ok && n.MergedInto == "" {
+		n.MergedInto = cur.MergedInto // like Eurobase: an update never un-merges
+	}
 	m.notes[n.ID] = n
 	return nil
 }
@@ -528,7 +543,7 @@ func (m *Memory) GuestNotes(_ context.Context, venueID string) ([]GuestNote, err
 	var out []GuestNote
 	for _, n := range m.notes {
 		if n.VenueID == venueID {
-			out = append(out, n)
+			out = append(out, n.clone())
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })

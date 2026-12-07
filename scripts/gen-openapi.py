@@ -24,7 +24,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "no_account", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -122,8 +122,12 @@ schemas = {
                        "to": {**S, "description": "test recipient, admin token only (signed-in users get it at their own address)"}}, ["kind"]),
     "PlatformEmails": obj({"templates": {"type": "object", "additionalProperties": ref("EmailTemplate")}, "kinds": arr(S), "langs": arr(S),
                            "placeholders": arr(S), "defaults": {"type": "object", "description": "language → kind → {subject, body}"}}),
+    "GuestProfile": obj({"manual": {**B, "description": "created by hand (read-only)"}, "salutation": {**S, "enum": ["", "mr", "ms", "mx"]},
+                         "name": {**S, "description": "overrides the name from bookings"}, "company": S, "street": S, "zip": S, "city": S, "country": S,
+                         "email": {**S, "description": "for guests created by hand"}, "phone": {**S, "description": "for guests created by hand"}, "phone2": S},
+                        desc="what staff keep about a guest beyond the bookings; one line of at most 200 characters per field"),
     "Guest": obj({"key": S, "name": S, "email": S, "phone": S, "visits": I, "upcoming": I, "cancelled": I, "noShows": I, "spent": CENTS,
-                  "lastVisit": DT, "nextVisit": DT, "note": S}),
+                  "lastVisit": DT, "nextVisit": DT, "note": S, "company": S, "profile": ref("GuestProfile")}),
 }
 
 P_VENUE = {"name": "venue", "in": "path", "required": True, "schema": S}
@@ -241,14 +245,21 @@ paths = {
     "/v1/admin/venues/{venue}/restore": {"post": op("admin", "Restore an uploaded backup file", [P_VENUE],
         {"required": True, "content": {"multipart/form-data": {"schema": obj({"file": {"type": "string", "format": "binary"}}, ["file"])}}},
         ok(obj({"restored": B, "safetyBackup": ref("BackupInfo")})), admin=True, desc="400 invalid_backup when the file is not a backup of this venue.")},
-    "/v1/admin/venues/{venue}/guests": {"get": op("admin", "Guests (grouped by email or phone)", [P_VENUE, q("q", S), q("limit", I)],
-        resp=ok(obj({"guests": arr(ref("Guest"))})), admin=True)},
+    "/v1/admin/venues/{venue}/guests": {"get": op("admin", "Guests (grouped by email or phone, plus guests created by hand)", [P_VENUE, q("q", S), q("limit", I)],
+        resp=ok(obj({"guests": arr(ref("Guest"))})), admin=True),
+        "post": op("admin", "Create a guest by hand (e.g. a club before its first booking)", [P_VENUE],
+        json_body(obj({"profile": ref("GuestProfile"), "note": S}, ["profile"])), ok(ref("Guest"), "201"), admin=True,
+        desc="Needs a name or company. 409 guest_exists with details.key when the email or phone belongs to a known guest.")},
     "/v1/admin/venues/{venue}/guests/{key}": {
         "get": op("admin", "Guest with all bookings", [P_VENUE, P_KEY], resp=ok(obj({"guest": ref("Guest"), "bookings": arr(ref("Booking"))})), admin=True),
         "delete": op("admin", "Delete the guest's personal data (GDPR)", [P_VENUE, P_KEY], resp=ok(obj({"anonymised": I})), admin=True,
             desc="Refused while the guest has upcoming bookings (409 future_bookings)."),
     },
     "/v1/admin/venues/{venue}/guests/{key}/note": {"put": op("admin", "Staff note about a guest", [P_VENUE, P_KEY], json_body(obj({"note": S})), admin=True)},
+    "/v1/admin/venues/{venue}/guests/{key}/profile": {"put": op("admin", "Store a guest's record (salutation, company, address, second phone); empty removes it",
+        [P_VENUE, P_KEY], json_body(ref("GuestProfile")), ok(ref("Guest")), admin=True)},
+    "/v1/admin/venues/{venue}/guests/{key}/merge": {"post": op("admin", "Merge another guest into this one: bookings move, empty fields and the note are taken over, later bookings with the other email/phone land here",
+        [P_VENUE, P_KEY], json_body(obj({"from": {**S, "description": "key of the guest to merge in"}}, ["from"])), ok(ref("Guest")), admin=True)},
     "/v1/admin/venues/{venue}/guests/{key}/export": {"get": op("admin", "Everything stored about a guest (GDPR)", [P_VENUE, P_KEY], resp=ok({"type": "object"}), admin=True)},
     "/v1/admin/venues/{venue}/blocks": {"post": op("admin", "Block resources (e.g. private event)", [P_VENUE],
         json_body(ref("BlockRequest")), ok(obj({"block": ref("Block"), "conflicts": arr(ref("Allocation"))}), "201"), admin=True,

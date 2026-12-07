@@ -124,6 +124,9 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guests", a.staff(a.guests))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}", a.staff(a.guest))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/note", a.staff(a.guestNote))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/guests", a.staff(a.createGuest))
+	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/profile", a.staff(a.guestProfile))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/guests/{key}/merge", a.staff(a.mergeGuest))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}/export", a.owner(a.guestExport))
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/guests/{key}", a.owner(a.forgetGuest))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/restore", a.staff(a.restore))
@@ -237,7 +240,7 @@ var statusOf = map[string]int{
 	"not_found": 404, "unknown_offer": 404, "unavailable": 409, "block_overlap": 409,
 	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400,
 	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "file_type": 415, "invalid_backup": 400, "wrong_state": 409, "busy": 409, "too_late": 409,
-	"last_owner": 409, "too_many_venues": 409, "no_account": 404, "unauthorized": 401, "account_suspended": 403, "email_not_confirmed": 403,
+	"last_owner": 409, "too_many_venues": 409, "guest_exists": 409, "no_account": 404, "unauthorized": 401, "account_suspended": 403, "email_not_confirmed": 403,
 }
 
 func fail(w http.ResponseWriter, err error) {
@@ -897,6 +900,67 @@ func (a *API) guestNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// createGuest adds a guest by hand; 409 guest_exists (with details.key)
+// when the email or phone number belongs to a known guest.
+func (a *API) createGuest(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Profile store.GuestProfile `json:"profile"`
+		Note    string             `json:"note"`
+	}
+	if err := decode(r, &body); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	g, err := a.svc.CreateGuest(r.Context(), r.PathValue("venue"), body.Profile, body.Note)
+	if err != nil {
+		failGuest(w, err)
+		return
+	}
+	writeJSON(w, 201, g)
+}
+
+// guestProfile stores a guest's record (salutation, company, address …).
+func (a *API) guestProfile(w http.ResponseWriter, r *http.Request) {
+	var p store.GuestProfile
+	if err := decode(r, &p); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	g, err := a.svc.SetGuestProfile(r.Context(), r.PathValue("venue"), r.PathValue("key"), p)
+	if err != nil {
+		failGuest(w, err)
+		return
+	}
+	writeJSON(w, 200, g)
+}
+
+// failGuest: like fail, with the known guest's key for guest_exists.
+func failGuest(w http.ResponseWriter, err error) {
+	var ex booking.GuestExistsError
+	if errors.As(err, &ex) {
+		writeJSON(w, 409, apiError{Code: "guest_exists", Message: err.Error(), Details: map[string]string{"key": ex.Key}})
+		return
+	}
+	fail(w, err)
+}
+
+// mergeGuest makes the guest {from} part of {key}.
+func (a *API) mergeGuest(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		From string `json:"from"`
+	}
+	if err := decode(r, &body); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	g, err := a.svc.MergeGuests(r.Context(), r.PathValue("venue"), r.PathValue("key"), body.From)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, g)
 }
 
 func (a *API) guestExport(w http.ResponseWriter, r *http.Request) {

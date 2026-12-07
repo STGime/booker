@@ -120,6 +120,8 @@ func ErrorCode(err error) string {
 		return "last_owner"
 	case errors.Is(err, ErrTooMany):
 		return "too_many_venues"
+	case errors.Is(err, ErrGuestExists):
+		return "guest_exists"
 	case errors.Is(err, ErrBadRole):
 		return "invalid_request"
 	}

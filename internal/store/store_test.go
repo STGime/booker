@@ -438,6 +438,21 @@ func TestStoreGuestNotes(t *testing.T) {
 			if _, err := s.GetGuestNote(ctx, "other", "k1"); !errors.Is(err, store.ErrNotFound) {
 				t.Fatal("notes are per venue")
 			}
+			// the guest record and a merge pointer round-trip, also on update
+			p := &store.GuestProfile{Salutation: "ms", Company: "ACME", City: "Berlin", Phone2: "0171"}
+			if err := s.PutGuestNote(ctx, store.GuestNote{VenueID: "gv", Key: "k1", Note: "VIP", Profile: p, UpdatedAt: at(12)}); err != nil {
+				t.Fatal(err)
+			}
+			if n, err := s.GetGuestNote(ctx, "gv", "k1"); err != nil || n.Profile == nil || *n.Profile != *p {
+				t.Fatalf("profile: %+v %v", n, err)
+			}
+			if err := s.PutGuestNote(ctx, store.GuestNote{VenueID: "gv", Key: "k2", MergedInto: "k1", UpdatedAt: at(12)}); err != nil {
+				t.Fatal(err)
+			}
+			if ns, err := s.GuestNotes(ctx, "gv"); err != nil || len(ns) != 2 || ns[1].MergedInto != "k1" || ns[1].Profile != nil {
+				t.Fatalf("list: %+v %v", ns, err)
+			}
+			_ = s.DeleteGuestNote(ctx, "gv", "k2")
 			if err := s.DeleteGuestNote(ctx, "gv", "k1"); err != nil {
 				t.Fatal(err)
 			}

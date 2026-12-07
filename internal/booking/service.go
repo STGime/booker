@@ -43,7 +43,9 @@ type Service struct {
 	locks   map[string]*sync.Mutex
 	engines map[string]cachedEngine
 	// guestCache: per venue, the bookings the guest list is built from
-	guestCache     sync.Map
+	guestCache sync.Map
+	// notesCache: per venue, the guest records for the list (same TTL)
+	notesCache     sync.Map
 	keysBackfilled sync.Map
 }
 
@@ -415,7 +417,8 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 		b.Status = store.Requested
 	}
 
-	b.GuestKey = GuestKey(b, CountryCode(e.Venue().TimeZone))
+	// a guest merged into another one: the booking goes to that one
+	b.GuestKey = s.resolveGuest(ctx, venueID, GuestKey(b, CountryCode(e.Venue().TimeZone)))
 	defer s.guestsChanged(venueID) // after the write
 	if err := s.Store.InsertBooking(ctx, b); err != nil {
 		return store.Booking{}, err
