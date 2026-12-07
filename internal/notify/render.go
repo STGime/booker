@@ -61,7 +61,17 @@ func Defaults() map[string]map[string]Text {
 // blocks: alone in a paragraph they render as a table, a button and a
 // sentence (and the paragraph is dropped when empty).
 var Placeholders = []string{"name", "venue", "offer", "date", "time", "end", "guests", "total", "deposit",
-	"reference", "details", "manage", "refund", "email", "phone", "notes"}
+	"reference", "details", "manage", "refund", "review", "dates", "count", "bookings", "email", "phone", "notes"}
+
+// blocks render as more than text when alone in a paragraph.
+var blocks = map[string]bool{"details": true, "manage": true, "refund": true, "review": true, "dates": true, "bookings": true}
+
+// Extras: what some emails show besides one booking.
+type Extras struct {
+	Series []store.Booking // the dates of a recurring booking
+	Day    []store.Booking // the day's bookings (daily summary)
+	Date   time.Time       // the summary's day
+}
 
 // Rendered is a finished email.
 type Rendered struct {
@@ -101,11 +111,16 @@ type view struct {
 	kind   string
 	l      map[string]string
 	manage string // the guest's manage link, or ""
+	review string // the venue's review link, or ""
+	x      Extras
 	values map[string]string
 }
 
-func newView(v engine.Venue, loc *time.Location, b store.Booking, kind, lang string) *view {
-	w := &view{v: v, loc: loc, b: b, lang: lang, kind: kind, l: catalog[lang].Labels}
+func newView(v engine.Venue, loc *time.Location, b store.Booking, kind, lang string, x Extras) *view {
+	w := &view{v: v, loc: loc, b: b, lang: lang, kind: kind, l: catalog[lang].Labels, x: x}
+	if kind == "thank_you" {
+		w.review = v.Emails.ReviewURL
+	}
 	if !strings.HasPrefix(kind, "staff_") && v.Emails.ManageURL != "" && b.ManageToken != "" && b.Status != store.Cancelled {
 		if u, err := url.Parse(v.Emails.ManageURL); err == nil {
 			u.Fragment = ""
@@ -133,8 +148,58 @@ func newView(v engine.Venue, loc *time.Location, b store.Booking, kind, lang str
 		"end": w.clock(end), "guests": fmt.Sprint(b.Guests), "total": w.money(b.Price), "deposit": w.money(b.Deposit),
 		"reference": Reference(b.ID), "email": dash(b.Email), "phone": dash(b.Phone), "notes": dash(b.Notes),
 		"refund": refund, "manage": manage, "details": w.detailsText(),
+		"count": fmt.Sprint(len(x.Series)), "dates": strings.Join(w.dateLines(), "\n"), "review": "",
+	}
+	if w.review != "" {
+		w.values["review"] = strings.ReplaceAll(w.l["review_text"], "{link}", w.review)
+	}
+	if kind == "staff_daily" {
+		guests := 0
+		for _, d := range x.Day {
+			guests += d.Guests
+		}
+		w.values["date"] = w.date(x.Date.In(loc))
+		w.values["count"] = fmt.Sprint(len(x.Day))
+		w.values["guests"] = fmt.Sprint(guests)
+		w.values["bookings"] = strings.Join(w.dayLines(), "\n")
 	}
 	return w
+}
+
+func (w *view) dateLines() []string {
+	var out []string
+	for _, b := range w.x.Series {
+		s, e := b.Start.In(w.loc), b.End.In(w.loc)
+		out = append(out, fmt.Sprintf("%s, %s–%s", w.date(s), w.clock(s), w.clock(e)))
+	}
+	return out
+}
+
+func (w *view) dayLine(b store.Booking) (when, what string) {
+	s, e := b.Start.In(w.loc), b.End.In(w.loc)
+	offer := b.OfferID
+	for _, o := range w.v.Offers {
+		if o.ID == b.OfferID {
+			offer = o.Name.Get(w.lang)
+		}
+	}
+	what = fmt.Sprintf("%s · %s · %s", offer, strings.ReplaceAll(w.l["guests_short"], "{n}", fmt.Sprint(b.Guests)), b.Name)
+	if b.Status == store.Requested {
+		what += " (" + w.l["requested_short"] + ")"
+	}
+	return w.clock(s) + "–" + w.clock(e), what
+}
+
+func (w *view) dayLines() []string {
+	if len(w.x.Day) == 0 {
+		return []string{w.l["no_bookings"]}
+	}
+	var out []string
+	for _, b := range w.x.Day {
+		when, what := w.dayLine(b)
+		out = append(out, when+"  "+what)
+	}
+	return out
 }
 
 // Reference is the short booking number guests see.
@@ -311,6 +376,40 @@ func (w *view) render(t Text, test bool) Rendered {
 			htm = append(htm, fmt.Sprintf(`<p style="margin:0 0 18px"><a href="%s" style="display:inline-block;background:%s;color:%s;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">%s</a></p>`,
 				html.EscapeString(w.manage), primary, onPrimary, html.EscapeString(w.l["manage"])))
 			continue
+		case "{review}":
+			if w.review == "" {
+				continue
+			}
+			txt = append(txt, w.values["review"])
+			htm = append(htm, fmt.Sprintf(`<p style="margin:0 0 18px"><a href="%s" style="display:inline-block;background:%s;color:%s;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">%s</a></p>`,
+				html.EscapeString(w.review), primary, onPrimary, html.EscapeString(w.l["review"])))
+			continue
+		case "{dates}":
+			txt = append(txt, w.values["dates"])
+			var b strings.Builder
+			b.WriteString(`<ul style="margin:0 0 18px;padding:12px 14px 12px 32px;background:#f7f6fb;border-radius:8px">`)
+			for _, l := range w.dateLines() {
+				fmt.Fprintf(&b, `<li style="padding:2px 0">%s</li>`, html.EscapeString(l))
+			}
+			b.WriteString(`</ul>`)
+			htm = append(htm, b.String())
+			continue
+		case "{bookings}":
+			txt = append(txt, w.values["bookings"])
+			if len(w.x.Day) == 0 {
+				htm = append(htm, `<p style="margin:0 0 18px">`+html.EscapeString(w.l["no_bookings"])+`</p>`)
+				continue
+			}
+			var b strings.Builder
+			b.WriteString(`<table role="presentation" style="width:100%;border-collapse:collapse;margin:0 0 18px;background:#f7f6fb;border-radius:8px">`)
+			for _, d := range w.x.Day {
+				when, what := w.dayLine(d)
+				fmt.Fprintf(&b, `<tr><td style="padding:6px 14px;white-space:nowrap;vertical-align:top;font-weight:600">%s</td><td style="padding:6px 14px">%s</td></tr>`,
+					html.EscapeString(when), html.EscapeString(what))
+			}
+			b.WriteString(`</table>`)
+			htm = append(htm, b.String())
+			continue
 		case "{refund}":
 			if w.values["refund"] == "" {
 				continue
@@ -339,28 +438,34 @@ func (w *view) render(t Text, test bool) Rendered {
 
 // Render builds an email of kind about booking b.
 func Render(v engine.Venue, loc *time.Location, b store.Booking, kind, lang string, test bool) Rendered {
+	return RenderWith(v, loc, b, kind, lang, test, Extras{})
+}
+
+// RenderWith renders with the series dates or the day's bookings.
+func RenderWith(v engine.Venue, loc *time.Location, b store.Booking, kind, lang string, test bool, x Extras) Rendered {
 	lang = Lang(lang, v.DefaultLang)
-	return newView(v, loc, b, kind, lang).render(template(v, kind, lang), test)
+	return newView(v, loc, b, kind, lang, x).render(template(v, kind, lang), test)
 }
 
 // calendar returns an iCalendar file for the booking.
-func calendar(v engine.Venue, b store.Booking, lang string, stamp time.Time) []byte {
+func calendar(v engine.Venue, bs []store.Booking, lang string, stamp time.Time) []byte {
 	esc := strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\n", `\n`, "\r", "")
-	offer := b.OfferID
+	offer := bs[0].OfferID
 	for _, o := range v.Offers {
-		if o.ID == b.OfferID {
+		if o.ID == bs[0].OfferID {
 			offer = o.Name.Get(lang)
 		}
 	}
 	f := func(t time.Time) string { return t.UTC().Format("20060102T150405Z") }
-	lines := []string{
-		"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//" + esc.Replace(brand.Get().Name) + "//booking//EN", "METHOD:PUBLISH",
-		"BEGIN:VEVENT", "UID:" + b.ID + "@" + brand.Get().Domain, "DTSTAMP:" + f(stamp),
-		"DTSTART:" + f(b.Start), "DTEND:" + f(b.End),
-		"SUMMARY:" + esc.Replace(offer+" – "+v.Name),
-		"DESCRIPTION:" + esc.Replace(catalog[lang].Labels["reference"]+": "+Reference(b.ID)),
-		"END:VEVENT", "END:VCALENDAR",
+	lines := []string{"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//" + esc.Replace(brand.Get().Name) + "//booking//EN", "METHOD:PUBLISH"}
+	for _, b := range bs {
+		lines = append(lines, "BEGIN:VEVENT", "UID:"+b.ID+"@"+brand.Get().Domain, "DTSTAMP:"+f(stamp),
+			"DTSTART:"+f(b.Start), "DTEND:"+f(b.End),
+			"SUMMARY:"+esc.Replace(offer+" – "+v.Name),
+			"DESCRIPTION:"+esc.Replace(catalog[lang].Labels["reference"]+": "+Reference(b.ID)),
+			"END:VEVENT")
 	}
+	lines = append(lines, "END:VCALENDAR")
 	var out strings.Builder
 	for _, l := range lines {
 		// fold lines longer than 75 octets (RFC 5545), not inside a UTF-8 sequence

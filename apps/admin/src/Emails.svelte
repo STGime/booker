@@ -3,11 +3,15 @@
   // Texts are stored per kind and language only where they differ from the
   // default; "Reset to default" removes the venue's text again. Everything
   // is saved with the settings' save bar.
-  let { emails, client, t, defaultLang = 'en' } = $props();
+  import { hourLabel } from './lib/time.js';
 
-  const GUEST = ['confirmation', 'request_received', 'request_accepted', 'request_declined', 'changed', 'cancelled', 'reminder'];
-  const STAFF = ['staff_new', 'staff_changed', 'staff_cancelled'];
-  const BLOCKS = ['details', 'manage', 'refund'];
+  let { emails, client, t, defaultLang = 'en', timeFormat = '24h', plan = 'paid', trialEnds = null } = $props();
+
+  const GUEST = ['confirmation', 'request_received', 'request_accepted', 'request_declined', 'changed', 'cancelled', 'reminder', 'thank_you'];
+  const SERIES = ['series_confirmation', 'series_changed', 'series_cancelled'];
+  const STAFF = ['staff_new', 'staff_changed', 'staff_cancelled', 'staff_daily'];
+  const BLOCKS = ['details', 'manage', 'refund', 'review', 'dates', 'bookings'];
+  const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
   let defs = $state(null);
   let loadError = $state('');
@@ -31,12 +35,13 @@
   const text = (k, part, l) => tpl(k)[part]?.[l] ?? defs?.defaults?.[l]?.[k]?.[part] ?? '';
   const custom = (k, l) => tpl(k).subject?.[l] != null || tpl(k).body?.[l] != null;
   const customAny = (k) => defs?.langs?.some((l) => custom(k, l));
-  const isOff = (k) => !!tpl(k).off;
+  const offByDefault = (k) => defs?.offByDefault?.includes(k);
+  const isOff = (k) => (offByDefault(k) ? !tpl(k).on || !!tpl(k).off : !!tpl(k).off);
 
   // put back the template of a kind, dropping it when nothing is left
   function store(k, next) {
     emails.templates ??= {};
-    if (!next.off && !next.subject && !next.body) delete emails.templates[k];
+    if (!next.off && !next.on && !next.subject && !next.body) delete emails.templates[k];
     else emails.templates[k] = next;
   }
   function setText(k, part, l, value) {
@@ -51,8 +56,13 @@
   }
   function setOff(k, off) {
     const cur = { ...tpl(k) };
-    if (off) cur.off = true;
-    else delete cur.off;
+    delete cur.off;
+    delete cur.on;
+    if (offByDefault(k)) {
+      if (!off) cur.on = true;
+    } else if (off) {
+      cur.off = true;
+    }
     store(k, cur);
   }
   function reset(k, l) {
@@ -122,9 +132,14 @@
     }
   }
   const reminderValue = $derived(emails.reminderHours || 24);
+  const thankYouValue = $derived(emails.thankYouHours || 2);
+  const daysLeft = $derived(trialEnds ? Math.max(0, Math.ceil((new Date(trialEnds) - Date.now()) / 86400000)) : null);
 </script>
 
 <header class="panelhead"><h2>{t('emailsTab')}</h2><p>{t('emailsIntro')}</p></header>
+{#if plan !== 'paid'}
+  <p class="trial" role="note">{daysLeft === null ? t('trialEmailsNote') : daysLeft > 0 ? t('trialEmailsNoteDays', { days: daysLeft }) : t('trialEndedEmailsNote')}</p>
+{/if}
 
 <section>
   <h3>{t('emailSending')}</h3>
@@ -146,6 +161,21 @@
         onchange={(e) => { const n = Math.round(Number(e.currentTarget.value)); emails.reminderHours = n === 24 || !n ? 0 : n; }} />
       <span class="hint">{t('reminderHoursHint')}</span>
     </label>
+    <label>{t('thankYouHours')}
+      <input type="number" min="1" max="72" value={thankYouValue}
+        onchange={(e) => { const n = Math.round(Number(e.currentTarget.value)); emails.thankYouHours = n === 2 || !n ? 0 : n; }} />
+      <span class="hint">{t('thankYouHoursHint')}</span>
+    </label>
+    <label>{t('reviewUrl')}
+      <input type="url" placeholder="https://…" bind:value={emails.reviewUrl} />
+      <span class="hint">{t('reviewUrlHint')}</span>
+    </label>
+    <label>{t('summaryHour')}
+      <select value={emails.summaryHour || 7} onchange={(e) => { const h = Number(e.currentTarget.value); emails.summaryHour = h === 7 ? 0 : h; }}>
+        {#each HOURS.slice(1) as h}<option value={h}>{hourLabel(h * 60, timeFormat)}</option>{/each}
+      </select>
+      <span class="hint">{t('summaryHourHint')}</span>
+    </label>
   </div>
 </section>
 
@@ -154,7 +184,7 @@
 {:else if !defs}
   <p class="muted">{t('loading')}</p>
 {:else}
-  {#each [['guestEmails', GUEST], ['staffEmails', STAFF]] as [title, kinds]}
+  {#each [['guestEmails', GUEST], ['seriesEmails', SERIES], ['staffEmails', STAFF]] as [title, kinds]}
     <section>
       <h3>{t(title)}</h3>
       {#if title === 'staffEmails' && !emails.staffTo?.length}<p class="hint">{t('staffEmailsNone')}</p>{/if}
@@ -196,7 +226,8 @@
                     {/each}
                   </div>
                   <p class="hint">{t('emailPlaceholdersHint')}</p>
-                  {#if !emails.manageUrl && !k.startsWith('staff_')}<p class="hint">{t('emailNoManageUrl')}</p>{/if}
+                  {#if !emails.manageUrl && !k.startsWith('staff_') && k !== 'thank_you'}<p class="hint">{t('emailNoManageUrl')}</p>{/if}
+                  {#if k === 'thank_you' && !emails.reviewUrl}<p class="hint">{t('emailNoReviewUrl')}</p>{/if}
                   <div class="actions">
                     <button disabled={!custom(k, elang)} onclick={() => confirm(t('emailResetConfirm')) && reset(k, elang)}>{t('emailReset')}</button>
                     <button disabled={testing} onclick={sendTest}>{t('emailTest')}</button>
@@ -237,6 +268,8 @@
   textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; resize: vertical; }
   .hint, .muted { color: #6b6878; font-size: 0.82rem; }
   .error { color: #b3261e; }
+  .trial { background: #fff6d6; border-radius: 10px; padding: 10px 14px; margin: 12px 0 0; max-width: 760px; }
+  select { font: inherit; padding: 8px 10px; border: 1px solid #d4d1dc; border-radius: 8px; background: #fff; }
   .ok { color: #1d7a3a; }
   .kinds { list-style: none; margin: 0; padding: 0; }
   .kinds > li { border-top: 1px solid #eeecf3; }

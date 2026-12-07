@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
@@ -29,6 +30,36 @@ func (a *API) notify(ctx context.Context, ev notify.Event, b store.Booking, by e
 	}()
 }
 
+// notifySeries sends the one email about a recurring booking, about its
+// first date that worked.
+func (a *API) notifySeries(r *http.Request, ev notify.Event, res booking.SeriesResult, id string) {
+	n := a.cfg.Notifier
+	if n == nil {
+		return
+	}
+	var first string
+	for _, o := range res.Occurrences {
+		if o.Error == "" && o.BookingID != "" {
+			first = o.BookingID
+			break
+		}
+	}
+	if first == "" {
+		return
+	}
+	guest := emailGuest(r)
+	ctx := context.WithoutCancel(r.Context())
+	a.mails.Add(1)
+	go func() {
+		defer a.mails.Done()
+		b, err := a.svc.Store.GetBooking(ctx, first)
+		if err != nil {
+			return
+		}
+		n.NotifySeries(ctx, ev, b, guest, id)
+	}()
+}
+
 // WaitEmails waits for background sends (tests, shutdown).
 func (a *API) WaitEmails() { a.mails.Wait() }
 
@@ -45,12 +76,13 @@ type EmailDefaults struct {
 	Kinds        []string                          `json:"kinds"`
 	Langs        []string                          `json:"langs"`
 	Placeholders []string                          `json:"placeholders"`
+	OffByDefault []string                          `json:"offByDefault"`
 	Defaults     map[string]map[string]notify.Text `json:"defaults"`
 }
 
 func (a *API) emailDefaults(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, EmailDefaults{Kinds: engine.EmailKinds, Langs: engine.EmailLangs,
-		Placeholders: notify.Placeholders, Defaults: notify.Defaults()})
+		Placeholders: notify.Placeholders, Defaults: notify.Defaults(), OffByDefault: []string{"staff_daily", "thank_you"}})
 }
 
 type emailDraft struct {

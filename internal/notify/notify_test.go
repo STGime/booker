@@ -45,6 +45,9 @@ func setup(t *testing.T, mut ...func(*engine.Venue)) (*notify.Notifier, *notify.
 	if err := s.SetVenue(ctx, v); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := s.SetPlan(ctx, v.ID, store.PlanPaid, nil); err != nil {
+		t.Fatal(err)
+	}
 	capt := &notify.Capture{}
 	return &notify.Notifier{Svc: s, Sender: capt, From: "reservations@mail.example", Now: c.now}, capt, s, c
 }
@@ -403,5 +406,143 @@ func TestTransientStoreErrorsDontDropEmails(t *testing.T) {
 	}
 	if open, _ := s.Store.OpenEmails(ctx, "schwarzlicht-insel"); len(open) != 0 {
 		t.Fatalf("open %+v", open)
+	}
+}
+
+func TestTrialVenuesSendNoEmails(t *testing.T) {
+	n, capt, s, c := setup(t)
+	end := c.now().AddDate(0, 0, 7)
+	if _, err := s.SetPlan(ctx, "schwarzlicht-insel", store.PlanTrial, &end); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "a@example.com", "en"))
+	n.Notify(ctx, notify.Booked, b, engine.Online, "", true)
+	if _, err := n.Send(ctx, b, "confirmation", ""); !errors.Is(err, notify.ErrNotPaid) {
+		t.Fatalf("send on trial: %v", err)
+	}
+	c.set(sat(16).Add(-23 * time.Hour))
+	n.Retry(ctx)
+	if len(capt.Sent()) != 0 {
+		t.Fatalf("trial sent: %s", capt.Sent()[0].Subject)
+	}
+	// a test to yourself still works, to see what guests will get
+	if err := n.Test(ctx, "schwarzlicht-insel", "confirmation", "en", "me@example.com", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetPlan(ctx, "schwarzlicht-insel", store.PlanPaid, nil); err != nil {
+		t.Fatal(err)
+	}
+	n.Retry(ctx)
+	if len(capt.To("a@example.com")) != 1 {
+		t.Fatalf("paid: reminder expected, got %d", len(capt.To("a@example.com")))
+	}
+}
+
+func TestSeriesEmails(t *testing.T) {
+	n, capt, s, _ := setup(t, func(v *engine.Venue) { v.Emails.StaffTo = nil })
+	req := bowl(sat(16), "club@example.com", "de")
+	req.Channel = engine.Staff
+	res, err := s.BookSeries(ctx, "schwarzlicht-insel", booking.SeriesRequest{Request: req, EveryWeeks: 1, Count: 3})
+	if err != nil || res.OK != 3 {
+		t.Fatalf("series: %+v %v", res, err)
+	}
+	first, _ := s.Store.GetBooking(ctx, res.Occurrences[0].BookingID)
+	n.NotifySeries(ctx, notify.SeriesBooked, first, true, "ser-"+res.SeriesID)
+	n.NotifySeries(ctx, notify.SeriesBooked, first, true, "ser-"+res.SeriesID) // a retried request
+	ms := capt.To("club@example.com")
+	if len(ms) != 1 || ms[0].Subject != "Deine Serienbuchung bei Schwarzlicht-Insel: 3 Termine" {
+		t.Fatalf("series mail: %s", subjectsOf(ms))
+	}
+	for _, d := range []string{"Sa., 05.12.2026, 16:00–18:00", "Sa., 12.12.2026, 16:00–18:00", "Sa., 19.12.2026, 16:00–18:00"} {
+		if !strings.Contains(ms[0].Text, d) || !strings.Contains(ms[0].HTML, d) {
+			t.Errorf("missing date %s:\n%s", d, ms[0].Text)
+		}
+	}
+	if len(ms[0].Attachments) != 1 || strings.Count(string(ms[0].Attachments[0].Content), "BEGIN:VEVENT") != 3 {
+		t.Error("calendar should hold all dates")
+	}
+	// cancel the last two dates
+	second, _ := s.Store.GetBooking(ctx, res.Occurrences[1].BookingID)
+	cres, _ := s.CancelSeries(ctx, second.ID)
+	if cres.Changed() != 2 {
+		t.Fatalf("changed %d", cres.Changed())
+	}
+	second, _ = s.Store.GetBooking(ctx, second.ID)
+	n.NotifySeries(ctx, notify.SeriesCancelled, second, true, "")
+	ms = capt.To("club@example.com")
+	if len(ms) != 2 || !strings.Contains(ms[1].Text, "Sa., 12.12.2026") || strings.Contains(ms[1].Text, "Sa., 05.12.2026") {
+		t.Fatalf("cancel mail:\n%s", ms[len(ms)-1].Text)
+	}
+	if again, _ := s.CancelSeries(ctx, second.ID); again.Changed() != 0 {
+		t.Fatal("cancelling again changes nothing")
+	}
+}
+
+func subjectsOf(ms []notify.Message) string {
+	var s []string
+	for _, m := range ms {
+		s = append(s, m.Subject)
+	}
+	return strings.Join(s, " | ")
+}
+
+func TestThankYou(t *testing.T) {
+	n, capt, s, c := setup(t, func(v *engine.Venue) {
+		v.Emails.StaffTo = nil
+		v.Emails.ReviewURL = "https://g.page/r/xyz/review"
+		v.Emails.Templates = map[string]engine.EmailTemplate{"thank_you": {On: true}, "reminder": {Off: true}}
+	})
+	b, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "a@example.com", "en"))
+	_, _ = s.Book(ctx, "schwarzlicht-insel", bowl(sat(19), "", "en"))
+	c.set(sat(19)) // ended 1 hour ago: not yet
+	n.Retry(ctx)
+	if len(capt.Sent()) != 0 {
+		t.Fatal("too early")
+	}
+	c.set(sat(20).Add(time.Minute))
+	n.Retry(ctx)
+	n.Retry(ctx)
+	ms := capt.To("a@example.com")
+	if len(ms) != 1 || ms[0].Subject != "Thank you for your visit to Schwarzlicht-Insel!" ||
+		!strings.Contains(ms[0].HTML, `href="https://g.page/r/xyz/review"`) || !strings.Contains(ms[0].Text, "Leave a review: https://g.page/r/xyz/review") {
+		t.Fatalf("thank you: %s\n%s", subjectsOf(ms), ms[0].Text)
+	}
+	_ = b
+	// off by default
+	n2, capt2, s2, c2 := setup(t, func(v *engine.Venue) { v.Emails.StaffTo = nil })
+	_, _ = s2.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "a@example.com", "en"))
+	c2.set(sat(21))
+	n2.Retry(ctx)
+	for _, m := range capt2.Sent() {
+		if strings.HasPrefix(m.Subject, "Thank you") {
+			t.Fatal("thank-you is off by default")
+		}
+	}
+}
+
+func TestDailySummary(t *testing.T) {
+	n, capt, s, c := setup(t, func(v *engine.Venue) {
+		v.Emails.StaffTo = []string{"team@venue.example"}
+		v.Emails.SummaryHour = 8
+		v.Emails.Templates = map[string]engine.EmailTemplate{"staff_daily": {On: true}, "reminder": {Off: true}}
+	})
+	_, _ = s.Book(ctx, "schwarzlicht-insel", bowl(sat(18), "b@example.com", "en"))
+	_, _ = s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "a@example.com", "en"))
+	staffBefore := len(capt.To("team@venue.example"))
+	c.set(sat(7))
+	n.Retry(ctx)
+	if len(capt.To("team@venue.example")) != staffBefore {
+		t.Fatal("before the summary hour")
+	}
+	c.set(sat(8).Add(5 * time.Minute))
+	n.Retry(ctx)
+	c.set(sat(12))
+	n.Retry(ctx)
+	ms := capt.To("team@venue.example")[staffBefore:]
+	if len(ms) != 1 || ms[0].Subject != "Heute bei Schwarzlicht-Insel: 2 Buchungen, 8 Personen" {
+		t.Fatalf("summary: %s", subjectsOf(ms))
+	}
+	if i, j := strings.Index(ms[0].Text, "16:00–18:00"), strings.Index(ms[0].Text, "18:00–20:00"); i < 0 || j < i {
+		t.Fatalf("order:\n%s", ms[0].Text)
 	}
 }

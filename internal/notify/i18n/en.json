@@ -39,6 +39,26 @@
     "staff_cancelled": {
       "subject": "Booking cancelled: {name}, {date} {time}",
       "body": "A guest has cancelled their booking online.\n\n{details}\n\nGuest: {name}\nEmail: {email}\nPhone: {phone}"
+    },
+    "thank_you": {
+      "subject": "Thank you for your visit to {venue}!",
+      "body": "Hi {name},\n\nthank you for visiting us on {date} – we hope you had a great time!\n\n{review}\n\nWe would love to see you again soon.\n{venue}"
+    },
+    "series_confirmation": {
+      "subject": "Your recurring booking at {venue}: {count} dates",
+      "body": "Hi {name},\n\nthank you – your recurring booking is confirmed: {offer} for {guests} guests, {time}–{end}, on these dates:\n\n{dates}\n\n{manage}\n\nSee you soon,\n{venue}"
+    },
+    "series_changed": {
+      "subject": "Your recurring booking has been changed",
+      "body": "Hi {name},\n\nyour recurring booking has been changed. These are the dates from now on: {offer} for {guests} guests, {time}–{end}.\n\n{dates}\n\nSee you soon,\n{venue}"
+    },
+    "series_cancelled": {
+      "subject": "Your recurring booking has been cancelled",
+      "body": "Hi {name},\n\nthese dates of your recurring booking have been cancelled:\n\n{dates}\n\nBest regards,\n{venue}"
+    },
+    "staff_daily": {
+      "subject": "Today at {venue}: {count} bookings, {guests} guests",
+      "body": "Good morning!\n\nThese are today's bookings ({date}):\n\n{bookings}"
     }
   },
   "labels": {
@@ -62,7 +82,12 @@
     "line_category": "Persons",
     "line_addon": "Extra",
     "sample_name": "Alex Example",
-    "sample_notes": "Birthday party"
+    "sample_notes": "Birthday party",
+    "review": "Leave a review",
+    "review_text": "Leave a review: {link}",
+    "no_bookings": "No bookings today.",
+    "requested_short": "request",
+    "guests_short": "{n} guests"
   },
   "weekdays": [
     "Sun",

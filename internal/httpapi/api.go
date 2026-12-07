@@ -567,6 +567,7 @@ func (a *API) adminChange(w http.ResponseWriter, r *http.Request) {
 			fail(w, err)
 			return
 		}
+		a.notifySeries(r, notify.SeriesChanged, res, "")
 		writeJSON(w, 200, res)
 		return
 	}
@@ -728,6 +729,10 @@ func (a *API) bookSeries(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	if !req.DryRun {
+		// one fixed id per series: a retried request sends nothing more
+		a.notifySeries(r, notify.SeriesBooked, res, "ser-"+res.SeriesID)
+	}
 	status := 201
 	if req.DryRun {
 		status = 200
@@ -741,6 +746,9 @@ func (a *API) adminCancel(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			fail(w, err)
 			return
+		}
+		if res.Changed() > 0 {
+			a.notifySeries(r, notify.SeriesCancelled, res, "")
 		}
 		writeJSON(w, 200, res)
 		return
@@ -771,7 +779,12 @@ func Seed(ctx context.Context, svc *booking.Service, v engine.Venue) error {
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
-	return svc.SetVenue(ctx, v)
+	if err := svc.SetVenue(ctx, v); err != nil {
+		return err
+	}
+	// the demo venue is a full account (emails on)
+	_, err := svc.SetPlan(ctx, v.ID, store.PlanPaid, nil)
+	return err
 }
 
 // timeFormat defaults to 24-hour time (Europe).

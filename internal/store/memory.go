@@ -22,6 +22,8 @@ type Memory struct {
 	notes    map[string]GuestNote
 	erasures map[string]Erasure
 	emails   map[string]Email
+	plans    map[string]Plan
+	settings map[string][]byte
 	members  map[string]Membership
 	files    map[string]memFile
 	atts     map[string]Attachment
@@ -31,7 +33,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, emails: map[string]Email{}, members: map[string]Membership{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, emails: map[string]Email{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -625,4 +627,49 @@ func (m *Memory) OpenEmails(_ context.Context, venueID string) ([]Email, error) 
 
 func (m *Memory) CountEmails(_ context.Context, venueID string, since time.Time) (int, error) {
 	return len(m.emailsWhere(func(e Email) bool { return e.VenueID == venueID && !e.CreatedAt.Before(since) })), nil
+}
+
+func (m *Memory) GetPlan(_ context.Context, venueID string) (Plan, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p, ok := m.plans[venueID]
+	if !ok {
+		return Plan{}, ErrNotFound
+	}
+	return p, nil
+}
+
+func (m *Memory) PutPlan(_ context.Context, p Plan) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.plans[p.ID] = p
+	return nil
+}
+
+func (m *Memory) Plans(_ context.Context) ([]Plan, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []Plan{}
+	for _, p := range m.plans {
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func (m *Memory) GetSetting(_ context.Context, key string) ([]byte, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	v, ok := m.settings[key]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	return append([]byte(nil), v...), nil
+}
+
+func (m *Memory) PutSetting(_ context.Context, key string, value []byte) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.settings[key] = append([]byte(nil), value...)
+	return nil
 }

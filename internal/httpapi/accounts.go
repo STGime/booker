@@ -213,7 +213,14 @@ func (a *API) createVenue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.roles.forget(p.UserID)
-	writeJSON(w, 201, booking.MyVenue{ID: v.ID, Name: v.Name, Role: booking.RoleOwner})
+	vs, _ := a.svc.MyVenues(r.Context(), p.UserID, false)
+	for _, mv := range vs {
+		if mv.ID == v.ID {
+			writeJSON(w, 201, mv)
+			return
+		}
+	}
+	writeJSON(w, 201, booking.MyVenue{ID: v.ID, Name: v.Name, Role: booking.RoleOwner, Plan: store.PlanTrial})
 }
 
 func (a *API) members(w http.ResponseWriter, r *http.Request) {

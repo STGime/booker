@@ -48,6 +48,60 @@ type MyVenue struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Role string `json:"role"`
+	// Plan: trial or paid; TrialEnds for a trial.
+	Plan      string     `json:"plan"`
+	TrialEnds *time.Time `json:"trialEnds,omitempty"`
+}
+
+// TrialDays: the test period of a new venue.
+const TrialDays = 7
+
+// Plan returns the venue's plan; a venue without one is on trial.
+func (s *Service) Plan(ctx context.Context, venueID string) (store.Plan, error) {
+	p, err := s.Store.GetPlan(ctx, venueID)
+	if errors.Is(err, store.ErrNotFound) {
+		return store.Plan{ID: venueID, Plan: store.PlanTrial}, nil
+	}
+	return p, err
+}
+
+// Paid reports whether the venue is on a paid plan (store errors count as
+// not paid: emails wait for the next try).
+func (s *Service) Paid(ctx context.Context, venueID string) bool {
+	p, err := s.Plan(ctx, venueID)
+	return err == nil && p.Plan == store.PlanPaid
+}
+
+// SetPlan changes a venue's plan (platform only). A trial keeps its end
+// unless trialEnds is given.
+func (s *Service) SetPlan(ctx context.Context, venueID, plan string, trialEnds *time.Time) (store.Plan, error) {
+	if plan != store.PlanTrial && plan != store.PlanPaid {
+		return store.Plan{}, fmt.Errorf("%w: plan must be trial or paid", ErrInvalid)
+	}
+	if _, err := s.Store.GetVenue(ctx, venueID); err != nil {
+		return store.Plan{}, err
+	}
+	old, err := s.Plan(ctx, venueID)
+	if err != nil {
+		return store.Plan{}, err
+	}
+	p := store.Plan{ID: venueID, Plan: plan, UpdatedAt: s.Now().UTC()}
+	if plan == store.PlanTrial {
+		p.TrialEnds = old.TrialEnds
+		if trialEnds != nil {
+			t := trialEnds.UTC()
+			p.TrialEnds = &t
+		}
+	}
+	return p, s.Store.PutPlan(ctx, p)
+}
+
+func (s *Service) myVenue(ctx context.Context, v engine.Venue, role string) MyVenue {
+	mv := MyVenue{ID: v.ID, Name: v.Name, Role: role, Plan: store.PlanTrial}
+	if p, err := s.Plan(ctx, v.ID); err == nil {
+		mv.Plan, mv.TrialEnds = p.Plan, p.TrialEnds
+	}
+	return mv
 }
 
 // MyVenues lists the venues of a user (all venues for a superuser, as owner).
@@ -60,7 +114,7 @@ func (s *Service) MyVenues(ctx context.Context, userID string, super bool) ([]My
 		}
 		for _, id := range ids {
 			if v, err := s.Store.GetVenue(ctx, id); err == nil {
-				out = append(out, MyVenue{ID: id, Name: v.Name, Role: RoleOwner})
+				out = append(out, s.myVenue(ctx, v, RoleOwner))
 			}
 		}
 		return out, nil
@@ -77,7 +131,7 @@ func (s *Service) MyVenues(ctx context.Context, userID string, super bool) ([]My
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, MyVenue{ID: m.VenueID, Name: v.Name, Role: m.Role})
+		out = append(out, s.myVenue(ctx, v, m.Role))
 	}
 	return out, nil
 }
@@ -164,7 +218,12 @@ func (s *Service) createVenue(ctx context.Context, id, userID, email, name, tz, 
 	} else if len(ms) > 0 {
 		return engine.Venue{}, errTaken
 	}
-	// the owner first: a venue nobody can open must never exist
+	// the trial first: a venue must never exist without its plan
+	end := s.Now().UTC().AddDate(0, 0, TrialDays)
+	if err := s.Store.PutPlan(ctx, store.Plan{ID: id, Plan: store.PlanTrial, TrialEnds: &end, UpdatedAt: s.Now().UTC()}); err != nil {
+		return engine.Venue{}, err
+	}
+	// the owner next: a venue nobody can open must never exist
 	m := store.Membership{VenueID: id, UserID: userID, Email: strings.ToLower(email), Role: RoleOwner, CreatedAt: s.Now().UTC()}
 	if err := s.Store.PutMembership(ctx, m); err != nil {
 		return engine.Venue{}, err

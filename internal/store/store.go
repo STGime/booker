@@ -213,6 +213,16 @@ type Store interface {
 	OpenEmails(ctx context.Context, venueID string) ([]Email, error)
 	// CountEmails counts a venue's emails recorded since a time (send caps).
 	CountEmails(ctx context.Context, venueID string, since time.Time) (int, error)
+
+	// Plans: GetPlan answers ErrNotFound for a venue without one.
+	GetPlan(ctx context.Context, venueID string) (Plan, error)
+	PutPlan(ctx context.Context, p Plan) error
+	Plans(ctx context.Context) ([]Plan, error)
+
+	// Settings: platform-wide JSON values by key (e.g. the platform's email
+	// texts); GetSetting answers ErrNotFound for a missing key.
+	GetSetting(ctx context.Context, key string) ([]byte, error)
+	PutSetting(ctx context.Context, key string, value []byte) error
 	// Leases are shared, many at a time: PutLease registers one under a
 	// scope until ttl or DeleteLease; Leases counts the unexpired ones.
 	PutLease(ctx context.Context, scope, id string, ttl time.Duration) error
@@ -314,6 +324,21 @@ type Email struct {
 	ProviderID string     `json:"provider_id"`
 	CreatedAt  time.Time  `json:"created_at"`
 	SentAt     *time.Time `json:"sent_at"`
+}
+
+// Plans of a venue account.
+const (
+	PlanTrial = "trial" // a test period: everything but emails to guests and teams
+	PlanPaid  = "paid"
+)
+
+// Plan is a venue's account plan. Only the platform (superusers) sets it;
+// a venue without one is on trial.
+type Plan struct {
+	ID        string     `json:"id"` // the venue id
+	Plan      string     `json:"plan"`
+	TrialEnds *time.Time `json:"trial_ends"`
+	UpdatedAt time.Time  `json:"updated_at"`
 }
 
 // FileInfo describes a stored file.

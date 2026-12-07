@@ -1470,6 +1470,19 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "notify",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "0",
+        "1"
+       ]
+      },
+      "description": "0 = don't email the guest (default: email)"
      }
     ],
     "requestBody": {
@@ -2708,6 +2721,12 @@
            }
           },
           "placeholders": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "offByDefault": {
            "type": "array",
            "items": {
             "type": "string"
@@ -4030,6 +4049,18 @@
        "owner",
        "staff"
       ]
+     },
+     "plan": {
+      "type": "string",
+      "enum": [
+       "trial",
+       "paid"
+      ]
+     },
+     "trialEnds": {
+      "type": "string",
+      "format": "date-time",
+      "description": "end of the test period; emails are sent only on a paid plan"
      }
     }
    },
@@ -4092,6 +4123,9 @@
      "off": {
       "type": "boolean"
      },
+     "on": {
+      "type": "boolean"
+     },
      "subject": {
       "type": "object",
       "additionalProperties": {
@@ -4136,6 +4170,18 @@
      "reminderHours": {
       "type": "integer",
       "description": "0 = 24"
+     },
+     "thankYouHours": {
+      "type": "integer",
+      "description": "0 = 2"
+     },
+     "reviewUrl": {
+      "type": "string",
+      "description": "https review page for the thank-you email"
+     },
+     "summaryHour": {
+      "type": "integer",
+      "description": "venue-local hour of the daily summary (0 = 7)"
      },
      "templates": {
       "type": "object",

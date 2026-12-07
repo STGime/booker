@@ -39,6 +39,26 @@
     "staff_cancelled": {
       "subject": "Buchung storniert: {name}, {date} {time}",
       "body": "Ein Gast hat seine Buchung online storniert.\n\n{details}\n\nGast: {name}\nE-Mail: {email}\nTelefon: {phone}"
+    },
+    "thank_you": {
+      "subject": "Danke für deinen Besuch bei {venue}!",
+      "body": "Hallo {name},\n\ndanke, dass du am {date} bei uns warst – wir hoffen, du hattest viel Spaß!\n\n{review}\n\nWir freuen uns, dich bald wiederzusehen.\n{venue}"
+    },
+    "series_confirmation": {
+      "subject": "Deine Serienbuchung bei {venue}: {count} Termine",
+      "body": "Hallo {name},\n\nvielen Dank – deine Serienbuchung ist bestätigt: {offer} für {guests} Personen, {time}–{end}, an diesen Terminen:\n\n{dates}\n\n{manage}\n\nBis bald,\n{venue}"
+    },
+    "series_changed": {
+      "subject": "Deine Serienbuchung wurde geändert",
+      "body": "Hallo {name},\n\ndeine Serienbuchung wurde geändert. Das sind die Termine ab jetzt: {offer} für {guests} Personen, {time}–{end}.\n\n{dates}\n\nBis bald,\n{venue}"
+    },
+    "series_cancelled": {
+      "subject": "Deine Serienbuchung wurde storniert",
+      "body": "Hallo {name},\n\ndiese Termine deiner Serienbuchung wurden storniert:\n\n{dates}\n\nViele Grüße,\n{venue}"
+    },
+    "staff_daily": {
+      "subject": "Heute bei {venue}: {count} Buchungen, {guests} Personen",
+      "body": "Guten Morgen!\n\nDas sind die Buchungen von heute ({date}):\n\n{bookings}"
     }
   },
   "labels": {
@@ -62,7 +82,12 @@
     "line_category": "Personen",
     "line_addon": "Extra",
     "sample_name": "Alex Beispiel",
-    "sample_notes": "Geburtstagsfeier"
+    "sample_notes": "Geburtstagsfeier",
+    "review": "Bewertung abgeben",
+    "review_text": "Bewertung abgeben: {link}",
+    "no_bookings": "Heute keine Buchungen.",
+    "requested_short": "Anfrage",
+    "guests_short": "{n} Pers."
   },
   "weekdays": [
     "So.",

@@ -55,7 +55,7 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     block: (body) => req('POST', `${v}/blocks`, body),
     removeBlock: (id) => req('DELETE', `${v}/blocks/${encodeURIComponent(id)}`),
     cancel: (id, following = false, notify) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/cancel${qs({ scope: following ? 'following' : null, notify: mail(notify) })}`),
-    series: (body) => req('POST', `${v}/series`, body),
+    series: (body, notify) => req('POST', `${v}/series${qs({ notify: mail(notify) })}`, body),
     change: (id, body, following = false, notify) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/change${qs({ scope: following ? 'following' : null, notify: mail(notify) })}`, body),
     confirm: (id, notify) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/confirm${qs({ notify: mail(notify) })}`),
     emails: (id) => req('GET', `${a}/bookings/${encodeURIComponent(id)}/emails`),

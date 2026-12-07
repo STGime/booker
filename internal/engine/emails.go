@@ -11,9 +11,13 @@ import (
 // booking's address, staff_* emails to EmailSettings.StaffTo.
 var EmailKinds = []string{
 	"confirmation", "request_received", "request_accepted", "request_declined",
-	"changed", "cancelled", "reminder",
-	"staff_new", "staff_changed", "staff_cancelled",
+	"changed", "cancelled", "reminder", "thank_you",
+	"series_confirmation", "series_changed", "series_cancelled",
+	"staff_new", "staff_changed", "staff_cancelled", "staff_daily",
 }
+
+// EmailsOffByDefault: kinds a venue switches on itself (EmailTemplate.On).
+var EmailsOffByDefault = map[string]bool{"thank_you": true, "staff_daily": true}
 
 // EmailLangs: languages email templates can be written in.
 var EmailLangs = []string{"en", "de"}
@@ -42,6 +46,13 @@ type EmailSettings struct {
 	ManageURL string `json:"manageUrl,omitempty"`
 	// ReminderHours before the start (0 = 24).
 	ReminderHours int `json:"reminderHours,omitempty"`
+	// ThankYouHours after the end (0 = 2).
+	ThankYouHours int `json:"thankYouHours,omitempty"`
+	// ReviewURL: where guests can leave a review (https), for the
+	// thank-you email's {review} button.
+	ReviewURL string `json:"reviewUrl,omitempty"`
+	// SummaryHour: venue-local hour of the team's daily summary (0 = 7).
+	SummaryHour int `json:"summaryHour,omitempty"`
 	// Templates by kind (see EmailKinds).
 	Templates map[string]EmailTemplate `json:"templates,omitempty"`
 }
@@ -49,7 +60,9 @@ type EmailSettings struct {
 // EmailTemplate overrides one email. Subject and Body per language; a
 // missing language uses the default text.
 type EmailTemplate struct {
+	// Off switches an email off; On switches on one of EmailsOffByDefault.
 	Off     bool `json:"off,omitempty"`
+	On      bool `json:"on,omitempty"`
 	Subject I18n `json:"subject,omitempty"`
 	Body    I18n `json:"body,omitempty"`
 }
@@ -60,6 +73,31 @@ const (
 	MaxEmailSubject = 200
 	MaxEmailBody    = 20000
 )
+
+// Enabled reports whether the venue sends this kind of email.
+func (e EmailSettings) Enabled(kind string) bool {
+	t := e.Templates[kind]
+	if EmailsOffByDefault[kind] {
+		return t.On && !t.Off
+	}
+	return !t.Off
+}
+
+// ThankYou returns the delay of the thank-you email after the end.
+func (e EmailSettings) ThankYou() int {
+	if e.ThankYouHours <= 0 {
+		return 2
+	}
+	return e.ThankYouHours
+}
+
+// Summary returns the venue-local hour of the daily summary.
+func (e EmailSettings) Summary() int {
+	if e.SummaryHour <= 0 {
+		return 7
+	}
+	return e.SummaryHour
+}
 
 // Reminder returns the reminder lead time in hours.
 func (e EmailSettings) Reminder() int {
@@ -98,6 +136,18 @@ func (e EmailSettings) validate() error {
 	}
 	if e.ReminderHours < 0 || e.ReminderHours > 168 {
 		return cfgErr("reminder_hours", A{"hours": e.ReminderHours})
+	}
+	if e.ThankYouHours < 0 || e.ThankYouHours > 72 {
+		return cfgErr("thank_you_hours", A{"hours": e.ThankYouHours})
+	}
+	if e.SummaryHour < 0 || e.SummaryHour > 23 {
+		return cfgErr("summary_hour", A{"hour": e.SummaryHour})
+	}
+	if e.ReviewURL != "" {
+		u, err := url.Parse(e.ReviewURL)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || len(e.ReviewURL) > 500 {
+			return cfgErr("review_url", A{"url": e.ReviewURL})
+		}
 	}
 	for k, t := range e.Templates {
 		if !IsEmailKind(k) {
