@@ -176,11 +176,21 @@ WEB=$(upsert "$SLUG-web" "$REGISTRY/web:$TAG" 128 "$MIN" "$MAX" /healthz timeout
 read -r WEB_ID WEB_HOST <<<"$WEB"
 
 if [[ -n ${WEB_DOMAIN:-} ]]; then
-	if ! scw container domain list container-id="$WEB_ID" region=$REGION -o json | jq -e --arg h "$WEB_DOMAIN" 'any(.[]; .hostname == $h)' >/dev/null; then
+	# A domain added before its CNAME pointed here ends in an error state
+	# (no certificate) and is not retried by Scaleway: add it again.
+	dom=$(scw container domain list container-id="$WEB_ID" region=$REGION -o json | jq -c --arg h "$WEB_DOMAIN" '[.[] | select(.hostname == $h)][0] // empty')
+	if [[ -n $dom && $(jq -r .status <<<"$dom") != ready ]]; then
+		echo "domain $WEB_DOMAIN: $(jq -r '.status + " " + (.error_message // "")' <<<"$dom"); adding it again" >&2
+		scw container domain delete "$(jq -r .id <<<"$dom")" region=$REGION -w >/dev/null || scw container domain delete "$(jq -r .id <<<"$dom")" region=$REGION >/dev/null
+		dom=""
+	fi
+	if [[ -z $dom ]]; then
 		say "domain $WEB_DOMAIN (its CNAME must point to $WEB_HOST)"
 		# fails until the CNAME is visible: the rest of the deploy still counts
-		scw container domain create container-id="$WEB_ID" hostname="$WEB_DOMAIN" region=$REGION >/dev/null ||
+		scw container domain create container-id="$WEB_ID" hostname="$WEB_DOMAIN" region=$REGION -w -o json | jq -r '"domain: " + .status + " " + (.error_message // "")' ||
 			echo "warning: $WEB_DOMAIN not attached yet: set its CNAME to $WEB_HOST and deploy again" >&2
+	else
+		echo "domain $WEB_DOMAIN: ready"
 	fi
 fi
 
