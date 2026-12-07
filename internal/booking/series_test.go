@@ -3,6 +3,7 @@ package booking_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -126,7 +127,7 @@ func TestSeriesKeepsWallClockAcrossDST(t *testing.T) {
 
 func TestSeriesLimits(t *testing.T) {
 	s, _, _ := setup(t)
-	for _, r := range []booking.SeriesRequest{clubSeries(1, 1), clubSeries(53, 1), clubSeries(4, 0), clubSeries(4, 5)} {
+	for _, r := range []booking.SeriesRequest{clubSeries(1, 1), clubSeries(53, 1), clubSeries(4, 0), clubSeries(4, 9)} {
 		if _, err := s.BookSeries(ctx, "schwarzlicht-insel", r); !errors.Is(err, booking.ErrInvalid) {
 			t.Fatalf("count %d every %d: %v", r.Count, r.EveryWeeks, err)
 		}
@@ -339,5 +340,29 @@ func TestStaffBookingWithChosenLanes(t *testing.T) {
 	gb, err := s.Book(ctx, "schwarzlicht-insel", g)
 	if err != nil || lanesOf(t, mem, gb.ID)["lane-5"] {
 		t.Fatalf("guest: %v %v", err, lanesOf(t, mem, gb.ID))
+	}
+}
+
+// The club meets on the 2nd Tuesday of each month until June, 19:00 local
+// time also after the clocks change in March.
+func TestSeriesMonthlyNthUntil(t *testing.T) {
+	s, _, _ := setup(t)
+	r := clubSeries(0, 0)
+	r.Repeat, r.Every, r.Until = booking.RepeatMonthlyNth, 1, "2027-06-30"
+	r.Date, r.Start = "2027-01-12", time.Date(2027, 1, 12, 19, 0, 0, 0, berlin)
+	res, err := s.BookSeries(ctx, "schwarzlicht-insel", r)
+	if err != nil || res.Failed != 0 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	var got []string
+	for _, o := range res.Occurrences {
+		st := o.Start.In(berlin)
+		if st.Hour() != 19 || st.Weekday() != time.Tuesday {
+			t.Errorf("%s starts %v", o.Date, st)
+		}
+		got = append(got, o.Date)
+	}
+	if want := "[2027-01-12 2027-02-09 2027-03-09 2027-04-13 2027-05-11 2027-06-08]"; fmt.Sprint(got) != want {
+		t.Fatalf("dates %v, want %s", got, want)
 	}
 }
