@@ -2752,6 +2752,7 @@
       "enum": [
        "person",
        "category",
+       "unit",
        "booking",
        "addon"
       ]
@@ -2933,6 +2934,14 @@
        "perBooking": {
         "type": "integer",
         "description": "amount in euro cents"
+       },
+       "perUnit": {
+        "type": "integer",
+        "description": "per booked resource of unitType, e.g. per lane"
+       },
+       "unitType": {
+        "type": "string",
+        "description": "exclusive resource type the offer books"
        },
        "perHour": {
         "type": "boolean"

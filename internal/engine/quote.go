@@ -28,7 +28,7 @@ type Selection struct {
 
 // Line is one priced item of a quote, stored on the booking as a snapshot.
 type Line struct {
-	Kind     string `json:"kind"` // person | category | booking | addon
+	Kind     string `json:"kind"` // person | category | unit | booking | addon
 	ID       string `json:"id,omitempty"`
 	Name     I18n   `json:"name,omitempty"`
 	Quantity int    `json:"quantity"`
@@ -51,9 +51,45 @@ func selErr(format string, args ...any) error {
 	return fmt.Errorf("%w: "+format, append([]any{ErrSelection}, args...)...)
 }
 
-// Quote prices a booking. Per-person and per-booking prices are multiplied
-// by the booked hours when PerHour is set; add-ons never are.
+// Quote prices a booking. Per-person, per-unit and per-booking prices are
+// multiplied by the booked hours when PerHour is set; add-ons never are.
+// Per-unit prices count the resources the offer needs for the party size.
 func (o Offer) Quote(guests int, d Minutes, sel Selection) (Quote, error) {
+	return o.quote(guests, d, sel, o.units(guests), nil)
+}
+
+// Quote prices a booking like Offer.Quote, but counts units the way the
+// allocator books them: staff-chosen (exact) resources raise each
+// requirement's count to at least their number. It also names the unit line.
+func (e *Engine) Quote(o Offer, guests int, d Minutes, sel Selection, exact []string) (Quote, error) {
+	n := 0
+	for _, id := range exact {
+		if r, ok := e.resByID[id]; ok && r.TypeID == o.Price.UnitType {
+			n++
+		}
+	}
+	units := 0
+	for _, rq := range o.Requirements {
+		if rq.TypeID == o.Price.UnitType {
+			units += max(rq.Count.Resolve(guests), n)
+		}
+	}
+	return o.quote(guests, d, sel, units, e.types[o.Price.UnitType].Name)
+}
+
+// units: how many resources of the price's unit type the offer books for
+// this party size.
+func (o Offer) units(guests int) int {
+	n := 0
+	for _, rq := range o.Requirements {
+		if rq.TypeID == o.Price.UnitType {
+			n += rq.Count.Resolve(guests)
+		}
+	}
+	return n
+}
+
+func (o Offer) quote(guests int, d Minutes, sel Selection, units int, unitName I18n) (Quote, error) {
 	p := o.Price
 	if guests < 1 || guests > MaxGuests {
 		return Quote{}, selErr("party size %d out of range", guests)
@@ -109,6 +145,9 @@ func (o Offer) Quote(guests int, d Minutes, sel Selection) (Quote, error) {
 			}
 		}
 	}
+	if p.PerUnit > 0 && units > 0 {
+		add(Line{Kind: "unit", ID: p.UnitType, Name: unitName, Quantity: units, Unit: hours(p.PerUnit), Amount: hours(p.PerUnit) * int64(units)})
+	}
 	if p.PerBooking > 0 {
 		add(Line{Kind: "booking", Quantity: 1, Unit: hours(p.PerBooking), Amount: hours(p.PerBooking)})
 	}
@@ -149,11 +188,11 @@ func (o Offer) Quote(guests int, d Minutes, sel Selection) (Quote, error) {
 
 func validatePrices(o Offer) error {
 	p := o.Price
-	if p.PerPerson < 0 || p.PerBooking < 0 || p.Deposit < 0 {
+	if p.PerPerson < 0 || p.PerBooking < 0 || p.PerUnit < 0 || p.Deposit < 0 {
 		return cfgErr("negative_price", A{"offer": o.ID})
 	}
 	tooHigh := func(x int64) bool { return x > MaxPrice }
-	if tooHigh(p.PerPerson) || tooHigh(p.PerBooking) || tooHigh(p.Deposit) {
+	if tooHigh(p.PerPerson) || tooHigh(p.PerBooking) || tooHigh(p.PerUnit) || tooHigh(p.Deposit) {
 		return cfgErr("price_too_high", A{"offer": o.ID})
 	}
 	seen := map[string]bool{}

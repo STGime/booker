@@ -357,5 +357,10 @@
   "everyMinutes": "Start alle {n} Min.",
   "packageOf": "Paket aus {n} Teilen",
   "singleOffer": "Einzelangebot",
-  "guestsRange": "{min}–{max} Gäste"
+  "guestsRange": "{min}–{max} Gäste",
+  "cfg_unit_type": "{offer}: Der Preis pro Einheit braucht einen Ressourcentyp, den das Angebot bucht und der nicht geteilt wird (Pool).",
+  "line_unit": "Pro Einheit",
+  "price_per_unit": "Preis pro Ressource",
+  "price_unit_none": "— keine —",
+  "price_unit_amount": "Preis pro {type} (€)"
 }

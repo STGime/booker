@@ -116,7 +116,12 @@ type Offer struct {
 type Price struct {
 	PerPerson  int64 `json:"perPerson"`
 	PerBooking int64 `json:"perBooking"`
-	// PerHour multiplies PerPerson and PerBooking by the booked hours.
+	// PerUnit is charged for each booked resource of UnitType (e.g. €30
+	// per lane, however many play on it). UnitType must be a non-pool
+	// resource type the offer books.
+	PerUnit  int64  `json:"perUnit,omitempty"`
+	UnitType string `json:"unitType,omitempty"`
+	// PerHour multiplies PerPerson, PerBooking and PerUnit by the booked hours.
 	PerHour bool `json:"perHour,omitempty"`
 	// Deposit charged online at booking (goes to the venue's Mollie account).
 	Deposit int64 `json:"deposit,omitempty"`
@@ -206,13 +211,6 @@ type AddOn struct {
 	PerPerson bool `json:"perPerson,omitempty"`
 	// Max quantity per booking (0 = no limit). Ignored for per-person add-ons.
 	Max int `json:"max,omitempty"`
-}
-
-// Total returns the base price for a party size and duration (no add-ons,
-// all guests in the first category).
-func (p Price) Total(guests int, d Minutes) int64 {
-	q, _ := Offer{Price: p}.Quote(guests, d, Selection{})
-	return q.Total
 }
 
 // I18n maps a language code ("en", "de") to text.
@@ -347,7 +345,7 @@ var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "e
 	"duplicate_resource", "resource_unknown_type", "pool_capacity", "duplicate_offer", "no_durations", "bad_duration",
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
-	"negative_price", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy",
+	"negative_price", "unit_type", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy",
 	"theme_mode", "theme_color", "theme_radius", "theme_font"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
@@ -445,6 +443,17 @@ func (v *Venue) Validate() error {
 		}
 		if len(o.Requirements) == 0 {
 			return cfgErr("no_requirements", A{"offer": o.ID})
+		}
+		if o.Price.PerUnit > 0 || o.Price.UnitType != "" {
+			ok := false
+			for _, rq := range o.Requirements {
+				if rq.TypeID == o.Price.UnitType && !types[rq.TypeID].Pool {
+					ok = true
+				}
+			}
+			if !ok {
+				return cfgErr("unit_type", A{"offer": o.ID, "type": o.Price.UnitType})
+			}
 		}
 		for _, rq := range o.Requirements {
 			t, ok := types[rq.TypeID]

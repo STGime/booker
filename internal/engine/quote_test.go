@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/fixture"
 )
 
 func partyOffer() engine.Offer {
@@ -188,5 +189,73 @@ func TestValidateRejectsAbsurdPrices(t *testing.T) {
 	var ce *engine.ConfigError
 	if _, err := engine.New(v); !errors.As(err, &ce) || ce.Code != "price_too_high" {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// UC: bowling priced per lane and hour, whatever the number of players
+// (Schwarzlicht-Insel: €30 per lane per hour, up to 6 players per lane).
+func TestQuotePerLanePerHour(t *testing.T) {
+	v := fixture.Schwarzlicht()
+	e, err := engine.New(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o, _ := e.Offer("bowling")
+	if o.Price.PerUnit != 3000 || o.Price.UnitType != "lane" || o.Price.PerPerson != 0 {
+		t.Fatalf("fixture bowling price: %+v", o.Price)
+	}
+	cases := []struct {
+		guests int
+		d      engine.Minutes
+		exact  []string
+		lanes  int
+		total  int64
+	}{
+		{4, 60, nil, 1, 3000},  // 4 players: one lane, one hour
+		{6, 120, nil, 1, 6000}, // a full lane, two hours
+		{9, 60, nil, 2, 6000},  // 9 players need two lanes
+		{36, 60, nil, 6, 18000},
+		{4, 60, []string{"lane-1", "lane-2"}, 2, 6000},  // staff gave them two lanes
+		{4, 60, []string{"lane-3", "table-1"}, 1, 3000}, // only lanes count
+		{14, 60, []string{"lane-6"}, 3, 9000},           // staff picks one lane, the party still needs 3
+	}
+	for _, c := range cases {
+		q, err := e.Quote(o, c.guests, c.d, engine.Selection{}, c.exact)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if q.Total != c.total || len(q.Lines) != 1 || q.Lines[0].Kind != "unit" || q.Lines[0].Quantity != c.lanes || q.Lines[0].Name["de"] != "Bowlingbahn" {
+			t.Errorf("%d guests %d min %v: %+v", c.guests, c.d, c.exact, q)
+		}
+	}
+	// without the engine (no resource names), the count still comes from the requirement
+	if q, _ := o.Quote(9, 60, engine.Selection{}); q.Total != 6000 {
+		t.Errorf("offer quote: %+v", q)
+	}
+}
+
+func TestValidatePerUnitPrice(t *testing.T) {
+	bad := map[string]func(*engine.Offer){
+		"no unit type":          func(o *engine.Offer) { o.Price.PerUnit = 100 },
+		"type not in the offer": func(o *engine.Offer) { o.Price.PerUnit, o.Price.UnitType = 100, "lane" },
+		"pool type":             func(o *engine.Offer) { o.Price.PerUnit, o.Price.UnitType = 100, "minigolf" },
+		"negative":              func(o *engine.Offer) { o.Price.PerUnit, o.Price.UnitType = -1, "table" },
+		"too high":              func(o *engine.Offer) { o.Price.PerUnit, o.Price.UnitType = engine.MaxPrice+1, "table" },
+	}
+	for name, m := range bad {
+		v := newVenueWithPartyOffer()
+		o := &v.Offers[len(v.Offers)-1]
+		o.Requirements = append(o.Requirements, engine.Requirement{TypeID: "minigolf"})
+		m(o)
+		var ce *engine.ConfigError
+		if _, err := engine.New(v); !errors.As(err, &ce) {
+			t.Errorf("%s: expected config error, got %v", name, err)
+		}
+	}
+	v := newVenueWithPartyOffer()
+	o := &v.Offers[len(v.Offers)-1]
+	o.Price.PerUnit, o.Price.UnitType = 2000, "table"
+	if _, err := engine.New(v); err != nil {
+		t.Fatalf("per table price rejected: %v", err)
 	}
 }
