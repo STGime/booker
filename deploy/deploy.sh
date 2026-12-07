@@ -182,13 +182,14 @@ if [[ -n ${WEB_DOMAIN:-} ]]; then
 	dom=$(scw container domain list container-id="$WEB_ID" region=$REGION -o json | jq -c --arg h "$WEB_DOMAIN" '[.[] | select(.hostname == $h)][0] // empty')
 	if [[ -n $dom && $(jq -r .status <<<"$dom") != ready ]]; then
 		echo "domain $WEB_DOMAIN: $(jq -r '.status + " " + (.error_message // "")' <<<"$dom"); adding it again" >&2
-		scw container domain delete "$(jq -r .id <<<"$dom")" region=$REGION -w >/dev/null || scw container domain delete "$(jq -r .id <<<"$dom")" region=$REGION >/dev/null
+		scw container domain delete "$(jq -r .id <<<"$dom")" region=$REGION >/dev/null
+		sleep 10
 		dom=""
 	fi
 	if [[ -z $dom ]]; then
 		say "domain $WEB_DOMAIN (its CNAME must point to $WEB_HOST)"
 		# fails until the CNAME is visible: the rest of the deploy still counts
-		scw container domain create container-id="$WEB_ID" hostname="$WEB_DOMAIN" region=$REGION -w -o json | jq -r '"domain: " + .status + " " + (.error_message // "")' ||
+		scw container domain create container-id="$WEB_ID" hostname="$WEB_DOMAIN" region=$REGION -o json | jq -r '"domain: " + .status + " (the certificate follows within minutes)"' ||
 			echo "warning: $WEB_DOMAIN not attached yet: set its CNAME to $WEB_HOST and deploy again" >&2
 	else
 		echo "domain $WEB_DOMAIN: ready"
