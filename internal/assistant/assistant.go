@@ -24,6 +24,9 @@ type Intent struct {
 	Offer  string `json:"offer"`  // an offer id of the venue, or ""
 	Guests int    `json:"guests"` // 0 = not said
 	Date   string `json:"date"`   // YYYY-MM-DD, "" = not said
+	// After: the start of a vaguer period ("in January", "next week"):
+	// the search looks from that day on
+	After string `json:"after,omitempty"`
 	// Weekday ("monday"…) or Day ("today", "tomorrow", "day_after_tomorrow"):
 	// relative dates the server resolves (models are bad at date maths)
 	Weekday  string `json:"weekday,omitempty"`
@@ -74,12 +77,14 @@ Answer with one JSON object only, no text around it:
  "weekday": "<monday..sunday if the guest names a weekday, else empty>",
  "day": "<today, tomorrow or day_after_tomorrow if the guest says so, else empty>",
  "date": "<YYYY-MM-DD only for a calendar date like 'on the 5th' or '24.12.', else empty>",
+ "after": "<YYYY-MM-DD: first day of a period like 'in January' (2027-01-01) or 'next week' (its Monday), else empty>",
  "from": "<earliest start HH:MM or empty>", "to": "<latest start HH:MM or empty>",
  "duration": <minutes or 0>}
 Rules: pick the offer whose description fits best (a birthday or party with kids
 fits a party offer); leave fields empty when the guest didn't say them; for a
 weekday, today or tomorrow fill "weekday" or "day" and leave "date" empty; for
-a calendar date use the calendar below (the next such date); "afternoon" means
+a calendar date use the calendar below (the next such date); "Saturday in January"
+is weekday "saturday" with after = the 1st of the next January; "afternoon" means
 from 14:00 to 17:00, "evening" from 17:00 to 21:00, "morning" from 09:00 to
 12:00; "2 hours" means duration 120. The guest may write German or English.
 Never invent offers that are not in the list.`
@@ -136,11 +141,20 @@ func clock(s string) (int, bool) {
 
 // clean drops what the venue can't do.
 func clean(in Intent, e *engine.Engine, today time.Time) Intent {
+	// a period start ("in January"): from that day on, never in the past
+	from := today
+	if d, err := time.ParseInLocation("2006-01-02", in.After, e.Location()); err == nil && d.After(today) && d.Before(today.AddDate(1, 0, 0)) {
+		from = d
+	} else {
+		in.After = ""
+	}
 	// relative dates first: they win over a date the model worked out
 	if n, ok := map[string]int{"today": 0, "tomorrow": 1, "day_after_tomorrow": 2}[strings.ToLower(in.Day)]; ok {
 		in.Date = today.AddDate(0, 0, n).Format("2006-01-02")
+		in.After = ""
 	} else if wd, ok := weekdays[strings.ToLower(in.Weekday)]; ok {
-		in.Date = today.AddDate(0, 0, (int(wd)-int(today.Weekday())+7)%7).Format("2006-01-02")
+		in.Date = from.AddDate(0, 0, (int(wd)-int(from.Weekday())+7)%7).Format("2006-01-02")
+		in.After = ""
 	}
 	in.Weekday, in.Day = "", ""
 	if _, ok := e.Offer(in.Offer); !ok {
@@ -225,13 +239,17 @@ func (a *Assistant) propose(ctx context.Context, e *engine.Engine, in Intent, to
 	if len(offers) == 0 {
 		return []Proposal{}, nil // e.g. a party size no offer takes
 	}
-	days := []time.Time{today}
+	start := today
+	if d, err := time.ParseInLocation("2006-01-02", in.After, e.Location()); err == nil {
+		start = d
+	}
+	days := []time.Time{start}
 	if in.Date != "" {
 		d, _ := time.ParseInLocation("2006-01-02", in.Date, e.Location())
 		days = []time.Time{d}
 	} else {
 		for i := 1; i < 7; i++ {
-			days = append(days, today.AddDate(0, 0, i))
+			days = append(days, start.AddDate(0, 0, i))
 		}
 	}
 	from, hasFrom := clock(in.From)

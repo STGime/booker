@@ -145,11 +145,23 @@ func TestRelativeDatesAreResolvedHere(t *testing.T) {
 		`{"offer":"bowling","guests":4,"weekday":"thursday"}`:                   "2026-12-10",
 		`{"offer":"bowling","guests":4,"day":"tomorrow","date":"2027-01-01"}`:   "2026-12-05",
 		`{"offer":"bowling","guests":4,"date":"2026-12-24"}`:                    "2026-12-24",
+		// "Saturday in January"
+		`{"offer":"bowling","guests":4,"weekday":"saturday","after":"2027-01-01","date":"2026-12-05"}`: "2027-01-02",
+		// a period in the past is ignored
+		`{"offer":"bowling","guests":4,"weekday":"saturday","after":"2026-01-01"}`: "2026-12-05",
 	} {
 		a, _ := setup(t, answer)
 		ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "x", nil)
 		if err != nil || ans.Understood.Date != want {
 			t.Errorf("%s: %q %v", answer, ans.Understood.Date, err)
 		}
+	}
+}
+
+func TestPeriodWithoutWeekday(t *testing.T) {
+	a, _ := setup(t, `{"offer":"bowling","guests":4,"after":"2027-01-01"}`)
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "bowling in january", nil)
+	if err != nil || len(ans.Proposals) == 0 || ans.Proposals[0].Date < "2027-01-01" {
+		t.Fatalf("%+v %v", ans, err)
 	}
 }

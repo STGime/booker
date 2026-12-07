@@ -123,7 +123,8 @@
   // look up times and prices, never book.
   const previewFetch = (url, init = {}) => {
     const m = (init.method || 'GET').toUpperCase();
-    if (m === 'GET' || (m === 'POST' && String(url).split('?')[0].endsWith('/quote'))) return fetch(url, init);
+    // reading is allowed: prices and the free-text search
+    if (m === 'GET' || (m === 'POST' && /\/(quote|ask)$/.test(String(url).split('?')[0]))) return fetch(url, init);
     return Promise.resolve(new Response(JSON.stringify({ error: 'preview', message: t('previewNoBooking') }), { status: 403, headers: { 'Content-Type': 'application/json' } }));
   };
   const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
