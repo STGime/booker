@@ -344,5 +344,6 @@
   "err_last_owner": "A venue needs at least one owner.",
   "err_too_many_venues": "You already have the most venues one account can create. Contact us for more.",
   "err_account_suspended": "This account is suspended.",
-  "emailAddress": "Email"
+  "emailAddress": "Email",
+  "emailConfirmed": "Your email is confirmed. Please sign in."
 }

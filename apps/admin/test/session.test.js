@@ -133,3 +133,14 @@ describe('auth errors', () => {
     expect(authCode(500, {})).toBe('failed');
   });
 });
+
+describe('email confirmation', () => {
+  it('reports whether confirming also signed in', async () => {
+    const fetchImpl = async (url) => url.endsWith('/v1/auth/config')
+      ? json(200, { enabled: true, url: 'https://p.eb', publicKey: 'eb_pk_1' })
+      : json(200, { message: 'email verified' });
+    const s = createSession({ apiUrl: 'http://api', storage: mem(), tab: mem(), fetchImpl });
+    expect(await s.verify('tok')).toBe(false);
+    expect(s.current()).toBeNull();
+  });
+});

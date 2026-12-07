@@ -42,9 +42,10 @@
   // the email confirmation link signs in right away
   if (action === 'verify' && linkToken) {
     run(async () => {
-      await session.verify(linkToken);
+      const signedIn = await session.verify(linkToken);
       clearLink();
-      onDone();
+      if (signedIn) onDone();
+      else msg = t('emailConfirmed');
     }).then(() => { if (err) clearLink(); });
   }
 
