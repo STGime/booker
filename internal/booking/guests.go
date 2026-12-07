@@ -116,7 +116,7 @@ func (s *Service) guestKeyFor(ctx context.Context, b store.Booking) string {
 	if e, err := s.Engine(ctx, b.VenueID); err == nil {
 		cc = CountryCode(e.Venue().TimeZone)
 	}
-	return GuestKey(b, cc)
+	return s.resolveGuest(ctx, b.VenueID, GuestKey(b, cc))
 }
 
 // Guest is a summary of one guest's bookings at a venue.
@@ -132,6 +132,29 @@ type Guest struct {
 	LastVisit *time.Time `json:"lastVisit,omitempty"`
 	NextVisit *time.Time `json:"nextVisit,omitempty"`
 	Note      string     `json:"note,omitempty"`
+	Company   string     `json:"company,omitempty"`
+	// Profile: the details staff keep (salutation, address …); nil if none.
+	Profile *store.GuestProfile `json:"profile,omitempty"`
+}
+
+// withNote adds what staff keep about the guest to the summary from
+// bookings: the note, and the record's name, contact and company.
+func (g *Guest) withNote(n store.GuestNote) {
+	g.Note = n.Note
+	if n.Profile.Empty() {
+		return
+	}
+	p := *n.Profile
+	g.Profile, g.Company = &p, p.Company
+	if p.Name != "" {
+		g.Name = p.Name
+	}
+	if g.Email == "" {
+		g.Email = p.Email
+	}
+	if g.Phone == "" {
+		g.Phone = p.Phone
+	}
 }
 
 // recentBookings: the bookings the guest list is built from (the last
@@ -210,14 +233,14 @@ func summarize(key string, bs []store.Booking, now time.Time) Guest {
 	return g
 }
 
-func (s *Service) groupByGuest(ctx context.Context, bs []store.Booking) map[string][]store.Booking {
+func (s *Service) groupByGuest(ctx context.Context, bs []store.Booking, merged map[string]string) map[string][]store.Booking {
 	out := map[string][]store.Booking{}
 	for _, b := range bs {
 		k := b.GuestKey
 		if k == "" {
 			k = s.guestKeyFor(ctx, b) // written before guest keys existed
 		}
-		out[k] = append(out[k], b)
+		out[follow(merged, k)] = append(out[follow(merged, k)], b)
 	}
 	return out
 }
@@ -237,11 +260,33 @@ func (s *Service) Guests(ctx context.Context, venueID, q string, limit int) ([]G
 	}
 	qp := intlPhone(q, cc) // a phone number in any form
 	qd := strings.TrimLeft(digitsOnly(q), "0")
+	notes, merged, err := s.guestNotes(ctx, venueID)
+	if err != nil {
+		return nil, err
+	}
+	groups := s.groupByGuest(ctx, bs, merged)
+	for k, n := range notes { // guests created by hand, without bookings yet
+		if _, ok := groups[k]; !ok && n.Profile != nil && n.Profile.Manual {
+			groups[k] = nil
+		}
+	}
+	match := func(g Guest) bool {
+		phone := func(p string) bool {
+			return p != "" && (qp != "" && intlPhone(p, cc) == qp || len(qd) >= 3 && strings.Contains(digitsOnly(p), qd))
+		}
+		if q == "" || strings.Contains(strings.ToLower(g.Name), q) || strings.Contains(strings.ToLower(g.Email), q) ||
+			strings.Contains(strings.ToLower(g.Company), q) || phone(g.Phone) {
+			return true
+		}
+		return g.Profile != nil && phone(g.Profile.Phone2)
+	}
 	var out []Guest
-	for k, list := range s.groupByGuest(ctx, bs) {
+	for k, list := range groups {
 		g := summarize(k, list, now)
-		if q != "" && !strings.Contains(strings.ToLower(g.Name), q) && !strings.Contains(strings.ToLower(g.Email), q) &&
-			!(qp != "" && intlPhone(g.Phone, cc) == qp) && !(len(qd) >= 3 && strings.Contains(digitsOnly(g.Phone), qd)) {
+		if n, ok := notes[k]; ok {
+			g.withNote(n)
+		}
+		if !match(g) {
 			continue
 		}
 		out = append(out, g)
@@ -293,11 +338,28 @@ func (s *Service) GuestDetail(ctx context.Context, venueID, key string) (Guest, 
 	if err != nil {
 		return Guest{}, nil, err
 	}
-	g := summarize(key, append([]store.Booking(nil), list...), s.Now())
 	n, err := s.Store.GetGuestNote(ctx, venueID, key)
+	if err == nil && n.MergedInto != "" {
+		return Guest{}, nil, store.ErrNotFound // merged into another guest
+	}
+	// bookings of guests merged into this one that still carry their old
+	// key (written by an instance that hadn't seen the merge yet)
+	if _, merged, merr := s.guestNotes(ctx, venueID); merr == nil {
+		for from, to := range merged {
+			if to == "" || follow(merged, from) != key {
+				continue
+			}
+			more, err := s.Store.GuestBookings(ctx, venueID, from)
+			if err != nil {
+				return Guest{}, nil, err
+			}
+			list = append(list, more...)
+		}
+	}
+	g := summarize(key, append([]store.Booking(nil), list...), s.Now())
 	switch {
 	case err == nil:
-		g.Note = n.Note
+		g.withNote(n)
 	case !errors.Is(err, store.ErrNotFound):
 		return g, nil, err
 	case len(list) == 0:
@@ -318,10 +380,17 @@ func (s *Service) SetGuestNote(ctx context.Context, venueID, key, note string) e
 	}
 	defer endWrite()
 	note = strings.TrimSpace(note)
-	if note == "" {
-		if !guestKeyOK(key) {
-			return store.ErrNotFound
-		}
+	if !guestKeyOK(key) {
+		return store.ErrNotFound
+	}
+	cur, err := s.Store.GetGuestNote(ctx, venueID, key)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	if cur.MergedInto != "" {
+		return store.ErrNotFound
+	}
+	if note == "" && cur.Profile.Empty() {
 		return s.Store.DeleteGuestNote(ctx, venueID, key) // also when no bookings are left
 	}
 	if _, _, err := s.GuestDetail(ctx, venueID, key); err != nil {
@@ -330,7 +399,9 @@ func (s *Service) SetGuestNote(ctx context.Context, venueID, key, note string) e
 	if len([]rune(note)) > MaxGuestNote {
 		return fmt.Errorf("%w: note longer than %d characters", ErrInvalid, MaxGuestNote)
 	}
-	return s.Store.PutGuestNote(ctx, store.GuestNote{VenueID: venueID, Key: key, Note: note, UpdatedAt: s.Now()})
+	cur.VenueID, cur.Key, cur.Note, cur.UpdatedAt = venueID, key, note, s.Now()
+	defer s.guestsChanged(venueID)
+	return s.Store.PutGuestNote(ctx, cur)
 }
 
 // GuestExport is everything stored about a guest (GDPR art. 15/20).

@@ -127,7 +127,8 @@ func (s *Eurobase) schema() map[string][]col {
 		s.t("blocks"): {id, txt("venue_id"), {Name: "resource_ids", Type: "jsonb"}, ts("start_at"), ts("end_at"),
 			txt("reason"), ts("created_at"), owner},
 		s.t("attachments"): {id, txt("venue_id"), txt("booking_id"), txt("name"), txt("content_type"), num("size"), txt("file_key"), ts("created_at"), owner},
-		s.t("guest_notes"): {id, txt("venue_id"), txt("guest_key"), {Name: "note", Type: "text", Nullable: true}, ts("updated_at"), owner},
+		s.t("guest_notes"): {id, txt("venue_id"), txt("guest_key"), {Name: "note", Type: "text", Nullable: true}, ts("updated_at"),
+			{Name: "profile", Type: "jsonb", Nullable: true, Added: true}, {Name: "merged_into", Type: "text", Nullable: true, Added: true}, owner},
 		// member_id, not user_id: that column is the RLS owner
 		s.t("memberships"): {id, txt("venue_id"), txt("member_id"), txt("email"), txt("role"), ts("created_at"), owner},
 		s.t("erasures"):    {id, txt("venue_id"), txt("guest_key"), ts("created_at"), owner},
@@ -623,7 +624,7 @@ func (s *Eurobase) PutGuestNote(ctx context.Context, n GuestNote) error {
 	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("guest_notes"), nil, n, nil)
 	if errors.Is(err, ErrConflict) {
 		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("guest_notes")+"/"+url.PathEscape(n.ID), nil,
-			map[string]any{"note": n.Note, "updated_at": n.UpdatedAt}, nil)
+			map[string]any{"note": n.Note, "profile": n.Profile, "merged_into": n.MergedInto, "updated_at": n.UpdatedAt}, nil)
 	}
 	return err
 }

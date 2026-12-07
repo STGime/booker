@@ -260,14 +260,38 @@ func BookingFields(b Booking, only ...string) (map[string]any, error) {
 	return out, nil
 }
 
-// GuestNote is the staff's note about one guest of a venue.
+// GuestNote is what staff keep about one guest of a venue: a note and the
+// guest record (salutation, company, address …). A row with MergedInto
+// only says that this guest was merged into another one: bookings that
+// would get this key go to that guest instead.
 type GuestNote struct {
-	ID        string    `json:"id"` // venue id + "-" + guest key
-	VenueID   string    `json:"venue_id"`
-	Key       string    `json:"guest_key"`
-	Note      string    `json:"note"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID         string        `json:"id"` // venue id + "-" + guest key
+	VenueID    string        `json:"venue_id"`
+	Key        string        `json:"guest_key"`
+	Note       string        `json:"note"`
+	Profile    *GuestProfile `json:"profile,omitempty"`
+	MergedInto string        `json:"merged_into,omitempty"`
+	UpdatedAt  time.Time     `json:"updated_at"`
 }
+
+// GuestProfile: the guest's details staff keep beyond what bookings carry.
+// Email and phone are for guests created by hand (bookings carry their own).
+type GuestProfile struct {
+	Manual     bool   `json:"manual,omitempty"`     // created by staff, not from a booking
+	Salutation string `json:"salutation,omitempty"` // mr, ms, mx
+	Name       string `json:"name,omitempty"`       // overrides the name from bookings
+	Company    string `json:"company,omitempty"`
+	Street     string `json:"street,omitempty"`
+	Zip        string `json:"zip,omitempty"`
+	City       string `json:"city,omitempty"`
+	Country    string `json:"country,omitempty"`
+	Email      string `json:"email,omitempty"`
+	Phone      string `json:"phone,omitempty"`
+	Phone2     string `json:"phone2,omitempty"`
+}
+
+// Empty: nothing recorded.
+func (p *GuestProfile) Empty() bool { return p == nil || *p == GuestProfile{} }
 
 func GuestNoteID(venueID, key string) string { return venueID + "-" + key }
 

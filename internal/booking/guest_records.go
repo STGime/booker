@@ -1,0 +1,261 @@
+package booking
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/store"
+)
+
+// Guest records: staff can keep a guest's salutation, company, address and
+// a second phone, create guests by hand (a club before its first booking)
+// and merge two guests that are one person (booked once with the email,
+// once with the phone). A merge moves the bookings and leaves a pointer, so
+// later bookings with the old email or phone land with the merged guest.
+
+// MaxProfileField: characters per field of a guest record.
+const MaxProfileField = 200
+
+// ErrGuestExists: a guest with this email or phone number already exists.
+var ErrGuestExists = errors.New("a guest with this email or phone number exists")
+
+// GuestExistsError names the existing guest.
+type GuestExistsError struct{ Key string }
+
+func (e GuestExistsError) Error() string { return ErrGuestExists.Error() }
+func (e GuestExistsError) Unwrap() error { return ErrGuestExists }
+
+var salutations = map[string]bool{"": true, "mr": true, "ms": true, "mx": true}
+
+func cleanProfile(p store.GuestProfile) (store.GuestProfile, error) {
+	for _, f := range []*string{&p.Salutation, &p.Name, &p.Company, &p.Street, &p.Zip, &p.City, &p.Country, &p.Email, &p.Phone, &p.Phone2} {
+		*f = strings.TrimSpace(*f)
+		if utf8.RuneCountInString(*f) > MaxProfileField || strings.ContainsAny(*f, "\r\n") {
+			return p, fmt.Errorf("%w: guest fields are one line of at most %d characters", ErrInvalid, MaxProfileField)
+		}
+	}
+	if !salutations[p.Salutation] {
+		return p, fmt.Errorf("%w: unknown salutation", ErrInvalid)
+	}
+	if p.Email != "" && !engine.ValidEmail(p.Email) {
+		return p, fmt.Errorf("%w: invalid email", ErrInvalid)
+	}
+	return p, nil
+}
+
+// guestNotes: the venue's guest records by key, and which keys were merged
+// into which.
+func (s *Service) guestNotes(ctx context.Context, venueID string) (map[string]store.GuestNote, map[string]string, error) {
+	ns, err := s.Store.GuestNotes(ctx, venueID)
+	if err != nil {
+		return nil, nil, err
+	}
+	notes, merged := map[string]store.GuestNote{}, map[string]string{}
+	for _, n := range ns {
+		if n.MergedInto != "" {
+			merged[n.Key] = n.MergedInto
+			continue
+		}
+		notes[n.Key] = n
+	}
+	return notes, merged, nil
+}
+
+// follow a key through merges (a few hops at most; a loop stops).
+func follow(merged map[string]string, k string) string {
+	for i := 0; i < 8; i++ {
+		next, ok := merged[k]
+		if !ok || next == "" {
+			return k
+		}
+		k = next
+	}
+	return k
+}
+
+// resolveGuest: the guest a key belongs to now (after merges).
+func (s *Service) resolveGuest(ctx context.Context, venueID, key string) string {
+	for i := 0; i < 8; i++ {
+		n, err := s.Store.GetGuestNote(ctx, venueID, key)
+		if err != nil || n.MergedInto == "" {
+			return key
+		}
+		key = n.MergedInto
+	}
+	return key
+}
+
+// CreateGuest adds a guest by hand. With an email or phone number the guest
+// gets the key their bookings will have, so they join up; GuestExistsError
+// if that guest is already known.
+func (s *Service) CreateGuest(ctx context.Context, venueID string, p store.GuestProfile, note string) (Guest, error) {
+	endWrite, err := s.beginWrite(ctx, venueID)
+	if err != nil {
+		return Guest{}, err
+	}
+	defer endWrite()
+	if p, err = cleanProfile(p); err != nil {
+		return Guest{}, err
+	}
+	note = strings.TrimSpace(note)
+	if p.Name == "" && p.Company == "" {
+		return Guest{}, fmt.Errorf("%w: a guest needs a name or a company", ErrInvalid)
+	}
+	if utf8.RuneCountInString(note) > MaxGuestNote {
+		return Guest{}, fmt.Errorf("%w: note longer than %d characters", ErrInvalid, MaxGuestNote)
+	}
+	e, err := s.Engine(ctx, venueID)
+	if err != nil {
+		return Guest{}, err
+	}
+	p.Manual = true
+	key := GuestKey(store.Booking{ID: "m-" + newID(), Email: p.Email, Phone: p.Phone}, CountryCode(e.Venue().TimeZone))
+	if p.Email != "" || p.Phone != "" {
+		key = s.resolveGuest(ctx, venueID, key)
+		if _, _, err := s.GuestDetail(ctx, venueID, key); err == nil {
+			return Guest{}, GuestExistsError{Key: key}
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return Guest{}, err
+		}
+	}
+	if err := s.Store.PutGuestNote(ctx, store.GuestNote{VenueID: venueID, Key: key, Note: note, Profile: &p, UpdatedAt: s.Now()}); err != nil {
+		return Guest{}, err
+	}
+	s.guestsChanged(venueID)
+	g, _, err := s.GuestDetail(ctx, venueID, key)
+	return g, err
+}
+
+// SetGuestProfile stores a guest's record (an empty one removes it); the
+// note stays as it is.
+func (s *Service) SetGuestProfile(ctx context.Context, venueID, key string, p store.GuestProfile) (Guest, error) {
+	endWrite, err := s.beginWrite(ctx, venueID)
+	if err != nil {
+		return Guest{}, err
+	}
+	defer endWrite()
+	if p, err = cleanProfile(p); err != nil {
+		return Guest{}, err
+	}
+	if _, _, err := s.GuestDetail(ctx, venueID, key); err != nil {
+		return Guest{}, err
+	}
+	n, err := s.Store.GetGuestNote(ctx, venueID, key)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return Guest{}, err
+	}
+	p.Manual = n.Profile != nil && n.Profile.Manual
+	n.VenueID, n.Key, n.Profile, n.UpdatedAt = venueID, key, &p, s.Now()
+	if p.Manual && p.Name == "" && p.Company == "" {
+		return Guest{}, fmt.Errorf("%w: a guest needs a name or a company", ErrInvalid)
+	}
+	if n.Profile.Empty() {
+		n.Profile = nil
+	}
+	if n.Profile == nil && n.Note == "" {
+		err = s.Store.DeleteGuestNote(ctx, venueID, key)
+	} else {
+		err = s.Store.PutGuestNote(ctx, n)
+	}
+	if err != nil {
+		return Guest{}, err
+	}
+	s.guestsChanged(venueID)
+	g, _, err := s.GuestDetail(ctx, venueID, key)
+	return g, err
+}
+
+// MergeGuests makes drop part of keep: drop's bookings move to keep, empty
+// fields of keep's record are filled from drop's, the notes are joined, and
+// drop points to keep from now on.
+func (s *Service) MergeGuests(ctx context.Context, venueID, keep, drop string) (Guest, error) {
+	endWrite, err := s.beginWrite(ctx, venueID)
+	if err != nil {
+		return Guest{}, err
+	}
+	defer endWrite()
+	unlock := s.lock(venueID) // no booking gets a key while we move them
+	defer unlock()
+	if keep == drop {
+		return Guest{}, fmt.Errorf("%w: a guest can't be merged with itself", ErrInvalid)
+	}
+	if _, _, err := s.GuestDetail(ctx, venueID, keep); err != nil {
+		return Guest{}, err
+	}
+	if _, _, err := s.GuestDetail(ctx, venueID, drop); err != nil {
+		return Guest{}, err
+	}
+	kn, err := s.Store.GetGuestNote(ctx, venueID, keep)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return Guest{}, err
+	}
+	dn, err := s.Store.GetGuestNote(ctx, venueID, drop)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return Guest{}, err
+	}
+	// the pointer first: from now on new bookings of drop go to keep, and
+	// a merge that stops halfway is completed by repeating it
+	ptr := store.GuestNote{VenueID: venueID, Key: drop, MergedInto: keep, UpdatedAt: s.Now()}
+	// keep's record: its own values win, drop's fill the gaps
+	kn.VenueID, kn.Key, kn.UpdatedAt = venueID, keep, s.Now()
+	if !dn.Profile.Empty() {
+		p := store.GuestProfile{}
+		if kn.Profile != nil {
+			p = *kn.Profile
+		}
+		d := *dn.Profile
+		for _, f := range []struct{ to, from *string }{{&p.Salutation, &d.Salutation}, {&p.Name, &d.Name}, {&p.Company, &d.Company},
+			{&p.Street, &d.Street}, {&p.Zip, &d.Zip}, {&p.City, &d.City}, {&p.Country, &d.Country}, {&p.Email, &d.Email},
+			{&p.Phone, &d.Phone}, {&p.Phone2, &d.Phone2}} {
+			if *f.to == "" {
+				*f.to = *f.from
+			}
+		}
+		p.Manual = p.Manual && d.Manual
+		kn.Profile = &p
+	}
+	if dn.Note != "" && !strings.Contains(kn.Note, dn.Note) {
+		kn.Note = strings.TrimSpace(kn.Note + "\n\n" + dn.Note)
+		if utf8.RuneCountInString(kn.Note) > MaxGuestNote {
+			kn.Note = string([]rune(kn.Note)[:MaxGuestNote])
+		}
+	}
+	if kn.Note != "" || !kn.Profile.Empty() {
+		if err := s.Store.PutGuestNote(ctx, kn); err != nil {
+			return Guest{}, err
+		}
+	}
+	if err := s.Store.PutGuestNote(ctx, ptr); err != nil {
+		return Guest{}, err
+	}
+	bs, err := s.Store.GuestBookings(ctx, venueID, drop)
+	if err != nil {
+		return Guest{}, err
+	}
+	for _, b := range bs {
+		b.GuestKey = keep
+		if err := s.Store.UpdateBooking(ctx, b, "guest_key"); err != nil {
+			return Guest{}, err
+		}
+	}
+	// guests merged into drop earlier now point to keep
+	ns, err := s.Store.GuestNotes(ctx, venueID)
+	if err != nil {
+		return Guest{}, err
+	}
+	for _, n := range ns {
+		if n.MergedInto == drop {
+			n.MergedInto = keep
+			if err := s.Store.PutGuestNote(ctx, n); err != nil {
+				return Guest{}, err
+			}
+		}
+	}
+	s.guestsChanged(venueID)
+	g, _, err := s.GuestDetail(ctx, venueID, keep)
+	return g, err
+}

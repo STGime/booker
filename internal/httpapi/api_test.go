@@ -805,3 +805,28 @@ func TestRateLimitPerClientBehindProxy(t *testing.T) {
 		t.Fatalf("forged client address accepted: %d", code)
 	}
 }
+
+func TestGuestRecordEndpoints(t *testing.T) {
+	ts, _ := server(t)
+	gb := ts.URL + "/v1/admin/venues/schwarzlicht-insel/guests"
+	var g map[string]any
+	if code := call(t, "POST", gb, "secret", map[string]any{"profile": map[string]any{"name": "Kegelclub", "email": "k@example.com", "salutation": "mx"}, "note": "Tue"}, &g); code != 201 || g["name"] != "Kegelclub" {
+		t.Fatalf("create: %d %v", code, g)
+	}
+	key := g["key"].(string)
+	var e map[string]any
+	if code := call(t, "POST", gb, "secret", map[string]any{"profile": map[string]any{"name": "X", "email": "K@example.com"}}, &e); code != 409 || e["error"] != "guest_exists" || e["details"].(map[string]any)["key"] != key {
+		t.Fatalf("duplicate: %d %v", code, e)
+	}
+	if code := call(t, "PUT", gb+"/"+key+"/profile", "secret", map[string]any{"name": "Kegelclub", "company": "KC e.V.", "city": "Berlin"}, &g); code != 200 || g["company"] != "KC e.V." {
+		t.Fatalf("profile: %d %v", code, g)
+	}
+	var other map[string]any
+	call(t, "POST", gb, "secret", map[string]any{"profile": map[string]any{"name": "Kegelclub (Telefon)", "phone": "030 999999"}}, &other)
+	if code := call(t, "POST", gb+"/"+key+"/merge", "secret", map[string]any{"from": other["key"]}, &g); code != 200 || g["phone"] != "030 999999" {
+		t.Fatalf("merge: %d %v", code, g)
+	}
+	if code := call(t, "POST", gb, "", map[string]any{"profile": map[string]any{"name": "X"}}, nil); code != 401 {
+		t.Fatalf("anonymous: %d", code)
+	}
+}
