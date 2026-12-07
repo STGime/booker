@@ -146,7 +146,7 @@ Answer with one JSON object only, no text around it:
  "duration": <minutes or 0>}
 Rules: pick the offer whose description fits best (a birthday or party with kids
 fits a party offer); leave fields empty when the guest didn't say them; for a
-weekday, today or tomorrow fill "weekday" or "day" and leave "date" empty; for
+weekday alone, today or tomorrow fill "weekday" or "day" and leave "date" empty; for
 a calendar date use the calendar below (the next such date); "Saturday in January"
 is weekday "saturday" with after = the 1st of the next January; "afternoon" means
 from 14:00 to 17:00, "evening" from 17:00 to 21:00, "morning" from 09:00 to
@@ -441,15 +441,27 @@ func spread(n int) []int {
 // day but open at 18:00 (guests rarely say pm). Times the venue is open at,
 // that don't fit 12 hours later either, and ranges stay as they are.
 func afternoon(e *engine.Engine, in Intent, today time.Time) (string, string) {
-	date := in.Date
-	if date == "" {
-		date = today.Format("2006-01-02")
+	// the days the search looks at: the date, else 7 days from today or
+	// from the period's start (as propose does)
+	var days [][]engine.Window
+	if in.Date != "" {
+		days = append(days, e.OpenWindows(in.Date))
+	} else {
+		start := today
+		if d, err := time.ParseInLocation("2006-01-02", in.After, e.Location()); err == nil {
+			start = d
+		}
+		for i := 0; i < 7; i++ {
+			days = append(days, e.OpenWindows(start.AddDate(0, 0, i).Format("2006-01-02")))
+		}
 	}
-	ws := e.OpenWindows(date)
+	// open: on any of those days
 	open := func(m int) bool {
-		for _, w := range ws {
-			if engine.Minutes(m) >= w.From && engine.Minutes(m) < w.To {
-				return true
+		for _, ws := range days {
+			for _, w := range ws {
+				if engine.Minutes(m) >= w.From && engine.Minutes(m) < w.To {
+					return true
+				}
 			}
 		}
 		return false

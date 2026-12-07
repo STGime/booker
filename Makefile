@@ -7,9 +7,9 @@ test:
 vet:
 	go vet ./...
 
-# gofmt as CI checks it (outside node_modules)
+# gofmt like CI (every .go file; node_modules has none of ours)
 fmt:
-	@out=$$(gofmt -l $$(git ls-files '*.go')); test -z "$$out" || { echo "gofmt needed:"; echo "$$out"; exit 1; }
+	@out=$$(find . -name '*.go' -not -path '*/node_modules/*' -exec gofmt -l {} +); test -z "$$out" || { echo "gofmt needed:"; echo "$$out"; exit 1; }
 
 check: fmt vet test
 	./scripts/check-brand.sh

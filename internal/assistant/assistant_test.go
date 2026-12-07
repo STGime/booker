@@ -205,3 +205,13 @@ func TestWeekdayWithDateAndPm(t *testing.T) {
 		}
 	}
 }
+
+// Without a date, "at 11" stays 11:00 when the weekend opens at 11:00,
+// even though today (a Friday) opens at 14:00.
+func TestPmShiftLooksAtTheSearchedDays(t *testing.T) {
+	a, _ := setup(t, `{"offer":"bowling","guests":4,"from":"11:00","to":"11:00"}`)
+	ans, err := a.Ask(ctx, "schwarzlicht-insel", "en", "bowling at 11", nil)
+	if err != nil || ans.Understood.From != "11:00" {
+		t.Fatalf("%+v %v", ans.Understood, err)
+	}
+}
