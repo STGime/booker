@@ -70,9 +70,19 @@ func (e *Engine) Quote(o Offer, guests int, d Minutes, sel Selection, exact []st
 	}
 	units := 0
 	for _, rq := range o.Requirements {
-		if rq.TypeID == o.Price.UnitType {
-			units += max(rq.Count.Resolve(guests), n)
+		if rq.TypeID != o.Price.UnitType {
+			continue
 		}
+		if rq.Count.BySeats {
+			// the tables staff chose, else the fewest that seat the party
+			if n > 0 {
+				units += n
+			} else {
+				units += e.SeatTables(rq.TypeID, guests)
+			}
+			continue
+		}
+		units += max(rq.Count.Resolve(guests), n)
 	}
 	return o.quote(guests, d, sel, units, e.types[o.Price.UnitType].Name)
 }

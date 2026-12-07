@@ -294,7 +294,7 @@
     o.requirements.push({ typeId: cfg.resourceTypes[0].id, count: { fixed: 1 } });
   }
   function setCountMode(rq, mode) {
-    rq.count = mode === 'per' ? { perGuests: 6, max: 0 } : { fixed: 1 };
+    rq.count = mode === 'per' ? { perGuests: 6, max: 0 } : mode === 'seats' ? { bySeats: true } : { fixed: 1 };
   }
   const isPool = (typeId) => cfg.resourceTypes.find((x) => x.id === typeId)?.pool;
   const resName = (id) => {
@@ -338,7 +338,11 @@
             <option value="12h">{t('time12')}</option>
           </select>
         </label>
+        <label title={t('maxGuestsAtOnceHint')}>{t('maxGuestsAtOnce')}
+          <input type="number" min="0" placeholder="–" value={cfg.maxGuestsAtOnce || ''} onchange={(e) => (cfg.maxGuestsAtOnce = Math.max(0, Math.floor(Number(e.currentTarget.value) || 0)))} />
+        </label>
       </div>
+      <p class="hint">{t('maxGuestsAtOnceHint')}</p>
     </section>
     <section>
       <h3>{t('venueContact')}</h3>
@@ -511,7 +515,8 @@
             {#each cfg.resources.filter((r) => r.typeId === type.id) as r (r.id)}
               <span class="res">
                 <input class="short" bind:value={r.name} aria-label={t('name')} />
-                {#if type.pool}<input class="num" type="number" min="1" bind:value={r.capacity} aria-label={t('capacity')} title={t('capacity')} />{/if}
+                {#if type.pool}<input class="num" type="number" min="1" bind:value={r.capacity} aria-label={t('capacity')} title={t('capacity')} />
+                {:else}<input class="num" type="number" min="0" placeholder={t('seats')} value={r.seats || ''} onchange={(e) => (r.seats = Math.max(0, Math.floor(Number(e.currentTarget.value) || 0)))} aria-label={t('seats')} title={t('seatsHint')} />{/if}
                 <button class="x" onclick={() => removeResource(r.id)} aria-label={t('remove')}>×</button>
               </span>
             {/each}
@@ -609,11 +614,14 @@
               <div class="part">
                 <select bind:value={rq.typeId} aria-label={t('resourceType')}>{#each cfg.resourceTypes as ty}<option value={ty.id}>{name(ty.name)}</option>{/each}</select>
                 {#if !isPool(rq.typeId)}
-                  <select value={rq.count.perGuests ? 'per' : 'fixed'} onchange={(e) => setCountMode(rq, e.currentTarget.value)}>
+                  <select value={rq.count.bySeats ? 'seats' : rq.count.perGuests ? 'per' : 'fixed'} onchange={(e) => setCountMode(rq, e.currentTarget.value)}>
                     <option value="fixed">{t('countFixed')}</option>
                     <option value="per">{t('countPerGuests')}</option>
+                    <option value="seats">{t('countBySeats')}</option>
                   </select>
-                  {#if rq.count.perGuests}
+                  {#if rq.count.bySeats}
+                    <span class="muted" title={t('seatsHint')}>{t('seatsHint')}</span>
+                  {:else if rq.count.perGuests}
                     <input class="num" type="number" min="1" bind:value={rq.count.perGuests} aria-label={t('countPerGuests')} />
                     <span class="muted">{t('maxCount')}</span>
                     <input class="num" type="number" min="0" bind:value={rq.count.max} aria-label={t('maxCount')} />

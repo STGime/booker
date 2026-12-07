@@ -4105,7 +4105,7 @@
         },
         "count": {
          "type": "object",
-         "description": "fixed count or per guests"
+         "description": "fixed count ({fixed}), one per n guests ({perGuests, max}) or tables by seats ({bySeats: true}: the fewest free tables, preferably neighbours, whose seats fit the group)"
         },
         "offset": {
          "type": "integer",
@@ -4292,6 +4292,37 @@
      "assistantOff": {
       "type": "boolean",
       "description": "hide the free-text search in the widget"
+     },
+     "maxGuestsAtOnce": {
+      "type": "integer",
+      "description": "optional limit of guests in the venue at the same time; 0 = none. Only warns staff (Day.over), never refuses a booking"
+     },
+     "resources": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "typeId": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "capacity": {
+         "type": "integer"
+        },
+        "sort": {
+         "type": "integer"
+        },
+        "seats": {
+         "type": "integer",
+         "description": "seats at a table; needed when an offer takes this type by seats"
+        }
+       }
+      }
      }
     }
    },
@@ -4757,6 +4788,27 @@
       "type": "array",
       "items": {
        "$ref": "#/components/schemas/Allocation"
+      }
+     },
+     "over": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "start": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "end": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "guests": {
+         "type": "integer",
+         "description": "peak number of guests"
+        }
+       },
+       "description": "a stretch in which the day's bookings go over the venue's maxGuestsAtOnce (warning only)"
       }
      }
     }

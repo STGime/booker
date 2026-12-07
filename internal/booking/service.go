@@ -1108,6 +1108,9 @@ type Day struct {
 	Bookings    []store.Booking    `json:"bookings"`
 	Blocks      []store.Block      `json:"blocks"`
 	Allocations []store.Allocation `json:"allocations"`
+	// Over lists when the day's bookings go over the venue's MaxGuestsAtOnce.
+	// A warning only; bookings are never refused for it.
+	Over []Crowd `json:"over,omitempty"`
 }
 
 // DayView loads a day for the admin timeline. Expired holds are left out.
@@ -1145,6 +1148,7 @@ func (s *Service) DayView(ctx context.Context, venueID, date string) (Day, error
 		b.ManageToken = ""
 		d.Bookings = append(d.Bookings, b)
 	}
+	d.Over = Crowded(d.Bookings, d.Venue.MaxGuestsAtOnce)
 	d.Blocks, err = s.Store.Blocks(ctx, venueID, from, to)
 	return d, err
 }

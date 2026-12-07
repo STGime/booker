@@ -547,5 +547,15 @@
   "contactEmail": "Email",
   "assistantTitle": "Free-text search",
   "assistantOn": "Guests can describe what they want (\"birthday on Saturday with 9 kids\")",
-  "assistantHint": "An AI reads the text; only times that are really free are proposed, with their prices."
+  "assistantHint": "An AI reads the text; only times that are really free are proposed, with their prices.",
+  "cfg_seats_missing": "Tables booked by seats need a number of seats on every table of that kind ({resource}).",
+  "cfg_seats_too_few": "{offer}: the tables have {seats} seats together, fewer than the offer allows ({max} guests).",
+  "cfg_max_guests_at_once": "The maximum number of guests at the same time must be 0 (no limit) or more.",
+  "countBySeats": "By seats",
+  "seats": "Seats",
+  "seatsHint": "For offers that take tables by seats: the system picks a table big enough, or pushes neighbouring tables together.",
+  "maxGuestsAtOnce": "Maximum guests at the same time",
+  "maxGuestsAtOnceHint": "E.g. from your permit or fire safety rules. Not enforced – staff see a warning when bookings go over it. Empty or 0: no limit.",
+  "overLimit": "Over your limit of {limit} guests: {times}",
+  "overLimitAt": "{from}–{to} ({guests} guests)"
 }

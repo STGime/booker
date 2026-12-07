@@ -336,6 +336,9 @@ func (e *Engine) allocateN(t ResourceType, rq Requirement, guests int, rs, re ti
 		}
 		return nil, false
 	}
+	if rq.Count.BySeats {
+		return e.allocateSeats(t, guests, rs, re, occ, prefer[:atLeast])
+	}
 	need := rq.Count.Resolve(guests)
 	if atLeast > need {
 		need = atLeast
@@ -350,6 +353,155 @@ func (e *Engine) allocateN(t ResourceType, rq Requirement, guests int, rs, re ti
 		}
 	}
 	return got, len(got) == need
+}
+
+// allocateSeats picks tables with enough seats for the party: the fewest
+// tables, side by side (neighbours in the venue's order) where several are
+// needed, with the fewest empty seats, earlier tables first. must: tables
+// staff chose; more are added only if their seats are not enough.
+func (e *Engine) allocateSeats(t ResourceType, guests int, rs, re time.Time, occ []Allocation, must []string) ([]Allocation, bool) {
+	all := e.byType[t.ID] // in the venue's order (Sort)
+	pos := map[string]int{}
+	var free []Resource
+	for i, r := range all {
+		pos[r.ID] = i
+		if peak(r.ID, rs, re, occ) == 0 {
+			free = append(free, r)
+		}
+	}
+	isFree := map[string]bool{}
+	for _, r := range free {
+		isFree[r.ID] = true
+	}
+	var base []Resource
+	have := 0
+	for _, id := range must {
+		r, ok := e.resByID[id]
+		if !ok || !isFree[id] {
+			return nil, false
+		}
+		base = append(base, r)
+		have += r.Seats
+	}
+	alloc := func(rs2 []Resource) []Allocation {
+		out := make([]Allocation, len(rs2))
+		for i, r := range rs2 {
+			out[i] = Allocation{ResourceID: r.ID, Start: rs, End: re, Units: 1}
+		}
+		return out
+	}
+	if len(base) > 0 && have >= guests {
+		return alloc(base), true
+	}
+	inBase := map[string]bool{}
+	for _, r := range base {
+		inBase[r.ID] = true
+	}
+	var pool []Resource
+	for _, r := range free {
+		if !inBase[r.ID] {
+			pool = append(pool, r)
+		}
+	}
+	type pick struct {
+		rs       []Resource
+		adjacent bool
+		waste    int
+		first    int
+	}
+	better := func(a, b pick) bool {
+		if len(a.rs) != len(b.rs) {
+			return len(a.rs) < len(b.rs)
+		}
+		if a.adjacent != b.adjacent {
+			return a.adjacent
+		}
+		if a.waste != b.waste {
+			return a.waste < b.waste
+		}
+		return a.first < b.first
+	}
+	var best *pick
+	consider := func(add []Resource) {
+		set := append(append([]Resource{}, base...), add...)
+		sum := 0
+		idx := make([]int, len(set))
+		for i, r := range set {
+			sum += r.Seats
+			idx[i] = pos[r.ID]
+		}
+		if sum < guests {
+			return
+		}
+		sort.Ints(idx)
+		adjacent := true
+		for i := 1; i < len(idx); i++ {
+			if idx[i] != idx[i-1]+1 {
+				adjacent = false
+			}
+		}
+		p := pick{rs: set, adjacent: adjacent, waste: sum - guests, first: idx[0]}
+		if best == nil || better(p, *best) {
+			best = &p
+		}
+	}
+	// every set of up to 3 more tables; beyond that, the biggest first
+	n := len(pool)
+	for i := 0; i < n; i++ {
+		consider([]Resource{pool[i]})
+	}
+	if best == nil {
+		for i := 0; i < n; i++ {
+			for j := i + 1; j < n; j++ {
+				consider([]Resource{pool[i], pool[j]})
+			}
+		}
+	}
+	if best == nil {
+		for i := 0; i < n; i++ {
+			for j := i + 1; j < n; j++ {
+				for k := j + 1; k < n; k++ {
+					consider([]Resource{pool[i], pool[j], pool[k]})
+				}
+			}
+		}
+	}
+	if best == nil {
+		big := append([]Resource{}, pool...)
+		sort.SliceStable(big, func(i, j int) bool { return big[i].Seats > big[j].Seats })
+		var add []Resource
+		sum := have
+		for _, r := range big {
+			if sum >= guests {
+				break
+			}
+			add = append(add, r)
+			sum += r.Seats
+		}
+		consider(add)
+	}
+	if best == nil {
+		return nil, false
+	}
+	// in the venue's order
+	sort.SliceStable(best.rs, func(i, j int) bool { return pos[best.rs[i].ID] < pos[best.rs[j].ID] })
+	return alloc(best.rs), true
+}
+
+// SeatTables: the fewest tables of a type the party needs by seats (for
+// prices per table before the tables are picked).
+func (e *Engine) SeatTables(typeID string, guests int) int {
+	all := append([]Resource{}, e.byType[typeID]...)
+	sort.SliceStable(all, func(i, j int) bool { return all[i].Seats > all[j].Seats })
+	n, sum := 0, 0
+	for _, r := range all {
+		if sum >= guests {
+			break
+		}
+		sum += r.Seats
+		n++
+	}
+	return max(n, 1)
 }
 
 // peak returns the highest number of units in use on a resource at any
