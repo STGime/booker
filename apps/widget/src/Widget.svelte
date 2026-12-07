@@ -37,7 +37,8 @@
   // free-text search
   let askText = $state('');
   let asking = $state(false);
-  let askResult = $state(null); // { proposals } | { error }
+  let askResult = $state(null); // { options } | { error }
+  let expanded = $state({}); // offer id → all times shown
   let picked = $state(null); // the proposal the guest selected
   let reqSeq = 0;
 
@@ -393,7 +394,11 @@
     try {
       const a = await c.ask(askText.trim(), currentLang, v.offers.map((o) => o.id));
       // only offers this widget shows
-      askResult = { proposals: a.proposals.filter((p) => v.offers.some((o) => o.id === p.offer)) };
+      // one option per offer with its times; flatten to proposals ({offer,
+      // guests, date, duration, start, end, price, deposit}) for selecting
+      const opts = (a.options || []).filter((o) => v.offers.some((x) => x.id === o.offer) && o.times?.length);
+      askResult = { options: opts.map((o) => ({ ...o, times: o.times.map((tm) => ({ offer: o.offer, guests: o.guests, date: o.date, duration: o.duration, ...tm })) })) };
+      expanded = {};
     } catch {
       askResult = { error: true };
     } finally {
@@ -473,17 +478,33 @@
           </form>
           {#if askResult?.error}
             <p class="notice">{t('askError')}</p>
-          {:else if askResult && !askResult.proposals.length}
+          {:else if askResult && !askResult.options.length}
             <p class="notice">{t('askNone')}</p>
           {:else if askResult}
             <div class="proposals">
-              {#each askResult.proposals as p}
-                {@const o = v.offers.find((x) => x.id === p.offer)}
-                <button type="button" class="proposal" class:active={picked === p} aria-pressed={picked === p} onclick={() => toggleProposal(p)}>
-                  <strong>{day(p.start, v.timeZone, currentLang)}, {time(p.start, v.timeZone, currentLang, v.timeFormat)}–{time(p.end, v.timeZone, currentLang, v.timeFormat)}</strong>
-                  <span>{name(o.name)} · {t('guestsN', { n: p.guests })}</span>
-                  <span class="muted">{money(p.price, currentLang) + (p.deposit ? ` · ${t('deposit')} ${money(p.deposit, currentLang)}` : '')}</span>
-                </button>
+              {#each askResult.options as op (op.offer)}
+                {@const o = v.offers.find((x) => x.id === op.offer)}
+                {@const first = op.times[0]}
+                {@const inOp = picked && picked.offer === op.offer}
+                <div class="proposal" class:active={inOp}>
+                  <div class="phead">
+                    <strong>{name(o.name)}</strong>
+                    <span class="muted">{t('guestsN', { n: op.guests })} · {day(first.start, v.timeZone, currentLang)}</span>
+                  </div>
+                  <div class="ptimes">
+                    {#each expanded[op.offer] ? [...op.times].sort((x, y) => x.start.localeCompare(y.start)) : [first] as tm (tm.start)}
+                      <button type="button" class="ptime" class:active={picked === tm} aria-pressed={picked === tm} onclick={() => toggleProposal(tm)}>
+                        {time(tm.start, v.timeZone, currentLang, v.timeFormat)}–{time(tm.end, v.timeZone, currentLang, v.timeFormat)}
+                      </button>
+                    {/each}
+                  </div>
+                  <span class="muted small">{money((inOp ? picked : first).price, currentLang) + ((inOp ? picked : first).deposit ? ` · ${t('deposit')} ${money((inOp ? picked : first).deposit, currentLang)}` : '')}</span>
+                  {#if op.times.length > 1}
+                    <button type="button" class="link" aria-expanded={!!expanded[op.offer]} onclick={() => (expanded = { ...expanded, [op.offer]: !expanded[op.offer] })}>
+                      {expanded[op.offer] ? t('askFewer') : t('askMore', { n: op.times.length - 1 })}
+                    </button>
+                  {/if}
+                </div>
               {/each}
             </div>
             {#if picked}
@@ -790,8 +811,13 @@
   .askrow input { flex: 1; min-width: 0; }
   .small { font-size: 0.8em; margin: 4px 0 0; }
   .proposals { display: grid; gap: 6px; margin-top: 8px; }
-  .proposal { text-align: left; background: var(--_surface); border: 2px solid transparent; border-radius: var(--_radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; color: var(--_fg); cursor: pointer; }
+  .proposal { background: var(--_surface); border: 2px solid transparent; border-radius: var(--_radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; color: var(--_fg); }
   .proposal.active { border-color: var(--_primary); }
+  .phead { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+  .ptimes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ptime { border: 1px solid var(--_line); background: var(--_bg); color: var(--_fg); border-radius: var(--_radius); padding: 6px 12px; min-height: 36px; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .ptime.active { background: var(--_primary); color: var(--_on-primary); border-color: var(--_primary); }
+  .link { background: none; border: 0; padding: 0; color: var(--_primary); text-align: left; cursor: pointer; font: inherit; font-size: 0.9em; }
   .next { margin-top: 8px; width: 100%; }
   .or { text-align: center; margin-top: 10px; }
   .offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }

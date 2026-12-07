@@ -48,14 +48,39 @@ type Proposal struct {
 	Deposit  int64          `json:"deposit"`
 }
 
-// Answer: what was understood and up to MaxProposals options.
+// Option: one offer for the party on one day, with its bookable times
+// (the best first).
+type Option struct {
+	Offer    string         `json:"offer"`
+	Guests   int            `json:"guests"`
+	Date     string         `json:"date"` // the business date of the times
+	Duration engine.Minutes `json:"duration"`
+	Times    []Time         `json:"times"`
+}
+
+// Time: one bookable start of an option.
+type Time struct {
+	Start   time.Time `json:"start"`
+	End     time.Time `json:"end"`
+	Price   int64     `json:"price"`
+	Deposit int64     `json:"deposit"`
+}
+
+// Answer: what was understood, the options per offer, and the best time
+// of each option as a flat list (proposals).
 type Answer struct {
 	Understood Intent     `json:"understood"`
+	Options    []Option   `json:"options"`
 	Proposals  []Proposal `json:"proposals"`
 }
 
-// MaxProposals per answer.
-const MaxProposals = 3
+// Limits of an answer.
+const (
+	MaxOffers = 6
+	MaxTimes  = 12
+	// MaxProposals: kept for clients of the flat list
+	MaxProposals = MaxOffers
+)
 
 // Assistant answers free-text questions for one venue at a time.
 type Assistant struct {
@@ -211,34 +236,37 @@ func (a *Assistant) Ask(ctx context.Context, venueID, lang, text string, only []
 		return Answer{}, err
 	}
 	in = clean(in, e, today)
-	ps, err := a.propose(ctx, e, in, today, only)
+	opts, err := a.propose(ctx, e, in, today, only)
 	if err != nil {
 		return Answer{}, err
 	}
-	return Answer{Understood: in, Proposals: ps}, nil
+	ps := []Proposal{}
+	for _, o := range opts {
+		t := o.Times[0]
+		ps = append(ps, Proposal{Offer: o.Offer, Guests: o.Guests, Date: o.Date, Duration: o.Duration, Start: t.Start, End: t.End, Price: t.Price, Deposit: t.Deposit})
+	}
+	return Answer{Understood: in, Options: opts, Proposals: ps}, nil
 }
 
-// propose asks the engine: the understood offer (else every offer that
-// fits the party), on the understood date (else the next 7 days), within
-// the time window (else the nearest times), at most MaxProposals.
-func (a *Assistant) propose(ctx context.Context, e *engine.Engine, in Intent, today time.Time, only []string) ([]Proposal, error) {
+// propose asks the engine for options: the understood offer first, then
+// the other offers that fit the party (at most MaxOffers), each with its
+// bookable times (at most MaxTimes) on the first day that has any — the
+// understood date, else from today (or the period's start) for 7 days.
+// Times in the time window come first; without any in it, the nearest.
+func (a *Assistant) propose(ctx context.Context, e *engine.Engine, in Intent, today time.Time, only []string) ([]Option, error) {
 	v := e.Venue()
 	var offers []engine.Offer
 	for _, o := range v.Offers {
 		if len(only) > 0 && !slices.Contains(only, o.ID) {
 			continue // the widget shows only these
 		}
-		if in.Offer != "" && o.ID != in.Offer {
-			continue
-		}
 		if in.Guests > 0 && (in.Guests < o.MinGuests || in.Guests > o.MaxGuests) {
 			continue
 		}
 		offers = append(offers, o)
 	}
-	if len(offers) == 0 {
-		return []Proposal{}, nil // e.g. a party size no offer takes
-	}
+	// the understood offer first
+	sort.SliceStable(offers, func(i, j int) bool { return offers[i].ID == in.Offer && offers[j].ID != in.Offer })
 	start := today
 	if d, err := time.ParseInLocation("2006-01-02", in.After, e.Location()); err == nil {
 		start = d
@@ -263,73 +291,76 @@ func (a *Assistant) propose(ctx context.Context, e *engine.Engine, in Intent, to
 	if hasFrom && to < from {
 		to += 24 * 60 // e.g. 21:00–01:00
 	}
+	minute := func(t time.Time) int {
+		l := t.In(e.Location())
+		return l.Hour()*60 + l.Minute()
+	}
 	inWindow := func(t time.Time) bool {
 		if !hasFrom {
 			return true
 		}
-		m := t.In(e.Location()).Hour()*60 + t.In(e.Location()).Minute()
+		m := minute(t)
 		return m >= from && m <= to || m+24*60 >= from && m+24*60 <= to
 	}
-	var out []Proposal
-	add := func(o engine.Offer, guests int, d engine.Minutes, opt engine.Option, date string) {
-		for _, p := range out {
-			if p.Offer == o.ID && p.Start.Equal(opt.Start) {
-				return
+	// distance from the window, for "nearest" ordering
+	dist := func(t time.Time) int {
+		if inWindow(t) {
+			return 0
+		}
+		m := minute(t)
+		return min(abs(m-from), abs(m-to), abs(m+24*60-from))
+	}
+	out := []Option{}
+	for _, o := range offers {
+		if len(out) >= MaxOffers {
+			break
+		}
+		guests := in.Guests
+		if guests == 0 {
+			guests = max(o.MinGuests, min(2, o.MaxGuests))
+		}
+		d := o.Durations[0]
+		for _, x := range o.Durations {
+			if int(x) == in.Duration {
+				d = x
 			}
 		}
-		out = append(out, Proposal{Offer: o.ID, Guests: guests, Date: date,
-			Duration: d, Start: opt.Start, End: opt.End, Price: opt.Price, Deposit: opt.Deposit})
-	}
-	for _, day := range days {
-		for _, o := range offers {
-			guests := in.Guests
-			if guests == 0 {
-				guests = max(o.MinGuests, min(2, o.MaxGuests))
-			}
-			d := o.Durations[0]
-			for _, x := range o.Durations {
-				if int(x) == in.Duration {
-					d = x
-				}
-			}
+		for _, day := range days {
 			q := engine.Query{OfferID: o.ID, Guests: guests, Date: day.Format("2006-01-02"), Duration: d, Channel: engine.Online}
 			opts, err := a.Svc.Availability(ctx, v.ID, q)
-			if err != nil {
+			if err != nil || len(opts) == 0 {
 				continue
 			}
-			var fit []engine.Option
-			for _, opt := range opts {
-				if inWindow(opt.Start) {
-					fit = append(fit, opt)
+			// in the window first, then the nearest; each group by time
+			sort.SliceStable(opts, func(i, j int) bool {
+				di, dj := dist(opts[i].Start), dist(opts[j].Start)
+				if (di == 0) != (dj == 0) {
+					return di == 0
 				}
-			}
-			// spread over the window: first, middle, last
-			for _, i := range spread(len(fit)) {
-				add(o, guests, d, fit[i], q.Date) // the business date (starts past midnight belong to it)
-			}
-			if len(fit) == 0 && hasFrom && in.Date != "" {
-				// nothing in the window: the nearest times that day
-				desired := time.Date(day.Year(), day.Month(), day.Day(), from/60, from%60, 0, 0, e.Location())
-				alts, err := a.Svc.Suggest(ctx, v.ID, q, desired, MaxProposals)
-				if err == nil {
-					for _, opt := range alts {
-						add(o, guests, d, opt, businessDate(opt.Start.In(e.Location())))
-					}
+				if di != dj && di != 0 {
+					return di < dj
 				}
+				return opts[i].Start.Before(opts[j].Start)
+			})
+			op := Option{Offer: o.ID, Guests: guests, Date: q.Date, Duration: d}
+			for _, x := range opts {
+				if len(op.Times) == MaxTimes {
+					break
+				}
+				op.Times = append(op.Times, Time{Start: x.Start, End: x.End, Price: x.Price, Deposit: x.Deposit})
 			}
-		}
-		if len(out) >= MaxProposals {
+			out = append(out, op)
 			break
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
-	if len(out) > MaxProposals {
-		out = out[:MaxProposals]
-	}
-	if out == nil {
-		out = []Proposal{}
-	}
 	return out, nil
+}
+
+func abs(x int) int {
+	if x < 0 {
+		return -x
+	}
+	return x
 }
 
 // businessDate: starts in the small hours belong to the day before.

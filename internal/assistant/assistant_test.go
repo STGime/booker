@@ -46,14 +46,25 @@ func TestBirthdayProposals(t *testing.T) {
 	if !strings.Contains(*seen, "Today: 2026-12-04 (Friday)") || !strings.Contains(*seen, "2026-12-05 Saturday") || !strings.Contains(*seen, "kids-party") {
 		t.Errorf("prompt lacks today or offers:\n%s", *seen)
 	}
-	if len(ans.Proposals) == 0 || len(ans.Proposals) > 3 {
-		t.Fatalf("proposals %+v", ans.Proposals)
+	if len(ans.Options) < 2 || len(ans.Options) > assistant.MaxOffers || ans.Options[0].Offer != "kids-party" {
+		t.Fatalf("options %+v", ans.Options)
 	}
-	for _, p := range ans.Proposals {
-		h := p.Start.In(berlin).Hour()
-		if p.Offer != "kids-party" || p.Guests != 9 || p.Duration != 120 || p.Date != "2026-12-05" || h < 14 || h > 17 || p.Price <= 0 || p.Start.Minute() != 0 {
-			t.Errorf("proposal %+v", p)
+	done := map[string]bool{}
+	for _, o := range ans.Options {
+		if done[o.Offer] || o.Guests != 9 || o.Date != "2026-12-05" || len(o.Times) == 0 || len(o.Times) > assistant.MaxTimes {
+			t.Errorf("option %+v", o)
 		}
+		done[o.Offer] = true
+		// the first time is in the window (14:00–17:00)
+		if h := o.Times[0].Start.In(berlin).Hour(); h < 14 || h > 17 || o.Times[0].Price <= 0 {
+			t.Errorf("first time of %s: %v", o.Offer, o.Times[0].Start)
+		}
+	}
+	if k := ans.Options[0]; k.Duration != 120 || len(k.Times) < 2 {
+		t.Errorf("kids party %+v", k)
+	}
+	if len(ans.Proposals) != len(ans.Options) || !ans.Proposals[0].Start.Equal(ans.Options[0].Times[0].Start) {
+		t.Errorf("flat list %+v", ans.Proposals)
 	}
 }
 
@@ -131,9 +142,9 @@ func TestOnlyTheWidgetsOffers(t *testing.T) {
 	if err != nil || len(ans.Proposals) == 0 {
 		t.Fatalf("%+v %v", ans, err)
 	}
-	for _, p := range ans.Proposals {
-		if p.Offer != "minigolf" {
-			t.Fatalf("offer outside the widget: %+v", p)
+	for _, o := range ans.Options {
+		if o.Offer != "minigolf" {
+			t.Fatalf("offer outside the widget: %+v", o)
 		}
 	}
 }
