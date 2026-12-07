@@ -1,0 +1,45 @@
+name: email-test
+# Sends one test email through Resend (repo secret RESEND_API_KEY) to check
+# the key and the sending domain. Run it by hand (Actions → email-test).
+# The recipient defaults to the first address in SUPERUSERS (from the
+# STAGING_ENV secret); the sender is noreply@<domain from brand.json>.
+on:
+  workflow_dispatch:
+    inputs:
+      to:
+        description: "Recipient (empty: first SUPERUSERS address)"
+        required: false
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          STAGING_ENV: ${{ secrets.STAGING_ENV }}
+          TO: ${{ inputs.to }}
+        run: |
+          set -euo pipefail
+          test -n "$RESEND_API_KEY" || { echo "secret RESEND_API_KEY is missing"; exit 1; }
+          if [ -z "$TO" ]; then
+            TO=$(printf '%s\n' "$STAGING_ENV" | tr -d '\r' | sed -n 's/^[[:space:]]*SUPERUSERS=//p' | head -1 | cut -d, -f1 | tr -d ' "')
+          fi
+          test -n "$TO" || { echo "no recipient: give 'to' or set SUPERUSERS"; exit 1; }
+          echo "::add-mask::$TO"
+          domain=$(jq -r .domain packages/brand/brand.json)
+          name=$(jq -r .mailFromName packages/brand/brand.json)
+
+          echo "Domains on this Resend account (name: status):"
+          curl -sS https://api.resend.com/domains -H "Authorization: Bearer $RESEND_API_KEY" \
+            | jq -r '(.data // [])[] | "  \(.name): \(.status)"; if .message then "  error: \(.message)" else empty end' || true
+
+          body=$(jq -n --arg from "$name <noreply@$domain>" --arg to "$TO" --arg name "$name" \
+            --arg when "$(TZ=Europe/Berlin date '+%d.%m.%Y %H:%M')" \
+            '{from:$from, to:[$to], subject:("\($name): test email"),
+              text:("This is a test email from \($name) staging, sent \($when) through Resend.\n\nIf you can read this, outgoing email works.")}')
+          code=$(curl -sS -o /tmp/resp.json -w '%{http_code}' https://api.resend.com/emails \
+            -H "Authorization: Bearer $RESEND_API_KEY" -H 'Content-Type: application/json' -d "$body")
+          echo "Resend answered HTTP $code: $(jq -c '{id, name, message}' /tmp/resp.json)"
+          test "$code" = 200
