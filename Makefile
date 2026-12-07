@@ -1,5 +1,5 @@
 SHELL := bash
-.PHONY: test vet check
+.PHONY: test vet fmt check
 
 test:
 	go test ./...
@@ -7,7 +7,11 @@ test:
 vet:
 	go vet ./...
 
-check: vet test
+# gofmt as CI checks it (outside node_modules)
+fmt:
+	@out=$$(gofmt -l $$(git ls-files '*.go')); test -z "$$out" || { echo "gofmt needed:"; echo "$$out"; exit 1; }
+
+check: fmt vet test
 	./scripts/check-brand.sh
 	./scripts/check-inputs.sh
 
