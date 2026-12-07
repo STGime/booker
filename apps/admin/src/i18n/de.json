@@ -451,5 +451,7 @@
   "ph_phone": "Telefon des Gastes",
   "ph_notes": "Anmerkungen des Gastes",
   "emailStatus_gave_up": "nicht gesendet",
-  "err_email_limit": "Gerade zu viele E-Mails. Bitte später noch einmal versuchen."
+  "err_email_limit": "Gerade zu viele E-Mails. Bitte später noch einmal versuchen.",
+  "lang_en": "Englisch",
+  "lang_de": "Deutsch"
 }

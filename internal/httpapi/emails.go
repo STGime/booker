@@ -129,7 +129,7 @@ func (a *API) bookingEmails(w http.ResponseWriter, r *http.Request) {
 	if engine.ValidEmail(b.Email) {
 		resend = notify.Resendable(b, time.Now())
 	}
-	writeJSON(w, 200, BookingEmails{Emails: es, Resendable: append([]string{}, resend...)})
+	writeJSON(w, 200, BookingEmails{Emails: append([]store.Email{}, es...), Resendable: append([]string{}, resend...)})
 }
 
 func (a *API) resendEmail(w http.ResponseWriter, r *http.Request) {

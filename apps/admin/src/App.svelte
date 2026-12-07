@@ -222,8 +222,10 @@
   // ---- emails ----
   async function loadEmails(p) {
     try {
-      p.mails = await c.emails(p.bar.booking.id);
+      const d = await c.emails(p.bar.booking.id);
+      p.mails = { emails: d.emails ?? [], resendable: d.resendable ?? [] };
     } catch (e) {
+      p.mails = { emails: [], resendable: [] };
       p.mailMsg = errText(e);
     }
   }

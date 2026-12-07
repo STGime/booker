@@ -42,7 +42,8 @@
   function setText(k, part, l, value) {
     const cur = { ...tpl(k) };
     const map = { ...(cur[part] || {}) };
-    if (value === defs.defaults[l][k][part]) delete map[l];
+    // blank uses the default (as the server does), so show the default
+    if (value === defs.defaults[l][k][part] || value.trim() === '') delete map[l];
     else map[l] = value;
     if (Object.keys(map).length) cur[part] = map;
     else delete cur[part];
@@ -87,6 +88,7 @@
   function toggle(k) {
     open = open === k ? null : k;
     preview = null;
+    previewError = '';
     testMsg = testError = '';
   }
 
@@ -176,7 +178,7 @@
                 <div class="form">
                   <div class="langs" role="group" aria-label={t('emailLanguage')}>
                     {#each defs.langs as l}
-                      <button class:active={elang === l} onclick={() => (elang = l)}>{l === 'de' ? 'Deutsch' : 'English'}{#if custom(k, l)} •{/if}</button>
+                      <button class:active={elang === l} onclick={() => (elang = l)}>{t(`lang_${l}`)}{#if custom(k, l)} •{/if}</button>
                     {/each}
                   </div>
                   <label>{t('emailSubject')}

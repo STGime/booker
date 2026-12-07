@@ -611,7 +611,7 @@
 
     {/if}
     {#if sub === 'emails'}
-      <Emails emails={cfg.emails} {client} {t} defaultLang={cfg.defaultLang} />
+      {#key cfg}<Emails emails={cfg.emails} {client} {t} defaultLang={cfg.defaultLang} />{/key}
     {/if}
     {#if sub === 'backups'}
     <Backups {client} {lang} {t} tz={cfg.timeZone} {fmt} venueName={original?.name || cfg.name} onRestored={() => { load(); onSaved(); }} />

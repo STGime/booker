@@ -451,5 +451,7 @@
   "ph_phone": "Guest's phone",
   "ph_notes": "Guest's notes",
   "emailStatus_gave_up": "not sent",
-  "err_email_limit": "Too many emails for now. Please try again later."
+  "err_email_limit": "Too many emails for now. Please try again later.",
+  "lang_en": "English",
+  "lang_de": "German"
 }
