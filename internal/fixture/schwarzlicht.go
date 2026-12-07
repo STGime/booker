@@ -44,7 +44,7 @@ func Schwarzlicht() engine.Venue {
 		v.Resources = append(v.Resources, engine.Resource{ID: fmt.Sprintf("lane-%d", i), TypeID: "lane", Name: fmt.Sprintf("%d", i), Capacity: 1, Sort: i})
 	}
 	for i := 1; i <= 8; i++ {
-		v.Resources = append(v.Resources, engine.Resource{ID: fmt.Sprintf("table-%d", i), TypeID: "table", Name: fmt.Sprintf("T%d", i), Capacity: 1, Sort: i})
+		v.Resources = append(v.Resources, engine.Resource{ID: fmt.Sprintf("table-%d", i), TypeID: "table", Name: fmt.Sprintf("T%d", i), Capacity: 1, Seats: 20, Sort: i})
 	}
 	v.Resources = append(v.Resources,
 		engine.Resource{ID: "minigolf", TypeID: "minigolf", Name: "Minigolf", Capacity: 40},
@@ -63,7 +63,7 @@ func Schwarzlicht() engine.Venue {
 			ID:   "kids-party",
 			Name: engine.I18n{"en": "Kids' party: table + bowling", "de": "Kindergeburtstag: Tisch + Bowling"},
 			Requirements: []engine.Requirement{
-				{TypeID: "table", Count: engine.Quantity{Fixed: 1}},
+				{TypeID: "table", Count: engine.Quantity{BySeats: true}},
 				{TypeID: "lane", Count: lanes},
 			},
 			Durations: []engine.Minutes{60, 120, 180}, MinGuests: 4, MaxGuests: 24,
@@ -91,7 +91,7 @@ func Schwarzlicht() engine.Venue {
 			ID:   "olympic-party",
 			Name: engine.I18n{"en": "OlympicParty: table, bowling, minigolf, laser, drink", "de": "OlympicParty: Tisch, Bowling, Minigolf, Laser, Getränk"},
 			Requirements: []engine.Requirement{
-				{TypeID: "table", Count: engine.Quantity{Fixed: 1}, Duration: 180},
+				{TypeID: "table", Count: engine.Quantity{BySeats: true}, Duration: 180},
 				{TypeID: "lane", Count: lanes, Duration: 60},
 				{TypeID: "minigolf", Offset: 60, Duration: 45},
 				{TypeID: "laser", Offset: 105, Duration: 15},
@@ -102,7 +102,7 @@ func Schwarzlicht() engine.Venue {
 		{
 			ID:           "bowling-table",
 			Name:         engine.I18n{"en": "Table at the lanes (no lane)", "de": "Tischreservierung für Bowling (ohne Bahn)"},
-			Requirements: []engine.Requirement{{TypeID: "table", Count: engine.Quantity{Fixed: 1}}},
+			Requirements: []engine.Requirement{{TypeID: "table", Count: engine.Quantity{BySeats: true}}},
 			Durations:    []engine.Minutes{60, 120, 180}, MinGuests: 2, MaxGuests: 10,
 			Price: engine.Price{PerPerson: 1250},
 		},

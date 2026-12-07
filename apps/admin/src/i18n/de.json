@@ -547,5 +547,18 @@
   "contactEmail": "E-Mail",
   "assistantTitle": "Freitextsuche",
   "assistantOn": "Gäste können beschreiben, was sie suchen („Kindergeburtstag am Samstag mit 9 Kindern“)",
-  "assistantHint": "Eine KI liest den Text; vorgeschlagen werden nur Zeiten, die wirklich frei sind, mit ihren Preisen."
+  "assistantHint": "Eine KI liest den Text; vorgeschlagen werden nur Zeiten, die wirklich frei sind, mit ihren Preisen.",
+  "cfg_seats_missing": "Tische nach Sitzplätzen brauchen bei jedem Tisch dieser Art eine Anzahl Plätze ({resource}).",
+  "cfg_seats_too_few": "{offer}: Die Tische haben zusammen {seats} Plätze, weniger als das Angebot erlaubt ({max} Personen).",
+  "cfg_max_guests_at_once": "Die Höchstzahl gleichzeitiger Gäste muss zwischen 0 (keine Grenze) und 100.000 liegen.",
+  "countBySeats": "Nach Sitzplätzen",
+  "seats": "Plätze",
+  "seatsHint": "Für Angebote, die Tische nach Sitzplätzen nehmen: Das System wählt einen ausreichend großen Tisch oder stellt benachbarte Tische zusammen.",
+  "maxGuestsAtOnce": "Höchstzahl gleichzeitiger Gäste",
+  "maxGuestsAtOnceHint": "Z. B. aus eurer Genehmigung oder dem Brandschutz. Wird nicht erzwungen – das Team sieht eine Warnung, wenn Buchungen darüber gehen. Leer oder 0: keine Grenze.",
+  "overLimit": "Über eurer Grenze von {limit} Gästen: {times}",
+  "overLimitAt": "{from}–{to} ({guests} Gäste)",
+  "cfg_seats_range": "{resource}: Die Plätze müssen zwischen 0 und {max} liegen.",
+  "cfg_seats_pool": "{offer}: „Nach Sitzplätzen“ geht nur für Tische und anderes, das einzeln gebucht wird, nicht für {type}.",
+  "cfg_count_mixed": "{offer}: Der Teil {type} wird auf mehr als eine Art gezählt. Wähle eine."
 }

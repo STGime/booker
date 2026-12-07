@@ -50,6 +50,10 @@ type Resource struct {
 	Name   string `json:"name"`
 	// Capacity in persons for pool resources; ignored (1) for exclusive ones.
 	Capacity int `json:"capacity"`
+	// Seats of an exclusive resource (tables): offers that take tables "by
+	// seats" pick tables with enough seats for the party, pushing
+	// neighbouring tables together when one is not enough.
+	Seats int `json:"seats,omitempty"`
 	// Sort decides allocation preference (lower first).
 	Sort int `json:"sort"`
 }
@@ -63,6 +67,8 @@ type Quantity struct {
 	PerGuests int `json:"perGuests,omitempty"`
 	// Max caps the derived number (0 = no cap).
 	Max int `json:"max,omitempty"`
+	// BySeats: as many resources as the party needs by their Seats (tables).
+	BySeats bool `json:"bySeats,omitempty"`
 }
 
 // Resolve returns the number of resources needed for a party size.
@@ -258,6 +264,10 @@ type Venue struct {
 	// Contact: the venue's address and contact details (emails, calendar
 	// invitations, the widget).
 	Contact Contact `json:"contact,omitempty"`
+	// MaxGuestsAtOnce: how many guests the venue may hold at the same time
+	// (fire safety, permit). Not enforced: staff see a warning when bookings
+	// go over it, since not every reservation turns up. 0 = no limit.
+	MaxGuestsAtOnce int `json:"maxGuestsAtOnce,omitempty"`
 	// AssistantOff hides the free-text search ("birthday on Saturday for
 	// 9 kids") in the widget.
 	AssistantOff bool `json:"assistantOff,omitempty"`
@@ -402,7 +412,8 @@ var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "e
 	"negative_price", "unit_type", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy",
 	"theme_mode", "theme_color", "theme_radius", "theme_font",
 	"email_address", "manage_url", "reminder_hours", "email_kind", "email_template",
-	"thank_you_hours", "summary_hour", "review_url", "contact", "website"}
+	"thank_you_hours", "summary_hour", "review_url", "contact", "website",
+	"seats_missing", "seats_too_few", "max_guests_at_once", "seats_range", "seats_pool", "count_mixed"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
 
@@ -420,6 +431,9 @@ func (v *Venue) Validate() error {
 	}
 	if err := v.Contact.validate(); err != nil {
 		return err
+	}
+	if v.MaxGuestsAtOnce < 0 || v.MaxGuestsAtOnce > 100000 {
+		return cfgErr("max_guests_at_once", A{"max": v.MaxGuestsAtOnce})
 	}
 	if v.TimeFormat != "" && v.TimeFormat != "24h" && v.TimeFormat != "12h" {
 		return cfgErr("time_format", A{"format": v.TimeFormat})
@@ -461,6 +475,8 @@ func (v *Venue) Validate() error {
 		types[t.ID] = t
 	}
 	counts := map[string]int{}
+	seats := map[string]int{}       // total seats per type
+	seatless := map[string]string{} // a resource without seats, per type
 	maxCap := map[string]int{}
 	ids := map[string]bool{}
 	for _, r := range v.Resources {
@@ -475,7 +491,14 @@ func (v *Venue) Validate() error {
 		if t.Pool && r.Capacity <= 0 {
 			return cfgErr("pool_capacity", A{"resource": r.ID})
 		}
+		if r.Seats < 0 || r.Seats > MaxGuests {
+			return cfgErr("seats_range", A{"resource": r.ID, "max": MaxGuests})
+		}
 		counts[r.TypeID]++
+		seats[r.TypeID] += r.Seats
+		if r.Seats == 0 {
+			seatless[r.TypeID] = r.ID
+		}
 		if r.Capacity > maxCap[r.TypeID] {
 			maxCap[r.TypeID] = r.Capacity
 		}
@@ -531,7 +554,20 @@ func (v *Venue) Validate() error {
 			if t.Pool && maxCap[rq.TypeID] < o.MaxGuests {
 				return cfgErr("pool_too_small", A{"offer": o.ID, "type": t.ID, "capacity": maxCap[rq.TypeID], "max": o.MaxGuests})
 			}
-			if !t.Pool && rq.Count.Resolve(o.MaxGuests) > counts[rq.TypeID] {
+			if rq.Count.BySeats && (rq.Count.Fixed != 0 || rq.Count.PerGuests != 0 || rq.Count.Max != 0) {
+				return cfgErr("count_mixed", A{"offer": o.ID, "type": t.ID})
+			}
+			if rq.Count.BySeats && t.Pool {
+				return cfgErr("seats_pool", A{"offer": o.ID, "type": t.ID})
+			}
+			if rq.Count.BySeats {
+				if seatless[rq.TypeID] != "" {
+					return cfgErr("seats_missing", A{"offer": o.ID, "type": t.ID, "resource": seatless[rq.TypeID]})
+				}
+				if seats[rq.TypeID] < o.MaxGuests {
+					return cfgErr("seats_too_few", A{"offer": o.ID, "type": t.ID, "seats": seats[rq.TypeID], "max": o.MaxGuests})
+				}
+			} else if !t.Pool && rq.Count.Resolve(o.MaxGuests) > counts[rq.TypeID] {
 				return cfgErr("too_few_resources", A{"offer": o.ID, "type": t.ID, "max": o.MaxGuests, "needed": rq.Count.Resolve(o.MaxGuests), "have": counts[rq.TypeID]})
 			}
 			if !t.Pool && rq.Count.PerGuests > 0 && rq.Count.Max > 0 && rq.Count.Max*rq.Count.PerGuests < o.MaxGuests {

@@ -526,6 +526,7 @@
   {:else if day && rng}
     <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{t('hint')}</span></p>
     {#if status}<p class="status">{status}</p>{/if}
+    {#if day.over?.length}<p class="overlimit" role="status">⚠ {t('overLimit', { limit: day.venue.maxGuestsAtOnce, times: day.over.map((o) => t('overLimitAt', { from: tf(minuteOf(o.start, tz, day.date)), to: tf(minuteOf(o.end, tz, day.date)), guests: o.guests })).join(', ') })}</p>{/if}
     <div class="timeline" role="grid">
       <div class="head" role="row">
         <div class="label"></div>
@@ -854,6 +855,7 @@
   .hint { margin-left: 8px; font-size: 0.8rem; }
   .status { color: #6b6878; }
   .error { color: #c62828; }
+  .overlimit { background: #fff4e0; border: 1px solid #f0b45a; color: #7a4b00; border-radius: 6px; padding: 6px 10px; margin: 4px 0 8px; }
   .timeline { background: #fff; border-radius: 12px; padding: 8px 12px 12px; overflow-x: auto; }
   .head, .row { display: grid; grid-template-columns: 110px 1fr; min-width: 900px; }
   .head .track { height: 22px; }

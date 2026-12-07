@@ -390,7 +390,7 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	if r.Channel != engine.Staff && len(offer.Price.Categories) > 0 && len(r.Selection.Categories) == 0 {
 		return store.Booking{}, fmt.Errorf("%w: %w: say how many guests are in each category", ErrInvalid, engine.ErrSelection)
 	}
-	quote, err := e.Quote(offer, r.Guests, r.Duration, r.Selection, r.Resources)
+	quote, err := e.QuoteBooked(offer, r.Guests, r.Duration, r.Selection, r.Resources, opt.Allocations)
 	if err != nil {
 		return store.Booking{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
@@ -827,6 +827,9 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	if err := hasResources(opt, r.Resources); err != nil { // staff asked for these exact resources
 		return b, err
 	}
+	if quote, err = e.QuoteBooked(offer, guests, dur, sel, r.Resources, opt.Allocations); err != nil {
+		return b, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
 
 	tmp := "chg-" + newID()
 	// The temporary rows expire by themselves if we crash before the
@@ -1108,6 +1111,10 @@ type Day struct {
 	Bookings    []store.Booking    `json:"bookings"`
 	Blocks      []store.Block      `json:"blocks"`
 	Allocations []store.Allocation `json:"allocations"`
+	// Over lists when the day's bookings go over the venue's MaxGuestsAtOnce.
+	// A warning only; bookings are never refused for it. Counts the day's
+	// bookings that are not cancelled, including requests not yet accepted.
+	Over []Crowd `json:"over,omitempty"`
 }
 
 // DayView loads a day for the admin timeline. Expired holds are left out.
@@ -1145,6 +1152,7 @@ func (s *Service) DayView(ctx context.Context, venueID, date string) (Day, error
 		b.ManageToken = ""
 		d.Bookings = append(d.Bookings, b)
 	}
+	d.Over = Crowded(d.Bookings, d.Venue.MaxGuestsAtOnce)
 	d.Blocks, err = s.Store.Blocks(ctx, venueID, from, to)
 	return d, err
 }
