@@ -13,6 +13,7 @@
   import TimeInput from './TimeInput.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
+  import { weekdayName } from './lib/config.js';
   // phones and tablets: bookings are moved by tapping, not dragging
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
@@ -151,19 +152,28 @@
     const type = venue.resourceTypes.find((x) => x.id === (typeId || offer.requirements[0].typeId));
     const step = type?.rule.startEvery || 15;
     const start = minute == null ? rng.from : Math.floor(minute / step) * step;
-    panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', resources: [], repeat: 0, count: 10, check: null, notify: true, seriesId: crypto.randomUUID?.() || `s${Date.now()}${Math.random().toString(36).slice(2)}`, error: '' };
+    panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', resources: [], repeat: '', every: 1, ends: 'count', count: 10, until: '', check: null, notify: true, seriesId: crypto.randomUUID?.() || `s${Date.now()}${Math.random().toString(36).slice(2)}`, error: '' };
   }
 
   const bookingBody = (p) => ({ offer: p.offer, guests: Number(p.guests), duration: Number(p.duration), date, start: isoAt(date, p.start, tz), name: p.name, phone: p.phone, email: p.email, notes: p.notes, lang, resources: p.resources });
   // seriesId makes "Book series" safe to retry after a network error
-  const seriesBody = (p, dryRun) => ({ ...bookingBody(p), everyWeeks: Number(p.repeat), count: Number(p.count), dryRun, ...(dryRun ? {} : { seriesId: p.seriesId }) });
+  const seriesBody = (p, dryRun) => ({ ...bookingBody(p), repeat: p.repeat, every: Number(p.every), ...(p.ends === 'until' ? { until: p.until } : { count: Number(p.count) }), dryRun, ...(dryRun ? {} : { seriesId: p.seriesId }) });
+  // what the chosen first date offers to repeat on: the 15th, the 2nd
+  // Tuesday, and (in a month's last week) the last Tuesday
+  const firstDay = $derived.by(() => {
+    const [y, m, d] = date.split('-').map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return { d, wd: weekdayName(new Date(Date.UTC(y, m - 1, d)).getUTCDay(), lang), nth: Math.floor((d - 1) / 7) + 1, isLast: d + 7 > last };
+  });
+  const EVERY_MAX = { daily: 30, weekly: 8, monthly: 12, monthly_nth: 12, monthly_last: 12 };
+  const everyUnit = (r) => (r === 'daily' ? 'days' : r === 'weekly' ? 'weeks' : 'months');
 
   async function saveBooking(e) {
     e.preventDefault();
     busy = true;
     const p = panel;
     try {
-      if (Number(p.repeat) > 0) {
+      if (p.repeat) {
         const res = await c.series(seriesBody(p, false), p.notify);
         panel = { kind: 'report', title: t('seriesBooked', { n: res.ok, total: res.occurrences.length }), res };
       } else {
@@ -598,16 +608,37 @@
           </fieldset>
           <div class="two">
             <label>{t('repeat')}
-              <select bind:value={panel.repeat} onchange={() => (panel.check = null)}>
-                <option value={0}>{t('repeatNone')}</option>
-                {#each [1, 2, 3, 4] as w}<option value={w}>{t(w === 1 ? 'repeatWeekly' : 'repeatEvery', { n: w })}</option>{/each}
+              <select bind:value={panel.repeat} onchange={() => { panel.check = null; panel.every = Math.min(panel.every, EVERY_MAX[panel.repeat] || 1); }}>
+                <option value="">{t('repeatNone')}</option>
+                <option value="daily">{t('repeatDaily')}</option>
+                <option value="weekly">{t('repeatWeeklyOn', { day: firstDay.wd })}</option>
+                <option value="monthly">{t('repeatMonthlyDay', { d: firstDay.d })}</option>
+                {#if firstDay.nth <= 4}<option value="monthly_nth">{t('repeatMonthlyNth', { nth: t(`ord${firstDay.nth}`), day: firstDay.wd })}</option>{/if}
+                {#if firstDay.isLast}<option value="monthly_last">{t('repeatMonthlyLast', { day: firstDay.wd })}</option>{/if}
               </select>
             </label>
-            {#if Number(panel.repeat) > 0}
-              <label>{t('repeatCount')} <input type="number" min="2" max="52" bind:value={panel.count} oninput={() => (panel.check = null)} /></label>
+            {#if panel.repeat}
+              <label>{t(`every_${everyUnit(panel.repeat)}`)}
+                <input type="number" min="1" max={EVERY_MAX[panel.repeat]} bind:value={panel.every} oninput={() => (panel.check = null)} />
+              </label>
             {/if}
           </div>
-          {#if Number(panel.repeat) > 0}
+          {#if panel.repeat}
+            <div class="two">
+              <label>{t('seriesEnds')}
+                <select bind:value={panel.ends} onchange={() => (panel.check = null)}>
+                  <option value="count">{t('endsAfter')}</option>
+                  <option value="until">{t('endsOn')}</option>
+                </select>
+              </label>
+              {#if panel.ends === 'until'}
+                <DateInput bind:value={panel.until} onchange={() => (panel.check = null)} label={t('seriesUntil')} {lang} labels={dateLabels} />
+              {:else}
+                <label>{t('repeatCount')} <input type="number" min="2" max="52" bind:value={panel.count} oninput={() => (panel.check = null)} /></label>
+              {/if}
+            </div>
+          {/if}
+          {#if panel.repeat}
             <button type="button" disabled={busy} onclick={checkSeries}>{t('checkDates')}</button>
             {#if panel.check}
               <p class="hint-text">{t('seriesFree', { n: panel.check.occurrences.length - panel.check.failed, total: panel.check.occurrences.length })}</p>
@@ -624,7 +655,7 @@
           {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
           <div class="buttons">
             <button type="button" onclick={() => (panel = null)}>{t('cancel')}</button>
-            <button class="primary" disabled={busy}>{Number(panel.repeat) > 0 ? t('bookSeries') : t('save')}</button>
+            <button class="primary" disabled={busy || (panel.repeat && panel.ends === 'until' && !panel.until)}>{panel.repeat ? t('bookSeries') : t('save')}</button>
           </div>
         </form>
       {:else if panel.kind === 'move'}

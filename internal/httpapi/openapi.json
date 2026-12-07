@@ -4883,28 +4883,48 @@
      {
       "type": "object",
       "properties": {
-       "everyWeeks": {
+       "repeat": {
+        "type": "string",
+        "enum": [
+         "daily",
+         "weekly",
+         "monthly",
+         "monthly_nth",
+         "monthly_last"
+        ],
+        "default": "weekly",
+        "description": "monthly: same day of the month; monthly_nth: e.g. the 2nd Tuesday; monthly_last: e.g. the last Friday (taken from the first date). Months without that day are skipped."
+       },
+       "every": {
         "type": "integer",
         "minimum": 1,
-        "maximum": 4
+        "description": "every N days (≤30), weeks (≤8) or months (≤12)"
+       },
+       "everyWeeks": {
+        "type": "integer",
+        "description": "older name of every for weekly series"
        },
        "count": {
         "type": "integer",
         "minimum": 2,
-        "maximum": 52
+        "maximum": 52,
+        "description": "number of dates; or give until"
+       },
+       "until": {
+        "type": "string",
+        "format": "date",
+        "example": "2026-12-05",
+        "description": "last possible date (within two years, at most 52 dates); or give count"
        },
        "dryRun": {
-        "type": "boolean"
+        "type": "boolean",
+        "description": "only report which dates are free"
        },
        "seriesId": {
         "type": "string",
         "description": "optional, makes retries safe"
        }
-      },
-      "required": [
-       "everyWeeks",
-       "count"
-      ]
+      }
      }
     ]
    },

@@ -569,5 +569,21 @@
   "seatsTotal": "{n} seats",
   "cfg_combo_table": "{type}: a combination lists {resource} twice, or a table that is not one of these tables.",
   "cfg_seats_too_few_combo": "{offer}: the biggest table or combination of {type} seats {seats}, fewer than the offer allows ({max} guests).",
-  "hintTouch": "Tap a free spot to add a booking there. Tap a booking to change or move it."
+  "hintTouch": "Tap a free spot to add a booking there. Tap a booking to change or move it.",
+  "repeatDaily": "Every day",
+  "repeatWeeklyOn": "Every week on {day}",
+  "repeatMonthlyDay": "Every month on the {d}.",
+  "repeatMonthlyNth": "Every month on the {nth} {day}",
+  "repeatMonthlyLast": "Every month on the last {day}",
+  "ord1": "1st",
+  "ord2": "2nd",
+  "ord3": "3rd",
+  "ord4": "4th",
+  "every_days": "Every … days",
+  "every_weeks": "Every … weeks",
+  "every_months": "Every … months",
+  "seriesEnds": "Ends",
+  "endsAfter": "After a number of dates",
+  "endsOn": "On a date",
+  "seriesUntil": "Last date"
 }

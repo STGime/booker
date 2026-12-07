@@ -14,16 +14,20 @@ import (
 // Limits for recurring bookings (Serientermine).
 const (
 	MaxSeriesCount = 52 // a year of weekly dates
-	MaxEveryWeeks  = 4
 )
 
-// SeriesRequest books the same thing every N weeks (staff only), e.g. a
-// bowling club every Tuesday 19:00–21:00 on lanes 1–2. Request describes the
-// first date.
+// SeriesRequest books the same thing again and again (staff only), e.g. a
+// bowling club every Tuesday 19:00–21:00 on lanes 1–2, or on the 2nd Tuesday
+// of each month. Request describes the first date; Repeat (see recur.go) and
+// Every say how it repeats, Count or Until when it ends.
 type SeriesRequest struct {
 	Request
-	EveryWeeks int `json:"everyWeeks"`
-	Count      int `json:"count"`
+	Repeat string `json:"repeat"` // daily, weekly (default), monthly, monthly_nth, monthly_last
+	Every  int    `json:"every"`  // every N days/weeks/months
+	// EveryWeeks: Every for weekly series (older clients).
+	EveryWeeks int    `json:"everyWeeks"`
+	Count      int    `json:"count"`
+	Until      string `json:"until"` // last possible date, instead of Count
 	// DryRun only reports which dates are free; nothing is booked.
 	DryRun bool `json:"dryRun"`
 	// SeriesID (optional, chosen by the client) makes the request safe to
@@ -138,11 +142,8 @@ func failed(o Occurrence, err error) Occurrence {
 // returns the existing series instead of booking it twice.
 func (s *Service) BookSeries(ctx context.Context, venueID string, r SeriesRequest) (SeriesResult, error) {
 	r.Channel = engine.Staff
-	if r.EveryWeeks < 1 || r.EveryWeeks > MaxEveryWeeks {
-		return SeriesResult{}, fmt.Errorf("%w: repeat every 1 to %d weeks", ErrInvalid, MaxEveryWeeks)
-	}
-	if r.Count < 2 || r.Count > MaxSeriesCount {
-		return SeriesResult{}, fmt.Errorf("%w: a series has 2 to %d dates", ErrInvalid, MaxSeriesCount)
+	if r.Every == 0 && (r.Repeat == "" || r.Repeat == RepeatWeekly) {
+		r.Every = r.EveryWeeks
 	}
 	if r.Start.IsZero() {
 		return SeriesResult{}, fmt.Errorf("%w: start required", ErrInvalid)
@@ -174,7 +175,15 @@ func (s *Service) BookSeries(ctx context.Context, venueID string, r SeriesReques
 	if err != nil {
 		return SeriesResult{}, engine.ErrDate
 	}
+	dates, err := seriesDates(first, r.Repeat, r.Every, r.Count, r.Until)
+	if err != nil {
+		return SeriesResult{}, err
+	}
 	local := r.Start.In(e.Location())
+	// the start's day relative to the first date (a booking after midnight
+	// starts on the next calendar day)
+	ly, lm, ld := local.Date()
+	shift := int(time.Date(ly, lm, ld, 0, 0, 0, 0, time.UTC).Sub(time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, time.UTC)).Hours() / 24)
 
 	res := SeriesResult{}
 	if !r.DryRun {
@@ -192,12 +201,11 @@ func (s *Service) BookSeries(ctx context.Context, venueID string, r SeriesReques
 		ctx = context.WithoutCancel(ctx)
 	}
 	prefer := r.Resources
-	for i := 0; i < r.Count; i++ {
-		weeks := i * 7 * r.EveryWeeks
+	for i, d := range dates {
 		one := r.Request
-		one.Date = first.AddDate(0, 0, weeks).Format("2006-01-02")
+		one.Date = d.Format("2006-01-02")
 		// same wall-clock time, also across DST changes
-		one.Start = local.AddDate(0, 0, weeks)
+		one.Start = time.Date(d.Year(), d.Month(), d.Day()+shift, local.Hour(), local.Minute(), local.Second(), 0, e.Location())
 		occ := Occurrence{Date: one.Date, Start: one.Start}
 		if r.DryRun {
 			if err := s.checkFree(ctx, e, venueID, one); err != nil {
