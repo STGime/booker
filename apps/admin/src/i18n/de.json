@@ -345,5 +345,17 @@
   "err_too_many_venues": "Du hast schon die maximale Zahl an Locations für ein Konto. Melde dich bei uns für mehr.",
   "err_account_suspended": "Dieses Konto ist gesperrt.",
   "emailAddress": "E-Mail",
-  "emailConfirmed": "Deine E-Mail ist bestätigt. Bitte melde dich an."
+  "emailConfirmed": "Deine E-Mail ist bestätigt. Bitte melde dich an.",
+  "widgetTab": "Widget",
+  "generalIntro": "Name, Sprache, Zeitzone und wann ihr geöffnet habt.",
+  "venueBasics": "Location",
+  "resourcesIntro": "Was gebucht werden kann: Bahnen, Tische, Parcours. Jede Art hat ihr eigenes Zeitraster (z. B. Bahnen zur vollen Stunde, Minigolf alle 15 Minuten). Ein Pool wird von mehreren Gruppen bis zu seiner Kapazität geteilt.",
+  "offersIntro": "Was Gäste buchen. Ein einfaches Angebot braucht eine Art Ressource (z. B. Bowling); ein Paket kombiniert mehrere (z. B. Tisch + Bahnen + Minigolf) und wird in einem Schritt gebucht.",
+  "widgetIntro": "Wie das Buchungs-Widget auf deiner Website aussieht, und der Code zum Einbinden.",
+  "poolSummary": "Pool, {n} Plätze",
+  "unitsSummary": "{n} Einheiten",
+  "everyMinutes": "Start alle {n} Min.",
+  "packageOf": "Paket aus {n} Teilen",
+  "singleOffer": "Einzelangebot",
+  "guestsRange": "{min}–{max} Gäste"
 }
