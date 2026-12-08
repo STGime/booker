@@ -1,0 +1,11 @@
+#!/bin/sh
+# Sourced by the nginx image's entrypoint before the config template is
+# filled in. SITE_URL: the website's own address (canonical links, sitemap).
+# SITE_INDEX=1 (production only) lets search engines in; anywhere else the
+# site answers robots.txt with "Disallow: /" and X-Robots-Tag: noindex.
+export SITE_URL="${SITE_URL:-http://localhost:8080}"
+if [ "${SITE_INDEX:-}" = "1" ]; then
+	export ROBOTS_FILE=robots.txt ROBOTS_TAG=""
+else
+	export ROBOTS_FILE=robots-closed.txt ROBOTS_TAG="noindex"
+fi

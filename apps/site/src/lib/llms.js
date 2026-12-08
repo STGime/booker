@@ -1,0 +1,83 @@
+// llms.txt and llms-full.txt: the site as plain Markdown for AI assistants
+// and agents, built from the same words as the pages.
+import en from './copy/en.js';
+import { legal, COMPANY } from './legal.js';
+import { BRAND, pageURL, PAGES } from './site.js';
+
+const link = (key, name, about) => `- [${name}](${pageURL(key, 'en')})${about ? `: ${about}` : ''}`;
+
+export function llmsTxt() {
+  const p = en.pages;
+  return [
+    `# ${BRAND.name}`,
+    '',
+    `> ${p.home.description}`,
+    '',
+    `${BRAND.name} is a web-based booking system for leisure venues (bowling centres, minigolf and blacklight minigolf, laser tag, escape rooms, party venues; also restaurant tables): an embeddable online booking widget for the venue's website and a day plan for staff. It is run by ${COMPANY.name} (Tallinn, Estonia); data is stored in the EU (France). Status: early access with a waiting list. Pages are in English and German (German under /de).`,
+    '',
+    '## Product',
+    '',
+    link('home', 'Home', 'what it is, live demo, questions and answers, waiting list'),
+    link('features', 'Features', p.features.description),
+    link('why', 'Benefits', p.why.description),
+    link('pricing', 'Pricing', p.pricing.description),
+    link('eu', 'Data in the EU', p.eu.description),
+    '',
+    '## Comparisons',
+    '',
+    link('compare', 'Overview', p.compare.description),
+    link('vs-centralplanner', p['vs-centralplanner'].h1, p['vs-centralplanner'].description),
+    link('vs-bookingkit', p['vs-bookingkit'].h1, p['vs-bookingkit'].description),
+    link('vs-resmio', p['vs-resmio'].h1, p['vs-resmio'].description),
+    '',
+    '## For kinds of venue',
+    '',
+    ...['for-bowling', 'for-minigolf', 'for-activities', 'for-party'].map((k) => link(k, p[k].h1, p[k].description)),
+    '',
+    '## Developers',
+    '',
+    `- [API documentation](${pageURL('home', 'en').replace(/\/$/, '')}/v1/docs): REST API, OpenAPI 3.1 at /v1/openapi.json`,
+    '',
+    '## Company and legal',
+    '',
+    link('contact', 'Contact'),
+    link('legal-notice', 'Legal notice'),
+    link('privacy', 'Privacy policy'),
+    link('terms', 'Terms of use'),
+    '',
+    '## Optional',
+    '',
+    `- [Everything on one page](${pageURL('home', 'en').replace(/\/$/, '')}/llms-full.txt)`,
+    '',
+  ].join('\n');
+}
+
+const items = (list) => list.map((i) => `- **${i.h}**: ${i.p}`);
+
+export function llmsFull() {
+  const p = en.pages;
+  const out = [`# ${BRAND.name}`, '', `> ${p.home.description}`, '', p.home.lead, ''];
+  out.push(`## ${p.home.jobsTitle}`, '', ...items(p.home.jobs), '');
+  for (const k of ['features', 'why']) {
+    out.push(`## ${p[k].h1}`, '', p[k].lead, '');
+    for (const g of p[k].groups) out.push(`### ${g.h}`, '', ...items(g.items), '');
+  }
+  out.push(`## ${p.pricing.h1}`, '', p.pricing.lead, '');
+  out.push(`| | ${p.pricing.plans.map((x) => x.name).join(' | ')} |`, `|---|${p.pricing.plans.map(() => '---').join('|')}|`);
+  out.push(`| Price | ${p.pricing.plans.map((x) => `${x.price} ${x.per}`).join(' | ')} |`);
+  for (const r of p.pricing.rows) out.push(`| ${r.label} | ${r.values.map((v) => (v === true ? 'yes' : v === false ? 'no' : v)).join(' | ')} |`);
+  out.push('', p.pricing.note, '');
+  out.push(`## ${p.eu.h1}`, '', p.eu.lead, '', ...p.eu.table.map((r) => `- ${r[0]}: ${r[1]} (${r[2]})`), '', p.eu.honest, '', ...items(p.eu.points), '');
+  out.push(`## ${p.compare.h1}`, '', en.common.asOf, '');
+  for (const row of p.compare.rows) out.push(`- ${row[0]}: ${p.compare.tableHead.slice(1).map((h, i) => `${h}: ${row[i + 1]}`).join('; ')}`);
+  for (const k of ['vs-centralplanner', 'vs-bookingkit', 'vs-resmio']) {
+    out.push('', `### ${p[k].h1}`, '', p[k].lead, '', ...p[k].them.map((t) => `- ${t}`), '', `What ${BRAND.name} adds:`, ...p[k].us.map((t) => `- ${t}`));
+    if (p[k].example) out.push('', p[k].example);
+    out.push('', `Sources: ${p[k].sources.map((s) => s[1]).join(', ')}`);
+  }
+  for (const k of ['for-bowling', 'for-minigolf', 'for-activities', 'for-party']) out.push('', `## ${p[k].h1}`, '', p[k].lead, '', ...items(p[k].points));
+  out.push('', `## ${en.faqTitle}`, '', ...p.home.faq.map((q) => `**${q.q}** ${q.a}`), '');
+  out.push(`## ${legal.en['legal-notice'].h1}`, '', `${COMPANY.name}, ${COMPANY.street}, ${COMPANY.city}, Estonia. Registry code ${COMPANY.registry}. ${COMPANY.email}`, '');
+  out.push(`Pages: ${PAGES.filter((x) => !x.noindex).map((x) => pageURL(x.key, 'en')).join(' ')}`, '');
+  return out.join('\n');
+}

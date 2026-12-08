@@ -222,3 +222,26 @@ func TestGateAndBackground(t *testing.T) {
 		t.Fatalf("waiting address: %v", err)
 	}
 }
+
+func TestPurgeAfterMaxKeep(t *testing.T) {
+	s, mem, box, now := setup()
+	ctx := context.Background()
+	_ = s.Join(ctx, waitlist.Join{Email: "old@example.com"})
+	_, tok := box.last(t)
+	_, _ = s.Confirm(ctx, tok)
+	*now = now.Add(waitlist.MaxKeep - time.Hour)
+	_ = s.Join(ctx, waitlist.Join{Email: "new@example.com"})
+	_, tok = box.last(t)
+	_, _ = s.Confirm(ctx, tok)
+	if n, _ := s.Purge(ctx); n != 0 {
+		t.Fatal("purged a confirmed entry before its time")
+	}
+	*now = now.Add(2 * time.Hour)
+	if n, err := s.Purge(ctx); err != nil || n != 1 {
+		t.Fatalf("purge after %v: %d %v", waitlist.MaxKeep, n, err)
+	}
+	all, _ := mem.WaitlistEntries(ctx)
+	if len(all) != 1 || all[0].Email != "new@example.com" {
+		t.Fatalf("kept: %+v", all)
+	}
+}

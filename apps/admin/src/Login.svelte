@@ -5,9 +5,11 @@
 
   const params = new URLSearchParams(location.search);
   const linkToken = params.get('token') || '';
-  // /verify?token=… and /reset?token=… (older links: ?a=verify|reset&token=…)
-  const action = location.pathname.replace(/\/+$/, '').split('/').pop() || params.get('a') || '';
-  let mode = $state(action === 'reset' && linkToken ? 'reset' : 'signin'); // signin | signup | forgot | reset | sent
+  // /verify?token=… and /reset?token=… (older links: ?a=verify|reset&token=…);
+  // ?a=forgot opens "forgot password" (the website's log-in links here)
+  const seg = location.pathname.replace(/\/+$/, '').split('/').pop();
+  const action = seg === 'verify' || seg === 'reset' ? seg : params.get('a') || '';
+  let mode = $state(action === 'reset' && linkToken ? 'reset' : action === 'forgot' ? 'forgot' : 'signin'); // signin | signup | forgot | reset | sent
   let email = $state('');
   let password = $state('');
   let devToken = $state('');
@@ -16,7 +18,7 @@
   let busy = $state(false);
   let enabled = $state(true);
 
-  const clearLink = () => history.replaceState(null, '', '/');
+  const clearLink = () => history.replaceState(null, '', import.meta.env.BASE_URL);
   if (linkToken && action === 'reset') clearLink(); // kept in memory, not in the address bar
   const errText = (e) => {
     const k = `auth_${e?.code}`;

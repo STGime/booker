@@ -1,0 +1,87 @@
+<script>
+  import { copy } from '#lib/copy/index.js';
+  import { legal, COMPANY } from '#lib/legal.js';
+  import { SITE_URL, BRAND, pageURL, path } from '#lib/site.js';
+  import Seo from '#lib/components/Seo.svelte';
+  import Shell from '#lib/components/Shell.svelte';
+  import Home from '#lib/pages/Home.svelte';
+  import Groups from '#lib/pages/Groups.svelte';
+  import Pricing from '#lib/pages/Pricing.svelte';
+  import Eu from '#lib/pages/Eu.svelte';
+  import Compare from '#lib/pages/Compare.svelte';
+  import Versus from '#lib/pages/Versus.svelte';
+  import For from '#lib/pages/For.svelte';
+  import Contact from '#lib/pages/Contact.svelte';
+  import Legal from '#lib/pages/Legal.svelte';
+  import Confirm from '#lib/pages/Confirm.svelte';
+
+  let { data } = $props();
+  const key = $derived(data.key);
+  const lang = $derived(data.lang);
+  const c = $derived(copy[lang]);
+  const meta = $derived(key === 'confirm' ? c.confirm : c.pages[key]);
+  const rivals = { 'vs-centralplanner': 'CentralPlanner', 'vs-bookingkit': 'bookingkit', 'vs-resmio': 'resmio' };
+
+  // structured data (schema.org) for search engines and agents
+  const ld = $derived.by(() => {
+    const org = {
+      '@type': 'Organization',
+      '@id': `${SITE_URL}/#organization`,
+      name: COMPANY.name,
+      url: SITE_URL,
+      email: COMPANY.email,
+      address: { '@type': 'PostalAddress', streetAddress: COMPANY.street, postalCode: '15551', addressLocality: 'Tallinn', addressCountry: 'EE' },
+    };
+    const plans = c.pages.pricing.plans;
+    const app = {
+      '@type': 'SoftwareApplication',
+      '@id': `${SITE_URL}/#software`,
+      name: BRAND.name,
+      url: pageURL('home', lang),
+      applicationCategory: 'BusinessApplication',
+      applicationSubCategory: 'Booking and reservation software',
+      operatingSystem: 'Web browser',
+      inLanguage: ['en', 'de'],
+      description: c.pages.home.description,
+      publisher: { '@id': org['@id'] },
+      offers: plans.map((p) => ({ '@type': 'Offer', name: p.name, price: p.price.replace(/[^0-9]/g, ''), priceCurrency: 'EUR', url: pageURL('pricing', lang) })),
+      featureList: c.pages.home.features.map((f) => f.h),
+    };
+    const faq = (items) => ({ '@type': 'FAQPage', mainEntity: items.map((i) => ({ '@type': 'Question', name: i.q, acceptedAnswer: { '@type': 'Answer', text: i.a } })) });
+    const crumbs = (trail) => ({
+      '@type': 'BreadcrumbList',
+      itemListElement: trail.map((k, i) => ({ '@type': 'ListItem', position: i + 1, name: k === 'home' ? c.common.breadcrumbHome : (c.pages[k].h1 || c.pages[k].title.split(' | ')[0]), item: pageURL(k, lang) })),
+    });
+    if (key === 'home') return [org, { '@type': 'WebSite', '@id': `${SITE_URL}/#website`, name: BRAND.name, url: SITE_URL, inLanguage: lang, publisher: { '@id': org['@id'] } }, app, faq(c.pages.home.faq)];
+    if (key === 'pricing') return [org, app, faq(c.pages.pricing.faq), crumbs(['home', 'pricing'])];
+    if (key === 'features') return [org, app, crumbs(['home', 'features'])];
+    if (key.startsWith('vs-')) return [org, crumbs(['home', 'compare', key])];
+    if (key === 'confirm') return [];
+    return [org, crumbs(['home', key])];
+  });
+</script>
+
+<Seo {key} {lang} title={meta.title} description={meta.description} noindex={key === 'confirm'} {ld} />
+<Shell {key} {lang} {c}>
+  {#if key === 'home'}
+    <Home {lang} {c} />
+  {:else if key === 'features' || key === 'why'}
+    <Groups {lang} {c} page={c.pages[key]} />
+  {:else if key === 'pricing'}
+    <Pricing {lang} {c} />
+  {:else if key === 'eu'}
+    <Eu {lang} {c} />
+  {:else if key === 'compare'}
+    <Compare {lang} {c} />
+  {:else if key.startsWith('vs-')}
+    <Versus {lang} {c} page={c.pages[key]} them={rivals[key]} />
+  {:else if key.startsWith('for-')}
+    <For {lang} {c} page={c.pages[key]} />
+  {:else if key === 'contact'}
+    <Contact {c} />
+  {:else if key === 'confirm'}
+    <Confirm {lang} {c} />
+  {:else}
+    <Legal doc={legal[lang][key]} />
+  {/if}
+</Shell>
