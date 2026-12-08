@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { minToTime, timeToMin, windowFromTimes, windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError, weekdayName, isDirty } from '../src/lib/config.js';
+import { minToTime, timeToMin, windowFromTimes, windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError, weekdayName, isDirty, fillOffer } from '../src/lib/config.js';
 import { t } from '../src/lib/i18n.js';
 
 describe('config helpers', () => {
@@ -60,5 +60,22 @@ describe('unsaved changes', () => {
     expect(isDirty({ theme: { mode: '', font: undefined } }, { theme: { mode: '' } })).toBe(false);
     expect(isDirty({ theme: { primary: '#ff0000' } }, { theme: {} })).toBe(true);
     expect(isDirty({ a: [1, 2] }, { a: [2, 1] })).toBe(true);
+  });
+});
+
+describe('fillOffer', () => {
+  it('gives a new offer every field the editor shows', () => {
+    const o = fillOffer({ id: 'x', name: { en: 'X', de: 'X' }, requirements: [{ typeId: 'lane' }], durations: [60], minGuests: 1, maxGuests: 6 });
+    expect(o.price).toMatchObject({ perPerson: 0, perBooking: 0, perHour: false, perUnit: 0, deposit: 0, categories: [] });
+    expect(o.addOns).toEqual([]);
+    expect(o.policy).toEqual({ changeUntil: 0, cancelUntil: 0, refundUntil: 0, noRefund: false });
+    expect(o.requirements[0]).toMatchObject({ offset: 0, duration: 0, count: { fixed: 1 } });
+    expect(o.requestOnly).toBe(false);
+  });
+  it('keeps what an offer already has', () => {
+    const o = fillOffer({ requirements: [], price: { perPerson: 900, categories: [{ id: 'kid' }] }, policy: { cancelUntil: 24 } });
+    expect(o.price.perPerson).toBe(900);
+    expect(o.price.categories).toHaveLength(1);
+    expect(o.policy.cancelUntil).toBe(24);
   });
 });

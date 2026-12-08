@@ -9,7 +9,7 @@
   import brand from '../../../packages/brand/brand.json';
   import {
     windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError,
-    weekdayName, isDirty, DURATION_CHOICES, STEP_CHOICES, WEEK,
+    weekdayName, isDirty, fillOffer, DURATION_CHOICES, STEP_CHOICES, WEEK,
   } from './lib/config.js';
 
   let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null } = $props();
@@ -48,31 +48,7 @@
     c.emails.reviewUrl ??= '';
     c.emails.summaryHour ??= 0;
     c.emails.templates ??= {};
-    for (const o of c.offers) {
-      o.requestOnly ??= false;
-      o.leadTime ??= 0;
-      o.price.perPerson ??= 0;
-      o.price.perBooking ??= 0;
-      o.price.perHour ??= false;
-      o.price.perUnit ??= 0;
-      o.price.deposit ??= 0;
-      o.price.categories ??= [];
-      o.addOns ??= [];
-      o.policy ??= {};
-      o.policy.changeUntil ??= 0;
-      o.policy.cancelUntil ??= 0;
-      o.policy.refundUntil ??= 0;
-      o.policy.noRefund ??= false;
-      for (const a of o.addOns) {
-        a.perPerson ??= false;
-        a.max ??= 0;
-      }
-      for (const rq of o.requirements) {
-        rq.offset ??= 0;
-        rq.duration ??= 0;
-        rq.count ??= { fixed: 1 };
-      }
-    }
+    for (const o of c.offers) fillOffer(o);
   }
 
   async function load() {
@@ -292,10 +268,11 @@
   function addOffer() {
     const id = uniqueId(t('newOffer'), cfg.offers.map((o) => o.id));
     const type = cfg.resourceTypes[0];
-    cfg.offers.push({
+    // filled like a loaded offer, so the editor finds every field it shows
+    cfg.offers.push(fillOffer({
       id, name: { en: t('newOffer'), de: t('newOffer') }, requirements: type ? [{ typeId: type.id, count: { fixed: 1 } }] : [],
       durations: [type?.rule.unit || 60], minGuests: 1, maxGuests: 6, price: { perPerson: 0, perBooking: 0 },
-    });
+    }));
   }
   function removeOffer(id) {
     cfg.offers = cfg.offers.filter((o) => o.id !== id);
@@ -323,7 +300,7 @@
     o.addOns.push({ id, name: { en: t('newAddOn'), de: t('newAddOn') }, price: 0, perPerson: false, max: 0 });
   }
   function addPart(o) {
-    o.requirements.push({ typeId: cfg.resourceTypes[0].id, count: { fixed: 1 } });
+    o.requirements.push({ typeId: cfg.resourceTypes[0].id, count: { fixed: 1 }, offset: 0, duration: 0 });
   }
   function setCountMode(rq, mode) {
     rq.count = mode === 'per' ? { perGuests: 6, max: 0 } : mode === 'seats' ? { bySeats: true } : { fixed: 1 };

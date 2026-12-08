@@ -106,3 +106,33 @@ export const shownStatus = (b) => (b.stage === 'no_show' || b.stage === 'decline
 const roleNames = { view: 'view', book: 'book', admin: 'admin', owner: 'admin', staff: 'book' };
 export const normRole = (r) => roleNames[r] || '';
 export const roleLevel = (r) => ({ view: 1, book: 2, admin: 3 })[normRole(r)] || 0;
+
+// fillOffer gives an offer every field the settings editor shows (defaults
+// for the ones an older config or a new offer leaves out) and returns it.
+export function fillOffer(o) {
+  o.requestOnly ??= false;
+  o.leadTime ??= 0;
+  o.price ??= {};
+  o.price.perPerson ??= 0;
+  o.price.perBooking ??= 0;
+  o.price.perHour ??= false;
+  o.price.perUnit ??= 0;
+  o.price.deposit ??= 0;
+  o.price.categories ??= [];
+  o.addOns ??= [];
+  o.policy ??= {};
+  o.policy.changeUntil ??= 0;
+  o.policy.cancelUntil ??= 0;
+  o.policy.refundUntil ??= 0;
+  o.policy.noRefund ??= false;
+  for (const a of o.addOns) {
+    a.perPerson ??= false;
+    a.max ??= 0;
+  }
+  for (const rq of o.requirements) {
+    rq.offset ??= 0;
+    rq.duration ??= 0;
+    rq.count ??= { fixed: 1 };
+  }
+  return o;
+}
