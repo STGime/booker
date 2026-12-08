@@ -121,15 +121,15 @@ func (is *Issuer) Verify(ctx context.Context, p altcha.Payload, scope string) st
 	until := time.Unix(pp.ExpiresAt, 0).Add(time.Minute)
 	if is.Claim != nil {
 		ok, err := is.Claim(ctx, "robot:"+p.Challenge.Signature, until)
-		if err != nil {
-			// store trouble: accept; the answer is still signed, solved and fresh
-			slog.Warn("robot check: replay check failed; accepting", "err", err)
+		if err == nil {
+			if !ok {
+				return "replayed"
+			}
 			return ""
 		}
-		if !ok {
-			return "replayed"
-		}
-		return ""
+		// store trouble (e.g. throttled during a flood): fall back to this
+		// instance's memory, so an answer still can't be replayed here
+		slog.Warn("robot check: shared replay check failed; checking locally", "err", err)
 	}
 	is.mu.Lock()
 	defer is.mu.Unlock()
@@ -150,6 +150,7 @@ func (is *Issuer) Verify(ctx context.Context, p altcha.Payload, scope string) st
 }
 
 // Record counts an answered question, for the harder challenges when busy.
+// Counted per instance: with several instances the threshold applies to each.
 // Only questions that got through count, so refused ones can't make it
 // harder for everyone.
 func (is *Issuer) Record() {

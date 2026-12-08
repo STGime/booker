@@ -74,8 +74,13 @@ func (a *API) ask(w http.ResponseWriter, r *http.Request) {
 // challenge hands out a robot check for one question to the assistant.
 func (a *API) challenge(w http.ResponseWriter, r *http.Request) {
 	venueID := r.PathValue("venue")
-	if _, err := a.svc.Engine(r.Context(), venueID); err != nil {
+	e, err := a.svc.Engine(r.Context(), venueID)
+	if err != nil {
 		fail(w, err)
+		return
+	}
+	if a.cfg.Assistant == nil || e.Venue().AssistantOff {
+		writeJSON(w, 404, apiError{Code: "assistant_off", Message: "the assistant is not available here"})
 		return
 	}
 	ch, err := a.cfg.Robot.New(venueID)

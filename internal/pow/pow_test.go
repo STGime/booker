@@ -3,6 +3,7 @@ package pow_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -130,5 +131,19 @@ func TestHarderWhenBusy(t *testing.T) {
 	}
 	if !is.Busy() {
 		t.Fatal("not busy after many questions")
+	}
+}
+
+func TestStoreTroubleFallsBackToMemory(t *testing.T) {
+	ctx := context.Background()
+	is, _ := setup()
+	is.Claim = func(context.Context, string, time.Time) (bool, error) { return false, errors.New("429") }
+	ch, _ := is.New("demo")
+	p := solve(t, ch)
+	if r := is.Verify(ctx, p, "demo"); r != "" {
+		t.Fatalf("first use: %q", r)
+	}
+	if r := is.Verify(ctx, p, "demo"); r != "replayed" {
+		t.Fatalf("replayed while the store fails: %q", r)
 	}
 }
