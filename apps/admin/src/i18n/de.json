@@ -637,5 +637,9 @@
   "confirmMerge": "„{other}“ mit „{name}“ zusammenführen? Die Buchungen kommen hierher und „{other}“ verschwindet aus der Liste.",
   "guestsMerged": "Gäste zusammengeführt.",
   "err_guest_exists": "Ein Gast mit dieser E-Mail oder Telefonnummer existiert – er wird jetzt geöffnet.",
-  "err_guest_exists_edit": "Ein anderer Gast hat diese E-Mail oder Telefonnummer schon – führe die beiden Gäste stattdessen zusammen."
+  "err_guest_exists_edit": "Ein anderer Gast hat diese E-Mail oder Telefonnummer schon – führe die beiden Gäste stattdessen zusammen.",
+  "tags": "Tags",
+  "addTag": "+ Tag",
+  "removeTag": "Tag {tag} entfernen",
+  "filterByTag": "Nach Tag filtern"
 }

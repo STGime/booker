@@ -46,15 +46,38 @@
     const s = ++seq;
     error = '';
     try {
-      const r = await client.guests(q);
+      const r = await client.guests(q, tagFilter);
       if (s === seq) list = r;
     } catch (e) {
       if (s === seq) error = errText(e);
     }
   }
   let timer;
+  // the venue's tags: filter chips and suggestions
+  let tagFilter = $state('');
+  let allTags = $state([]);
+  async function loadTags() {
+    try {
+      allTags = await client.venueTags();
+    } catch {}
+  }
+  loadTags();
+  let newTag = $state('');
+  async function saveTags(tags) {
+    await act(async () => {
+      const g = await client.guestTags(sel.guest.key, tags);
+      sel.guest = g;
+      await Promise.all([search(), loadTags()]);
+    }, '');
+  }
+  function addTag(e) {
+    e?.preventDefault();
+    const t = newTag.trim().replace(/[,#]/g, '');
+    newTag = '';
+    if (t && !(sel.guest.tags || []).some((x) => x.toLowerCase() === t.toLowerCase())) saveTags([...(sel.guest.tags || []), t]);
+  }
   $effect(() => {
-    q; // re-search 250 ms after typing stops
+    q; tagFilter; // re-search 250 ms after typing stops
     clearTimeout(timer);
     timer = setTimeout(search, 250);
     return () => clearTimeout(timer);
@@ -188,6 +211,13 @@
       <input type="search" bind:value={q} placeholder={t('searchGuests')} aria-label={t('searchGuests')} />
       <button onclick={startCreate}>+ {t('newGuest')}</button>
     </div>
+    {#if allTags.length}
+      <div class="filters" role="group" aria-label={t('filterByTag')}>
+        {#each allTags.slice(0, 12) as x}
+          <button class:on={tagFilter === x.tag} aria-pressed={tagFilter === x.tag} onclick={() => (tagFilter = tagFilter === x.tag ? '' : x.tag)}>{x.tag} · {x.guests}</button>
+        {/each}
+      </div>
+    {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if !sel && !creating && msg}<p role="status" class="msg">{msg}</p>{/if}
     {#if list === null}
@@ -202,7 +232,7 @@
         <tbody>
           {#each list as g (g.key)}
             <tr class:sel={sel?.guest.key === g.key}>
-              <td><button class="link" onclick={() => open(g.key)}>{g.name || t('guestUnnamed')}</button>{#if g.company}<br /><small class="muted">{g.company}</small>{/if}</td>
+              <td><button class="link" onclick={() => open(g.key)}>{g.name || t('guestUnnamed')}</button>{#each g.tags || [] as tg}<span class="tag">{tg}</span>{/each}{#if g.company}<br /><small class="muted">{g.company}</small>{/if}</td>
               <td class="muted">{g.email || g.phone || '—'}</td>
               <td class="num">{g.visits}{#if g.upcoming} <small>+{g.upcoming}</small>{/if}</td>
               <td>{#if g.nextVisit}{instant(g.nextVisit)}{:else if g.lastVisit}<span class="muted">{instant(g.lastVisit)}</span>{:else}—{/if}</td>
@@ -253,11 +283,22 @@
       <h2>{sel.guest.name || t('guestUnnamed')}</h2>
       <p class="muted">{[sel.guest.email, sel.guest.phone].filter(Boolean).join(' · ') || '—'}</p>
       <p>{t('guestStats', { visits: sel.guest.visits, upcoming: sel.guest.upcoming, cancelled: sel.guest.cancelled, spent: money(sel.guest.spent) })}{#if sel.guest.noShows} · <strong class="noshow">{t('noShowsCount', { n: sel.guest.noShows })}</strong>{/if}</p>
+      <div class="tags" aria-label={t('tags')}>
+        {#each sel.guest.tags || [] as tg}
+          <span class="tag">{tg} <button class="x" disabled={busy} aria-label={t('removeTag', { tag: tg })} onclick={() => saveTags(sel.guest.tags.filter((x) => x !== tg))}>×</button></span>
+        {/each}
+        {#if (sel.guest.tags || []).length < 10}
+          <form class="addtag" onsubmit={addTag}>
+            <input list="guest-tags" maxlength="30" bind:value={newTag} placeholder={t('addTag')} aria-label={t('addTag')} onkeydown={(e) => e.key === ',' && addTag(e)} />
+            <datalist id="guest-tags">{#each allTags as x}<option value={x.tag}></option>{/each}</datalist>
+          </form>
+        {/if}
+      </div>
       <label>{t('guestNote')}
         <textarea rows="3" bind:value={note} maxlength="2000" placeholder={t('guestNoteHint')}></textarea>
       </label>
       <button disabled={busy || note.trim() === (sel.guest.note || '')} onclick={saveNote}>{t('save')}</button>
-      <details class="recbox" open={!!sel.guest.profile}>
+      <details class="recbox" open={FIELDS.some((f) => sel.guest.profile?.[f]) || !!sel.guest.profile?.salutation}>
         <summary>{t('guestRecord')}</summary>
         {@render record(!!sel.guest.profile?.manual)}
         <button disabled={busy} onclick={saveRecord}>{t('save')}</button>
@@ -298,6 +339,14 @@
 
 <style>
   .bar { display: flex; gap: 8px; margin-bottom: 10px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 10px; }
+  .filters button { padding: 3px 10px; min-height: 28px; font-size: 0.8rem; border-radius: 14px; }
+  .filters button.on { background: #5b3df5; border-color: #5b3df5; color: #fff; }
+  .tag { display: inline-flex; align-items: center; gap: 2px; background: #efecfd; color: #3a26c9; border-radius: 10px; padding: 1px 8px; font-size: 0.75rem; margin-left: 6px; }
+  .tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; }
+  .tags .tag { margin: 0; font-size: 0.85rem; padding: 2px 4px 2px 10px; }
+  .tag .x { border: 0; background: none; color: inherit; padding: 0 4px; min-height: 0; cursor: pointer; }
+  .addtag input { width: 9em; padding: 2px 8px; font-size: 0.85rem; min-height: 0; height: 26px; margin: 0 !important; box-sizing: border-box; }
   .bar input { flex: 1; margin: 0 !important; }
   .rec { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
   .rec label { margin: 6px 0 2px !important; }
