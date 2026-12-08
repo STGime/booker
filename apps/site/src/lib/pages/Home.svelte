@@ -24,6 +24,12 @@
       </p>
     </div>
     <div id="demo"><WidgetDemo {lang} {c} /></div>
+    <div class="benefits">
+      <h2 class="label">{h.benefitsTitle}</h2>
+      <dl>
+        {#each h.benefits as b (b.h)}<div><dt>{b.h}</dt><dd>{b.p}</dd></div>{/each}
+      </dl>
+    </div>
   </div>
 </section>
 
@@ -95,7 +101,14 @@
 
 <style>
   .hero { padding: 64px 0 80px; }
-  .grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: start; }
+  .grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 0 56px; align-items: start; }
+  /* the widget spans both rows on the right; benefits fill the left below the buttons */
+  #demo { grid-column: 2; grid-row: 1 / span 2; }
+  .benefits { grid-column: 1; grid-row: 2; margin-top: 48px; border-top: 2px solid var(--ink); padding-top: 18px; }
+  .benefits h2 { margin: 0 0 18px; }
+  .benefits dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 22px 32px; }
+  .benefits dt { font-weight: 600; margin-bottom: 4px; }
+  .benefits dd { margin: 0; color: var(--muted); font-size: 0.95rem; }
   .text h1 { margin-top: 12px; max-width: 16ch; }
   .points { list-style: none; padding: 0; margin: 24px 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
   .points li { font-weight: 500; padding-left: 18px; position: relative; }
@@ -109,8 +122,11 @@
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
   .plain { padding-left: 1.1em; }
   .signup { background: #fff; }
+  @media (max-width: 560px) { .benefits dl { grid-template-columns: 1fr; } }
   @media (max-width: 960px) {
     .grid, .two { grid-template-columns: 1fr; gap: 40px; }
+    #demo, .benefits { grid-column: 1; grid-row: auto; }
+    .benefits { margin-top: 0; }
     .jobs { grid-template-columns: 1fr; gap: 28px; }
     .hero { padding: 40px 0 56px; }
   }

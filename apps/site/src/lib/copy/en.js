@@ -117,6 +117,15 @@ export default {
       h1: 'Bookings that fit your venue, not the other way round.',
       lead: 'Guests book lanes, courses and whole party packages online, and only see times that really work. Your team sees the day on one screen, takes phone bookings in seconds and moves things with a drag.',
       points: ['No fee per booking', 'English and German', 'Data on EU servers, run by an EU company'],
+      benefitsTitle: 'What makes it different',
+      benefits: [
+        { h: 'Packages from several things', p: 'Table, lanes, minigolf and drinks as one package. Guests book it in one go, and every part is reserved together.' },
+        { h: 'Booking in their own words', p: '“Saturday afternoon, 8 people, bowling and food”: guests type it, the widget answers with packages and times that are free.' },
+        { h: 'Suggestions when it’s full', p: 'If the chosen day is taken, guests see the nearest free times instead of a dead end.' },
+        { h: 'Only times that work', p: 'Each resource keeps its own start grid, so the widget never offers a time that would fail.' },
+        { h: 'Guests change it themselves', p: 'A link in the confirmation lets guests move or cancel, within the rules you set.' },
+        { h: 'The day on one screen', p: 'Phone bookings in seconds, moves with a drag, on the counter PC, tablet or phone.' },
+      ],
       jobsTitle: 'Three things it does all day',
       jobs: [
         {
@@ -142,7 +151,7 @@ export default {
         { h: 'Open API', p: 'API keys per venue with the same access levels, documented at /v1/docs. Connect your till or your website.' },
       ],
       euLabel: 'EU',
-    euTitle: 'Your guests’ data stays in Europe',
+      euTitle: 'Your guests’ data stays in Europe',
       euText: `${B} is run by Eurobase OÜ, an Estonian company. Bookings and guest records are stored on Eurobase, hosted by Scaleway in France. The AI search uses a model from Mistral AI, run by Scaleway. Bookings and guest records are stored in the EU, and this website sets no tracking cookies.`,
       euLink: 'What runs where',
       pricingTitle: 'Simple prices, no fee per booking',
