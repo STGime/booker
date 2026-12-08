@@ -83,7 +83,7 @@ const en = {
         h: '2. Visiting this website',
         blocks: [
           'When you open a page, our servers receive your IP address, your browser type, the page you asked for and the time. We use this to deliver the page and to protect the service against misuse (Art. 6(1)(f) GDPR, legitimate interest). Server logs are kept for at most 30 days.',
-          'This website sets no cookies and uses no analytics, advertising or social media trackers. Fonts and scripts come from our own servers. The live demo of the booking widget runs on test data: what you type in there is deleted within about an hour; copies in our backups are deleted when those backups expire.',
+          'This website sets no cookies and uses no analytics, advertising or social media trackers. Fonts and scripts come from our own servers. The live demo of the booking widget runs on test data: what you type in there is deleted within about an hour; copies in our backups are deleted when those backups expire. Before a question to the free-text search, your browser solves a small computing task from our server (a robot check); no third party is involved and nothing about you is stored for it.',
           'If you log in, your browser keeps your sign-in in its local storage until you log out. That is needed for the login to work (Art. 6(1)(b) GDPR).',
         ],
       },
@@ -289,7 +289,7 @@ const de = {
         h: '2. Besuch dieser Website',
         blocks: [
           'Wenn Sie eine Seite öffnen, erhalten unsere Server Ihre IP-Adresse, Ihren Browsertyp, die aufgerufene Seite und die Uhrzeit. Wir nutzen das, um die Seite auszuliefern und den Dienst vor Missbrauch zu schützen (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse). Server-Logs werden höchstens 30 Tage aufbewahrt.',
-          'Diese Website setzt keine Cookies und nutzt keine Analyse-, Werbe- oder Social-Media-Tracker. Schriften und Skripte kommen von unseren eigenen Servern. Die Live-Demo des Buchungs-Widgets läuft mit Testdaten: Was Sie dort eingeben, wird nach etwa einer Stunde gelöscht; Kopien in unseren Sicherungen werden gelöscht, wenn diese ablaufen.',
+          'Diese Website setzt keine Cookies und nutzt keine Analyse-, Werbe- oder Social-Media-Tracker. Schriften und Skripte kommen von unseren eigenen Servern. Die Live-Demo des Buchungs-Widgets läuft mit Testdaten: Was Sie dort eingeben, wird nach etwa einer Stunde gelöscht; Kopien in unseren Sicherungen werden gelöscht, wenn diese ablaufen. Vor einer Frage an die Freitext-Suche löst Ihr Browser eine kleine Rechenaufgabe unseres Servers (Roboter-Prüfung); dabei ist kein Dritter beteiligt und es wird nichts über Sie gespeichert.',
           'Wenn Sie sich anmelden, speichert Ihr Browser Ihre Anmeldung im lokalen Speicher, bis Sie sich abmelden. Das ist für die Anmeldung nötig (Art. 6 Abs. 1 lit. b DSGVO).',
         ],
       },
