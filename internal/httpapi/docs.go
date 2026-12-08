@@ -38,6 +38,7 @@ const docsInit = `window.ui = SwaggerUIBundle({
   dom_id: "#docs",
   deepLinking: true,
   persistAuthorization: false,
+  validatorUrl: null,
   tryItOutEnabled: false,
   defaultModelsExpandDepth: 0
 });

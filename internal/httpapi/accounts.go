@@ -58,8 +58,14 @@ func (a *API) authenticate(w http.ResponseWriter, r *http.Request) (principal, b
 		return principal{Super: true, Dev: true}, true
 	}
 	if booking.LooksLikeAPIKey(tok) {
+		ip := a.clientIP(r)
+		if a.badKey.full(ip) { // guessing keys: no more lookups for a while
+			writeJSON(w, 429, apiError{Code: "rate_limited", Message: "too many invalid API keys from this address"})
+			return principal{}, false
+		}
 		k, err := a.svc.AuthAPIKey(r.Context(), tok)
 		if errors.Is(err, booking.ErrAPIKey) {
+			a.badKey.allow(ip)
 			writeJSON(w, 401, apiError{Code: "unauthorized", Message: "invalid or revoked API key"})
 			return principal{}, false
 		}
@@ -152,6 +158,10 @@ func (a *API) venueAccess(ownerOnly bool, h http.HandlerFunc) http.HandlerFunc {
 		}
 		if p.Key != nil { // its own venue; read keys only read
 			if p.Key.VenueID != venueID {
+				if r.PathValue("venue") == "" { // someone else's booking: as if it did not exist
+					fail(w, store.ErrNotFound)
+					return
+				}
 				writeJSON(w, 403, apiError{Code: "forbidden", Message: "this API key is for another venue"})
 				return
 			}

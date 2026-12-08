@@ -1,11 +1,14 @@
 package httpapi_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/STGime/booker/internal/fixture"
 )
 
 // An owner creates keys; a read key reads its venue's bookings, a write key
@@ -58,13 +61,21 @@ func TestAPIKeys(t *testing.T) {
 			t.Errorf("%s %s: %d, want %d", c.method, c.url, code, c.want)
 		}
 	}
-	// revoke the read key (its id from the list)
-	id := list.Keys[0]["id"].(string)
+	// revoke the read key (its id from the list, by name: both share a created time)
+	id := ""
+	for _, k := range list.Keys {
+		if k["name"] == "Kasse" {
+			id = k["id"].(string)
+		}
+	}
 	if code := call(t, "DELETE", adm+"/api-keys/"+id, "secret", nil, nil); code != 200 {
 		t.Fatalf("revoke: %d", code)
 	}
 	if code := call(t, "GET", adm+"/guests", read, nil, nil); code != 401 {
 		t.Fatalf("revoked key: %d", code)
+	}
+	if code := call(t, "GET", adm+"/guests", write, nil, nil); code != 200 {
+		t.Fatalf("other key after revoke: %d", code)
 	}
 	_ = http.MethodGet
 }
@@ -87,10 +98,11 @@ func TestBookingListPaging(t *testing.T) {
 				Name    string    `json:"name"`
 				StartAt time.Time `json:"start_at"`
 			}
-			Total      int
+			Total      *int
 			NextCursor string
 		}
-		if code := call(t, "GET", adm+"/bookings?from=2026-12-05&to=2026-12-05&limit=4&cursor="+cursor, "secret", nil, &p); code != 200 || p.Total != 6 {
+		code := call(t, "GET", adm+"/bookings?from=2026-12-05&to=2026-12-05&limit=4&cursor="+cursor, "secret", nil, &p)
+		if code != 200 || page == 0 && (p.Total == nil || *p.Total != 6) || page > 0 && p.Total != nil {
 			t.Fatalf("page %d: %d %+v", page, code, p)
 		}
 		for _, b := range p.Bookings {
@@ -144,5 +156,94 @@ func TestDocsPage(t *testing.T) {
 	}
 	if res, _ := http.Get(ts.URL + "/v1/docs/other.js"); res.StatusCode != 404 {
 		t.Errorf("unknown file: %d", res.StatusCode)
+	}
+}
+
+// Malformed or unknown keys from one address are cut off after a few tries;
+// a key never learns whether another venue's booking exists.
+func TestAPIKeyGuessing(t *testing.T) {
+	ts, svc := server(t)
+	adm := ts.URL + "/v1/admin/venues/schwarzlicht-insel"
+	other := fixture.Schwarzlicht()
+	other.ID = "other"
+	if err := svc.SetVenue(context.Background(), other); err != nil {
+		t.Fatal(err)
+	}
+	var created struct{ Secret string }
+	call(t, "POST", adm+"/api-keys", "secret", map[string]any{"name": "Kasse", "scope": "write"}, &created)
+	key := created.Secret
+	// someone else's booking id: same answer as an unknown id
+	var b struct{ ID string }
+	body := map[string]any{"offer": "bowling", "guests": 2, "date": "2026-12-05", "duration": 60,
+		"start": time.Date(2026, 12, 5, 16, 0, 0, 0, berlin), "name": "A", "email": "a@example.com"}
+	if code := call(t, "POST", adm+"/bookings", key, body, &b); code != 201 {
+		t.Fatalf("book: %d", code)
+	}
+	var ob struct{ ID string }
+	if code := call(t, "POST", ts.URL+"/v1/admin/venues/other/bookings", "secret", body, &ob); code != 201 {
+		t.Fatalf("book other: %d", code)
+	}
+	if code := call(t, "GET", ts.URL+"/v1/admin/bookings/"+b.ID+"/attachments", key, nil, nil); code != 200 {
+		t.Fatalf("own booking: %d", code)
+	}
+	for _, id := range []string{"doesnotexist", ob.ID} {
+		if code := call(t, "GET", ts.URL+"/v1/admin/bookings/"+id+"/attachments", key, nil, nil); code != 404 {
+			t.Fatalf("booking %s: %d", id, code)
+		}
+	}
+	for i := 0; i < 20; i++ {
+		bad := "vk_" + strings.Repeat("a", 39) + fmt.Sprint(i%10)
+		if i%2 == 1 {
+			bad = "vk_short"
+		}
+		if code := call(t, "GET", adm+"/bookings", bad, nil, nil); code != 401 {
+			t.Fatalf("bad key %d: %d", i, code)
+		}
+	}
+	if code := call(t, "GET", adm+"/bookings", "vk_"+strings.Repeat("b", 40), nil, nil); code != 429 {
+		t.Fatalf("after 20 bad keys: %d", code)
+	}
+}
+
+// order=key pages through guests by key with a keyset cursor.
+func TestGuestPagingByKey(t *testing.T) {
+	ts, _ := server(t)
+	adm := ts.URL + "/v1/admin/venues/schwarzlicht-insel"
+	for h := 14; h < 19; h++ {
+		body := map[string]any{"offer": "bowling", "guests": 2, "date": "2026-12-05", "duration": 60,
+			"start": time.Date(2026, 12, 5, h, 0, 0, 0, berlin), "name": fmt.Sprint("G", h), "email": fmt.Sprintf("g%d@example.com", h)}
+		if code := call(t, "POST", adm+"/bookings", "secret", body, nil); code != 201 {
+			t.Fatalf("book %d: %d", h, code)
+		}
+	}
+	var keys []string
+	cursor := ""
+	for n := 0; n < 10; n++ {
+		var p struct {
+			Guests     []struct{ Key string }
+			Total      int
+			NextCursor string
+		}
+		if code := call(t, "GET", adm+"/guests?order=key&limit=2&cursor="+cursor, "secret", nil, &p); code != 200 || p.Total != 5 {
+			t.Fatalf("page %d: %d %+v", n, code, p)
+		}
+		for _, g := range p.Guests {
+			keys = append(keys, g.Key)
+		}
+		if p.NextCursor == "" {
+			break
+		}
+		cursor = p.NextCursor
+	}
+	if len(keys) != 5 {
+		t.Fatalf("keys: %v", keys)
+	}
+	for i := 1; i < len(keys); i++ {
+		if keys[i-1] >= keys[i] {
+			t.Fatalf("not ordered or repeated: %v", keys)
+		}
+	}
+	if code := call(t, "GET", adm+"/guests?order=name", "secret", nil, nil); code != 400 {
+		t.Fatalf("bad order: %d", code)
 	}
 }

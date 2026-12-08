@@ -1,6 +1,6 @@
 <script>
   // API keys for integrators (a POS, the venue's website, a script): read
-  // keys only read, write keys also book and change bookings. A secret is
+  // keys only read, write keys can do what staff can. A secret is
   // shown once, right after it is made.
   import { formatMinutes } from './lib/time.js';
 
@@ -12,7 +12,9 @@
   let busy = $state(false);
   let err = $state('');
   let secret = $state(''); // the new key's secret, until the page is left
+  let secretId = ''; // which key the secret belongs to
   let copied = $state(false);
+  let copyFailed = $state(false);
 
   const when = (iso) => {
     if (!iso) return '–';
@@ -42,7 +44,8 @@
     try {
       const r = await client.createApiKey(name.trim(), scope);
       secret = r.secret;
-      copied = false;
+      secretId = r.key?.id || '';
+      copied = copyFailed = false;
       name = '';
       await load();
     } catch (e) {
@@ -57,6 +60,7 @@
     err = '';
     try {
       await client.revokeApiKey(k.id);
+      if (k.id === secretId) secret = secretId = '';
       await load();
     } catch (e) {
       err = errText(e);
@@ -68,7 +72,10 @@
     try {
       await navigator.clipboard.writeText(secret);
       copied = true;
-    } catch {}
+      copyFailed = false;
+    } catch {
+      copyFailed = true;
+    }
   }
   const active = $derived((list || []).filter((k) => !k.revokedAt));
   const docs = $derived(`${client.base || ''}/v1/docs`);
@@ -81,6 +88,7 @@
       <p><strong>{t('apiSecretOnce')}</strong></p>
       <code>{secret}</code>
       <button onclick={copy}>{copied ? t('copied') : t('copy')}</button>
+      {#if copyFailed}<p class="copyfail" role="alert">{t('copyFailed')}</p>{/if}
     </div>
   {/if}
   <form class="new" onsubmit={create}>
@@ -120,6 +128,7 @@
 <style>
   .secret { background: #fff8e6; border: 1px solid #f0c060; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .secret p { margin: 0; flex-basis: 100%; }
+  .secret .copyfail { color: #a33; }
   .secret code { font-size: 0.85rem; word-break: break-all; background: #fff; padding: 4px 6px; border-radius: 4px; flex: 1 1 260px; }
   .new { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 12px; }
   .new label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: #6b6878; }

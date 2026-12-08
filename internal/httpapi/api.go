@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -74,6 +75,7 @@ type API struct {
 	askTrial *limiter
 	askAll   *limiter
 	keyLim   *limiter // per API key
+	badKey   *limiter // failed API key lookups per client address
 }
 
 // New builds the handler.
@@ -82,7 +84,7 @@ func New(svc *booking.Service, cfg Config) *API {
 		cfg.BookingsPerMinute = 20
 	}
 	a := &API{svc: svc, cfg: cfg, mux: http.NewServeMux(), lim: newLimiter(cfg.BookingsPerMinute, time.Minute),
-		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute),
+		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute), badKey: newLimiter(20, time.Minute),
 		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
 		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour)}
 	m := idMux{a.mux}
@@ -325,6 +327,19 @@ type limiter struct {
 
 func newLimiter(n int, window time.Duration) *limiter {
 	return &limiter{n: n, window: window, hits: map[string][]time.Time{}}
+}
+
+// full: whether key is at its limit, without counting a hit.
+func (l *limiter) full(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := 0
+	for _, t := range l.hits[key] {
+		if time.Since(t) < l.window {
+			n++
+		}
+	}
+	return n >= l.n
 }
 
 func (l *limiter) allow(key string) bool {
@@ -961,9 +976,20 @@ func (a *API) guests(w http.ResponseWriter, r *http.Request) {
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	// paging: cursor is where the next page starts (as nextCursor gave it)
+	// paging: cursor is where the next page starts (as nextCursor gave it).
+	// order=key: by guest key, with the last key as cursor, so pages stay
+	// stable while bookings change; the default order (next/last visit) can
+	// shift between pages.
+	byKey := r.URL.Query().Get("order") == "key"
+	switch o := r.URL.Query().Get("order"); o {
+	case "", "key", "visit":
+	default:
+		bad(w, "order is visit or key")
+		return
+	}
+	c := r.URL.Query().Get("cursor")
 	off := 0
-	if c := r.URL.Query().Get("cursor"); c != "" {
+	if c != "" && !byKey {
 		var err error
 		if off, err = strconv.Atoi(c); err != nil || off < 0 {
 			bad(w, "bad cursor")
@@ -976,10 +1002,17 @@ func (a *API) guests(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	total := len(gs)
+	if byKey {
+		sort.Slice(gs, func(i, j int) bool { return gs[i].Key < gs[j].Key })
+		off = sort.Search(len(gs), func(i int) bool { return c == "" || gs[i].Key > c })
+	}
 	gs = gs[min(off, total):]
 	next := ""
 	if len(gs) > limit {
-		gs, next = gs[:limit], strconv.Itoa(off+limit)
+		gs = gs[:limit]
+		if next = strconv.Itoa(off + limit); byKey {
+			next = gs[limit-1].Key
+		}
 	}
 	if gs == nil {
 		gs = []booking.Guest{}

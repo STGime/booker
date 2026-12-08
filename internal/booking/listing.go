@@ -63,7 +63,7 @@ func (s *Service) AvailabilityRange(ctx context.Context, venueID string, q engin
 // BookingPage: one page of a booking list.
 type BookingPage struct {
 	Bookings []store.Booking `json:"bookings"`
-	Total    int             `json:"total"`                // all bookings that match
+	Total    *int            `json:"total,omitempty"`      // all bookings that match; first page only
 	Next     string          `json:"nextCursor,omitempty"` // for the next page; empty at the end
 }
 
@@ -100,28 +100,58 @@ func (s *Service) ListBookings(ctx context.Context, venueID string, from, to tim
 	if _, err := s.Engine(ctx, venueID); err != nil {
 		return BookingPage{}, err
 	}
-	bs, err := s.Store.Bookings(ctx, venueID, from, to)
-	if err != nil {
-		return BookingPage{}, err
+	keep := func(b store.Booking) bool {
+		if b.Start.Before(from) || !b.Start.Before(to) || status != "" && string(b.Status) != status {
+			return false
+		}
+		return cursor == "" || b.Start.After(after) || b.Start.Equal(after) && b.ID > afterID
+	}
+	byStart := func(list []store.Booking) {
+		sort.Slice(list, func(i, j int) bool {
+			if !list[i].Start.Equal(list[j].Start) {
+				return list[i].Start.Before(list[j].Start)
+			}
+			return list[i].ID < list[j].ID
+		})
 	}
 	var list []store.Booking
-	for _, b := range bs {
-		if b.Start.Before(from) || !b.Start.Before(to) || status != "" && string(b.Status) != status {
-			continue
+	page := BookingPage{Bookings: []store.Booking{}}
+	if cursor == "" { // first page: the whole range once, for the total
+		bs, err := s.Store.Bookings(ctx, venueID, from, to)
+		if err != nil {
+			return BookingPage{}, err
 		}
-		list = append(list, b)
+		for _, b := range bs {
+			if keep(b) {
+				list = append(list, b)
+			}
+		}
+		n := len(list)
+		page.Total = &n
+	} else { // later pages: read on from the cursor in growing windows
+		lo, span := after, 7*24*time.Hour
+		if lo.Before(from) {
+			lo = from
+		}
+		for lo.Before(to) && len(list) <= limit {
+			hi := lo.Add(span)
+			if hi.After(to) {
+				hi = to
+			}
+			bs, err := s.Store.Bookings(ctx, venueID, lo, hi)
+			if err != nil {
+				return BookingPage{}, err
+			}
+			for _, b := range bs {
+				if keep(b) && b.Start.Before(hi) && !b.Start.Before(lo) {
+					list = append(list, b)
+				}
+			}
+			lo, span = hi, span*2
+		}
 	}
-	sort.Slice(list, func(i, j int) bool {
-		if !list[i].Start.Equal(list[j].Start) {
-			return list[i].Start.Before(list[j].Start)
-		}
-		return list[i].ID < list[j].ID
-	})
-	page := BookingPage{Total: len(list), Bookings: []store.Booking{}}
+	byStart(list)
 	for _, b := range list {
-		if cursor != "" && (b.Start.Before(after) || b.Start.Equal(after) && b.ID <= afterID) {
-			continue
-		}
 		if len(page.Bookings) == limit {
 			last := page.Bookings[len(page.Bookings)-1]
 			page.Next = base64.RawURLEncoding.EncodeToString([]byte(last.Start.UTC().Format(time.RFC3339Nano) + "|" + last.ID))

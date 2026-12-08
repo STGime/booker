@@ -33,15 +33,33 @@ var ErrAPIKey = errors.New("invalid or revoked API key")
 // LooksLikeAPIKey: a bearer token that is an API key (not a login).
 func LooksLikeAPIKey(tok string) bool { return strings.HasPrefix(tok, APIKeyPrefix) }
 
+// validKeyFormat: exactly as CreateAPIKey makes them (prefix + 40 base62),
+// so malformed tokens never reach the store.
+func validKeyFormat(tok string) bool {
+	rest, ok := strings.CutPrefix(tok, APIKeyPrefix)
+	if !ok || len(rest) != apiKeyLen {
+		return false
+	}
+	for i := 0; i < len(rest); i++ {
+		if strings.IndexByte(base62, rest[i]) < 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func hashKey(secret string) string {
 	h := sha256.Sum256([]byte(secret))
 	return hex.EncodeToString(h[:])
 }
 
+// apiKeyLen: base62 characters after the prefix.
+const apiKeyLen = 40
+
 const base62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 func newSecret() string {
-	b := make([]byte, 40)
+	b := make([]byte, apiKeyLen)
 	for i := range b {
 		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(base62))))
 		if err != nil {
@@ -108,6 +126,7 @@ func (s *Service) RevokeAPIKey(ctx context.Context, venueID, id string) (store.A
 			return store.APIKey{}, err
 		}
 	}
+	s.keyRevoked.Store(k.ID, struct{}{}) // before dropping the cache: no lookup in flight can re-add it
 	s.keyCache.Delete(k.ID)
 	return k, nil
 }
@@ -126,11 +145,14 @@ const keyUsedEvery = 10 * time.Minute
 
 // AuthAPIKey checks a secret and returns its key.
 func (s *Service) AuthAPIKey(ctx context.Context, secret string) (store.APIKey, error) {
-	if !LooksLikeAPIKey(secret) || len(secret) > 100 {
+	if !validKeyFormat(secret) {
 		return store.APIKey{}, ErrAPIKey
 	}
 	id := hashKey(secret)
 	now := s.Now()
+	if _, gone := s.keyRevoked.Load(id); gone {
+		return store.APIKey{}, ErrAPIKey
+	}
 	if c, ok := s.keyCache.Load(id); ok {
 		if e := c.(keyCacheEntry); now.Sub(e.at) >= 0 && now.Sub(e.at) < apiKeyCacheTTL {
 			return e.k, nil
@@ -153,5 +175,9 @@ func (s *Service) AuthAPIKey(ctx context.Context, secret string) (store.APIKey, 
 		_ = s.Store.UpdateAPIKey(ctx, k, "last_used_at") // best effort
 	}
 	s.keyCache.Store(id, keyCacheEntry{k: k, at: now})
+	if _, gone := s.keyRevoked.Load(id); gone { // revoked while we read it
+		s.keyCache.Delete(id)
+		return store.APIKey{}, ErrAPIKey
+	}
 	return k, nil
 }
