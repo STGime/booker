@@ -24,6 +24,7 @@ type Memory struct {
 	erasures map[string]Erasure
 	apiKeys  map[string]APIKey
 	waitlist map[string]WaitlistEntry
+	claims   map[string]time.Time
 	emails   map[string]Email
 	plans    map[string]Plan
 	settings map[string][]byte
@@ -36,7 +37,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, emails: map[string]Email{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, emails: map[string]Email{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -835,4 +836,27 @@ func (m *Memory) WaitlistEntries(_ context.Context) ([]WaitlistEntry, error) {
 	}
 	sortWaitlist(out)
 	return out, nil
+}
+
+func (m *Memory) ClaimOnce(_ context.Context, key string, until time.Time) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.claims[key]; ok {
+		return false, nil
+	}
+	m.claims[key] = until
+	return true, nil
+}
+
+func (m *Memory) PurgeClaims(_ context.Context, now time.Time) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for k, until := range m.claims {
+		if until.Before(now) {
+			delete(m.claims, k)
+			n++
+		}
+	}
+	return n, nil
 }

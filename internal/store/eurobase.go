@@ -138,6 +138,7 @@ func (s *Eurobase) schema() map[string][]col {
 			tsN("last_used_at"), tsN("revoked_at"), owner},
 		s.t("waitlist"): {id, txt("email"), txt("lang"), txt("kind"), txt("source"), txt("consent"), txt("token_hash"),
 			txt("prev_token_hash"), {Name: "sends", Type: "bigint", Nullable: true}, tsN("sends_since"), tsN("token_sent_at"), tsN("confirmed_at"), ts("created_at"), owner},
+		s.t("claims"):   {id, ts("expires_at"), owner},
 		s.t("settings"): {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
 		s.t("emails"): {id, txt("venue_id"), txt("booking_id"), txt("kind"), txt("status"), num("attempts"),
 			txt("error"), txt("provider_id"), ts("created_at"), tsN("sent_at"), owner},
@@ -1067,4 +1068,40 @@ func (s *Eurobase) WaitlistEntries(ctx context.Context) ([]WaitlistEntry, error)
 	rows, err := list[WaitlistEntry](ctx, s, s.t("waitlist"), url.Values{})
 	sortWaitlist(rows)
 	return rows, err
+}
+
+// claimRow: a one-time key; the primary key makes a second insert fail
+// (409), on every instance alike.
+type claimRow struct {
+	ID        string    `json:"id"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+func (s *Eurobase) ClaimOnce(ctx context.Context, key string, until time.Time) (bool, error) {
+	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("claims"), nil, claimRow{key, until.UTC()}, nil)
+	if errors.Is(err, ErrConflict) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func (s *Eurobase) PurgeClaims(ctx context.Context, now time.Time) (int, error) {
+	rows, err := list[claimRow](ctx, s, s.t("claims"), url.Values{"expires_at": {"lt." + ts(now)}})
+	if err != nil || len(rows) == 0 {
+		return 0, err
+	}
+	n := 0
+	for len(rows) > 0 {
+		batch := rows[:min(len(rows), 500)]
+		rows = rows[len(batch):]
+		ids := make([]string, len(batch))
+		for i, r := range batch {
+			ids[i] = r.ID
+		}
+		if err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("claims")+"/bulk-delete", nil, map[string]any{"ids": ids}, nil); err != nil {
+			return n, err
+		}
+		n += len(ids)
+	}
+	return n, nil
 }

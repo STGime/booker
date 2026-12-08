@@ -1,11 +1,10 @@
 package httpapi_test
 
 import (
+	altcha "github.com/altcha-org/altcha-lib-go/v2"
+
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"net/http/httptest"
-	"strconv"
 	"testing"
 	"time"
 
@@ -28,7 +27,7 @@ func TestAskEndpoint(t *testing.T) {
 		return `{"offer":"bowling","guests":4,"date":"2026-12-05","from":"16:00","to":"18:00","duration":60}`, nil
 	})
 	as := &assistant.Assistant{Svc: svc, LLM: llm, Now: svc.Now}
-	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{AllowedOrigins: []string{"*"}, Assistant: as, Robot: &pow.Issuer{Key: []byte("k"), Max: 300}}))
+	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{AllowedOrigins: []string{"*"}, Assistant: as, Robot: &pow.Issuer{Secret: "0123456789abcdef0123456789abcdef", Max: 20}}))
 	defer ts.Close()
 
 	var pv httpapi.PublicVenue
@@ -67,7 +66,7 @@ func TestAskNeedsRobotCheck(t *testing.T) {
 		return `{"offer":"bowling","guests":4,"date":"2026-12-05","from":"16:00","to":"18:00","duration":60}`, nil
 	})
 	as := &assistant.Assistant{Svc: svc, LLM: llm, Now: svc.Now}
-	robot := &pow.Issuer{Key: []byte("test"), Max: 300}
+	robot := &pow.Issuer{Secret: "0123456789abcdef0123456789abcdef", Max: 20}
 	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{AllowedOrigins: []string{"*"}, Assistant: as, Robot: robot}))
 	defer ts.Close()
 
@@ -78,15 +77,11 @@ func TestAskNeedsRobotCheck(t *testing.T) {
 	if code := call(t, "POST", ts.URL+v+"/ask", "", map[string]any{"text": text}, &e); code != 403 || e.Code != "robot_check" {
 		t.Fatalf("without proof: %d %q", code, e.Code)
 	}
-	var ch pow.Challenge
-	if code := call(t, "GET", ts.URL+v+"/challenge", "", nil, &ch); code != 200 || ch.MaxNumber != 300 {
-		t.Fatalf("challenge: %d %+v", code, ch)
-	}
-	proof := solve(ch)
-	if code := call(t, "POST", ts.URL+v+"/ask", "", map[string]any{"text": text, "proof": proof}, nil); code != 200 {
+	p := proof(t, ts.URL+v)
+	if code := call(t, "POST", ts.URL+v+"/ask", "", map[string]any{"text": text, "proof": p}, nil); code != 200 {
 		t.Fatalf("with proof: %d", code)
 	}
-	if code := call(t, "POST", ts.URL+v+"/ask", "", map[string]any{"text": text, "proof": proof}, &e); code != 403 || e.Code != "robot_check" {
+	if code := call(t, "POST", ts.URL+v+"/ask", "", map[string]any{"text": text, "proof": p}, &e); code != 403 || e.Code != "robot_check" {
 		t.Fatalf("same proof again: %d %q", code, e.Code)
 	}
 	if calls != 1 {
@@ -94,23 +89,17 @@ func TestAskNeedsRobotCheck(t *testing.T) {
 	}
 }
 
-// solve answers a robot check the way the widget does.
-func solve(ch pow.Challenge) pow.Solution {
-	for n := 0; n <= ch.MaxNumber; n++ {
-		h := sha256.Sum256([]byte(ch.Salt + strconv.Itoa(n)))
-		if hex.EncodeToString(h[:]) == ch.Challenge {
-			return pow.Solution{Algorithm: ch.Algorithm, Challenge: ch.Challenge, Number: n, Salt: ch.Salt, Signature: ch.Signature}
-		}
-	}
-	return pow.Solution{}
-}
-
-// proof fetches and answers a robot check for the venue at base.
-func proof(t *testing.T, base string) pow.Solution {
+// proof fetches and answers a robot check for the venue at base, the way
+// the widget does (altcha-lib there, altcha-lib-go here).
+func proof(t *testing.T, base string) altcha.Payload {
 	t.Helper()
-	var ch pow.Challenge
+	var ch altcha.Challenge
 	if code := call(t, "GET", base+"/challenge", "", nil, &ch); code != 200 {
 		t.Fatalf("challenge: %d", code)
 	}
-	return solve(ch)
+	s, err := altcha.SolveChallenge(altcha.SolveChallengeOptions{Challenge: ch, DeriveKey: altcha.DeriveKeyPBKDF2()})
+	if err != nil || s == nil {
+		t.Fatalf("solve: %v", err)
+	}
+	return altcha.Payload{Challenge: ch, Solution: *s}
 }

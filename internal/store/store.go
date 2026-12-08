@@ -231,6 +231,12 @@ type Store interface {
 	DeleteWaitlist(ctx context.Context, id string) error
 	WaitlistEntries(ctx context.Context) ([]WaitlistEntry, error)
 
+	// One-time keys (the robot check's used answers), shared by all
+	// instances: ClaimOnce reports false when key is already claimed;
+	// PurgeClaims deletes those that expired before now.
+	ClaimOnce(ctx context.Context, key string, until time.Time) (bool, error)
+	PurgeClaims(ctx context.Context, now time.Time) (int, error)
+
 	// Emails: the delivery log (kept when a venue's data is wiped).
 	// InsertEmail answers ErrConflict for an existing id, which makes
 	// deterministic ids (e.g. one reminder per booking and start) a

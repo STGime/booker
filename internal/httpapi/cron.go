@@ -91,6 +91,11 @@ func (a *API) Housekeeping(ctx context.Context) []error {
 			slog.Info("waitlist: purged unconfirmed", "n", n)
 		}
 	}
+	if n, err := a.svc.Store.PurgeClaims(ctx, a.svc.Now()); err != nil {
+		errs = append(errs, err)
+	} else if n > 0 {
+		slog.Info("robot check: purged used answers", "n", n)
+	}
 	if a.cfg.DemoVenue != "" {
 		if _, err := a.svc.ResetDemo(ctx, a.cfg.DemoVenue); err != nil {
 			errs = append(errs, err)

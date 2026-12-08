@@ -3,7 +3,7 @@
   import { pickLang, t as translate, languages } from './lib/i18n.js';
   import { money, time, day, today, durationKey } from './lib/format.js';
   import { readLink, linkFor } from './lib/manage.js';
-  import { solve } from './lib/pow.js';
+  import { solve } from './lib/robot.js';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
 
   let { api = '', venue = '', lang = '', offer: preselect = '', offers: offerFilter = '', theme = '', booking: bookingAttr = '', token: tokenAttr = '', fetch: fetchImpl = undefined } = $props();

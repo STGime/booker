@@ -1,13 +1,14 @@
 package httpapi
 
 import (
+	altcha "github.com/altcha-org/altcha-lib-go/v2"
+
 	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/STGime/booker/internal/assistant"
-	"github.com/STGime/booker/internal/pow"
 )
 
 // ask answers a guest's free-text question with bookable proposals.
@@ -24,10 +25,10 @@ func (a *API) ask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Text   string       `json:"text"`
-		Lang   string       `json:"lang"`
-		Offers []string     `json:"offers"` // only these (the widget's offers filter)
-		Proof  pow.Solution `json:"proof"`  // the answer to GET …/challenge
+		Text   string         `json:"text"`
+		Lang   string         `json:"lang"`
+		Offers []string       `json:"offers"` // only these (the widget's offers filter)
+		Proof  altcha.Payload `json:"proof"`  // the answer to GET …/challenge
 	}
 	if err := decode(r, &in); err != nil {
 		bad(w, "invalid JSON: "+err.Error())
@@ -40,8 +41,8 @@ func (a *API) ask(w http.ResponseWriter, r *http.Request) {
 	// a robot check (one fresh challenge per question), then the cost
 	// brakes, as each question is one model call: per client address and
 	// day, per venue and day (less on a trial), and for the whole platform
-	if err := a.cfg.Robot.Verify(in.Proof, venueID); err != nil {
-		writeJSON(w, 403, apiError{Code: "robot_check", Message: "the robot check failed; fetch a new challenge"})
+	if why := a.cfg.Robot.Verify(r.Context(), in.Proof, venueID); why != "" {
+		writeJSON(w, 403, apiError{Code: "robot_check", Message: "the robot check failed (" + why + "); fetch a new challenge"})
 		return
 	}
 	key := venueID
@@ -66,12 +67,9 @@ func (a *API) ask(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	a.cfg.Robot.Record()
 	writeJSON(w, 200, ans)
 }
-
-// RobotWork: the challenge's secret number is drawn from 0..RobotWork; a
-// browser needs about half that many hashes, well under a second.
-const RobotWork = 100000
 
 // challenge hands out a robot check for one question to the assistant.
 func (a *API) challenge(w http.ResponseWriter, r *http.Request) {
@@ -80,6 +78,12 @@ func (a *API) challenge(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	ch, err := a.cfg.Robot.New(venueID)
+	if err != nil {
+		slog.Error("robot check: challenge", "err", err)
+		writeJSON(w, 500, apiError{Code: "internal", Message: "could not create a challenge"})
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, 200, a.cfg.Robot.New(venueID))
+	writeJSON(w, 200, ch)
 }

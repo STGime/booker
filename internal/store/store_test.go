@@ -828,3 +828,29 @@ func TestStoreWaitlist(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreClaims(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			if ok, err := s.ClaimOnce(ctx, "robot:a1", now.Add(time.Minute)); err != nil || !ok {
+				t.Fatalf("first claim: %v %v", ok, err)
+			}
+			if ok, err := s.ClaimOnce(ctx, "robot:a1", now.Add(time.Minute)); err != nil || ok {
+				t.Fatalf("second claim: %v %v", ok, err)
+			}
+			_, _ = s.ClaimOnce(ctx, "robot:old", now.Add(-time.Minute))
+			n, err := s.PurgeClaims(ctx, now)
+			if err != nil || n != 1 {
+				t.Fatalf("purge: %d %v", n, err)
+			}
+			if ok, _ := s.ClaimOnce(ctx, "robot:old", now.Add(time.Minute)); !ok {
+				t.Fatal("purged key can be claimed again")
+			}
+			if ok, _ := s.ClaimOnce(ctx, "robot:a1", now.Add(time.Minute)); ok {
+				t.Fatal("unexpired claim purged")
+			}
+		})
+	}
+}

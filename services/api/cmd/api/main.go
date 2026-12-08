@@ -33,6 +33,7 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"log/slog"
 	"net/http"
 	"os"
@@ -172,11 +173,12 @@ func main() {
 		cfg.Assistant = &assistant.Assistant{Svc: svc, LLM: &assistant.Fal{Key: os.Getenv("FAL_AI_KEY"), URL: os.Getenv("LLM_URL"), Model: env("LLM_MODEL", "mistralai/mistral-small-3.2-24b-instruct")}}
 	}
 	log.Info("assistant", "on", cfg.Assistant != nil, "model", env("LLM_MODEL", "default"))
-	// The robot check in front of it needs one key on all instances:
-	// ROBOT_KEY, else derived from the secrets every instance has.
-	if k := os.Getenv("ROBOT_KEY") + os.Getenv("EUROBASE_API_KEY") + os.Getenv("PROXY_SECRET"); k != "" {
+	// The robot check in front of it needs one secret on all instances:
+	// ROBOT_KEY, else derived from the secrets every instance has. Used
+	// answers are kept in the store, so each works once on any instance.
+	if k := os.Getenv("ROBOT_KEY") + "\x00" + os.Getenv("EUROBASE_API_KEY") + "\x00" + os.Getenv("PROXY_SECRET"); k != "\x00\x00" {
 		sum := sha256.Sum256([]byte("booker robot check\x00" + k))
-		cfg.Robot = &pow.Issuer{Key: sum[:]}
+		cfg.Robot = &pow.Issuer{Secret: hex.EncodeToString(sum[:]), Claim: st.ClaimOnce}
 	} else if env("STORE", "memory") != "memory" {
 		log.Warn("robot check: no ROBOT_KEY, EUROBASE_API_KEY or PROXY_SECRET; a random key works on one instance only")
 	}

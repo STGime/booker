@@ -15,5 +15,8 @@
     "svelte": "^5.60.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "altcha-lib": "^2.10.0"
   }
 }
