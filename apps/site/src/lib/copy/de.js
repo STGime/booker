@@ -117,6 +117,15 @@ export default {
       h1: 'Buchungen, die zu Ihrem Betrieb passen. Nicht umgekehrt.',
       lead: 'Gäste buchen Bahnen, Minigolf und ganze Partypakete online und sehen nur Zeiten, die wirklich gehen. Ihr Team sieht den Tag auf einem Bildschirm, nimmt Telefonbuchungen in Sekunden an und verschiebt per Ziehen.',
       points: ['Keine Gebühr pro Buchung', 'Deutsch und Englisch', 'Daten auf EU-Servern, betrieben von einem EU-Unternehmen'],
+      benefitsTitle: 'Was anders ist',
+      benefits: [
+        { h: 'Pakete aus mehreren Angeboten', p: 'Tisch, Bahnen, Minigolf und Getränke als ein Paket. Gäste buchen es in einem Rutsch, alle Teile werden zusammen reserviert.' },
+        { h: 'Buchen in eigenen Worten', p: '„Samstagnachmittag, 8 Personen, Bowling und Essen“: Gäste tippen es ein, das Widget antwortet mit freien Paketen und Zeiten.' },
+        { h: 'Vorschläge, wenn es voll ist', p: 'Ist der Wunschtag belegt, sehen Gäste die nächsten freien Zeiten statt einer Sackgasse.' },
+        { h: 'Nur Zeiten, die klappen', p: 'Jede Ressource hat ihr eigenes Startraster, das Widget bietet nie eine Zeit an, die scheitern würde.' },
+        { h: 'Gäste ändern selbst', p: 'Über einen Link in der Bestätigung verschieben oder stornieren Gäste selbst, nach Ihren Regeln.' },
+        { h: 'Der Tag auf einem Bildschirm', p: 'Telefonbuchungen in Sekunden, Verschieben per Drag, am Tresen-PC, Tablet oder Handy.' },
+      ],
       jobsTitle: 'Drei Dinge, die es den ganzen Tag tut',
       jobs: [
         {
@@ -142,7 +151,7 @@ export default {
         { h: 'Offene API', p: 'API-Schlüssel pro Betrieb mit denselben Zugriffsstufen, dokumentiert unter /v1/docs. Verbinden Sie Kasse oder Website.' },
       ],
       euLabel: 'EU',
-    euTitle: 'Die Daten Ihrer Gäste bleiben in Europa',
+      euTitle: 'Die Daten Ihrer Gäste bleiben in Europa',
       euText: `${B} wird von der Eurobase OÜ betrieben, einem estnischen Unternehmen. Buchungen und Gästedaten liegen auf Eurobase, gehostet von Scaleway in Frankreich. Die KI-Suche nutzt ein Modell von Mistral AI, betrieben von Scaleway. Buchungen und Gästedaten werden in der EU gespeichert, und diese Website setzt keine Tracking-Cookies.`,
       euLink: 'Was wo läuft',
       pricingTitle: 'Einfache Preise, keine Gebühr pro Buchung',

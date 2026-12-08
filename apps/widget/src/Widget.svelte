@@ -28,6 +28,8 @@
   let slots = $state([]);
   let alternatives = $state([]);
   let slotsLoading = $state(false);
+  // While times load, as many empty boxes as last time: the layout stays put.
+  let slotGhosts = $state(8);
   let chosen = $state(null);
   let takenNotice = $state(false);
   let form = $state({ name: '', email: '', phone: '', notes: '' });
@@ -188,7 +190,10 @@
     mChosen = null;
     try {
       const s = await c.availability({ offer: mb.offerId, guests: mGuests, date: mDate, duration: mDuration, booking: mb.id }, mToken);
-      if (seq === mSeq) mSlots = s;
+      if (seq === mSeq) {
+        mSlots = s;
+        if (s.length) slotGhosts = s.length;
+      }
     } catch {
       if (seq === mSeq) mSlots = [];
     } finally {
@@ -294,6 +299,7 @@
       const s = await c.availability(params());
       if (seq !== reqSeq) return;
       slots = s;
+      if (s.length) slotGhosts = s.length;
       if (s.length === 0) {
         const noon = new Date(`${date}T12:00:00Z`).toISOString();
         const alts = await c.suggest(params(), noon);
@@ -596,7 +602,11 @@
         <h3>{t('chooseTime')}</h3>
         {#if takenNotice}<p class="notice">{t('taken')}</p>{/if}
         {#if slotsLoading}
-          <p class="muted">{t('loading')}</p>
+          <div class="slots" aria-busy="true">
+            <span class="sr" role="status">{t('loading')}</span>
+            {#each { length: slotGhosts } as _}<span class="slot ghost-slot" aria-hidden="true">00:00</span>{/each}
+          </div>
+          <p class="total" aria-hidden="true">{t('total')}: <strong>…</strong></p>
         {:else if slots.length}
           <div class="slots">
             {#each slots as s}
@@ -721,7 +731,10 @@
               </div>
             </div>
             {#if mLoading}
-              <p class="muted">{t('loading')}</p>
+              <div class="slots" aria-busy="true">
+                <span class="sr" role="status">{t('loading')}</span>
+                {#each { length: slotGhosts } as _}<span class="slot ghost-slot" aria-hidden="true">00:00</span>{/each}
+              </div>
             {:else if mSlots.length}
               <div class="slots">
                 {#each mSlots as sl}
@@ -851,6 +864,7 @@
   .slot { border: 1px solid var(--_line); background: var(--_bg); border-radius: var(--_radius); padding: 10px 0; font-variant-numeric: tabular-nums; font-weight: 600; }
   .slot:hover:not(:disabled) { border-color: var(--_primary); }
   .slot.wide { grid-column: span 2; }
+  .ghost-slot { display: block; text-align: center; color: transparent; background: var(--_surface); border-color: transparent; user-select: none; }
   .total { font-size: 0.9rem; margin: 10px 0 0; }
   .summary { font-weight: 600; }
   .actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
