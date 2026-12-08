@@ -18,7 +18,7 @@ jobs:
   deploy:
     if: github.event_name == 'workflow_dispatch' || vars.DEPLOY_STAGING_ON_MAIN == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       # the Scaleway organization (an identifier, not a secret)
       SCW_DEFAULT_ORGANIZATION_ID: 8da99d9a-ed5b-4c48-9750-d35db66db9ef
