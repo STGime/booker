@@ -14,6 +14,7 @@
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
   import { weekdayName, shownStatus, normRole, roleLevel } from './lib/config.js';
+  import { parseRoute, showRoute } from './lib/route.js';
   // phones and tablets: bookings are moved by tapping, not dragging
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
@@ -36,7 +37,7 @@
   let status = $state('');
   let panel = $state(null); // {kind:'booking'|'block'|'detail', ...}
   let busy = $state(false);
-  let tab = $state('day');
+  let tab = $state(parseRoute(location.hash).tab); // from the address, so a reload stays here
   let guestQuery = $state(''); // opens the Guests tab searching for a booking's guest
 
   const t = (k, v) => translate(lang, k, v);
@@ -66,6 +67,7 @@
     }
     if (!me.venues.some((v) => v.id === venueId)) venueId = me.venues[0]?.id || '';
     save('admin.venue', venueId);
+    if (tab === 'platform' && !me.super || (tab === 'settings' || tab === 'team') && !isAdminOf(venueId) || tab === 'guests' && roleLevel(me.venues.find((v) => v.id === venueId)?.role) < 2) tab = 'day';
     creating = !venueId;
     if (venueId) load();
   }
@@ -93,6 +95,9 @@
     day = null;
     tab = 'day';
   }
+  $effect(() => {
+    if (me && tab !== 'settings') showRoute({ tab });
+  });
   const venue = $derived(day?.venue);
   const tz = $derived(venue?.timeZone || 'Europe/Berlin');
   const rng = $derived(venue ? range(venue, date) : null);
