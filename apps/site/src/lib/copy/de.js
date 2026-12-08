@@ -1,6 +1,7 @@
 // Deutsche Texte der Website. Gleiche Form wie en.js (test/copy.test.js
 // prüft das). Der Produktname kommt aus brand.json.
 import brand from '../../../../../packages/brand/brand.json';
+import { COMPANY } from '../legal.js';
 
 const B = brand.name;
 
@@ -441,8 +442,10 @@ export default {
       lead: 'Schreiben Sie uns. Ein Mensch liest jede Nachricht, meist innerhalb eines Werktags.',
       items: [
         ['Fragen zum Produkt', brand.supportEmail],
-        ['Datenschutz', 'dpo@eurobase.app'],
-        ['Unternehmen, Verträge und förmliche Mitteilungen', 'contact@eurobase.app'],
+        ['Datenschutz', COMPANY.dpo],
+        ['Sicherheitslücken', COMPANY.security],
+        ['Meldungen von Missbrauch (Kontaktstelle nach EU Digital Services Act)', COMPANY.abuse],
+        ['Unternehmen, Verträge und förmliche Mitteilungen', COMPANY.email],
       ],
       address: 'Eurobase OÜ, Ahtri 12, 15551 Tallinn, Estland',
     },
