@@ -234,7 +234,9 @@
   }
   function addResource(type) {
     const mine = cfg.resources.filter((r) => r.typeId === type.id);
-    const nextNo = mine.length + 1;
+    // the lowest number no unit of this type is called yet
+    let nextNo = 1;
+    while (mine.some((r) => r.name === String(nextNo))) nextNo++;
     const id = uniqueId(`${type.id}-${nextNo}`, cfg.resources.map((r) => r.id));
     cfg.resources.push({ id, typeId: type.id, name: type.pool ? name(type.name) : String(nextNo), capacity: type.pool ? 10 : 1, sort: Math.max(0, ...mine.map((r) => r.sort || 0)) + 1 });
   }
@@ -556,12 +558,13 @@
               <select bind:value={type.rule.unit}>{#each STEP_CHOICES as m}<option value={m}>{t('minutes', { n: m })}</option>{/each}</select>
             </label>
           </div>
+          <p class="hint">{type.pool ? t('capacityHint') : t('seatsFieldHint')}</p>
           <div class="chips">
             {#each cfg.resources.filter((r) => r.typeId === type.id) as r (r.id)}
               <span class="res">
                 <input class="short" bind:value={r.name} aria-label={t('name')} />
                 {#if type.pool}<input class="num" type="number" min="1" bind:value={r.capacity} aria-label={t('capacity')} title={t('capacity')} />
-                {:else if seatedType(type.id)}<input class="num" type="number" min="0" placeholder={t('seats')} value={r.seats || ''} oninput={(e) => (r.seats = posInt(e.currentTarget.value))} aria-label={t('seats')} title={t('seatsHint')} />{/if}
+                {:else}<label class="seats"><input class="num" type="number" min="0" placeholder="–" value={r.seats || ''} oninput={(e) => (r.seats = posInt(e.currentTarget.value))} aria-label={t('seatsOf', { name: r.name })} title={t('seatsHint')} /> {t('seatsShort')}</label>{/if}
                 <button class="x" onclick={() => removeResource(r.id)} aria-label={t('remove')}>×</button>
               </span>
             {/each}
@@ -779,6 +782,7 @@
   .tog.on { background: #5b3df5; border-color: #5b3df5; color: #fff; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
   .res { display: inline-flex; align-items: center; gap: 4px; background: #f6f5f9; border-radius: 8px; padding: 4px 6px; }
+  .res .seats { display: inline-flex; flex-direction: row; align-items: center; gap: 4px; font-size: 0.8rem; color: #6b6878; }
   .short { width: 110px; }
   .res input, .part input, .part select, .window input { min-height: 32px; padding: 4px 8px; font-size: 0.9rem; }
   .link { font-size: 0.88rem; white-space: nowrap; }
