@@ -1,0 +1,9 @@
+{
+  "subject": "Bestätige deinen Platz auf der {brand}-Warteliste",
+  "hello": "Hallo,",
+  "ask": "bitte bestätige, dass du auf die {brand}-Warteliste möchtest:",
+  "button": "Ja, auf die Liste",
+  "after": "Wir schreiben dir, sobald wir {brand} für deinen Betrieb öffnen, und ab und zu, was es Neues gibt. Um wieder von der Liste zu kommen, antworte einfach auf eine dieser E-Mails.",
+  "notYou": "Du hast dich nicht eingetragen? Dann ignoriere diese E-Mail einfach. Nicht bestätigte Adressen löschen wir nach 7 Tagen.",
+  "footer": "{brand} · Eurobase OÜ, Tallinn, Estland"
+}

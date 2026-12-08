@@ -7,7 +7,7 @@
 
   let { client, t, lang, errText } = $props();
 
-  const TABS = ['venues', 'users', 'platformEmailsTab'];
+  const TABS = ['venues', 'users', 'platformEmailsTab', 'waitlistTab'];
   let sub = $state('venues');
 
   // ---- venues ----
@@ -121,7 +121,23 @@
     }
   }
 
+  // ---- waiting list (confirmed sign-ups from the website) ----
+  let waitlist = $state(null);
+  async function loadWaitlist() {
+    try {
+      waitlist = await client.platformWaitlist();
+    } catch (e) {
+      waitlist = [];
+    }
+  }
+  const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const waitlistCSV = $derived(
+    'data:text/csv;charset=utf-8,' +
+      encodeURIComponent(['email,lang,kind,source,confirmed_at', ...(waitlist || []).map((e) => [e.email, e.lang, e.kind, e.source, e.confirmed_at].map(csvCell).join(','))].join('\n')),
+  );
+
   $effect(() => {
+    if (sub === 'waitlistTab' && waitlist === null) loadWaitlist();
     if (sub === 'venues' && venues === null) loadVenues();
     if (sub === 'users' && users === null) loadUsers();
     if (sub === 'platformEmailsTab' && holder === null) loadEmails();
@@ -220,7 +236,7 @@
         </div>
       {/if}
     </section>
-  {:else}
+  {:else if sub === 'platformEmailsTab'}
     {#if holder}
       <Emails emails={holder} {client} {t} defaultLang={lang} mode="platform" />
       <div class="savebar">
@@ -233,6 +249,24 @@
     {:else}
       <p class="muted">{t('loading')}</p>
     {/if}
+  {:else if sub === 'waitlistTab'}
+    <section>
+      {#if waitlist === null}
+        <p class="muted">{t('loading')}</p>
+      {:else}
+        <p class="muted">{t('waitlistCount', { n: waitlist.length })} {#if waitlist.length}· <a href={waitlistCSV} download="waitlist.csv">{t('downloadCsv')}</a>{/if}</p>
+        {#if waitlist.length}
+          <table>
+            <thead><tr><th>{t('contactEmail')}</th><th>{t('waitlistKind')}</th><th>{t('language')}</th><th>{t('waitlistConfirmed')}</th></tr></thead>
+            <tbody>
+              {#each waitlist as e (e.id)}
+                <tr><td>{e.email}</td><td>{e.kind ? t(`waitlistKind_${e.kind}`) : '–'}</td><td>{e.lang}</td><td>{fmtDate(e.confirmed_at)}</td></tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+      {/if}
+    </section>
   {/if}
 
   {#if msg}

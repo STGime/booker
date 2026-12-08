@@ -20,6 +20,10 @@
 //	MAIL_FROM            sending address (default reservations@ the brand domain)
 //	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
 //	APP_URL              the admin app's address, for buttons in platform emails
+//	SITE_URL             the marketing site (waiting-list confirmation links; default https://<brand domain>)
+//	WAITLIST             0 = close the waiting list (default open)
+//	DEMO_VENUE           id of the venue in the site's live widget (stored if missing; bookings there go away after an hour)
+//	DEMO_VENUE_NAME      its name (default "Demo Bowling & Minigolf")
 //	FAL_AI_KEY           free-text search in the widget via fal.ai (development)
 //	SCALEWAY_LLM_KEY          … via Scaleway Generative APIs (production, EU); LLM_PROVIDER=fal|scaleway
 //	LLM_MODEL            model id (default Mistral Small 3.2)
@@ -43,6 +47,7 @@ import (
 	"github.com/STGime/booker/internal/httpapi"
 	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
+	"github.com/STGime/booker/internal/waitlist"
 	"github.com/STGime/booker/packages/brand"
 )
 
@@ -140,17 +145,16 @@ func main() {
 	cfg.Notifier = &notify.Notifier{Svc: svc, Sender: sender, From: env("MAIL_FROM", "reservations@"+brand.Get().Domain), DailyLimit: limit,
 		AppURL: os.Getenv("APP_URL")}
 	log.Info("email", "provider", map[bool]string{true: "resend", false: "log only"}[os.Getenv("RESEND_API_KEY") != ""], "from", cfg.Notifier.From)
-	// Reminders and retries: the "emails" cron job on serverless hosting,
-	// else a loop in this process.
-	if cfg.CronSecret == "" {
-		go func() {
-			for {
-				time.Sleep(5 * time.Minute)
-				for _, err := range cfg.Notifier.Retry(context.Background()) {
-					log.Error("emails", "err", err)
-				}
-			}
-		}()
+	// The marketing site's waiting list (double opt-in) and live demo.
+	if env("WAITLIST", "1") == "1" {
+		cfg.Waitlist = &waitlist.Service{Store: st, Sender: sender, SiteURL: env("SITE_URL", "https://"+brand.Get().Domain),
+			From: notify.FromHeader(brand.Get().MailFromName, cfg.Notifier.From)}
+	}
+	if cfg.DemoVenue = os.Getenv("DEMO_VENUE"); cfg.DemoVenue != "" {
+		if err := httpapi.SeedDemo(ctx, svc, cfg.DemoVenue, env("DEMO_VENUE_NAME", "Demo Bowling & Minigolf")); err != nil {
+			log.Error("demo venue", "err", err)
+			os.Exit(1)
+		}
 	}
 	// The free-text search in the widget: the model only reads the text;
 	// times and prices come from the engine. Production: Mistral via
@@ -166,6 +170,18 @@ func main() {
 	}
 	log.Info("assistant", "on", cfg.Assistant != nil, "model", env("LLM_MODEL", "default"))
 	api := httpapi.New(svc, cfg)
+	// Reminders, retries and housekeeping: the "emails" cron job on
+	// serverless hosting, else a loop in this process.
+	if cfg.CronSecret == "" {
+		go func() {
+			for {
+				time.Sleep(5 * time.Minute)
+				for _, err := range append(cfg.Notifier.Retry(context.Background()), api.Housekeeping(context.Background())...) {
+					log.Error("emails", "err", err)
+				}
+			}
+		}()
+	}
 	srv := &http.Server{Addr: ":" + env("PORT", "8080"), Handler: api, ReadTimeout: 5 * time.Minute, // uploads of up to 20 MB on slow lines
 		ReadHeaderTimeout: 10 * time.Second}
 	go func() {

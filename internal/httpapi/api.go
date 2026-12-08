@@ -25,8 +25,10 @@ import (
 	"github.com/STGime/booker/internal/assistant"
 	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
+	"github.com/STGime/booker/internal/waitlist"
 	"github.com/STGime/booker/packages/brand"
 )
 
@@ -59,6 +61,12 @@ type Config struct {
 	Notifier *notify.Notifier
 	// Assistant answers free-text questions in the widget; nil = off.
 	Assistant *assistant.Assistant
+	// Waitlist runs the marketing site's waiting list; nil = closed.
+	Waitlist *waitlist.Service
+	// DemoVenue: the venue the marketing site shows in its live widget.
+	// Its bookings are cancelled again an hour after they were made (the
+	// emails job); it is on trial, so it sends no emails.
+	DemoVenue string
 }
 
 // API is the HTTP handler.
@@ -74,8 +82,10 @@ type API struct {
 	askDay   *limiter
 	askTrial *limiter
 	askAll   *limiter
-	keyLim   *limiter // per API key
-	badKey   *limiter // failed API key lookups per client address
+	// the waiting list: sign-ups and confirmations per address, emails per hour
+	wlJoin, wlConfirm, wlMails *limiter
+	keyLim                     *limiter // per API key
+	badKey                     *limiter // failed API key lookups per client address
 }
 
 // New builds the handler.
@@ -86,7 +96,8 @@ func New(svc *booking.Service, cfg Config) *API {
 	a := &API{svc: svc, cfg: cfg, mux: http.NewServeMux(), lim: newLimiter(cfg.BookingsPerMinute, time.Minute),
 		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute), badKey: newLimiter(20, time.Minute),
 		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
-		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour)}
+		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour),
+		wlJoin: newLimiter(5, 10*time.Minute), wlConfirm: newLimiter(20, 10*time.Minute), wlMails: newLimiter(300, time.Hour)}
 	m := idMux{a.mux}
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]string{"status": "ok", "product": brand.Get().Name})
@@ -108,6 +119,9 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/bookings/{id}/pay", a.simulatePay)
 
 	m.HandleFunc("POST /{$}", a.cron)
+	m.HandleFunc("POST /v1/waitlist", a.limitedBy(a.wlJoin, a.joinWaitlist))
+	m.HandleFunc("POST /v1/waitlist/confirm", a.limitedBy(a.wlConfirm, a.confirmWaitlist))
+	m.HandleFunc("GET /v1/platform/waitlist", a.super(a.platformWaitlist))
 	m.HandleFunc("GET /v1/auth/config", a.authConfig)
 	m.HandleFunc("GET /v1/me", a.signedIn(a.me))
 	m.HandleFunc("POST /v1/me/venues", a.signedIn(a.createVenue))
@@ -972,6 +986,20 @@ func Seed(ctx context.Context, svc *booking.Service, v engine.Venue) error {
 	// the demo venue is a full account (emails on)
 	_, err := svc.SetPlan(ctx, v.ID, store.PlanPaid, nil)
 	return err
+}
+
+// SeedDemo stores the marketing site's demo venue (the pilot fixture under
+// another id and name) if it does not exist yet. It stays on trial: no
+// emails go out for bookings made there.
+func SeedDemo(ctx context.Context, svc *booking.Service, id, name string) error {
+	if _, err := svc.Store.GetVenue(ctx, id); err == nil {
+		return nil
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	v := fixture.Schwarzlicht()
+	v.ID, v.Name = id, name
+	return svc.SetVenue(ctx, v)
 }
 
 // timeFormat defaults to 24-hour time (Europe).

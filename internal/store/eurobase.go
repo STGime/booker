@@ -136,6 +136,8 @@ func (s *Eurobase) schema() map[string][]col {
 		s.t("plans"):       {id, txt("plan"), tsN("trial_ends"), ts("updated_at"), owner},
 		s.t("api_keys"): {id, txt("venue_id"), txt("name"), txt("prefix"), txt("scope"), txt("created_by"), ts("created_at"),
 			tsN("last_used_at"), tsN("revoked_at"), owner},
+		s.t("waitlist"): {id, txt("email"), txt("lang"), txt("kind"), txt("source"), txt("consent"), txt("token_hash"),
+			tsN("token_sent_at"), tsN("confirmed_at"), ts("created_at"), owner},
 		s.t("settings"): {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
 		s.t("emails"): {id, txt("venue_id"), txt("booking_id"), txt("kind"), txt("status"), num("attempts"),
 			txt("error"), txt("provider_id"), ts("created_at"), tsN("sent_at"), owner},
@@ -994,4 +996,62 @@ func (s *Eurobase) UpdateAPIKey(ctx context.Context, k APIKey, fields ...string)
 		}
 	}
 	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("api_keys")+"/"+url.PathEscape(k.ID), nil, patch, nil)
+}
+
+func (s *Eurobase) InsertWaitlist(ctx context.Context, e WaitlistEntry) error {
+	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("waitlist"), nil, e, nil)
+}
+
+func (s *Eurobase) GetWaitlist(ctx context.Context, id string) (WaitlistEntry, error) {
+	return s.oneWaitlist(ctx, url.Values{"id": eq(id)})
+}
+
+func (s *Eurobase) WaitlistByToken(ctx context.Context, tokenHash string) (WaitlistEntry, error) {
+	return s.oneWaitlist(ctx, url.Values{"token_hash": eq(tokenHash)})
+}
+
+func (s *Eurobase) oneWaitlist(ctx context.Context, q url.Values) (WaitlistEntry, error) {
+	rows, err := list[WaitlistEntry](ctx, s, s.t("waitlist"), q)
+	if err != nil {
+		return WaitlistEntry{}, err
+	}
+	if len(rows) == 0 {
+		return WaitlistEntry{}, ErrNotFound
+	}
+	return rows[0], nil
+}
+
+func (s *Eurobase) UpdateWaitlist(ctx context.Context, e WaitlistEntry, fields ...string) error {
+	patch := map[string]any{}
+	for _, f := range fields {
+		switch f {
+		case "token_hash":
+			patch[f] = e.TokenHash
+		case "token_sent_at":
+			patch[f] = e.TokenSentAt
+		case "confirmed_at":
+			patch[f] = e.ConfirmedAt
+		case "lang":
+			patch[f] = e.Lang
+		case "kind":
+			patch[f] = e.Kind
+		default:
+			return fmt.Errorf("store: unknown waitlist field %q", f)
+		}
+	}
+	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("waitlist")+"/"+url.PathEscape(e.ID), nil, patch, nil)
+}
+
+func (s *Eurobase) DeleteWaitlist(ctx context.Context, id string) error {
+	err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("waitlist")+"/"+url.PathEscape(id), nil, nil, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+func (s *Eurobase) WaitlistEntries(ctx context.Context) ([]WaitlistEntry, error) {
+	rows, err := list[WaitlistEntry](ctx, s, s.t("waitlist"), url.Values{})
+	sortWaitlist(rows)
+	return rows, err
 }
