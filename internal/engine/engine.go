@@ -23,6 +23,9 @@ var (
 	ErrDuration     = errors.New("duration not offered")
 	ErrDate         = errors.New("invalid date")
 	ErrUnavailable  = errors.New("not available")
+	// ErrPast: the start has passed (for staff: before the running slot).
+	// It is also ErrUnavailable.
+	ErrPast = fmt.Errorf("%w: the start is in the past", ErrUnavailable)
 )
 
 // Query asks for availability of an offer on a date.
@@ -181,6 +184,34 @@ func (e *Engine) Options(q Query, occ []Allocation) ([]Option, error) {
 	return out, nil
 }
 
+// past: the start has gone by. Staff can still enter the slot that is
+// running now (a walk-in at 12:05 on a lane that starts on the hour);
+// guests only starts from now on. Without a clock nothing is past.
+func (e *Engine) past(o Offer, q Query, start time.Time) bool {
+	if q.Now.IsZero() {
+		return false
+	}
+	if q.Channel == Staff {
+		return !start.After(q.Now.Add(-e.slotStep(o)))
+	}
+	return start.Before(q.Now)
+}
+
+// slotStep: the shortest start grid among the offer's parts; a staff
+// booking may start at most this long ago.
+func (e *Engine) slotStep(o Offer) time.Duration {
+	step := Minutes(0)
+	for _, rq := range o.Requirements {
+		if t, ok := e.types[rq.TypeID]; ok && t.Rule.StartEvery > 0 && (step == 0 || t.Rule.StartEvery < step) {
+			step = t.Rule.StartEvery
+		}
+	}
+	if step == 0 {
+		step = 15
+	}
+	return time.Duration(step) * time.Minute
+}
+
 // Check returns the option for one exact start time, or ErrUnavailable.
 // The booking service calls this inside its write lock.
 func (e *Engine) Check(q Query, start time.Time, occ []Allocation) (Option, error) {
@@ -204,6 +235,9 @@ func (e *Engine) Check(q Query, start time.Time, occ []Allocation) (Option, erro
 	}
 	if opt, ok := e.try(o, q, day, m, occ); ok && opt.Start.Equal(start) {
 		return opt, nil
+	}
+	if e.past(o, q, start) {
+		return Option{}, ErrPast
 	}
 	return Option{}, ErrUnavailable
 }
@@ -237,11 +271,11 @@ func (e *Engine) try(o Offer, q Query, day time.Time, s Minutes, occ []Allocatio
 	if !e.inOpening(day, s, s+q.Duration) {
 		return Option{}, false
 	}
+	if e.past(o, q, start) {
+		return Option{}, false
+	}
 	if q.Channel != Staff {
 		if o.LeadTime > 0 && start.Before(q.Now.Add(time.Duration(o.LeadTime)*time.Minute)) {
-			return Option{}, false
-		}
-		if !q.Now.IsZero() && start.Before(q.Now) {
 			return Option{}, false
 		}
 		for _, b := range e.v.OnlineBlackouts[day.Weekday()] {

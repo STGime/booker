@@ -896,6 +896,9 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 		return b, err
 	}
 	q := engine.Query{OfferID: b.OfferID, Guests: guests, Date: date, Duration: dur, Channel: r.Channel, Now: now, Prefer: prefer, Exact: r.Resources}
+	if r.Channel == engine.Staff && start.Equal(b.Start) {
+		q.Now = time.Time{} // staff may extend or rearrange a booking that already started; only moves must be ahead
+	}
 	opt, err := e.Check(q, start, occ)
 	if err != nil {
 		return b, err

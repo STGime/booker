@@ -154,3 +154,12 @@ export function moveTarget(venue, day, tz, bar, dxMinutes, targetId) {
     moved: start !== old || resourceChanged, resourceChanged,
   };
 }
+
+// earliestStart: the first minute of business date `date` (venue time zone)
+// at which staff can still start a booking on a `step`-minute grid: the
+// slot running now. Past days give 2880 (nothing), future days -1440.
+export function earliestStart(date, tz, step, now = new Date()) {
+  const m = minuteOf(now.toISOString(), tz, date);
+  if (m <= -1440 || m >= 2880) return m;
+  return Math.floor(m / step) * step;
+}

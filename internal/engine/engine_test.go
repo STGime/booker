@@ -330,8 +330,46 @@ func TestLeadTimeAndPastOnlineOnly(t *testing.T) {
 	}
 	qq.Channel = engine.Staff
 	opts, _ = e.Options(qq, nil)
-	if first := starts(opts)[0]; first != "11:00" {
-		t.Fatalf("staff ignores lead time, got %s", first)
+	if first := starts(opts)[0]; first != "14:00" {
+		t.Fatalf("staff ignores lead time but not the past: the running 14:00 slot first, got %s", first)
+	}
+}
+
+// Staff can't book in the past either, except the slot that is running now
+// (a walk-in): lanes start on the hour, minigolf every 15 minutes.
+func TestStaffNotInThePast(t *testing.T) {
+	e := newEngine(t)
+	for _, c := range []struct {
+		offer    string
+		dur      int
+		nowH     int
+		nowM     int
+		startH   int
+		startM   int
+		bookable bool
+	}{
+		{"bowling", 60, 14, 30, 14, 0, true},   // running slot
+		{"bowling", 60, 14, 30, 13, 0, false},  // an hour ago
+		{"bowling", 60, 14, 59, 14, 0, true},   // still running
+		{"bowling", 60, 15, 0, 14, 0, false},   // over
+		{"bowling", 60, 15, 0, 15, 0, true},    // now
+		{"bowling", 60, 15, 0, 16, 0, true},    // ahead
+		{"minigolf", 45, 14, 20, 14, 15, true}, // running 15-min slot
+		{"minigolf", 45, 14, 20, 14, 0, false},
+	} {
+		qq := q(c.offer, 2, engine.Minutes(c.dur))
+		qq.Channel = engine.Staff
+		qq.Now = at(sat, c.nowH, c.nowM)
+		_, err := e.Check(qq, at(sat, c.startH, c.startM), nil)
+		if (err == nil) != c.bookable {
+			t.Errorf("%s at %02d:%02d, start %02d:%02d: bookable %v, got %v", c.offer, c.nowH, c.nowM, c.startH, c.startM, c.bookable, err)
+		}
+	}
+	// without a clock (re-checking a stored booking) nothing is in the past
+	qq := q("bowling", 2, 60)
+	qq.Channel = engine.Staff
+	if _, err := e.Check(qq, at(sat, 11, 0), nil); err != nil {
+		t.Errorf("no clock: %v", err)
 	}
 }
 

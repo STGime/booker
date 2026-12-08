@@ -764,3 +764,35 @@ func TestChangeKeepsHold(t *testing.T) {
 		}
 	}
 }
+
+// Staff can't book or move into the past, except into the slot that is
+// running (a walk-in); a booking that already started can still be extended.
+func TestStaffNoPastBookings(t *testing.T) {
+	s, _, c := setup(t, lanesOnly(2))
+	ctx := context.Background()
+	c.set(at(14, 30)) // Saturday 14:30
+	staff := func(h int) booking.Request {
+		r := req("bowling", 4, 60, at(h, 0))
+		r.Channel = engine.Staff
+		return r
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", staff(13)); !errors.Is(err, engine.ErrPast) || booking.ErrorCode(err) != "in_past" {
+		t.Fatalf("13:00 at 14:30: %v", err)
+	}
+	walkIn, err := s.Book(ctx, "schwarzlicht-insel", staff(14))
+	if err != nil {
+		t.Fatalf("walk-in in the running 14:00 slot: %v", err)
+	}
+	// later the same day: extend the running booking, but not move it back
+	c.set(at(15, 30))
+	if _, err := s.Change(ctx, walkIn.ID, booking.ChangeRequest{Start: walkIn.Start, Duration: 120, Guests: 4, Channel: engine.Staff}); err != nil {
+		t.Fatalf("extend a started booking: %v", err)
+	}
+	if _, err := s.Change(ctx, walkIn.ID, booking.ChangeRequest{Start: at(13, 0), Duration: 60, Guests: 4, Channel: engine.Staff}); !errors.Is(err, engine.ErrPast) {
+		t.Fatalf("move into the past: %v", err)
+	}
+	// guests: never before now
+	if _, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 4, 60, at(15, 0))); !errors.Is(err, engine.ErrPast) {
+		t.Fatalf("online 15:00 at 15:30: %v", err)
+	}
+}

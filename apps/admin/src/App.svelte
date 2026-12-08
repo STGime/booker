@@ -1,7 +1,7 @@
 <script>
   import { adminClient, ApiError } from './lib/api.js';
   import { t as translate, languages } from './lib/i18n.js';
-  import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget, todayIn } from './lib/timeline.js';
+  import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget, todayIn, earliestStart } from './lib/timeline.js';
   import Platform from './Platform.svelte';
   import Settings from './Settings.svelte';
   import Guests from './Guests.svelte';
@@ -99,6 +99,8 @@
     if (me && tab !== 'settings') showRoute({ tab });
   });
   const venue = $derived(day?.venue);
+  // the shown day is over: no new bookings or blocks (checked when it is shown)
+  const pastDay = $derived(!!(day && rng) && earliestStart(date, tz, 1) >= rng.to);
   const tz = $derived(venue?.timeZone || 'Europe/Berlin');
   const rng = $derived(venue ? range(venue, date) : null);
   const resourceRows = $derived(venue ? rows(venue) : []);
@@ -157,7 +159,10 @@
     const offer = offersFor(typeId)[0] || venue.offers[0];
     const type = venue.resourceTypes.find((x) => x.id === (typeId || offer.requirements[0].typeId));
     const step = type?.rule.startEvery || 15;
-    const start = minute == null ? rng.from : Math.floor(minute / step) * step;
+    // nothing before the slot that is running now
+    const earliest = earliestStart(date, tz, step);
+    if (earliest >= rng.to) { status = t('pastDay'); return; }
+    const start = Math.max(minute == null ? rng.from : Math.floor(minute / step) * step, earliest);
     panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', resources: [], repeat: '', every: 1, ends: 'count', count: 10, until: '', check: null, notify: true, seriesId: crypto.randomUUID?.() || `s${Date.now()}${Math.random().toString(36).slice(2)}`, error: '' };
   }
 
@@ -543,8 +548,8 @@
       </div>
       {#if canBook}
         <div class="actions">
-          <button class="primary" onclick={() => newBooking(null, null)}>{t('newBooking')}</button>
-          <button onclick={() => newBlock(null)}>{t('block')}</button>
+          <button class="primary" disabled={pastDay} title={pastDay ? t('pastDay') : null} onclick={() => newBooking(null, null)}>{t('newBooking')}</button>
+          <button disabled={pastDay} title={pastDay ? t('pastDay') : null} onclick={() => newBlock(null)}>{t('block')}</button>
         </div>
       {:else}
         <p class="viewonly" title={t('viewOnlyHint')}>{t('viewOnly')}</p>

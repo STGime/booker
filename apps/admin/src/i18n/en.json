@@ -165,6 +165,8 @@
   "cancelUntil": "Cancel until (h before)",
   "refundUntil": "Refund deposit until (h before)",
   "noRefund": "Deposit is never refunded",
+  "err_in_past": "This start has passed. A booking can start in the slot running now at the earliest.",
+  "pastDay": "This day is over. New bookings only from now on.",
   "err_wrong_state": "This booking can't be changed in its current state.",
   "err_too_late": "The deadline for changing or cancelling online has passed.",
   "err_busy": "This is being changed right now (by someone else or a restore). Please try again in a moment.",
