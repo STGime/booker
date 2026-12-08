@@ -90,6 +90,8 @@ func ErrorCode(err error) string {
 		return "forbidden"
 	case errors.Is(err, engine.ErrUnknownOffer):
 		return "unknown_offer"
+	case errors.Is(err, engine.ErrPast):
+		return "in_past"
 	case errors.Is(err, engine.ErrUnavailable):
 		return "unavailable"
 	case errors.Is(err, engine.ErrGuests):

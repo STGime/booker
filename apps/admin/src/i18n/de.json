@@ -165,6 +165,8 @@
   "cancelUntil": "Stornieren bis (Std. vorher)",
   "refundUntil": "Anzahlung erstatten bis (Std. vorher)",
   "noRefund": "Anzahlung wird nie erstattet",
+  "err_in_past": "Diese Startzeit ist vorbei. Eine Buchung kann frühestens im gerade laufenden Zeitfenster beginnen.",
+  "pastDay": "Dieser Tag ist vorbei. Neue Buchungen nur ab jetzt.",
   "err_wrong_state": "Diese Buchung kann in ihrem aktuellen Status nicht geändert werden.",
   "err_too_late": "Die Frist für Online-Änderung oder -Stornierung ist abgelaufen.",
   "err_busy": "Das wird gerade geändert (von jemand anderem oder durch eine Wiederherstellung). Bitte gleich noch einmal versuchen.",

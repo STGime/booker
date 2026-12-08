@@ -5009,6 +5009,7 @@
        "not_found",
        "unknown_offer",
        "unavailable",
+       "in_past",
        "invalid_guests",
        "invalid_duration",
        "invalid_date",

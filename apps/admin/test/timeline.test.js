@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { minuteOf, isoAt, range, rows, bars, weekday, moveTarget, snapStart } from '../src/lib/timeline.js';
+import { minuteOf, isoAt, range, rows, bars, weekday, moveTarget, snapStart, earliestStart } from '../src/lib/timeline.js';
 
 const tz = 'Europe/Berlin';
 const venue = {
@@ -100,5 +100,18 @@ describe('drag & drop target', () => {
     expect(moveTarget(v, day, tz, bar, 0, 'lane-2').moved).toBe(false);
     const g = { booking: { id: 'g', offer_id: 'golf', start_at: '2026-12-05T15:00:00Z' }, resourceId: 'golf' };
     expect(moveTarget(v, { date: day.date, allocations: [{ booking_id: 'g', resource_id: 'golf' }] }, tz, g, 20, 'golf')).toMatchObject({ start: 16 * 60 + 15, resources: [], moved: true });
+  });
+});
+
+describe('earliestStart', () => {
+  const now = new Date('2026-12-05T13:30:00Z'); // 14:30 in Berlin
+  it('is the running slot today', () => {
+    expect(earliestStart('2026-12-05', 'Europe/Berlin', 60, now)).toBe(14 * 60);
+    expect(earliestStart('2026-12-05', 'Europe/Berlin', 15, now)).toBe(14 * 60 + 30);
+  });
+  it('blocks past days and leaves future days open', () => {
+    expect(earliestStart('2026-12-04', 'Europe/Berlin', 60, now)).toBeGreaterThanOrEqual(1440 + 14 * 60);
+    expect(earliestStart('2026-12-01', 'Europe/Berlin', 60, now)).toBe(2880);
+    expect(earliestStart('2026-12-06', 'Europe/Berlin', 60, now)).toBeLessThan(0);
   });
 });

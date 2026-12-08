@@ -23,7 +23,7 @@ def obj(props, req=None, desc=None):
     if desc: o["description"] = desc
     return o
 
-ERROR_CODES = ["unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "invalid_guests", "invalid_duration",
+ERROR_CODES = ["unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
                "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
