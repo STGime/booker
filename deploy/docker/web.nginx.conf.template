@@ -1,5 +1,6 @@
-# The admin app, the widget script and the API on one domain: /v1/ goes to
-# the api container (API_UPSTREAM), so the admin app needs no CORS.
+# The website (/, /de/…), the admin app (/app/), the widget script and the
+# API on one domain: /v1/ goes to the api container (API_UPSTREAM), so
+# neither the site nor the admin app needs CORS.
 # Filled in by envsubst when nginx starts.
 # The guest's address as Scaleway's ingress saw it: the last entry it added
 # to X-Forwarded-For (earlier entries come from the client and can be made
@@ -63,7 +64,7 @@ server {
     gzip_types text/plain text/css application/javascript application/json image/svg+xml;
 
     # Hashed build files can be cached forever.
-    location ^~ /assets/ {
+    location ^~ /app/assets/ {
         add_header Cache-Control "public, max-age=31536000, immutable";
         add_header X-Content-Type-Options "nosniff" always;
         add_header Strict-Transport-Security "max-age=31536000" always;
@@ -75,16 +76,60 @@ server {
         auth_basic off;
         default_type application/manifest+json;
         add_header Cache-Control "public, max-age=86400";
-        try_files $uri =404;
+        try_files /app/manifest.webmanifest =404;
     }
 
-    # The admin app (one page; the email links come back with ?a=…&token=…).
-    location / {
+    # The admin app (one page) under /app/, and the pages the sign-in emails
+    # link back to (/verify, /reset).
+    location /app/ {
         add_header Cache-Control "no-cache";
         add_header X-Robots-Tag "noindex";
         add_header Content-Security-Policy "default-src 'self'; connect-src 'self' https://*.eurobase.app; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Strict-Transport-Security "max-age=31536000" always;
-        try_files $uri /index.html;
+        try_files $uri /app/index.html;
+    }
+    location = /app { return 301 /app/$is_args$args; }
+    location ~ ^/(verify|reset)$ {
+        add_header Cache-Control "no-cache";
+        add_header X-Robots-Tag "noindex";
+        add_header Content-Security-Policy "default-src 'self'; connect-src 'self' https://*.eurobase.app; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        try_files /app/index.html =404;
+    }
+
+    # The website: prerendered pages (/pricing → pricing.html). Each page
+    # carries its own CSP (<meta>, with the hashes of its scripts); the
+    # header adds what a <meta> can't. The build uses https://site.invalid
+    # as its address: replaced here with SITE_URL.
+    location = /robots.txt {
+        auth_basic off;
+        default_type text/plain;
+        add_header Cache-Control "public, max-age=3600";
+        try_files /${ROBOTS_FILE} =404;
+    }
+    location ^~ /_app/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        try_files $uri =404;
+    }
+    location / {
+        sub_filter_types text/xml application/xml text/plain text/markdown;
+        sub_filter_once off;
+        sub_filter 'https://site.invalid' '${SITE_URL}';
+        add_header Cache-Control "no-cache";
+        add_header X-Robots-Tag "${ROBOTS_TAG}";
+        add_header Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        try_files $uri $uri.html $uri/index.html =404;
+        error_page 404 /404.html;
+    }
+    location = /404.html {
+        internal;
+        add_header X-Robots-Tag "noindex";
     }
 }

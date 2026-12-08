@@ -10,7 +10,7 @@
 # namespace <slug>-<env>:
 #
 #   <slug>-api   the Go API                        scales 0..3 (staging) / 1..5 (prod)
-#   <slug>-web   admin app + widget.js + /v1 proxy  scales 0..3 / 1..5
+#   <slug>-web   website + admin app (/app/) + widget.js + /v1 proxy  scales 0..3 / 1..5
 #
 # and an hourly cron trigger on the api for the nightly backups.
 # Written for the Scaleway CLI >= 2.68 (Containers API v1).
@@ -164,7 +164,7 @@ say "api"
 API=$(upsert "$SLUG-api" "$REGISTRY/api:$TAG" 512 "$MIN" "$MAX" /healthz timeout=900s \
 	environment-variables.STORE=eurobase environment-variables.BACKUPS=0 environment-variables.ENVIRONMENT="$ENV_NAME" \
 	environment-variables.DEMO_VENUE="${DEMO_VENUE:-demo}" \
-	${WEB_DOMAIN:+environment-variables.APP_URL=https://$WEB_DOMAIN environment-variables.SITE_URL=https://$WEB_DOMAIN} "${SECRETS[@]}")
+	${WEB_DOMAIN:+environment-variables.APP_URL=https://$WEB_DOMAIN/app/ environment-variables.SITE_URL=https://$WEB_DOMAIN} "${SECRETS[@]}")
 read -r API_ID API_HOST <<<"$API"
 
 # Scheduled jobs (the secret travels in the trigger's body, never in a URL):
@@ -194,7 +194,9 @@ fi
 
 say "web"
 WEB=$(upsert "$SLUG-web" "$REGISTRY/web:$TAG" 128 "$MIN" "$MAX" /healthz timeout=900s \
-	environment-variables.API_UPSTREAM="https://$API_HOST" "${WEB_SECRETS[@]}")
+	environment-variables.API_UPSTREAM="https://$API_HOST" \
+	${WEB_DOMAIN:+environment-variables.SITE_URL=https://$WEB_DOMAIN} \
+	environment-variables.SITE_INDEX="$([[ $ENV_NAME == prod ]] && echo 1 || echo 0)" "${WEB_SECRETS[@]}")
 read -r WEB_ID WEB_HOST <<<"$WEB"
 
 if [[ -n ${WEB_DOMAIN:-} ]]; then

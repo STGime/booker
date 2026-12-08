@@ -1,0 +1,108 @@
+<!-- Header, footer and the log-in dialog around every page. -->
+<script>
+  import { path, BRAND } from '#lib/site.js';
+  import LoginModal from './LoginModal.svelte';
+
+  let { key, lang, c, children } = $props();
+  const other = $derived(lang === 'en' ? 'de' : 'en');
+  let loginOpen = $state(false);
+  let menuOpen = $state(false);
+  const p = (k) => path(k, lang);
+</script>
+
+<a class="skip" href="#main">{c.nav.skip}</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="logo" href={p('home')} aria-label={c.nav.home}><span class="mark" aria-hidden="true"></span>{BRAND.name}</a>
+    <button class="menu" aria-expanded={menuOpen} aria-controls="nav" onclick={() => (menuOpen = !menuOpen)}>{c.nav.menu}</button>
+    <nav id="nav" class:open={menuOpen} aria-label={c.nav.menu}>
+      <a href={p('features')} aria-current={key === 'features' ? 'page' : undefined}>{c.nav.features}</a>
+      <a href={p('why')} aria-current={key === 'why' ? 'page' : undefined}>{c.nav.why}</a>
+      <a href={p('pricing')} aria-current={key === 'pricing' ? 'page' : undefined}>{c.nav.pricing}</a>
+      <a href={p('eu')} aria-current={key === 'eu' ? 'page' : undefined}>{c.nav.eu}</a>
+      <a href={p('compare')} aria-current={key.startsWith('vs-') || key === 'compare' ? 'page' : undefined}>{c.nav.compare}</a>
+      <a class="lang" href={path(key, other)} hreflang={other} lang={other} aria-label={c.nav.otherLabel}>{c.nav.other}</a>
+      <button class="link login" onclick={() => (loginOpen = true)}>{c.nav.login}</button>
+      <a class="btn primary" href={`${p('home')}#waitlist`}>{c.nav.waitlist}</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  {@render children()}
+</main>
+
+<footer class="foot">
+  <div class="wrap cols">
+    <div>
+      <p class="logo"><span class="mark" aria-hidden="true"></span>{BRAND.name}</p>
+      <p class="muted small">{c.footer.tagline}</p>
+      <p class="muted small">{c.footer.operator}</p>
+    </div>
+    <div>
+      <p class="label">{c.footer.product}</p>
+      <ul>
+        <li><a href={p('features')}>{c.nav.features}</a></li>
+        <li><a href={p('why')}>{c.nav.why}</a></li>
+        <li><a href={p('pricing')}>{c.nav.pricing}</a></li>
+        <li><a href={p('eu')}>{c.nav.eu}</a></li>
+        <li><a href="/v1/docs">{c.footer.docs}</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="label">{c.footer.forVenues}</p>
+      <ul>
+        <li><a href={p('for-bowling')}>{c.pages['for-bowling'].h1}</a></li>
+        <li><a href={p('for-minigolf')}>{c.pages['for-minigolf'].h1}</a></li>
+        <li><a href={p('for-activities')}>{c.pages['for-activities'].h1}</a></li>
+        <li><a href={p('for-party')}>{c.pages['for-party'].h1}</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="label">{c.footer.compare}</p>
+      <ul>
+        <li><a href={p('vs-centralplanner')}>{c.pages['vs-centralplanner'].h1}</a></li>
+        <li><a href={p('vs-bookingkit')}>{c.pages['vs-bookingkit'].h1}</a></li>
+        <li><a href={p('vs-resmio')}>{c.pages['vs-resmio'].h1}</a></li>
+      </ul>
+      <p class="label">{c.footer.company}</p>
+      <ul>
+        <li><a href={p('contact')}>{c.pages.contact.h1}</a></li>
+        <li><a href={p('legal-notice')}>{c.pages['legal-notice'].title.split(' | ')[0]}</a></li>
+        <li><a href={p('privacy')}>{c.pages.privacy.title.split(' | ')[0]}</a></li>
+        <li><a href={p('terms')}>{c.pages.terms.title.split(' | ')[0]}</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+
+<LoginModal bind:open={loginOpen} {lang} {c} />
+
+<style>
+  .skip { position: absolute; left: -999px; top: 8px; background: #fff; padding: 8px 12px; z-index: 10; }
+  .skip:focus { left: 8px; }
+  .top { border-bottom: 1px solid var(--line); background: var(--paper); }
+  .bar { display: flex; align-items: center; gap: 24px; min-height: 72px; }
+  .logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.2rem; color: var(--ink); text-decoration: none; margin: 0; }
+  .mark { width: 14px; height: 14px; background: var(--primary); border-radius: 3px; box-shadow: 4px 4px 0 var(--accent); }
+  nav { margin-left: auto; display: flex; align-items: center; gap: 22px; }
+  nav a:not(.btn) { color: var(--ink); text-decoration: none; font-size: 0.97rem; }
+  nav a:not(.btn):hover, nav a[aria-current='page'] { text-decoration: underline; }
+  nav .lang { font-family: var(--mono); font-size: 0.85rem; }
+  .link { background: none; border: 0; font: inherit; font-size: 0.97rem; color: var(--ink); cursor: pointer; padding: 0; }
+  .link:hover { text-decoration: underline; }
+  .menu { display: none; margin-left: auto; background: none; border: 1px solid var(--ink); border-radius: 6px; font: inherit; padding: 6px 12px; cursor: pointer; }
+  @media (max-width: 1040px) {
+    .menu { display: block; }
+    nav { display: none; position: absolute; left: 0; right: 0; top: 72px; background: var(--paper); border-bottom: 1px solid var(--line); flex-direction: column; align-items: flex-start; padding: 16px 28px 24px; gap: 14px; z-index: 5; }
+    nav.open { display: flex; }
+    .top { position: relative; }
+  }
+  .foot { border-top: 1px solid var(--line); background: var(--paper-2); padding: 56px 0 40px; margin-top: 0; }
+  .cols { display: grid; grid-template-columns: 2fr 1fr 1.3fr 1.3fr; gap: 32px; }
+  .foot ul { list-style: none; padding: 0; margin: 8px 0 24px; }
+  .foot li { margin: 6px 0; font-size: 0.95rem; }
+  .foot a { color: var(--ink); }
+  @media (max-width: 860px) { .cols { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 520px) { .cols { grid-template-columns: 1fr; } }
+</style>
