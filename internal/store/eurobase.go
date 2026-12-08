@@ -134,7 +134,9 @@ func (s *Eurobase) schema() map[string][]col {
 		s.t("memberships"): {id, txt("venue_id"), txt("member_id"), txt("email"), txt("role"), ts("created_at"), owner},
 		s.t("erasures"):    {id, txt("venue_id"), txt("guest_key"), ts("created_at"), owner},
 		s.t("plans"):       {id, txt("plan"), tsN("trial_ends"), ts("updated_at"), owner},
-		s.t("settings"):    {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
+		s.t("api_keys"): {id, txt("venue_id"), txt("name"), txt("prefix"), txt("scope"), txt("created_by"), ts("created_at"),
+			tsN("last_used_at"), tsN("revoked_at"), owner},
+		s.t("settings"): {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
 		s.t("emails"): {id, txt("venue_id"), txt("booking_id"), txt("kind"), txt("status"), num("attempts"),
 			txt("error"), txt("provider_id"), ts("created_at"), tsN("sent_at"), owner},
 		s.t("locks"): {id, txt("token"), ts("expires_at"), owner,
@@ -954,4 +956,40 @@ func (s *Eurobase) PutSetting(ctx context.Context, key string, value []byte) err
 			map[string]any{"value": row.Value, "updated_at": row.UpdatedAt}, nil)
 	}
 	return err
+}
+
+func (s *Eurobase) InsertAPIKey(ctx context.Context, k APIKey) error {
+	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("api_keys"), nil, k, nil)
+}
+
+func (s *Eurobase) GetAPIKey(ctx context.Context, id string) (APIKey, error) {
+	rows, err := list[APIKey](ctx, s, s.t("api_keys"), url.Values{"id": eq(id)})
+	if err != nil {
+		return APIKey{}, err
+	}
+	if len(rows) == 0 {
+		return APIKey{}, ErrNotFound
+	}
+	return rows[0], nil
+}
+
+func (s *Eurobase) APIKeys(ctx context.Context, venueID string) ([]APIKey, error) {
+	ks, err := list[APIKey](ctx, s, s.t("api_keys"), url.Values{"venue_id": eq(venueID)})
+	sort.SliceStable(ks, func(i, j int) bool { return ks[i].CreatedAt.Before(ks[j].CreatedAt) })
+	return ks, err
+}
+
+func (s *Eurobase) UpdateAPIKey(ctx context.Context, k APIKey, fields ...string) error {
+	patch := map[string]any{}
+	for _, f := range fields {
+		switch f {
+		case "revoked_at":
+			patch[f] = k.RevokedAt
+		case "last_used_at":
+			patch[f] = k.LastUsedAt
+		default:
+			return fmt.Errorf("store: unknown api key field %q", f)
+		}
+	}
+	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("api_keys")+"/"+url.PathEscape(k.ID), nil, patch, nil)
 }

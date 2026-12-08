@@ -41,9 +41,13 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
   };
   const mail = (notify) => (notify === false ? '0' : null);
   return {
+    base: root,
     me: () => req('GET', `${root}/v1/me`),
     createVenue: (body) => req('POST', `${root}/v1/me/venues`, body),
     members: () => req('GET', `${v}/members`),
+    apiKeys: () => req('GET', `${v}/api-keys`).then((d) => d.keys),
+    createApiKey: (name, scope) => req('POST', `${v}/api-keys`, { name, scope }),
+    revokeApiKey: (id) => req('DELETE', `${v}/api-keys/${encodeURIComponent(id)}`),
     addMember: (email, role) => req('POST', `${v}/members`, { email, role }),
     setRole: (user, role) => req('PATCH', `${v}/members/${encodeURIComponent(user)}`, { role }),
     removeMember: (user) => req('DELETE', `${v}/members/${encodeURIComponent(user)}`),

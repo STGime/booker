@@ -209,6 +209,13 @@ type Store interface {
 	// one); Erasures lists a venue's.
 	PutErasure(ctx context.Context, e Erasure) error
 	Erasures(ctx context.Context, venueID string) ([]Erasure, error)
+	// API keys for integrators: InsertAPIKey (ErrConflict for an existing
+	// id), GetAPIKey by id (the secret's hash), a venue's keys, and
+	// UpdateAPIKey of the named fields (revoked_at, last_used_at).
+	InsertAPIKey(ctx context.Context, k APIKey) error
+	GetAPIKey(ctx context.Context, id string) (APIKey, error)
+	APIKeys(ctx context.Context, venueID string) ([]APIKey, error)
+	UpdateAPIKey(ctx context.Context, k APIKey, fields ...string) error
 
 	// Emails: the delivery log (kept when a venue's data is wiped).
 	// InsertEmail answers ErrConflict for an existing id, which makes
@@ -406,3 +413,17 @@ var (
 	AllFrom = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 	AllTo   = time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
 )
+
+// APIKey lets an integrator's system use a venue's admin API. Only the
+// SHA-256 of the secret is stored (as the id); the secret is shown once.
+type APIKey struct {
+	ID         string     `json:"id"` // hex SHA-256 of the secret
+	VenueID    string     `json:"venue_id"`
+	Name       string     `json:"name"`
+	Prefix     string     `json:"prefix"` // the secret's first characters, to tell keys apart
+	Scope      string     `json:"scope"`  // read or write
+	CreatedBy  string     `json:"created_by"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at"`
+	RevokedAt  *time.Time `json:"revoked_at"`
+}

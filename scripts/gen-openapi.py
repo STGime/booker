@@ -127,6 +127,8 @@ schemas = {
                          "email": {**S, "description": "for guests created by hand"}, "phone": {**S, "description": "for guests created by hand"}, "phone2": S,
                          "tags": {**arr(S), "description": "set with PUT …/tags; left out here, the guest keeps theirs"}},
                         desc="what staff keep about a guest beyond the bookings; one line of at most 200 characters per field"),
+    "APIKey": obj({"id": {**S, "description": "short handle, for revoking"}, "name": S, "prefix": {**S, "description": "the secret's first characters"},
+                   "scope": {**S, "enum": ["read", "write"]}, "createdBy": S, "createdAt": DT, "lastUsedAt": DT, "revokedAt": DT}),
     "Guest": obj({"key": S, "name": S, "email": S, "phone": S, "visits": I, "upcoming": I, "cancelled": I, "noShows": I, "spent": CENTS,
                   "lastVisit": DT, "nextVisit": DT, "note": S, "company": S, "tags": arr(S), "profile": ref("GuestProfile")}),
 }
@@ -159,7 +161,21 @@ def op(tag, summary, params=None, body=None, resp=None, admin=False, desc=None):
 paths = {
     "/healthz": {"get": op("system", "Health check", resp=ok({"type": "object"}))},
     "/v1/openapi.json": {"get": op("system", "This document", resp=ok({"type": "object"}))},
+    "/v1/docs": {"get": op("system", "This document as a page (Swagger UI)", resp={"200": {"description": "HTML", "content": {"text/html": {"schema": S}}}})},
+    "/v1/docs/{file}": {"get": op("system", "The page's script and style", [{"name": "file", "in": "path", "required": True, "schema": S}],
+        resp={"200": {"description": "file"}})},
     "/v1/venues/{venue}": {"get": op("widget", "Venue, offers and widget theme", [P_VENUE], resp=ok(ref("Venue")))},
+    "/v1/venues/{venue}/availability/range": {"get": op("widget", "Bookable start times for several days (at most 14)",
+        [P_VENUE, *[p for p in SEARCH if p["name"] != "date"], q("from", DATE, True, "first date"), q("to", DATE, True, "last date (included)")],
+        resp=ok(obj({"days": arr(obj({"date": DATE, "slots": arr(ref("Slot"))}))})))},
+    "/v1/admin/venues/{venue}/api-keys": {
+        "get": op("admin", "The venue's API keys (owner only; never the secret)", [P_VENUE], resp=ok(obj({"keys": arr(ref("APIKey"))})), admin=True),
+        "post": op("admin", "Create an API key (owner only); the secret is in this answer only", [P_VENUE],
+            json_body(obj({"name": {**S, "maxLength": 60}, "scope": {**S, "enum": ["read", "write"]}}, ["name", "scope"])),
+            ok(obj({"key": ref("APIKey"), "secret": {**S, "description": "vk_…: send as Authorization: Bearer; shown once"}}), "201"), admin=True,
+            desc="At most 10 active keys per venue.")},
+    "/v1/admin/venues/{venue}/api-keys/{id}": {"delete": op("admin", "Revoke an API key (owner only); other servers stop accepting it within 30 seconds",
+        [P_VENUE, {"name": "id", "in": "path", "required": True, "schema": S}], resp=ok(ref("APIKey")), admin=True)},
     "/v1/venues/{venue}/availability": {"get": op("widget", "Bookable start times for a day", [P_VENUE, *SEARCH,
         q("booking", S, desc="with X-Manage-Token: the times this booking can move to (its own slot included)"),
         {**TOKEN, "required": False, "description": "the booking's manage token (with ?booking=)"}],
@@ -226,9 +242,15 @@ paths = {
     },
     "/v1/admin/venues/{venue}/config/validate": {"post": op("admin", "Check a configuration without saving", [P_VENUE], json_body({"type": "object"}),
         ok(obj({"valid": B, "error": obj({"code": S, "args": {"type": "object"}})})), admin=True)},
-    "/v1/admin/venues/{venue}/bookings": {"post": op("admin", "Book (staff; may choose exact resources)", [P_VENUE, NOTIFY], json_body(ref("BookingRequest")),
+    "/v1/admin/venues/{venue}/bookings": {"get": op("admin", "Bookings by start time, a page at a time", [P_VENUE,
+        q("from", S, desc="date (YYYY-MM-DD) or RFC 3339 time; default today"), q("to", S, desc="date (included) or RFC 3339 time; default from + 30 days; at most 367 days"),
+        q("status", {**S, "enum": ["pending_payment", "requested", "confirmed", "cancelled"]}), q("limit", {**I, "minimum": 1, "maximum": 500, "default": 100}),
+        q("cursor", S, desc="nextCursor of the previous page")],
+        resp=ok(obj({"bookings": arr(ref("Booking")), "total": {**I, "description": "bookings that match, all pages; on the first page only (no cursor)"},
+                     "nextCursor": {**S, "description": "absent on the last page"}})), admin=True),
+        "post": op("admin", "Book (staff; may choose exact resources)", [P_VENUE, NOTIFY], json_body(ref("BookingRequest")),
         ok(ref("Booking"), "201"), admin=True)},
-    "/v1/admin/venues/{venue}/series": {"post": op("admin", "Recurring booking (every 1–4 weeks)", [P_VENUE, NOTIFY], json_body(ref("SeriesRequest")),
+    "/v1/admin/venues/{venue}/series": {"post": op("admin", "Recurring booking (daily, weekly, monthly, Nth or last weekday)", [P_VENUE, NOTIFY], json_body(ref("SeriesRequest")),
         {**ok(ref("SeriesResult"), "201", "booked; conflicts listed per date"), **ok(ref("SeriesResult"), "200", "dry run")}, admin=True)},
     "/v1/admin/venues/{venue}/backups": {
         "get": op("admin", "Backups of the venue (newest first)", [P_VENUE], resp=ok(obj({"backups": arr(ref("BackupInfo")), "keepDays": I})), admin=True,
@@ -246,9 +268,10 @@ paths = {
     "/v1/admin/venues/{venue}/restore": {"post": op("admin", "Restore an uploaded backup file", [P_VENUE],
         {"required": True, "content": {"multipart/form-data": {"schema": obj({"file": {"type": "string", "format": "binary"}}, ["file"])}}},
         ok(obj({"restored": B, "safetyBackup": ref("BackupInfo")})), admin=True, desc="400 invalid_backup when the file is not a backup of this venue.")},
-    "/v1/admin/venues/{venue}/guests": {"get": op("admin", "Guests (grouped by email or phone, plus guests created by hand)", [P_VENUE, q("q", S), q("limit", I),
-        q("tag", {**S, "description": "only guests with this tag (any case)"})],
-        resp=ok(obj({"guests": arr(ref("Guest"))})), admin=True),
+    "/v1/admin/venues/{venue}/guests": {"get": op("admin", "Guests (grouped by email or phone, plus guests created by hand)", [P_VENUE, q("q", S),
+        q("tag", {**S, "description": "only guests with this tag (any case)"}), q("limit", {**I, "maximum": 500, "default": 200}), q("cursor", S, desc="nextCursor of the previous page"),
+        q("order", {**S, "enum": ["visit", "key"], "default": "visit"}, desc="visit: next or last visit first (as in the admin; pages can shift while bookings change). key: by guest key, stable for paging through all guests")],
+        resp=ok(obj({"guests": arr(ref("Guest")), "total": I, "nextCursor": {**S, "description": "empty on the last page"}})), admin=True),
         "post": op("admin", "Create a guest by hand (e.g. a club before its first booking)", [P_VENUE],
         json_body(obj({"profile": ref("GuestProfile"), "note": S}, ["profile"])), ok(ref("Guest"), "201"), admin=True,
         desc="Needs a name or company. 409 guest_exists with details.key when the email or phone belongs to a known guest.")},
@@ -341,7 +364,11 @@ spec = {
     "servers": [{"url": "/"}],
     "tags": [{"name": "widget"}, {"name": "guest"}, {"name": "admin"}, {"name": "system"}],
     "paths": paths,
-    "components": {"schemas": schemas, "securitySchemes": {"admin": {"type": "http", "scheme": "bearer", "description": "a Eurobase Auth access token of a venue team member or superuser (or the developer admin token). Settings, backups, team and GDPR export/delete need the owner role."}}},
+    "components": {"schemas": schemas, "securitySchemes": {"admin": {"type": "http", "scheme": "bearer", "description": "A team member's access token (Eurobase Auth), or a venue API key (vk_…) for integrations. "
+    "API keys act like a staff member of their one venue. Read keys may call the staff GET endpoints (bookings, day plan, availability, guests with their contact data, notes and attachments). "
+    "Write keys may also do everything else staff can: book, change and cancel bookings and series, block times, edit, tag and merge guests, upload attachments, resend emails. "
+    "Keys never reach settings, backups, the team, API keys or GDPR export/delete (owner role). 600 requests a minute per key; repeated invalid keys from one address get 429. "
+    "Create keys in the admin under Settings → API keys."}}},
 }
 out = os.path.join(os.path.dirname(__file__), "..", "internal", "httpapi", "openapi.json")
 with open(out, "w") as f:

@@ -725,3 +725,41 @@ func TestStorePlansAndSettings(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreAPIKeys(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			k := store.APIKey{ID: "aa11", VenueID: "kv", Name: "POS", Prefix: "vk_abc", Scope: "read", CreatedBy: "o@example.com", CreatedAt: now}
+			if err := s.InsertAPIKey(ctx, k); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.InsertAPIKey(ctx, k); !errors.Is(err, store.ErrConflict) {
+				t.Fatalf("duplicate: %v", err)
+			}
+			_ = s.InsertAPIKey(ctx, store.APIKey{ID: "bb22", VenueID: "kv", Name: "Web", Prefix: "vk_def", Scope: "write", CreatedAt: now.Add(time.Second)})
+			_ = s.InsertAPIKey(ctx, store.APIKey{ID: "cc33", VenueID: "other", Name: "X", Prefix: "vk_x", Scope: "read", CreatedAt: now})
+			got, err := s.GetAPIKey(ctx, "aa11")
+			if err != nil || got.Name != "POS" || got.Scope != "read" || got.RevokedAt != nil || !got.CreatedAt.Equal(now) {
+				t.Fatalf("get: %+v %v", got, err)
+			}
+			if _, err := s.GetAPIKey(ctx, "zz"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("missing: %v", err)
+			}
+			used, revoked := now.Add(time.Minute), now.Add(2*time.Minute)
+			k.LastUsedAt, k.RevokedAt = &used, &revoked
+			if err := s.UpdateAPIKey(ctx, k, "last_used_at"); err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := s.GetAPIKey(ctx, "aa11"); got.LastUsedAt == nil || !got.LastUsedAt.Equal(used) || got.RevokedAt != nil {
+				t.Fatalf("only last_used_at: %+v", got)
+			}
+			_ = s.UpdateAPIKey(ctx, k, "revoked_at")
+			ks, err := s.APIKeys(ctx, "kv")
+			if err != nil || len(ks) != 2 || ks[0].ID != "aa11" || ks[0].RevokedAt == nil || ks[1].ID != "bb22" {
+				t.Fatalf("list: %+v %v", ks, err)
+			}
+		})
+	}
+}

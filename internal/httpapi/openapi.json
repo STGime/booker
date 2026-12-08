@@ -85,6 +85,69 @@
     }
    }
   },
+  "/v1/docs": {
+   "get": {
+    "tags": [
+     "system"
+    ],
+    "summary": "This document as a page (Swagger UI)",
+    "responses": {
+     "200": {
+      "description": "HTML",
+      "content": {
+       "text/html": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/docs/{file}": {
+   "get": {
+    "tags": [
+     "system"
+    ],
+    "summary": "The page's script and style",
+    "responses": {
+     "200": {
+      "description": "file"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "file",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
   "/v1/venues/{venue}": {
    "get": {
     "tags": [
@@ -121,6 +184,299 @@
       "schema": {
        "type": "string"
       }
+     }
+    ]
+   }
+  },
+  "/v1/venues/{venue}/availability/range": {
+   "get": {
+    "tags": [
+     "widget"
+    ],
+    "summary": "Bookable start times for several days (at most 14)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "days": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "date": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-12-05"
+             },
+             "slots": {
+              "type": "array",
+              "items": {
+               "$ref": "#/components/schemas/Slot"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "offer",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "guests",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "duration",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "example": "2026-12-05"
+      },
+      "description": "first date"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "example": "2026-12-05"
+      },
+      "description": "last date (included)"
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/api-keys": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "The venue's API keys (owner only; never the secret)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "keys": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/APIKey"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Create an API key (owner only); the secret is in this answer only",
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "key": {
+           "$ref": "#/components/schemas/APIKey"
+          },
+          "secret": {
+           "type": "string",
+           "description": "vk_…: send as Authorization: Bearer; shown once"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "maxLength": 60
+         },
+         "scope": {
+          "type": "string",
+          "enum": [
+           "read",
+           "write"
+          ]
+         }
+        },
+        "required": [
+         "name",
+         "scope"
+        ]
+       }
+      }
+     }
+    },
+    "description": "At most 10 active keys per venue.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/api-keys/{id}": {
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Revoke an API key (owner only); other servers stop accepting it within 30 seconds",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/APIKey"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
      }
     ]
    }
@@ -1602,6 +1958,117 @@
    }
   },
   "/v1/admin/venues/{venue}/bookings": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Bookings by start time, a page at a time",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "bookings": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Booking"
+           }
+          },
+          "total": {
+           "type": "integer",
+           "description": "bookings that match, all pages; on the first page only (no cursor)"
+          },
+          "nextCursor": {
+           "type": "string",
+           "description": "absent on the last page"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "date (YYYY-MM-DD) or RFC 3339 time; default today"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "date (included) or RFC 3339 time; default from + 30 days; at most 367 days"
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pending_payment",
+        "requested",
+        "confirmed",
+        "cancelled"
+       ]
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 500,
+       "default": 100
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "nextCursor of the previous page"
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   },
    "post": {
     "tags": [
      "admin"
@@ -1674,7 +2141,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "Recurring booking (every 1–4 weeks)",
+    "summary": "Recurring booking (daily, weekly, monthly, Nth or last weekday)",
     "responses": {
      "201": {
       "description": "booked; conflicts listed per date",
@@ -2102,6 +2569,13 @@
            "items": {
             "$ref": "#/components/schemas/Guest"
            }
+          },
+          "total": {
+           "type": "integer"
+          },
+          "nextCursor": {
+           "type": "string",
+           "description": "empty on the last page"
           }
          }
         }
@@ -2137,14 +2611,6 @@
       }
      },
      {
-      "name": "limit",
-      "in": "query",
-      "required": false,
-      "schema": {
-       "type": "integer"
-      }
-     },
-     {
       "name": "tag",
       "in": "query",
       "required": false,
@@ -2152,6 +2618,39 @@
        "type": "string",
        "description": "only guests with this tag (any case)"
       }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "default": 200
+      }
+     },
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "nextCursor of the previous page"
+     },
+     {
+      "name": "order",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "visit",
+        "key"
+       ],
+       "default": "visit"
+      },
+      "description": "visit: next or last visit first (as in the admin; pages can shift while bookings change). key: by guest key, stable for paging through all guests"
      }
     ],
     "security": [
@@ -5854,6 +6353,44 @@
     },
     "description": "what staff keep about a guest beyond the bookings; one line of at most 200 characters per field"
    },
+   "APIKey": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "short handle, for revoking"
+     },
+     "name": {
+      "type": "string"
+     },
+     "prefix": {
+      "type": "string",
+      "description": "the secret's first characters"
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "read",
+       "write"
+      ]
+     },
+     "createdBy": {
+      "type": "string"
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "lastUsedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "revokedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
    "Guest": {
     "type": "object",
     "properties": {
@@ -5915,7 +6452,7 @@
    "admin": {
     "type": "http",
     "scheme": "bearer",
-    "description": "a Eurobase Auth access token of a venue team member or superuser (or the developer admin token). Settings, backups, team and GDPR export/delete need the owner role."
+    "description": "A team member's access token (Eurobase Auth), or a venue API key (vk_…) for integrations. API keys act like a staff member of their one venue. Read keys may call the staff GET endpoints (bookings, day plan, availability, guests with their contact data, notes and attachments). Write keys may also do everything else staff can: book, change and cancel bookings and series, block times, edit, tag and merge guests, upload attachments, resend emails. Keys never reach settings, backups, the team, API keys or GDPR export/delete (owner role). 600 requests a minute per key; repeated invalid keys from one address get 429. Create keys in the admin under Settings → API keys."
    }
   }
  }
