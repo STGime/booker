@@ -271,7 +271,7 @@ func (s *Service) MergeGuests(ctx context.Context, venueID, keep, drop string) (
 			}
 		}
 		p.Manual = kn.Profile != nil && kn.Profile.Manual // keep's key decides
-		p.Tags, _ = cleanTags(append(append([]string(nil), p.Tags...), d.Tags...))
+		p.Tags = joinTags(p.Tags, d.Tags)
 		kn.Profile = &p
 	}
 	if !resume && dn.Note != "" && !strings.Contains(kn.Note, dn.Note) {
@@ -346,28 +346,63 @@ func cleanTags(in []string) ([]string, error) {
 	return out, nil
 }
 
-// SetGuestTags sets a guest's tags (the rest of the record stays).
+// SetGuestTags sets a guest's tags; only the tags change (read and written
+// inside the venue's write section, so a record edit at the same time stays).
 func (s *Service) SetGuestTags(ctx context.Context, venueID, key string, tags []string) (Guest, error) {
 	tags, err := cleanTags(tags)
 	if err != nil {
 		return Guest{}, err
 	}
-	n, err := s.Store.GetGuestNote(ctx, venueID, key)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
+	endWrite, err := s.beginWrite(ctx, venueID)
+	if err != nil {
 		return Guest{}, err
 	}
-	if n.MergedInto != "" {
-		return Guest{}, store.ErrNotFound
+	defer endWrite()
+	unlock := s.lock(venueID)
+	if _, _, err := s.GuestDetail(ctx, venueID, key); err != nil {
+		unlock()
+		return Guest{}, err
+	}
+	n, err := s.Store.GetGuestNote(ctx, venueID, key)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		unlock()
+		return Guest{}, err
 	}
 	p := store.GuestProfile{}
 	if n.Profile != nil {
 		p = *n.Profile
 	}
 	p.Tags = tags
-	if p.Tags == nil {
-		p.Tags = []string{} // "no tags" (nil would keep the old ones)
+	n.VenueID, n.Key, n.Profile, n.UpdatedAt = venueID, key, &p, s.Now()
+	if n.Profile.Empty() {
+		n.Profile = nil
 	}
-	return s.SetGuestProfile(ctx, venueID, key, p)
+	if n.Profile == nil && n.Note == "" {
+		err = s.Store.DeleteGuestNote(ctx, venueID, key)
+	} else {
+		err = s.Store.PutGuestNote(ctx, n)
+	}
+	unlock()
+	if err != nil {
+		return Guest{}, err
+	}
+	s.guestsChanged(venueID)
+	g, _, err := s.GuestDetail(ctx, venueID, key)
+	return g, err
+}
+
+// joinTags: both guests' tags for a merge, repeats dropped, at most
+// MaxGuestTags (the kept guest's first).
+func joinTags(keep, drop []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, t := range append(append([]string(nil), keep...), drop...) {
+		if k := strings.ToLower(t); t != "" && !seen[k] && len(out) < MaxGuestTags {
+			seen[k] = true
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // TagCount: a tag and how many guests have it.
@@ -377,7 +412,7 @@ type TagCount struct {
 }
 
 // GuestTags lists the venue's tags, most used first (for suggestions and
-// the filter).
+// the filter), each in its most used spelling.
 func (s *Service) GuestTags(ctx context.Context, venueID string) ([]TagCount, error) {
 	notes, _, err := s.listNotes(ctx, venueID)
 	if err != nil {

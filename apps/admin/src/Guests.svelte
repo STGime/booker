@@ -55,6 +55,11 @@
   let timer;
   // the venue's tags: filter chips and suggestions
   let tagFilter = $state('');
+  // the 12 most used tags, and the active filter even when it isn't one of them
+  const shownTags = $derived.by(() => {
+    const top = allTags.slice(0, 12);
+    return !tagFilter || top.some((x) => x.tag === tagFilter) ? top : [...top, { tag: tagFilter, guests: allTags.find((x) => x.tag === tagFilter)?.guests || 0 }];
+  });
   let allTags = $state([]);
   async function loadTags() {
     try {
@@ -141,7 +146,7 @@
     act(async () => {
       await client.forgetGuest(sel.guest.key);
       sel = null;
-      await search();
+      await Promise.all([search(), loadTags()]);
     }, t('forgotten'));
   }
 
@@ -165,7 +170,8 @@
         throw e;
       }
     }, t('guestCreated'));
-  const clean = (r) => Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'manual' && v !== ''));
+  // the record's fields only: tags are saved on their own (saveTags)
+  const clean = (r) => Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'manual' && k !== 'tags' && v !== ''));
   // another guest has the new email/phone: say so (merging is the way)
   const saveRecord = () =>
     act(async () => {
@@ -179,7 +185,7 @@
       if (g.key !== sel.guest.key) return open(g.key); // a new email/phone moved the guest
       sel.guest = g;
       rec = { ...blank(), ...(g.profile || {}) };
-      await search();
+      await Promise.all([search(), loadTags()]);
     }, t('guestSaved'));
   let mergeTimer;
   $effect(() => {
@@ -198,7 +204,7 @@
     act(async () => {
       await client.mergeGuest(sel.guest.key, g.key);
       await open(sel.guest.key);
-      await search();
+      await Promise.all([search(), loadTags()]);
     }, t('guestsMerged'));
   }
 
@@ -211,9 +217,9 @@
       <input type="search" bind:value={q} placeholder={t('searchGuests')} aria-label={t('searchGuests')} />
       <button onclick={startCreate}>+ {t('newGuest')}</button>
     </div>
-    {#if allTags.length}
+    {#if shownTags.length}
       <div class="filters" role="group" aria-label={t('filterByTag')}>
-        {#each allTags.slice(0, 12) as x}
+        {#each shownTags as x}
           <button class:on={tagFilter === x.tag} aria-pressed={tagFilter === x.tag} onclick={() => (tagFilter = tagFilter === x.tag ? '' : x.tag)}>{x.tag} · {x.guests}</button>
         {/each}
       </div>

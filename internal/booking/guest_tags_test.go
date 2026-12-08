@@ -57,3 +57,16 @@ func TestGuestTags(t *testing.T) {
 		t.Fatalf("merged tags: %v %v", m.Tags, err)
 	}
 }
+
+// A merge keeps at most 10 tags (the kept guest's first), never none.
+func TestMergeManyTags(t *testing.T) {
+	s, _, _ := setup(t)
+	a, _ := s.Book(ctx, venue, staffReq("A", "a@example.com", "", at(14, 0)))
+	b, _ := s.Book(ctx, venue, staffReq("B", "b@example.com", "", at(16, 0)))
+	_, _ = s.SetGuestTags(ctx, venue, a.GuestKey, []string{"a0", "a1", "a2", "a3", "a4", "a5"})
+	_, _ = s.SetGuestTags(ctx, venue, b.GuestKey, []string{"b0", "b1", "b2", "b3", "b4", "b5"})
+	g, err := s.MergeGuests(ctx, venue, a.GuestKey, b.GuestKey)
+	if err != nil || fmt.Sprint(g.Tags) != "[a0 a1 a2 a3 a4 a5 b0 b1 b2 b3]" {
+		t.Fatalf("%v %v", g.Tags, err)
+	}
+}

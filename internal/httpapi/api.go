@@ -951,13 +951,17 @@ func failGuest(w http.ResponseWriter, err error) {
 // guestTags sets a guest's tags.
 func (a *API) guestTags(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Tags []string `json:"tags"`
+		Tags *[]string `json:"tags"`
 	}
 	if err := decode(r, &body); err != nil {
 		bad(w, "invalid JSON: "+err.Error())
 		return
 	}
-	g, err := a.svc.SetGuestTags(r.Context(), r.PathValue("venue"), r.PathValue("key"), body.Tags)
+	if body.Tags == nil {
+		bad(w, "tags is required ([] removes all)")
+		return
+	}
+	g, err := a.svc.SetGuestTags(r.Context(), r.PathValue("venue"), r.PathValue("key"), *body.Tags)
 	if err != nil {
 		fail(w, err)
 		return
