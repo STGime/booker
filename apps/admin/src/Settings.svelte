@@ -6,6 +6,7 @@
   import Backups from './Backups.svelte';
   import ApiKeys from './ApiKeys.svelte';
   import Emails from './Emails.svelte';
+  import { parseRoute, showRoute, SETTINGS_TABS } from './lib/route.js';
   import brand from '../../../packages/brand/brand.json';
   import {
     windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError,
@@ -210,14 +211,16 @@
   // ---- resources ----
   const typeInUse = (id) => cfg.offers.some((o) => o.requirements.some((r) => r.typeId === id));
   // Sub-tabs; the save bar below covers all of them.
-  const TABS = ['general', 'resources', 'offers', 'widget', 'emails', 'backups', 'api'];
-  let sub = $state((() => {
+  // The sub-tab is in the address (#settings/offers), so a reload stays on it.
+  const TABS = SETTINGS_TABS;
+  let sub = $state(parseRoute(location.hash).sub || (() => {
     try { const x = sessionStorage.getItem('admin.settingsTab'); return TABS.includes(x) ? x : 'general'; } catch { return 'general'; }
   })());
   function pick(x) {
     sub = x;
     try { sessionStorage.setItem('admin.settingsTab', x); } catch {}
   }
+  $effect(() => showRoute({ tab: 'settings', sub }));
   const tabLabel = (x) => t({ general: 'general', resources: 'resources', offers: 'offers', widget: 'widgetTab', emails: 'emailsTab', backups: 'backups', api: 'apiTab' }[x]);
   const count = (x) => (x === 'resources' ? cfg?.resourceTypes?.length : x === 'offers' ? cfg?.offers?.length : null);
 
