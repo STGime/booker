@@ -756,7 +756,7 @@
     "tags": [
      "widget"
     ],
-    "summary": "Robot check for one free-text question (proof of work, ALTCHA format)",
+    "summary": "Robot check for one free-text question (ALTCHA v2, PBKDF2/SHA-256)",
     "responses": {
      "200": {
       "description": "OK",
@@ -765,20 +765,9 @@
         "schema": {
          "type": "object",
          "properties": {
-          "algorithm": {
-           "type": "string",
-           "enum": [
-            "SHA-256"
-           ]
-          },
-          "challenge": {
-           "type": "string"
-          },
-          "maxnumber": {
-           "type": "integer"
-          },
-          "salt": {
-           "type": "string"
+          "parameters": {
+           "type": "object",
+           "description": "algorithm, nonce, salt, cost, keyLength, keyPrefix, keySignature, expiresAt, data.venue"
           },
           "signature": {
            "type": "string"
@@ -809,7 +798,7 @@
       }
      }
     ],
-    "description": "Find the number n in 0..maxnumber with hex(sha256(salt + n)) == challenge and send it, with the other fields, as `proof` to /ask. Valid for 5 minutes, once."
+    "description": "Solve it with an ALTCHA v2 solver (altcha-lib: find the counter whose PBKDF2 key starts with keyPrefix) and send `{challenge, solution}` as `proof` to /ask. Valid for 10 minutes, once, for this venue."
    }
   },
   "/v1/venues/{venue}/ask": {
@@ -1013,23 +1002,23 @@
          "proof": {
           "type": "object",
           "properties": {
-           "algorithm": {
-            "type": "string"
-           },
            "challenge": {
-            "type": "string"
+            "type": "object",
+            "description": "as received from GET …/challenge"
            },
-           "number": {
-            "type": "integer"
-           },
-           "salt": {
-            "type": "string"
-           },
-           "signature": {
-            "type": "string"
+           "solution": {
+            "type": "object",
+            "properties": {
+             "counter": {
+              "type": "integer"
+             },
+             "derivedKey": {
+              "type": "string"
+             }
+            }
            }
           },
-          "description": "the solved robot check from GET …/challenge; without it: 403 robot_check"
+          "description": "the solved robot check (ALTCHA payload); without it: 403 robot_check"
          }
         },
         "required": [

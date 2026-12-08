@@ -3,7 +3,7 @@
   import { pickLang, t as translate, languages } from './lib/i18n.js';
   import { money, time, day, today, durationKey } from './lib/format.js';
   import { readLink, linkFor } from './lib/manage.js';
-  import { solve } from './lib/pow.js';
+  import { solve } from './lib/robot.js';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
 
   let { api = '', venue = '', lang = '', offer: preselect = '', offers: offerFilter = '', theme = '', booking: bookingAttr = '', token: tokenAttr = '', fetch: fetchImpl = undefined } = $props();
@@ -402,6 +402,10 @@
   // "15:00–17:00": the time with its end, for hover and screen readers
   const span = (sl) => (sl.end ? `${time(sl.start, v.timeZone, currentLang, v.timeFormat)}–${time(sl.end, v.timeZone, currentLang, v.timeFormat)}` : undefined);
 
+  // The robot check uses the browser's PBKDF2, which needs https: on a page
+  // without it the free-text search is left out (picking works as before).
+  const robotReady = typeof globalThis.crypto?.subtle?.deriveBits === 'function';
+
   // The robot check for the next question: fetched and solved as soon as
   // the guest starts typing, so it is usually ready when they press Find.
   let proofJob = null;
@@ -505,7 +509,7 @@
     </header>
 
     {#if step === 'pick'}
-      {#if v.assistant}
+      {#if v.assistant && robotReady}
         <section class="ask">
           <form onsubmit={ask}>
             <label for="ask-{venue}">{t('askTitle')}</label>

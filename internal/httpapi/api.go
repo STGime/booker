@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -69,9 +70,9 @@ type Config struct {
 	// Its bookings are cancelled again an hour after they were made (the
 	// emails job); it is on trial, so it sends no emails.
 	DemoVenue string
-	// Robot: the proof-of-work check in front of the assistant. Its key
-	// must be the same on every instance; nil makes one with a random key
-	// (fine for one instance).
+	// Robot: the proof-of-work check (ALTCHA) in front of the assistant.
+	// Its secret must be the same on every instance; nil makes one with a
+	// random secret (fine for one instance).
 	Robot *pow.Issuer
 }
 
@@ -110,10 +111,10 @@ func New(svc *booking.Service, cfg Config) *API {
 	if a.cfg.Robot == nil {
 		key := make([]byte, 32)
 		_, _ = rand.Read(key)
-		a.cfg.Robot = &pow.Issuer{Key: key}
+		a.cfg.Robot = &pow.Issuer{Secret: hex.EncodeToString(key)}
 	}
-	if a.cfg.Robot.Max == 0 {
-		a.cfg.Robot.Max = RobotWork
+	if a.cfg.Robot.Claim == nil {
+		a.cfg.Robot.Claim = svc.Store.ClaimOnce // used answers, shared by all instances
 	}
 	if w := cfg.Waitlist; w != nil {
 		// the overall email budget, and sending after the answer

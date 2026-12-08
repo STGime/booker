@@ -1,119 +1,149 @@
 package pow_test
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
+	"context"
+	"encoding/json"
 	"errors"
-	"strconv"
+	"strings"
 	"testing"
 	"time"
+
+	altcha "github.com/altcha-org/altcha-lib-go/v2"
 
 	"github.com/STGime/booker/internal/pow"
 )
 
-// solve does what the widget does: try numbers until the hash matches.
-func solve(t *testing.T, c pow.Challenge) pow.Solution {
+// solve does what the widget does (altcha-lib's solver in the browser).
+func solve(t *testing.T, ch altcha.Challenge) altcha.Payload {
 	t.Helper()
-	for n := 0; n <= c.MaxNumber; n++ {
-		h := sha256.Sum256([]byte(c.Salt + strconv.Itoa(n)))
-		if hex.EncodeToString(h[:]) == c.Challenge {
-			return pow.Solution{Algorithm: c.Algorithm, Challenge: c.Challenge, Number: n, Salt: c.Salt, Signature: c.Signature}
-		}
+	// through JSON, as over the wire
+	b, _ := json.Marshal(ch)
+	var wire altcha.Challenge
+	if err := json.Unmarshal(b, &wire); err != nil {
+		t.Fatal(err)
 	}
-	t.Fatal("no solution")
-	return pow.Solution{}
+	s, err := altcha.SolveChallenge(altcha.SolveChallengeOptions{Challenge: wire, DeriveKey: altcha.DeriveKeyPBKDF2()})
+	if err != nil || s == nil {
+		t.Fatalf("solve: %v", err)
+	}
+	return altcha.Payload{Challenge: wire, Solution: *s}
 }
 
 func setup() (*pow.Issuer, *time.Time) {
-	now := time.Date(2026, 12, 8, 22, 0, 0, 0, time.UTC)
-	return &pow.Issuer{Key: []byte("k"), Max: 2000, Now: func() time.Time { return now }}, &now
+	now := time.Now()
+	return &pow.Issuer{Secret: "0123456789abcdef0123456789abcdef", Max: 20, BusyMax: 40, Now: func() time.Time { return now }}, &now
 }
 
 func TestSolveOnce(t *testing.T) {
 	is, _ := setup()
-	c := is.New("demo")
-	if c.Algorithm != "SHA-256" || c.MaxNumber != 2000 || c.Signature == "" {
-		t.Fatalf("challenge: %+v", c)
+	ctx := context.Background()
+	ch, err := is.New("demo")
+	if err != nil || ch.Parameters.Algorithm != "PBKDF2/SHA-256" || ch.Signature == "" {
+		t.Fatalf("challenge: %+v %v", ch, err)
 	}
-	s := solve(t, c)
-	if err := is.Verify(s, "demo"); err != nil {
-		t.Fatalf("valid solution: %v", err)
+	p := solve(t, ch)
+	if r := is.Verify(ctx, p, "demo"); r != "" {
+		t.Fatalf("valid solution refused: %s", r)
 	}
-	if err := is.Verify(s, "demo"); !errors.Is(err, pow.ErrUsed) {
-		t.Fatalf("second use: %v", err)
+	if r := is.Verify(ctx, p, "demo"); r != "replayed" {
+		t.Fatalf("second use: %q", r)
 	}
 }
 
 func TestRejects(t *testing.T) {
-	is, now := setup()
-	other := &pow.Issuer{Key: []byte("other"), Max: 2000, Now: is.Now}
-	cases := map[string]func() (pow.Solution, string){
-		"other venue": func() (pow.Solution, string) { return solve(t, is.New("demo")), "elsewhere" },
-		"wrong number": func() (pow.Solution, string) {
-			s := solve(t, is.New("demo"))
-			s.Number++
-			return s, "demo"
+	ctx := context.Background()
+	cases := map[string]func(*pow.Issuer, *time.Time) (altcha.Payload, string){
+		"other venue": func(is *pow.Issuer, _ *time.Time) (altcha.Payload, string) {
+			ch, _ := is.New("demo")
+			return solve(t, ch), "elsewhere"
 		},
-		"forged signature": func() (pow.Solution, string) { return solve(t, other.New("demo")), "demo" },
-		"changed salt": func() (pow.Solution, string) {
-			s := solve(t, is.New("demo"))
-			s.Salt += "x"
-			return s, "demo"
+		"wrong key": func(is *pow.Issuer, _ *time.Time) (altcha.Payload, string) {
+			// (the counter itself is informational: the derived key is the proof)
+			ch, _ := is.New("demo")
+			p := solve(t, ch)
+			p.Solution.DerivedKey = strings.Repeat("0", 64)
+			return p, "demo"
 		},
-		"empty": func() (pow.Solution, string) { return pow.Solution{}, "demo" },
-		"expired": func() (pow.Solution, string) {
-			s := solve(t, is.New("demo"))
-			*now = now.Add(pow.TTL + time.Second)
-			return s, "demo"
+		"forged signature": func(is *pow.Issuer, _ *time.Time) (altcha.Payload, string) {
+			other := &pow.Issuer{Secret: "another-secret-another-secret-12345", Max: 20}
+			ch, _ := other.New("demo")
+			return solve(t, ch), "demo"
+		},
+		"venue changed after signing": func(is *pow.Issuer, _ *time.Time) (altcha.Payload, string) {
+			ch, _ := is.New("demo")
+			p := solve(t, ch)
+			p.Challenge.Parameters.Data = map[string]any{"venue": "elsewhere"}
+			return p, "elsewhere"
+		},
+		"cheaper cost": func(is *pow.Issuer, _ *time.Time) (altcha.Payload, string) {
+			ch, _ := is.New("demo")
+			p := solve(t, ch)
+			p.Challenge.Parameters.Cost = 1
+			return p, "demo"
+		},
+		"empty": func(*pow.Issuer, *time.Time) (altcha.Payload, string) { return altcha.Payload{}, "demo" },
+		"expired": func(is *pow.Issuer, now *time.Time) (altcha.Payload, string) {
+			ch, _ := is.New("demo")
+			p := solve(t, ch)
+			*now = now.Add(pow.TTL + time.Minute)
+			return p, "demo"
 		},
 	}
 	for name, f := range cases {
-		s, scope := f()
-		if err := is.Verify(s, scope); err == nil {
+		is, now := setup()
+		p, scope := f(is, now)
+		if r := is.Verify(ctx, p, scope); r == "" {
 			t.Errorf("%s: accepted", name)
 		}
 	}
 }
 
-func TestDifficultyVaries(t *testing.T) {
-	is, _ := setup()
-	seen := map[string]bool{}
-	for i := 0; i < 20; i++ {
-		seen[is.New("demo").Challenge] = true
+func TestSharedReplayCheck(t *testing.T) {
+	ctx := context.Background()
+	claimed := map[string]bool{}
+	claim := func(_ context.Context, key string, _ time.Time) (bool, error) {
+		if claimed[key] {
+			return false, nil
+		}
+		claimed[key] = true
+		return true, nil
 	}
-	if len(seen) < 19 {
-		t.Fatalf("challenges repeat: %d distinct of 20", len(seen))
+	a, _ := setup()
+	b, _ := setup()
+	a.Claim, b.Claim = claim, claim
+	ch, _ := a.New("demo")
+	p := solve(t, ch)
+	if r := a.Verify(ctx, p, "demo"); r != "" {
+		t.Fatal(r)
+	}
+	if r := b.Verify(ctx, p, "demo"); r != "replayed" {
+		t.Fatalf("second instance accepted a used answer: %q", r)
 	}
 }
 
-func TestUsedForgottenAfterExpiry(t *testing.T) {
-	is, now := setup()
-	for i := 0; i < 50; i++ {
-		_ = is.Verify(solve(t, is.New("demo")), "demo")
+func TestHarderWhenBusy(t *testing.T) {
+	is, _ := setup()
+	if is.Busy() {
+		t.Fatal("busy from the start")
 	}
-	*now = now.Add(pow.TTL * 2)
-	_ = is.Verify(solve(t, is.New("demo")), "demo") // sweeps: more than 30 s since the last
-	if n := is.Remembered(); n != 1 {
-		t.Fatalf("used challenges kept after expiry: %d", n)
+	for i := 0; i < pow.BusyThreshold; i++ {
+		is.Record()
+	}
+	if !is.Busy() {
+		t.Fatal("not busy after many questions")
 	}
 }
 
-func TestScopeNotExtendable(t *testing.T) {
-	// sha256(salt+"95052") == sha256(salt+"9"+"5052"): moving the first
-	// digit of the answer onto the salt must not make it valid elsewhere
+func TestStoreTroubleFallsBackToMemory(t *testing.T) {
+	ctx := context.Background()
 	is, _ := setup()
-	for tries := 0; tries < 200; tries++ {
-		s := solve(t, is.New("demo"))
-		d := strconv.Itoa(s.Number)
-		if len(d) < 2 || d[1] == '0' {
-			continue
-		}
-		s.Salt += d[:1]
-		s.Number, _ = strconv.Atoi(d[1:])
-		if err := is.Verify(s, "demo"+d[:1]); err == nil {
-			t.Fatal("answer accepted for another venue")
-		}
-		return
+	is.Claim = func(context.Context, string, time.Time) (bool, error) { return false, errors.New("429") }
+	ch, _ := is.New("demo")
+	p := solve(t, ch)
+	if r := is.Verify(ctx, p, "demo"); r != "" {
+		t.Fatalf("first use: %q", r)
 	}
-	t.Fatal("no suitable challenge")
+	if r := is.Verify(ctx, p, "demo"); r != "replayed" {
+		t.Fatalf("replayed while the store fails: %q", r)
+	}
 }
