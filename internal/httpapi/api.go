@@ -5,6 +5,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
@@ -27,6 +28,7 @@ import (
 	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/notify"
+	"github.com/STGime/booker/internal/pow"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/internal/waitlist"
 	"github.com/STGime/booker/packages/brand"
@@ -67,6 +69,10 @@ type Config struct {
 	// Its bookings are cancelled again an hour after they were made (the
 	// emails job); it is on trial, so it sends no emails.
 	DemoVenue string
+	// Robot: the proof-of-work check in front of the assistant. Its key
+	// must be the same on every instance; nil makes one with a random key
+	// (fine for one instance).
+	Robot *pow.Issuer
 }
 
 // API is the HTTP handler.
@@ -82,6 +88,8 @@ type API struct {
 	askDay   *limiter
 	askTrial *limiter
 	askAll   *limiter
+	askIP    *limiter // questions per client address and day
+	chLim    *limiter // challenges per client address
 	// the waiting list: sign-ups and confirmations per address, emails per hour
 	wlJoin, wlConfirm, wlWide, wlMails *limiter
 	keyLim                             *limiter // per API key
@@ -97,7 +105,16 @@ func New(svc *booking.Service, cfg Config) *API {
 		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute), badKey: newLimiter(20, time.Minute),
 		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
 		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour),
+		askIP: newLimiter(30, 24*time.Hour), chLim: newLimiter(30, time.Minute),
 		wlJoin: newLimiter(5, 10*time.Minute), wlConfirm: newLimiter(20, 10*time.Minute), wlWide: newLimiter(30, time.Hour), wlMails: newLimiter(300, time.Hour)}
+	if a.cfg.Robot == nil {
+		key := make([]byte, 32)
+		_, _ = rand.Read(key)
+		a.cfg.Robot = &pow.Issuer{Key: key}
+	}
+	if a.cfg.Robot.Max == 0 {
+		a.cfg.Robot.Max = RobotWork
+	}
 	if w := cfg.Waitlist; w != nil {
 		// the overall email budget, and sending after the answer
 		w.Gate = func() bool { return a.wlMails.allow("all") }
@@ -123,6 +140,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/venues/{venue}/suggest", a.suggest)
 	m.HandleFunc("POST /v1/venues/{venue}/bookings", a.limited(a.createBooking))
 	m.HandleFunc("POST /v1/venues/{venue}/quote", a.limitedBy(a.quoteLim, a.quote))
+	m.HandleFunc("GET /v1/venues/{venue}/challenge", a.limitedBy(a.chLim, a.challenge))
 	m.HandleFunc("POST /v1/venues/{venue}/ask", a.limitedBy(a.askLim, a.ask))
 	m.HandleFunc("GET /v1/bookings/{id}", a.getBooking)
 	m.HandleFunc("POST /v1/bookings/{id}/cancel", a.cancelBooking)

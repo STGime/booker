@@ -3,6 +3,7 @@
   import { pickLang, t as translate, languages } from './lib/i18n.js';
   import { money, time, day, today, durationKey } from './lib/format.js';
   import { readLink, linkFor } from './lib/manage.js';
+  import { solve } from './lib/pow.js';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
 
   let { api = '', venue = '', lang = '', offer: preselect = '', offers: offerFilter = '', theme = '', booking: bookingAttr = '', token: tokenAttr = '', fetch: fetchImpl = undefined } = $props();
@@ -391,6 +392,26 @@
     refresh();
   }
 
+  // how long an offer takes: "2 h", or "1 h – 3 h" when the guest chooses
+  const dur = (m) => t(...durationKey(m));
+  const durations = (o) => {
+    const d = [...o.durations].sort((a, b) => a - b);
+    return d.length > 1 ? `${dur(d[0])} – ${dur(d[d.length - 1])}` : dur(d[0]);
+  };
+
+  // The robot check for the next question: fetched and solved as soon as
+  // the guest starts typing, so it is usually ready when they press Find.
+  let proofJob = null;
+  function prepareProof() {
+    proofJob ??= c.challenge().then(solve).catch(() => null);
+    return proofJob;
+  }
+  async function askOnce() {
+    const proof = await prepareProof();
+    proofJob = null; // each answer works once
+    return c.ask(askText.trim(), currentLang, v.offers.map((o) => o.id), proof);
+  }
+
   async function ask(e) {
     e.preventDefault();
     if (!askText.trim() || asking) return;
@@ -398,7 +419,11 @@
     askResult = null;
     picked = null;
     try {
-      const a = await c.ask(askText.trim(), currentLang, v.offers.map((o) => o.id));
+      // a stale answer (the page sat open for a while): once more, fresh
+      const a = await askOnce().catch((err) => {
+        if (err instanceof ApiError && err.code === 'robot_check') return askOnce();
+        throw err;
+      });
       // only offers this widget shows
       // one option per offer with its times; flatten to proposals ({offer,
       // guests, date, duration, start, end, price, deposit}) for selecting
@@ -478,7 +503,7 @@
           <form onsubmit={ask}>
             <label for="ask-{venue}">{t('askTitle')}</label>
             <div class="askrow">
-              <input id="ask-{venue}" maxlength="500" placeholder={t('askPlaceholder')} bind:value={askText} />
+              <input id="ask-{venue}" maxlength="500" placeholder={t('askPlaceholder')} bind:value={askText} onfocus={prepareProof} />
               <button type="submit" class="primary" disabled={asking || !askText.trim()}>{asking ? t('askBusy') : t('askButton')}</button>
             </div>
             <p class="muted small">{t('askHint')}</p>
@@ -530,6 +555,7 @@
           {#each v.offers as o}
             <button type="button" role="radio" aria-checked={o.id === offerId} class="offer" class:active={o.id === offerId} onclick={() => selectOffer(o.id)}>
               <span class="oname">{name(o.name)}</span>
+              {#if o.durations?.length}<span class="muted">{durations(o)}</span>{/if}
               {#if o.price.categories?.length}<span class="muted">{t('fromPerPerson', { price: money(Math.min(...o.price.categories.map((c) => c.perPerson)), currentLang) })}</span>
               {:else if o.price.perPerson}<span class="muted">{t('pricePerPerson', { price: money(o.price.perPerson, currentLang) })}</span>{/if}
             </button>
@@ -599,7 +625,7 @@
       {/if}
 
       <section>
-        <h3>{t('chooseTime')}</h3>
+        <h3>{t('chooseTime')} <span class="muted dur">· {dur(duration)}</span></h3>
         {#if takenNotice}<p class="notice">{t('taken')}</p>{/if}
         {#if slotsLoading}
           <div class="slots" aria-busy="true">
@@ -610,7 +636,7 @@
         {:else if slots.length}
           <div class="slots">
             {#each slots as s}
-              <button type="button" class="slot" disabled={!priceReady} onclick={() => choose(s)}>{time(s.start, v.timeZone, currentLang, v.timeFormat)}</button>
+              <button type="button" class="slot" disabled={!priceReady} title={s.end ? `${time(s.start, v.timeZone, currentLang, v.timeFormat)}–${time(s.end, v.timeZone, currentLang, v.timeFormat)}` : undefined} onclick={() => choose(s)}>{time(s.start, v.timeZone, currentLang, v.timeFormat)}</button>
             {/each}
           </div>
           {#if quoteError}
@@ -864,6 +890,7 @@
   .slot { border: 1px solid var(--_line); background: var(--_bg); border-radius: var(--_radius); padding: 10px 0; font-variant-numeric: tabular-nums; font-weight: 600; }
   .slot:hover:not(:disabled) { border-color: var(--_primary); }
   .slot.wide { grid-column: span 2; }
+  .dur { font-weight: 400; }
   .ghost-slot { display: block; text-align: center; color: transparent; background: var(--_surface); border-color: transparent; user-select: none; }
   .total { font-size: 0.9rem; margin: 10px 0 0; }
   .summary { font-weight: 600; }
