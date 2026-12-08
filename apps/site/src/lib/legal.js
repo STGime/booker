@@ -14,8 +14,8 @@ export const COMPANY = {
   registry: '17557586',
   email: 'contact@eurobase.app',
   dpo: 'dpo@eurobase.app',
-  abuse: 'abuse@eurobase.app',
-  security: 'security@eurobase.app',
+  abuse: 'contact@eurobase.app', // until abuse@ exists
+  security: 'contact@eurobase.app', // until security@ exists
   support: brand.supportEmail,
 };
 const c = COMPANY;
