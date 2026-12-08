@@ -12,10 +12,12 @@ export const COMPANY = {
   street: 'Ahtri 12',
   city: '15551 Tallinn',
   registry: '17557586',
+  // The company's official address (Estonian company registry). Every
+  // other address is on the product's own domain.
   email: 'contact@eurobase.app',
-  dpo: 'dpo@eurobase.app',
-  abuse: 'contact@eurobase.app', // until abuse@ exists
-  security: 'contact@eurobase.app', // until security@ exists
+  dpo: `dpo@${brand.domain}`,
+  abuse: `abuse@${brand.domain}`,
+  security: `security@${brand.domain}`,
   support: brand.supportEmail,
 };
 const c = COMPANY;
@@ -49,6 +51,7 @@ const en = {
               `Questions about ${B}: ${c.support}`,
               `General and formal notices: ${c.email}`,
               `Data protection: ${c.dpo}`,
+              `Security issues: ${c.security}`,
               `Abuse reports and EU Digital Services Act contact point: ${c.abuse}`,
             ],
           },
@@ -220,7 +223,7 @@ const en = {
       },
       {
         h: '11. Law and court',
-        blocks: [`Estonian law applies. The court is Harju County Court (Harju Maakohus) in Tallinn. Questions: ${c.email}`],
+        blocks: [`Estonian law applies. The court is Harju County Court (Harju Maakohus) in Tallinn. Questions: ${c.support}`],
       },
     ],
   },
@@ -254,6 +257,7 @@ const de = {
               `Fragen zu ${B}: ${c.support}`,
               `Allgemein und förmliche Mitteilungen: ${c.email}`,
               `Datenschutz: ${c.dpo}`,
+              `Sicherheitslücken: ${c.security}`,
               `Meldungen von Missbrauch und Kontaktstelle nach EU Digital Services Act: ${c.abuse}`,
             ],
           },
@@ -425,7 +429,7 @@ const de = {
       },
       {
         h: '11. Recht und Gerichtsstand',
-        blocks: [`Es gilt estnisches Recht. Gerichtsstand ist das Kreisgericht Harju (Harju Maakohus) in Tallinn. Fragen: ${c.email}`],
+        blocks: [`Es gilt estnisches Recht. Gerichtsstand ist das Kreisgericht Harju (Harju Maakohus) in Tallinn. Fragen: ${c.support}`],
       },
     ],
   },

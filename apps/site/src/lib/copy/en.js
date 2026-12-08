@@ -1,6 +1,7 @@
 // English words of the website. Same shape as de.js (test/copy.test.js
 // checks it). The product name comes from brand.json.
 import brand from '../../../../../packages/brand/brand.json';
+import { COMPANY } from '../legal.js';
 
 const B = brand.name;
 
@@ -441,8 +442,10 @@ export default {
       lead: 'Write to us. A person reads every message, usually within one working day.',
       items: [
         ['Questions about the product', brand.supportEmail],
-        ['Data protection', 'dpo@eurobase.app'],
-        ['Company, contracts and formal notices', 'contact@eurobase.app'],
+        ['Data protection', COMPANY.dpo],
+        ['Security issues', COMPANY.security],
+        ['Abuse reports (EU Digital Services Act contact point)', COMPANY.abuse],
+        ['Company, contracts and formal notices', COMPANY.email],
       ],
       address: 'Eurobase OÜ, Ahtri 12, 15551 Tallinn, Estonia',
     },
