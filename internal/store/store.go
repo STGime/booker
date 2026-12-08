@@ -297,10 +297,18 @@ type GuestProfile struct {
 	Email      string `json:"email,omitempty"`
 	Phone      string `json:"phone,omitempty"`
 	Phone2     string `json:"phone2,omitempty"`
+	// Tags: staff's labels for the guest (VIP, regular, company …).
+	Tags []string `json:"tags,omitempty"`
 }
 
 // Empty: nothing recorded.
-func (p *GuestProfile) Empty() bool { return p == nil || *p == GuestProfile{} }
+func (p *GuestProfile) Empty() bool {
+	if p == nil {
+		return true
+	}
+	return len(p.Tags) == 0 && !p.Manual && p.Salutation == "" && p.Name == "" && p.Company == "" && p.Street == "" &&
+		p.Zip == "" && p.City == "" && p.Country == "" && p.Email == "" && p.Phone == "" && p.Phone2 == ""
+}
 
 func GuestNoteID(venueID, key string) string { return venueID + "-" + key }
 

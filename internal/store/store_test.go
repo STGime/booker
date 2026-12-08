@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -439,11 +440,11 @@ func TestStoreGuestNotes(t *testing.T) {
 				t.Fatal("notes are per venue")
 			}
 			// the guest record and a merge pointer round-trip, also on update
-			p := &store.GuestProfile{Salutation: "ms", Company: "ACME", City: "Berlin", Phone2: "0171"}
+			p := &store.GuestProfile{Salutation: "ms", Company: "ACME", City: "Berlin", Phone2: "0171", Tags: []string{"VIP", "Firma"}}
 			if err := s.PutGuestNote(ctx, store.GuestNote{VenueID: "gv", Key: "k1", Note: "VIP", Profile: p, UpdatedAt: at(12)}); err != nil {
 				t.Fatal(err)
 			}
-			if n, err := s.GetGuestNote(ctx, "gv", "k1"); err != nil || n.Profile == nil || *n.Profile != *p {
+			if n, err := s.GetGuestNote(ctx, "gv", "k1"); err != nil || n.Profile == nil || !reflect.DeepEqual(*n.Profile, *p) {
 				t.Fatalf("profile: %+v %v", n, err)
 			}
 			if err := s.PutGuestNote(ctx, store.GuestNote{VenueID: "gv", Key: "k2", MergedInto: "k1", UpdatedAt: at(12)}); err != nil {
