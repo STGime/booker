@@ -132,12 +132,26 @@ upsert() {
 	local id out
 	id=$(scw container container list namespace-id="$NS_ID" name="$name" region=$REGION -o json | jq -r '.[0].id // empty')
 	if [[ -z $id ]]; then
-		out=$(scw container container create namespace-id="$NS_ID" name="$name" https-connections-only=true "${args[@]}" -w -o json)
+		out=$(scw container container create namespace-id="$NS_ID" name="$name" https-connections-only=true "${args[@]}" -o json)
 	else
 		# (update spells it https-connection-only)
-		out=$(scw container container update "$id" https-connection-only=true "${args[@]}" -w -o json)
+		out=$(scw container container update "$id" https-connection-only=true "${args[@]}" -o json)
 	fi
-	jq -r '"\(.name): \(.status)"' <<<"$out" >&2
+	id=$(jq -r .id <<<"$out")
+	# Our own wait: the CLI gives up after 12m30s, while Scaleway sometimes
+	# takes longer to roll out and then succeeds anyway.
+	local waited=15
+	sleep 15 # the update may still report the old revision as ready
+	while :; do
+		out=$(scw container container get "$id" region=$REGION -o json)
+		case $(jq -r .status <<<"$out") in
+		ready | error) break ;;
+		esac
+		((waited >= ${DEPLOY_WAIT:-1500})) && break
+		sleep 15
+		waited=$((waited + 15))
+	done
+	jq -r '"\(.name): \(.status) after \('"$waited"')s"' <<<"$out" >&2
 	[[ $(jq -r .status <<<"$out") == ready ]] || {
 		echo "$name is not ready: $(jq -r '.error_message // empty' <<<"$out")" >&2
 		exit 1
