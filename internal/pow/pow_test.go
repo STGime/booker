@@ -92,8 +92,28 @@ func TestUsedForgottenAfterExpiry(t *testing.T) {
 		_ = is.Verify(solve(t, is.New("demo")), "demo")
 	}
 	*now = now.Add(pow.TTL * 2)
-	_ = is.Verify(solve(t, is.New("demo")), "demo")
+	_ = is.Verify(solve(t, is.New("demo")), "demo") // sweeps: more than 30 s since the last
 	if n := is.Remembered(); n != 1 {
 		t.Fatalf("used challenges kept after expiry: %d", n)
 	}
+}
+
+func TestScopeNotExtendable(t *testing.T) {
+	// sha256(salt+"95052") == sha256(salt+"9"+"5052"): moving the first
+	// digit of the answer onto the salt must not make it valid elsewhere
+	is, _ := setup()
+	for tries := 0; tries < 200; tries++ {
+		s := solve(t, is.New("demo"))
+		d := strconv.Itoa(s.Number)
+		if len(d) < 2 || d[1] == '0' {
+			continue
+		}
+		s.Salt += d[:1]
+		s.Number, _ = strconv.Atoi(d[1:])
+		if err := is.Verify(s, "demo"+d[:1]); err == nil {
+			t.Fatal("answer accepted for another venue")
+		}
+		return
+	}
+	t.Fatal("no suitable challenge")
 }

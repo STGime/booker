@@ -52,13 +52,16 @@ type Solution struct {
 
 // Issuer makes and checks challenges. Key must be the same on every
 // instance of the API, or an answer only works on the one that asked.
+// Used answers are remembered per instance: with several instances one
+// answer can be used once on each, which the rate limits cover.
 type Issuer struct {
 	Key []byte
 	Max int // the secret number is drawn from 0..Max; the browser tries half on average
 	Now func() time.Time
 
-	mu   sync.Mutex
-	used map[string]time.Time // challenge → when it expires
+	mu    sync.Mutex
+	used  map[string]time.Time // challenge → when it expires
+	swept time.Time
 }
 
 func (is *Issuer) now() time.Time {
@@ -79,7 +82,8 @@ func (is *Issuer) New(scope string) Challenge {
 	b := make([]byte, 12)
 	_, _ = rand.Read(b)
 	q := url.Values{"expires": {strconv.FormatInt(is.now().Add(TTL).Unix(), 10)}, "scope": {scope}}
-	salt := hex.EncodeToString(b) + "?" + q.Encode()
+	// ends with "&" like ALTCHA: the answer's digits can't extend the scope
+	salt := hex.EncodeToString(b) + "?" + q.Encode() + "&"
 	n, _ := rand.Int(rand.Reader, big.NewInt(int64(is.Max)+1))
 	h := sha256.Sum256([]byte(salt + n.String()))
 	ch := hex.EncodeToString(h[:])
@@ -100,8 +104,8 @@ func (is *Issuer) Verify(s Solution, scope string) error {
 	}
 	// the salt is covered by the signature through the challenge
 	_, query, ok := strings.Cut(s.Salt, "?")
-	q, err := url.ParseQuery(query)
-	if !ok || err != nil || q.Get("scope") != scope {
+	q, err := url.ParseQuery(strings.TrimSuffix(query, "&"))
+	if !ok || !strings.HasSuffix(query, "&") || err != nil || q.Get("scope") != scope {
 		return ErrInvalid
 	}
 	exp, err := strconv.ParseInt(q.Get("expires"), 10, 64)
@@ -117,9 +121,12 @@ func (is *Issuer) Verify(s Solution, scope string) error {
 	if is.used == nil {
 		is.used = map[string]time.Time{}
 	}
-	for c, until := range is.used {
-		if now.After(until) {
-			delete(is.used, c)
+	if now.Sub(is.swept) > 30*time.Second { // not on every call: the map can be large
+		is.swept = now
+		for c, until := range is.used {
+			if now.After(until) {
+				delete(is.used, c)
+			}
 		}
 	}
 	if _, seen := is.used[s.Challenge]; seen {
