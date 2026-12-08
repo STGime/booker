@@ -2,6 +2,7 @@
   // Guests: everyone who booked, grouped by email/phone, with their history,
   // a staff note, GDPR export and deletion, and restoring cancelled bookings.
   import { minuteOf } from './lib/timeline.js';
+  import { shownStatus } from './lib/config.js';
 
   let { client, lang, t, tz, tf, canGdpr = true, query = '', errText = (e) => e.message, onOpenDay = () => {} } = $props();
 
@@ -278,7 +279,7 @@
           <li class={b.status}>
             <button class="link" onclick={() => onOpenDay(b.date)}>{when(b)}</button>
             · {name(offers[b.offer_id]?.name) || b.offer_id} · {t('guestsCount', { n: b.guests })} · {money(b.price)}
-            <span class="pill {b.status} {b.stage || ''}">{t(`status_${b.stage || b.status}`)}</span>
+            <span class="pill {b.status} {b.stage || ''}">{t(`status_${shownStatus(b)}`)}</span>
             {#if canRestore(b)}<button disabled={busy} onclick={() => restore(b)}>{t('restore')}</button>{/if}
           </li>
         {/each}
@@ -325,7 +326,6 @@
   .pill { display: inline-block; font-size: 0.7rem; padding: 1px 6px; border-radius: 99px; background: #eceaf3; margin-left: 4px; }
   .pill.cancelled { background: #fde8e8; color: #9b1c1c; }
   .pill.no_show, .noshow { color: #9b1c1c; }
-  .pill.seated, .pill.completed { background: #e6f4ea; color: #1e5b26; }
   .buttons { display: flex; gap: 8px; margin-top: 12px; }
   .danger { color: #c62828; }
   .hint { font-size: 0.78rem; color: #6b6878; }

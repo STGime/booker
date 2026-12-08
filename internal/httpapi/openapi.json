@@ -2905,7 +2905,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "Record what happened: seated, no_show, completed, or \"\" to clear",
+    "summary": "Mark a no-show (\"no_show\"), or \"\" to undo it",
     "responses": {
      "200": {
       "description": "OK",
@@ -2949,9 +2949,7 @@
           "type": "string",
           "enum": [
            "",
-           "seated",
-           "no_show",
-           "completed"
+           "no_show"
           ]
          }
         },
@@ -2962,7 +2960,7 @@
       }
      }
     },
-    "description": "Confirmed bookings only; seated/completed from an hour before the start, no_show once it started (409 wrong_state otherwise).",
+    "description": "Confirmed bookings only, once they started (409 wrong_state otherwise).",
     "security": [
      {
       "admin": []
@@ -5074,12 +5072,10 @@
       "type": "string",
       "enum": [
        "",
-       "seated",
        "no_show",
-       "completed",
        "declined"
       ],
-      "description": "what happened: seated/no_show/completed on confirmed bookings, declined on a cancelled request"
+      "description": "no_show on a confirmed booking nobody came to, declined on a cancelled request"
      },
      "lines": {
       "type": "array",

@@ -96,3 +96,7 @@ export function isDirty(a, b) {
 export const DURATION_CHOICES = [15, 30, 45, 60, 90, 120, 150, 180, 240];
 export const STEP_CHOICES = [5, 10, 15, 30, 60];
 export const WEEK = [1, 2, 3, 4, 5, 6, 0];
+
+// The label of a booking's status: a no-show or a declined request, else
+// the status itself (stages from older versions show as their status).
+export const shownStatus = (b) => (b.stage === 'no_show' || b.stage === 'declined' ? b.stage : b.status);

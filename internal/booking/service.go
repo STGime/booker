@@ -675,13 +675,12 @@ func (s *Service) DeclineReport(ctx context.Context, bookingID string) (store.Bo
 	return b, before, err
 }
 
-// Stages staff can record on a confirmed booking, and how early: from an
-// hour before the start (guests arrive early), no-show only once it began.
-var stageFrom = map[string]time.Duration{"": 0, store.StageSeated: time.Hour, store.StageCompleted: time.Hour, store.StageNoShow: 0}
+// Stages staff can record on a confirmed booking: a no-show ("" undoes it).
+var stageFrom = map[string]time.Duration{"": 0, store.StageNoShow: 0}
 
-// SetStage records what happened at the venue: seated, no_show, completed,
-// or "" to clear it. Only confirmed bookings, and not long before they start.
-// A no-show keeps its lanes: staff move or shorten it to free them.
+// SetStage marks a confirmed booking as a no-show once it started, or ""
+// to undo that. A no-show keeps its lanes: staff move or shorten it to
+// free them.
 func (s *Service) SetStage(ctx context.Context, bookingID, stage string) (store.Booking, error) {
 	early, ok := stageFrom[stage]
 	if !ok {
@@ -961,7 +960,7 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 		nb.Status = store.Requested // staff must approve the new time/size
 		fields = append(append([]string{}, fields...), "status")
 	}
-	// seated / no-show / completed belonged to the old time
+	// a no-show belonged to the old time
 	if nb.Stage != "" && (!nb.Start.Equal(b.Start) || nb.Date != b.Date || nb.Status != store.Confirmed) {
 		nb.Stage = ""
 		fields = append(append([]string{}, fields...), "stage")

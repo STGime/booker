@@ -812,7 +812,7 @@ func (a *API) adminDecline(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, staffView(b))
 }
 
-// adminStage records seated, no_show, completed (or "" to clear).
+// adminStage records a no-show (stage "no_show"; "" clears it).
 func (a *API) adminStage(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Stage string `json:"stage"`

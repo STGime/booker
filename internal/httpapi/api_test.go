@@ -844,7 +844,7 @@ func TestStageAndDeclineEndpoints(t *testing.T) {
 	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/stage", "secret", map[string]any{"stage": "dancing"}, &e); code != 400 {
 		t.Fatalf("unknown stage: %d %v", code, e)
 	}
-	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/stage", "", map[string]any{"stage": "seated"}, &e); code != 401 {
+	if code := call(t, "POST", ts.URL+"/v1/admin/bookings/"+b.ID+"/stage", "", map[string]any{"stage": "no_show"}, &e); code != 401 {
 		t.Fatalf("guests can't set stages: %d", code)
 	}
 }

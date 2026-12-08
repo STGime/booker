@@ -48,10 +48,8 @@ const (
 // Stage: what happened at the venue (confirmed bookings) or why a booking
 // was cancelled. Empty: nothing recorded.
 const (
-	StageSeated    = "seated"    // the guests arrived
-	StageNoShow    = "no_show"   // nobody came
-	StageCompleted = "completed" // the visit is over
-	StageDeclined  = "declined"  // staff turned the request down (with Cancelled)
+	StageNoShow   = "no_show"  // nobody came
+	StageDeclined = "declined" // staff turned the request down (with Cancelled)
 )
 
 // Booking is one guest intent: one confirmation, one payment.
@@ -78,7 +76,7 @@ type Booking struct {
 	// RefundDue: deposit amount to pay back after a cancellation (paid out
 	// through the payment provider).
 	RefundDue int64 `json:"refund_due"`
-	// Stage: seated, no_show, completed (confirmed) or declined (cancelled).
+	// Stage: no_show (confirmed) or declined (cancelled request).
 	Stage string `json:"stage"`
 	// SeriesID links the occurrences of a recurring booking.
 	SeriesID string `json:"series_id"`

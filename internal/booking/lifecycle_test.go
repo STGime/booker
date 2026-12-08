@@ -9,38 +9,33 @@ import (
 	"github.com/STGime/booker/internal/store"
 )
 
-// Staff record what happened: seated, no-show, completed; and decline
-// requests instead of cancelling them.
-func TestBookingStages(t *testing.T) {
+// Staff mark a confirmed booking as a no-show once it started, and can
+// undo it; requests are declined instead of cancelled.
+func TestNoShow(t *testing.T) {
 	s, _, c := setup(t)
 	b, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 4, 60, at(16, 0)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// the day before: too early for anything
-	if _, err := s.SetStage(ctx, b.ID, store.StageSeated); !errors.Is(err, booking.ErrWrongState) {
-		t.Fatalf("seated a day early: %v", err)
-	}
-	c.set(at(15, 10)) // guests arrive early
+	c.set(at(15, 50)) // before the start: too early
 	if _, err := s.SetStage(ctx, b.ID, store.StageNoShow); !errors.Is(err, booking.ErrWrongState) {
 		t.Fatalf("no-show before the start: %v", err)
 	}
-	got, err := s.SetStage(ctx, b.ID, store.StageSeated)
-	if err != nil || got.Stage != store.StageSeated {
-		t.Fatalf("seated: %+v %v", got, err)
+	c.set(at(16, 20))
+	got, err := s.SetStage(ctx, b.ID, store.StageNoShow)
+	if err != nil || got.Stage != store.StageNoShow {
+		t.Fatalf("no-show: %+v %v", got, err)
 	}
-	if got, _ := s.Store.GetBooking(ctx, b.ID); got.Stage != store.StageSeated || got.Status != store.Confirmed {
+	if got, _ := s.Store.GetBooking(ctx, b.ID); got.Stage != store.StageNoShow || got.Status != store.Confirmed {
 		t.Fatalf("stored: %+v", got)
-	}
-	c.set(at(17, 5))
-	if got, err := s.SetStage(ctx, b.ID, store.StageCompleted); err != nil || got.Stage != store.StageCompleted {
-		t.Fatalf("completed: %+v %v", got, err)
 	}
 	if got, err := s.SetStage(ctx, b.ID, ""); err != nil || got.Stage != "" {
 		t.Fatalf("undo: %+v %v", got, err)
 	}
-	if _, err := s.SetStage(ctx, b.ID, "eaten"); !errors.Is(err, booking.ErrInvalid) {
-		t.Fatalf("unknown stage: %v", err)
+	for _, st := range []string{"seated", "completed", "eaten"} {
+		if _, err := s.SetStage(ctx, b.ID, st); !errors.Is(err, booking.ErrInvalid) {
+			t.Fatalf("stage %q: %v", st, err)
+		}
 	}
 	// cancelling clears the stage; a cancelled booking can't be marked
 	_, _ = s.SetStage(ctx, b.ID, store.StageNoShow)
@@ -48,7 +43,7 @@ func TestBookingStages(t *testing.T) {
 	if cb.Stage != "" {
 		t.Fatalf("cancelled keeps stage %q", cb.Stage)
 	}
-	if _, err := s.SetStage(ctx, b.ID, store.StageSeated); !errors.Is(err, booking.ErrWrongState) {
+	if _, err := s.SetStage(ctx, b.ID, store.StageNoShow); !errors.Is(err, booking.ErrWrongState) {
 		t.Fatalf("stage on a cancelled booking: %v", err)
 	}
 }
