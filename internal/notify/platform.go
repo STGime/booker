@@ -155,7 +155,7 @@ func (n *Notifier) RenderPlatform(ts map[string]engine.EmailTemplate, kind, lang
 	if kind == "platform_welcome" {
 		days = fmt.Sprint(booking.TrialDays)
 	}
-	role := l["role_"+d.Role]
+	role := l["role_"+store.NormRole(d.Role)]
 	values := map[string]string{"venue": d.Venue, "role": role, "days": days, "trial_end": trialEnd,
 		"subject": d.Subject, "message": d.Message, "brand": br.Name, "button": ""}
 	w.values = values
@@ -308,7 +308,7 @@ func (n *Notifier) trialReminders(ctx context.Context) error {
 			return err
 		}
 		for _, m := range ms {
-			if m.Role != booking.RoleOwner {
+			if m.Role != booking.RoleAdmin {
 				continue
 			}
 			id := fmt.Sprintf("trial-%s-%s-%d", p.ID, m.UserID, p.TrialEnds.Unix())
@@ -340,7 +340,7 @@ func (n *Notifier) PreviewPlatform(ctx context.Context, kind, lang string, t *en
 	}
 	end := n.now().Add(48 * time.Hour)
 	l := catalog[Lang(lang, "en")].Labels
-	d := PlatformData{Venue: "Kugelbahn Nord", Role: "staff", TrialEnds: &end, Subject: l["sample_subject"], Message: l["sample_message"]}
+	d := PlatformData{Venue: "Kugelbahn Nord", Role: "book", TrialEnds: &end, Subject: l["sample_subject"], Message: l["sample_message"]}
 	return n.RenderPlatform(ts, kind, lang, d, test), nil
 }
 

@@ -13,19 +13,21 @@ import (
 	"github.com/STGime/booker/internal/store"
 )
 
-// Roles at a venue.
+// Roles at a venue (access levels, see store.RoleView): the same three
+// for team members and API keys.
 const (
-	RoleOwner = "owner" // everything, incl. settings, backups, team, GDPR
-	RoleStaff = "staff" // day plan, bookings, blocks, guests
+	RoleAdmin = store.RoleAdmin // everything, incl. settings, team, API keys, backups, GDPR
+	RoleBook  = store.RoleBook  // bookings and the day's work: blocks, guests, attachments
+	RoleView  = store.RoleView  // sees the day plan and bookings only
 )
 
 // MaxOwnVenues: venues one account may create by itself.
 const MaxOwnVenues = 5
 
 var (
-	ErrLastOwner  = errors.New("a venue needs at least one owner")
+	ErrLastOwner  = errors.New("a venue needs at least one admin")
 	ErrTooMany    = errors.New("too many venues for one account")
-	ErrBadRole    = errors.New("role must be owner or staff")
+	ErrBadRole    = errors.New("role must be admin, book or view")
 	ErrNotAMember = errors.New("no access to this venue")
 )
 
@@ -113,7 +115,7 @@ func (s *Service) MyVenues(ctx context.Context, userID string, super bool) ([]My
 		}
 		for _, id := range ids {
 			if v, err := s.Store.GetVenue(ctx, id); err == nil {
-				out = append(out, s.myVenue(ctx, v, RoleOwner))
+				out = append(out, s.myVenue(ctx, v, RoleAdmin))
 			}
 		}
 		return out, nil
@@ -199,7 +201,7 @@ func (s *Service) CreateVenue(ctx context.Context, userID, email, name, timeZone
 	}
 	owned := 0
 	for _, m := range ms {
-		if m.Role == RoleOwner {
+		if m.Role == RoleAdmin {
 			owned++
 		}
 	}
@@ -259,7 +261,7 @@ func (s *Service) createVenue(ctx context.Context, id, userID, email, name, tz, 
 		return engine.Venue{}, err
 	}
 	// the owner next: a venue nobody can open must never exist
-	m := store.Membership{VenueID: id, UserID: userID, Email: strings.ToLower(email), Role: RoleOwner, CreatedAt: s.Now().UTC()}
+	m := store.Membership{VenueID: id, UserID: userID, Email: strings.ToLower(email), Role: RoleAdmin, CreatedAt: s.Now().UTC()}
 	if err := s.Store.PutMembership(ctx, m); err != nil {
 		return engine.Venue{}, err
 	}
@@ -335,7 +337,7 @@ func (s *Service) teamLock(ctx context.Context, venueID string) (func(), error) 
 
 // SetMember adds a user to the venue's team or changes their role.
 func (s *Service) SetMember(ctx context.Context, venueID, userID, email, role string) (store.Membership, error) {
-	if role != RoleOwner && role != RoleStaff {
+	if role = store.NormRole(role); role == "" {
 		return store.Membership{}, ErrBadRole
 	}
 	release, err := s.teamLock(ctx, venueID)
@@ -347,7 +349,7 @@ func (s *Service) SetMember(ctx context.Context, venueID, userID, email, role st
 	if err != nil {
 		return store.Membership{}, err
 	}
-	if role != RoleOwner && lastOwner(ms, userID) {
+	if role != RoleAdmin && lastOwner(ms, userID) {
 		return store.Membership{}, ErrLastOwner
 	}
 	m := store.Membership{VenueID: venueID, UserID: userID, Email: strings.ToLower(email), Role: role, CreatedAt: s.Now().UTC()}
@@ -415,7 +417,7 @@ func (s *Service) keepAnOwner(ctx context.Context, venueID string, hadOwner bool
 		return err
 	}
 	for _, m := range ms {
-		if m.Role == RoleOwner {
+		if m.Role == RoleAdmin {
 			return nil
 		}
 	}
@@ -427,7 +429,7 @@ func (s *Service) keepAnOwner(ctx context.Context, venueID string, hadOwner bool
 
 func hasOwner(ms []store.Membership) bool {
 	for _, m := range ms {
-		if m.Role == RoleOwner {
+		if m.Role == RoleAdmin {
 			return true
 		}
 	}
@@ -438,7 +440,7 @@ func hasOwner(ms []store.Membership) bool {
 func lastOwner(ms []store.Membership, userID string) bool {
 	owners, isOwner := 0, false
 	for _, m := range ms {
-		if m.Role == RoleOwner {
+		if m.Role == RoleAdmin {
 			owners++
 			isOwner = isOwner || m.UserID == userID
 		}

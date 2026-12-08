@@ -331,7 +331,7 @@ type Membership struct {
 	VenueID   string    `json:"venue_id"`
 	UserID    string    `json:"user_id"`
 	Email     string    `json:"email"`
-	Role      string    `json:"role"` // owner | staff
+	Role      string    `json:"role"` // view, book or admin (see NormRole)
 	CreatedAt time.Time `json:"created_at"`
 }
 
@@ -421,7 +421,7 @@ type APIKey struct {
 	VenueID    string     `json:"venue_id"`
 	Name       string     `json:"name"`
 	Prefix     string     `json:"prefix"` // the secret's first characters, to tell keys apart
-	Scope      string     `json:"scope"`  // read or write
+	Scope      string     `json:"scope"`  // view, book or admin, like a member
 	CreatedBy  string     `json:"created_by"`
 	CreatedAt  time.Time  `json:"created_at"`
 	LastUsedAt *time.Time `json:"last_used_at"`

@@ -136,12 +136,27 @@ func (a *API) auth(keys bool, h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// staff: venue team (owner or staff) or a superuser; owner: owners only.
-func (a *API) staff(h http.HandlerFunc) http.HandlerFunc { return a.venueAccess(false, h) }
-func (a *API) owner(h http.HandlerFunc) http.HandlerFunc { return a.venueAccess(true, h) }
+// Venue routes by the access level they need (see store.RoleView). API keys
+// work like a member with the key's level, except on person routes.
+func (a *API) view(h http.HandlerFunc) http.HandlerFunc {
+	return a.venueAccess(booking.RoleView, true, h)
+}
+func (a *API) book(h http.HandlerFunc) http.HandlerFunc {
+	return a.venueAccess(booking.RoleBook, true, h)
+}
+func (a *API) admin(h http.HandlerFunc) http.HandlerFunc {
+	return a.venueAccess(booking.RoleAdmin, true, h)
+}
 
-func (a *API) venueAccess(ownerOnly bool, h http.HandlerFunc) http.HandlerFunc {
-	return a.auth(!ownerOnly, func(w http.ResponseWriter, r *http.Request) {
+// person: admin routes a key may not use: team and API keys (a leaked key
+// could make new keys), backups (they hold guests' manage tokens), GDPR
+// export and erasure, and the email test (it mails the signed-in person).
+func (a *API) person(h http.HandlerFunc) http.HandlerFunc {
+	return a.venueAccess(booking.RoleAdmin, false, h)
+}
+
+func (a *API) venueAccess(need string, keys bool, h http.HandlerFunc) http.HandlerFunc {
+	return a.auth(keys, func(w http.ResponseWriter, r *http.Request) {
 		p := who(r)
 		if p.Super {
 			h(w, r)
@@ -156,7 +171,8 @@ func (a *API) venueAccess(ownerOnly bool, h http.HandlerFunc) http.HandlerFunc {
 			}
 			venueID = b.VenueID
 		}
-		if p.Key != nil { // its own venue; read keys only read
+		role := ""
+		if p.Key != nil {
 			if p.Key.VenueID != venueID {
 				if r.PathValue("venue") == "" { // someone else's booking: as if it did not exist
 					fail(w, store.ErrNotFound)
@@ -165,20 +181,20 @@ func (a *API) venueAccess(ownerOnly bool, h http.HandlerFunc) http.HandlerFunc {
 				writeJSON(w, 403, apiError{Code: "forbidden", Message: "this API key is for another venue"})
 				return
 			}
-			if p.Key.Scope != booking.ScopeWrite && r.Method != http.MethodGet && r.Method != http.MethodHead {
-				writeJSON(w, 403, apiError{Code: "forbidden", Message: "this API key may only read"})
+			role = p.Key.Scope
+		} else {
+			var err error
+			if role, err = a.roles.role(r.Context(), a.svc, p.UserID, venueID); err != nil {
+				fail(w, err)
 				return
 			}
-			h(w, r)
-			return
+			if role == "" {
+				writeJSON(w, 403, apiError{Code: "forbidden", Message: "no access to this venue"})
+				return
+			}
 		}
-		role, err := a.roles.role(r.Context(), a.svc, p.UserID, venueID)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		if role == "" || ownerOnly && role != booking.RoleOwner {
-			writeJSON(w, 403, apiError{Code: "forbidden", Message: "no access to this venue"})
+		if store.RoleLevel(role) < store.RoleLevel(need) {
+			writeJSON(w, 403, apiError{Code: "forbidden", Message: "this needs " + need + " access; you have " + role})
 			return
 		}
 		h(w, r)
@@ -300,7 +316,7 @@ func (a *API) createVenue(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, 201, booking.MyVenue{ID: v.ID, Name: v.Name, Role: booking.RoleOwner, Plan: store.PlanTrial})
+	writeJSON(w, 201, booking.MyVenue{ID: v.ID, Name: v.Name, Role: booking.RoleAdmin, Plan: store.PlanTrial})
 }
 
 func (a *API) members(w http.ResponseWriter, r *http.Request) {

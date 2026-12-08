@@ -91,7 +91,7 @@ func TestAccountsAndRoles(t *testing.T) {
 		Venues []booking.MyVenue `json:"venues"`
 	}
 	call(t, "GET", base+"/v1/me", "tok-owner", nil, &me)
-	if me.Super || len(me.Venues) != 1 || me.Venues[0].Role != "owner" {
+	if me.Super || len(me.Venues) != 1 || me.Venues[0].Role != "admin" {
 		t.Fatalf("me: %+v", me)
 	}
 	vb := base + "/v1/admin/venues/kugelbahn-nord"
@@ -131,6 +131,34 @@ func TestAccountsAndRoles(t *testing.T) {
 	}
 	if code := call(t, "GET", vb+"/guests/"+b.GuestKey, "tok-staff", nil, nil); code != 200 {
 		t.Errorf("staff sees a guest: %d", code)
+	}
+	// view: sees the day plan and bookings, changes nothing
+	if code := call(t, "PATCH", vb+"/members/staff", "tok-owner", map[string]any{"role": "view"}, nil); code != 200 {
+		t.Fatalf("to view: %d", code)
+	}
+	for _, p := range []string{"/day?date=2026-12-05", "/bookings?from=2026-12-05&to=2026-12-05", "/config"} {
+		if code := call(t, "GET", vb+p, "tok-staff", nil, nil); code != 200 {
+			t.Errorf("view %s: %d", p, code)
+		}
+	}
+	if code := call(t, "POST", vb+"/bookings", "tok-staff", map[string]any{"offer": "bowling", "guests": 2, "date": "2026-12-05", "duration": 60, "start": start, "name": "Bea", "email": "bea@x.test"}, nil); code != 403 {
+		t.Errorf("view books: %d", code)
+	}
+	if code := call(t, "POST", base+"/v1/admin/bookings/"+b.ID+"/restore", "tok-staff", nil, nil); code != 403 {
+		t.Errorf("view restores: %d", code)
+	}
+	if code := call(t, "GET", vb+"/guests", "tok-staff", nil, nil); code != 403 {
+		t.Errorf("view lists guests: %d", code)
+	}
+	var vme struct{ Venues []booking.MyVenue }
+	if call(t, "GET", base+"/v1/me", "tok-staff", nil, &vme); len(vme.Venues) != 1 || vme.Venues[0].Role != "view" {
+		t.Errorf("view me: %+v", vme)
+	}
+	if code := call(t, "PATCH", vb+"/members/staff", "tok-owner", map[string]any{"role": "viewer"}, nil); code != 400 {
+		t.Errorf("unknown role: %d", code)
+	}
+	if code := call(t, "PATCH", vb+"/members/owner", "tok-owner", map[string]any{"role": "view"}, nil); code != 409 {
+		t.Errorf("last admin to view: %d", code)
 	}
 	// last owner stays
 	if code := call(t, "DELETE", vb+"/members/owner", "tok-owner", nil, nil); code != 409 {
@@ -195,7 +223,7 @@ func TestNoCrossVenueTeamChanges(t *testing.T) {
 		}
 	}
 	ms, _ := svc.Members(context.Background(), "kugel-bahn")
-	if len(ms) != 1 || ms[0].UserID != "owner" || ms[0].Role != "owner" {
+	if len(ms) != 1 || ms[0].UserID != "owner" || ms[0].Role != "admin" {
 		t.Fatalf("victim team changed: %+v", ms)
 	}
 }

@@ -240,7 +240,7 @@
             <tr class:sel={sel?.guest.key === g.key}>
               <td><button class="link" onclick={() => open(g.key)}>{g.name || t('guestUnnamed')}</button>{#each g.tags || [] as tg}<span class="tag">{tg}</span>{/each}{#if g.company}<br /><small class="muted">{g.company}</small>{/if}</td>
               <td class="muted">{g.email || g.phone || '—'}</td>
-              <td class="num">{g.visits}{#if g.upcoming} <small>+{g.upcoming}</small>{/if}</td>
+              <td class="num">{g.visits}{#if g.upcoming} <small title={t('upcomingHint')}>· {t('upcomingN', { n: g.upcoming })}</small>{/if}</td>
               <td>{#if g.nextVisit}{instant(g.nextVisit)}{:else if g.lastVisit}<span class="muted">{instant(g.lastVisit)}</span>{:else}—{/if}</td>
               <td class="num">{money(g.spent)}</td>
             </tr>

@@ -100,3 +100,9 @@ export const WEEK = [1, 2, 3, 4, 5, 6, 0];
 // The label of a booking's status: a no-show or a declined request, else
 // the status itself (stages from older versions show as their status).
 export const shownStatus = (b) => (b.stage === 'no_show' || b.stage === 'declined' ? b.stage : b.status);
+
+// Access levels at a venue, lowest first. The older names (owner, staff)
+// still come from servers that have not been updated.
+const roleNames = { view: 'view', book: 'book', admin: 'admin', owner: 'admin', staff: 'book' };
+export const normRole = (r) => roleNames[r] || '';
+export const roleLevel = (r) => ({ view: 1, book: 2, admin: 3 })[normRole(r)] || 0;

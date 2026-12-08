@@ -300,7 +300,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "The venue's API keys (owner only; never the secret)",
+    "summary": "The venue's API keys (admin only; never the secret)",
     "responses": {
      "200": {
       "description": "OK",
@@ -345,13 +345,16 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    },
    "post": {
     "tags": [
      "admin"
     ],
-    "summary": "Create an API key (owner only); the secret is in this answer only",
+    "summary": "Create an API key (admin only); the secret is in this answer only",
     "responses": {
      "201": {
       "description": "OK",
@@ -407,9 +410,11 @@
          "scope": {
           "type": "string",
           "enum": [
-           "read",
-           "write"
-          ]
+           "view",
+           "book",
+           "admin"
+          ],
+          "description": "access level: view sees the day plan and bookings; book also books, changes and cancels and does the day's work (blocks, guests, attachments, emails); admin also settings, team, API keys, backups and GDPR. The older names still work: owner = admin, staff = book, and for keys read = view, write = book"
          }
         },
         "required": [
@@ -420,12 +425,14 @@
       }
      }
     },
-    "description": "At most 10 active keys per venue.",
+    "description": "Access: admin, signed-in person only (API keys cannot). At most 10 active keys per venue.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/venues/{venue}/api-keys/{id}": {
@@ -433,7 +440,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "Revoke an API key (owner only); other servers stop accepting it within 30 seconds",
+    "summary": "Revoke an API key (admin only); other servers stop accepting it within 30 seconds",
     "responses": {
      "200": {
       "description": "OK",
@@ -478,7 +485,10 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
   "/v1/venues/{venue}/availability": {
@@ -1381,7 +1391,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "Create a venue (self-service signup); the caller becomes its owner",
+    "summary": "Create a venue (self-service signup); the caller becomes its admin",
     "responses": {
      "201": {
       "description": "OK",
@@ -1482,7 +1492,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "The venue's team (owner only)",
+    "summary": "The venue's team (admin only)",
     "responses": {
      "200": {
       "description": "OK",
@@ -1527,13 +1537,16 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    },
    "post": {
     "tags": [
      "admin"
     ],
-    "summary": "Add an existing account to the team (owner only)",
+    "summary": "Add an existing account to the team (admin only)",
     "responses": {
      "201": {
       "description": "OK",
@@ -1579,9 +1592,11 @@
          "role": {
           "type": "string",
           "enum": [
-           "owner",
-           "staff"
-          ]
+           "view",
+           "book",
+           "admin"
+          ],
+          "description": "access level: view sees the day plan and bookings; book also books, changes and cancels and does the day's work (blocks, guests, attachments, emails); admin also settings, team, API keys, backups and GDPR. The older names still work: owner = admin, staff = book, and for keys read = view, write = book"
          }
         },
         "required": [
@@ -1592,12 +1607,14 @@
       }
      }
     },
-    "description": "404 no_account when nobody signed up with this email yet.",
+    "description": "Access: admin, signed-in person only (API keys cannot). 404 no_account when nobody signed up with this email yet.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/venues/{venue}/members/{user}": {
@@ -1605,7 +1622,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "Change a member's role (owner only)",
+    "summary": "Change a member's role (admin only)",
     "responses": {
      "200": {
       "description": "OK",
@@ -1657,9 +1674,11 @@
          "role": {
           "type": "string",
           "enum": [
-           "owner",
-           "staff"
-          ]
+           "view",
+           "book",
+           "admin"
+          ],
+          "description": "access level: view sees the day plan and bookings; book also books, changes and cancels and does the day's work (blocks, guests, attachments, emails); admin also settings, team, API keys, backups and GDPR. The older names still work: owner = admin, staff = book, and for keys read = view, write = book"
          }
         },
         "required": [
@@ -1669,18 +1688,20 @@
       }
      }
     },
-    "description": "409 last_owner: a venue keeps at least one owner.",
+    "description": "Access: admin, signed-in person only (API keys cannot). 409 last_owner: a venue keeps at least one admin.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true
    },
    "delete": {
     "tags": [
      "admin"
     ],
-    "summary": "Remove a member (owner only)",
+    "summary": "Remove a member (admin only)",
     "responses": {
      "204": {
       "description": "done"
@@ -1715,12 +1736,14 @@
       "description": "user id"
      }
     ],
-    "description": "409 last_owner: a venue keeps at least one owner.",
+    "description": "Access: admin, signed-in person only (API keys cannot). 409 last_owner: a venue keeps at least one admin.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/venues/{venue}/day": {
@@ -1775,7 +1798,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "view",
+    "description": "Access: view."
    }
   },
   "/v1/admin/venues/{venue}/config": {
@@ -1820,7 +1845,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "view",
+    "description": "Access: view."
    },
    "put": {
     "tags": [
@@ -1878,12 +1905,13 @@
       }
      }
     },
-    "description": "400 invalid_config (details: {code, args}); 409 config_conflict when removed resources have future bookings (details.orphans)",
+    "description": "Access: admin. 400 invalid_config (details: {code, args}); 409 config_conflict when removed resources have future bookings (details.orphans)",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin"
    }
   },
   "/v1/admin/venues/{venue}/config/validate": {
@@ -1954,7 +1982,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "description": "Access: admin."
    }
   },
   "/v1/admin/venues/{venue}/bookings": {
@@ -2067,7 +2097,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "view",
+    "description": "Access: view."
    },
    "post": {
     "tags": [
@@ -2133,7 +2165,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   },
   "/v1/admin/venues/{venue}/series": {
@@ -2211,7 +2245,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   },
   "/v1/admin/venues/{venue}/backups": {
@@ -2263,12 +2299,14 @@
       }
      }
     ],
-    "description": "Daily backups (and safety backups taken before a restore) are kept keepDays days; manual ones until deleted.",
+    "description": "Access: admin, signed-in person only (API keys cannot). Daily backups (and safety backups taken before a restore) are kept keepDays days; manual ones until deleted.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true
    },
    "post": {
     "tags": [
@@ -2311,7 +2349,10 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
   "/v1/admin/venues/{venue}/backups/{name}": {
@@ -2366,7 +2407,10 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    },
    "delete": {
     "tags": [
@@ -2411,7 +2455,10 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
   "/v1/admin/venues/{venue}/backups/{name}/restore": {
@@ -2469,12 +2516,14 @@
       "description": "backup file name from the list"
      }
     ],
-    "description": "A safety backup of the current state is taken first (restore it to undo). If the restore stops halfway, run it again.",
+    "description": "Access: admin, signed-in person only (API keys cannot). A safety backup of the current state is taken first (restore it to undo). If the restore stops halfway, run it again.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/venues/{venue}/restore": {
@@ -2542,12 +2591,14 @@
       }
      }
     },
-    "description": "400 invalid_backup when the file is not a backup of this venue.",
+    "description": "Access: admin, signed-in person only (API keys cannot). 400 invalid_backup when the file is not a backup of this venue.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/venues/{venue}/guests": {
@@ -2657,7 +2708,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    },
    "post": {
     "tags": [
@@ -2717,12 +2770,13 @@
       }
      }
     },
-    "description": "Needs a name or company. 409 guest_exists with details.key when the email or phone belongs to a known guest.",
+    "description": "Access: book. Needs a name or company. 409 guest_exists with details.key when the email or phone belongs to a known guest.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book"
    }
   },
   "/v1/admin/venues/{venue}/guests/{key}": {
@@ -2787,7 +2841,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    },
    "delete": {
     "tags": [
@@ -2840,12 +2896,14 @@
       "description": "guest key from the guest list"
      }
     ],
-    "description": "Refused while the guest has upcoming bookings (409 future_bookings).",
+    "description": "Access: admin, signed-in person only (API keys cannot). Refused while the guest has upcoming bookings (409 future_bookings).",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/venues/{venue}/guests/{key}/note": {
@@ -2907,7 +2965,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   },
   "/v1/admin/venues/{venue}/guests/{key}/profile": {
@@ -2971,7 +3031,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   },
   "/v1/admin/venues/{venue}/guests/{key}/tags": {
@@ -3046,7 +3108,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   },
   "/v1/admin/venues/{venue}/guest-tags": {
@@ -3107,7 +3171,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   },
   "/v1/admin/venues/{venue}/guests/{key}/merge": {
@@ -3180,7 +3246,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   },
   "/v1/admin/venues/{venue}/guests/{key}/export": {
@@ -3234,7 +3302,10 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
   "/v1/admin/venues/{venue}/blocks": {
@@ -3296,12 +3367,13 @@
       }
      }
     },
-    "description": "409 block_overlap (details.conflicts) when bookings overlap and force is not set.",
+    "description": "Access: book. 409 block_overlap (details.conflicts) when bookings overlap and force is not set.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book"
    }
   },
   "/v1/admin/venues/{venue}/blocks/{id}": {
@@ -3347,7 +3419,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   },
   "/v1/admin/bookings/{id}/cancel": {
@@ -3424,7 +3498,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   },
   "/v1/admin/bookings/{id}/confirm": {
@@ -3482,7 +3558,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   },
   "/v1/admin/bookings/{id}/decline": {
@@ -3536,12 +3614,13 @@
       "description": "0 = don't email the guest (default: email)"
      }
     ],
-    "description": "409 wrong_state unless the booking is a request.",
+    "description": "Access: book. 409 wrong_state unless the booking is a request.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book"
    }
   },
   "/v1/admin/bookings/{id}/stage": {
@@ -3604,12 +3683,13 @@
       }
      }
     },
-    "description": "Confirmed bookings only, once they started (409 wrong_state otherwise).",
+    "description": "Access: book. Confirmed bookings only, once they started (409 wrong_state otherwise).",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book"
    }
   },
   "/v1/admin/bookings/{id}/change": {
@@ -3695,7 +3775,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   },
   "/v1/admin/bookings/{id}/attachments": {
@@ -3748,7 +3830,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "view",
+    "description": "Access: view."
    },
    "post": {
     "tags": [
@@ -3806,12 +3890,13 @@
       }
      }
     },
-    "description": "415 file_type for other types (also when the content doesn't match the name); 413 when too large; at most 20 files per booking.",
+    "description": "Access: book. 415 file_type for other types (also when the content doesn't match the name); 413 when too large; at most 20 files per booking.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book"
    }
   },
   "/v1/admin/bookings/{id}/attachments/{att}": {
@@ -3865,7 +3950,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "view",
+    "description": "Access: view."
    },
    "delete": {
     "tags": [
@@ -3909,7 +3996,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   },
   "/v1/platform/venues": {
@@ -4599,7 +4688,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   },
   "/v1/admin/venues/{venue}/emails/preview": {
@@ -4661,12 +4752,13 @@
       }
      }
     },
-    "description": "template (optional) previews unsaved text.",
+    "description": "Access: admin. template (optional) previews unsaved text.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin"
    }
   },
   "/v1/admin/venues/{venue}/emails/test": {
@@ -4722,12 +4814,14 @@
       }
      }
     },
-    "description": "502 email_failed when the provider refuses it.",
+    "description": "Access: admin, signed-in person only (API keys cannot). 502 email_failed when the provider refuses it.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/bookings/{id}/emails": {
@@ -4786,7 +4880,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "view",
+    "description": "Access: view."
    },
    "post": {
     "tags": [
@@ -4843,12 +4939,13 @@
       }
      }
     },
-    "description": "409 wrong_state when the email doesn't fit the booking's state, 409 email_off when it is switched off, 402 plan_required on a trial, 429 email_limit when the venue (500 a day) or the booking (10 a day) reached its limit.",
+    "description": "Access: book. 409 wrong_state when the email doesn't fit the booking's state, 409 email_off when it is switched off, 402 plan_required on a trial, 429 email_limit when the venue (500 a day) or the booking (10 a day) reached its limit.",
     "security": [
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book"
    }
   },
   "/v1/admin/bookings/{id}/restore": {
@@ -4893,7 +4990,9 @@
      {
       "admin": []
      }
-    ]
+    ],
+    "x-access": "book",
+    "description": "Access: book."
    }
   }
  },
@@ -6028,9 +6127,11 @@
      "role": {
       "type": "string",
       "enum": [
-       "owner",
-       "staff"
-      ]
+       "view",
+       "book",
+       "admin"
+      ],
+      "description": "access level: view sees the day plan and bookings; book also books, changes and cancels and does the day's work (blocks, guests, attachments, emails); admin also settings, team, API keys, backups and GDPR. The older names still work: owner = admin, staff = book, and for keys read = view, write = book"
      },
      "created_at": {
       "type": "string",
@@ -6050,9 +6151,11 @@
      "role": {
       "type": "string",
       "enum": [
-       "owner",
-       "staff"
-      ]
+       "view",
+       "book",
+       "admin"
+      ],
+      "description": "access level: view sees the day plan and bookings; book also books, changes and cancels and does the day's work (blocks, guests, attachments, emails); admin also settings, team, API keys, backups and GDPR. The older names still work: owner = admin, staff = book, and for keys read = view, write = book"
      },
      "plan": {
       "type": "string",
@@ -6370,9 +6473,11 @@
      "scope": {
       "type": "string",
       "enum": [
-       "read",
-       "write"
-      ]
+       "view",
+       "book",
+       "admin"
+      ],
+      "description": "access level: view sees the day plan and bookings; book also books, changes and cancels and does the day's work (blocks, guests, attachments, emails); admin also settings, team, API keys, backups and GDPR. The older names still work: owner = admin, staff = book, and for keys read = view, write = book"
      },
      "createdBy": {
       "type": "string"
@@ -6452,7 +6557,7 @@
    "admin": {
     "type": "http",
     "scheme": "bearer",
-    "description": "A team member's access token (Eurobase Auth), or a venue API key (vk_…) for integrations. API keys act like a staff member of their one venue. Read keys may call the staff GET endpoints (bookings, day plan, availability, guests with their contact data, notes and attachments). Write keys may also do everything else staff can: book, change and cancel bookings and series, block times, edit, tag and merge guests, upload attachments, resend emails. Keys never reach settings, backups, the team, API keys or GDPR export/delete (owner role). 600 requests a minute per key; repeated invalid keys from one address get 429. Create keys in the admin under Settings → API keys."
+    "description": "A team member's access token (Eurobase Auth), or a venue API key (vk_…) for integrations. Team members and API keys have one of three access levels for a venue: view (day plan and bookings, read only), book (also book, change and cancel; blocks, guests, attachments, emails) and admin (also settings, backups, GDPR export and delete). Each operation names the level it needs (Access, x-access). A key belongs to one venue and acts with its level, but never manages the team, API keys or backups, never exports or erases guest data, never changes the manage link address and never sends test emails: that takes a signed-in admin (x-person-only). 600 requests a minute per key; repeated invalid keys from one address get 429. Create keys in the admin under Settings → API keys."
    }
   }
  }

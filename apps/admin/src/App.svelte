@@ -13,7 +13,7 @@
   import TimeInput from './TimeInput.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
-  import { weekdayName, shownStatus } from './lib/config.js';
+  import { weekdayName, shownStatus, normRole, roleLevel } from './lib/config.js';
   // phones and tablets: bookings are moved by tapping, not dragging
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
@@ -45,8 +45,9 @@
   let me = $state(null); // { user, super, venues }
   let creating = $state(false);
   const myVenue = $derived(me?.venues?.find((v) => v.id === venueId));
-  const role = $derived(myVenue?.role || '');
-  const isOwner = $derived(role === 'owner');
+  const role = $derived(normRole(myVenue?.role));
+  const isAdmin = $derived(role === 'admin');
+  const canBook = $derived(roleLevel(role) >= 2); // view only sees the day plan
 
   // after sign-in (or on start with a kept session): who am I, which venues
   async function start() {
@@ -75,7 +76,7 @@
     save('admin.venue', id);
     creating = false;
     day = null;
-    if (!isOwnerOf(id) && (tab === 'settings' || tab === 'team')) tab = 'day';
+    if (!isAdminOf(id) && (tab === 'settings' || tab === 'team') || roleLevel(me?.venues?.find((v) => v.id === id)?.role) < 2 && tab === 'guests') tab = 'day';
     load();
   }
   const trialText = (v) => {
@@ -83,7 +84,7 @@
     const days = Math.ceil((new Date(v.trialEnds) - Date.now()) / 86400000);
     return days > 0 ? t('trialBanner', { days }) : t('trialEndedBanner');
   };
-  const isOwnerOf = (id) => me?.venues?.find((v) => v.id === id)?.role === 'owner';
+  const isAdminOf = (id) => normRole(me?.venues?.find((v) => v.id === id)?.role) === 'admin';
 
   function signOut() {
     session.signOut();
@@ -323,7 +324,7 @@
   // (keyboard / screen reader alternative: the "Change / move" panel)
   let drag = $state(null);
   let justDragged = false;
-  const canDrag = (b) => b.kind === 'booking' && b.booking.status !== 'cancelled';
+  const canDrag = (b) => canBook && b.kind === 'booking' && b.booking.status !== 'cancelled';
 
   function dragStart(e, b) {
     // touch: a swipe scrolls the timeline; tap → details → Change / move
@@ -472,13 +473,22 @@
       await load();
     } catch (err) {
       panel.error = errText(err);
+      if (err instanceof ApiError && err.status === 403) refreshMe(); // role changed meanwhile
     } finally {
       busy = false;
     }
   }
 
+  // after a 403: maybe an admin changed this person's level; show what is allowed now
+  async function refreshMe() {
+    try {
+      me = await c.me();
+      if (!canBook && tab === 'guests' || !isAdmin && (tab === 'settings' || tab === 'team')) tab = 'day';
+    } catch {}
+  }
+
   function clickRow(e, r) {
-    if (e.target !== e.currentTarget || justDragged) return;
+    if (e.target !== e.currentTarget || justDragged || !canBook) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const minute = rng.from + ((e.clientX - rect.left) / rect.width) * (rng.to - rng.from);
     newBooking(r.typeId, minute);
@@ -508,8 +518,8 @@
     {#if connected && !creating}
       <nav class="tabs" aria-label="tabs">
         <button class:active={tab === 'day'} aria-current={tab === 'day'} onclick={() => { tab = 'day'; load(); }}>{t('tabDay')}</button>
-        <button class:active={tab === 'guests'} aria-current={tab === 'guests'} onclick={() => { guestQuery = ''; tab = 'guests'; }}>{t('tabGuests')}</button>
-        {#if isOwner}
+        {#if canBook}<button class:active={tab === 'guests'} aria-current={tab === 'guests'} onclick={() => { guestQuery = ''; tab = 'guests'; }}>{t('tabGuests')}</button>{/if}
+        {#if isAdmin}
           <button class:active={tab === 'settings'} aria-current={tab === 'settings'} onclick={() => (tab = 'settings')}>{t('tabSettings')}</button>
           <button class:active={tab === 'team'} aria-current={tab === 'team'} onclick={() => (tab = 'team')}>{t('team')}</button>
         {/if}
@@ -526,10 +536,14 @@
         <button onclick={() => { date = todayIn(tz); load(); }}>{t('today')}</button>
         <button onclick={load} title={t('refresh')}><span class="ico" aria-hidden="true">↻</span><span class="txt">{t('refresh')}</span></button>
       </div>
-      <div class="actions">
-        <button class="primary" onclick={() => newBooking(null, null)}>{t('newBooking')}</button>
-        <button onclick={() => newBlock(null)}>{t('block')}</button>
-      </div>
+      {#if canBook}
+        <div class="actions">
+          <button class="primary" onclick={() => newBooking(null, null)}>{t('newBooking')}</button>
+          <button onclick={() => newBlock(null)}>{t('block')}</button>
+        </div>
+      {:else}
+        <p class="viewonly" title={t('viewOnlyHint')}>{t('viewOnly')}</p>
+      {/if}
     {/if}
     <label class="lang"><span class="sr">{t('language')}</span>
       <select bind:value={lang}>{#each languages as l}<option value={l}>{l.toUpperCase()}</option>{/each}</select>
@@ -551,21 +565,21 @@
       onCreated={async (v) => { venueId = v.id; save('admin.venue', v.id); tab = 'settings'; await start(); }} />
   {:else if !connected}
     {#if status}<p class="status">{status}</p>{/if}
-  {:else if tab === 'guests'}
+  {:else if tab === 'guests' && canBook}
     {#key guestQuery}
-      <Guests client={c} {lang} {t} {tz} {tf} {errText} canGdpr={isOwner} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
+      <Guests client={c} {lang} {t} {tz} {tf} {errText} canGdpr={isAdmin} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
     {/key}
-  {:else if tab === 'settings' && isOwner}
+  {:else if tab === 'settings' && isAdmin}
     <Settings client={c} {lang} {t} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} />
   {:else if tab === 'platform' && me.super}
     <Platform client={c} {t} {lang} {errText} />
-  {:else if tab === 'team' && isOwner}
+  {:else if tab === 'team' && isAdmin}
     {#key venueId}<Team client={c} {t} me={me.user.id} />{/key}
   {:else if day && rng}
-    <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{t(touch ? 'hintTouch' : 'hint')}</span></p>
+    <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{canBook ? t(touch ? 'hintTouch' : 'hint') : t('viewOnlyHint')}</span></p>
     {#if status}<p class="status">{status}</p>{/if}
     {#if day.over?.length}<p class="overlimit" role="status">⚠ {t('overLimit', { limit: day.venue.maxGuestsAtOnce, times: day.over.map((o) => t('overLimitAt', { from: tf(minuteOf(o.start, tz, day.date)), to: tf(minuteOf(o.end, tz, day.date)), guests: o.guests })).join(', ') })}</p>{/if}
-    <div class="timeline" role="grid">
+    <div class="timeline" class:movable={canBook} role="grid">
       <div class="head" role="row">
         <div class="label"></div>
         <div class="track">
@@ -789,7 +803,7 @@
           <p>{b.block.resource_ids.map(resName).join(', ')} · {tf(minuteOf(b.block.start_at, tz, date))}–{tf(minuteOf(b.block.end_at, tz, date))}</p>
           <div class="buttons">
             <button onclick={() => (panel = null)}>{t('close')}</button>
-            <button class="danger" disabled={busy} onclick={() => act(() => c.removeBlock(b.block.id))}>{t('removeBlock')}</button>
+            {#if canBook}<button class="danger" disabled={busy} onclick={() => act(() => c.removeBlock(b.block.id))}>{t('removeBlock')}</button>{/if}
           </div>
         {:else}
           {@const bk = b.booking}
@@ -828,10 +842,11 @@
                     <li>
                       <button class="linkish" onclick={() => downloadFile(panel, f)}>{f.name}</button>
                       <span class="hint-text">{fileSize(f.size)}</span>
-                      <button class="linkish danger" aria-label={t('removeFileNamed', { name: f.name })} onclick={() => removeFile(panel, f)}>{t('deleteFile')}</button>
+                      {#if canBook}<button class="linkish danger" aria-label={t('removeFileNamed', { name: f.name })} onclick={() => removeFile(panel, f)}>{t('deleteFile')}</button>{/if}
                     </li>
                   {/each}
                 </ul>
+                {#if canBook}
                 <label class="upload">
                   {t('addFiles')}
                   <input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.heic,.txt,.csv,.doc,.docx,.xls,.xlsx,.odt,.ods"
@@ -839,6 +854,7 @@
                 </label>
                 {#if panel.uploading}<p class="hint-text" role="status">{t('uploading')}</p>{/if}
                 <p class="hint-text">{t('attachmentsHint')}</p>
+                {/if}
               {/if}
               {#if panel.fileMsg}<p class="error" role="alert">{panel.fileMsg}</p>{/if}
             </section>
@@ -857,7 +873,7 @@
                       </li>
                     {/each}
                   </ul>
-                  {#if panel.mails.resendable.length}
+                  {#if canBook && panel.mails.resendable.length}
                     <p class="hint-text">{t('emailSendAgain')}
                       {#each panel.mails.resendable as k}
                         <button class="linkish" onclick={() => resendEmail(panel, k)}>{t(`email_kind_${k}`)}</button>{' '}
@@ -869,16 +885,17 @@
               </section>
             {/if}
           {/if}
-          {#if bk.email && (bk.status === 'requested' || bk.status !== 'cancelled')}
+          {#if canBook && bk.email && (bk.status === 'requested' || bk.status !== 'cancelled')}
             <label class="check"><input type="checkbox" bind:checked={panel.notify} /> {t('notifyGuest')}</label>
           {/if}
-          {#if bk.status === 'confirmed' && new Date(bk.start_at) <= new Date()}
+          {#if canBook && bk.status === 'confirmed' && new Date(bk.start_at) <= new Date()}
             <div class="stages">
               <button class:on={bk.stage === 'no_show'} aria-pressed={bk.stage === 'no_show'} disabled={busy} onclick={() => setStage(bk, bk.stage === 'no_show' ? '' : 'no_show')}>{t('mark_no_show')}</button>
             </div>
           {/if}
           <div class="buttons">
             <button onclick={() => (panel = null)}>{t('close')}</button>
+            {#if canBook}
             {#if bk.status !== 'cancelled'}<button disabled={busy} onclick={() => openChange(bk)}>{t('changeBooking')}</button>{/if}
             {#if bk.email || bk.phone || bk.name}<button disabled={busy} onclick={() => { guestQuery = bk.email || bk.phone || bk.name; panel = null; tab = 'guests'; }}>{t('guestHistory')}</button>{/if}
             {#if bk.status === 'requested'}
@@ -887,6 +904,7 @@
             {/if}
             <button class="danger" disabled={busy || bk.status === 'cancelled' || bk.status === 'requested'} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id, false, panel.notify))}>{bk.series_id ? t('cancelThisDate') : t('cancelBooking')}</button>
             {#if bk.series_id && bk.status !== 'cancelled'}<button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancelFollowing')) && act(() => c.cancel(bk.id, true, panel.notify))}>{t('cancelFollowing')}</button>{/if}
+            {/if}
           </div>
         {/if}
       {/if}
@@ -905,7 +923,8 @@
   .tabs { display: flex; gap: 2px; background: #e9e7ef; border-radius: 10px; padding: 3px; }
   .tabs button { border: 0; background: none; border-radius: 8px; min-height: 32px; }
   .tabs button.active { background: #fff; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
-  .actions { margin-left: auto; }
+  .actions, .viewonly { margin-left: auto; }
+  .viewonly { margin-top: 0; margin-bottom: 0; font-size: .85rem; color: #555; border: 1px solid #ccc; border-radius: 999px; padding: 2px 10px; }
   :global(button), :global(input), :global(select), :global(textarea) { font: inherit; }
   :global(button) { border: 1px solid #d9d6e2; background: #fff; border-radius: 8px; padding: 7px 12px; cursor: pointer; min-height: 36px; }
   :global(button.primary) { background: #5b3df5; border-color: #5b3df5; color: #fff; font-weight: 600; }
@@ -938,7 +957,7 @@
   .track { position: relative; height: 34px; border-bottom: 1px solid #f0eef4; cursor: copy; }
   .grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid #f0eef4; pointer-events: none; }
   .bar { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; padding: 0 6px; font-size: 0.75rem; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 0; border: 0; color: #fff; background: #5b3df5; cursor: pointer; }
-  @media (pointer: fine) { .bar.booking { touch-action: none; cursor: grab; } }
+  @media (pointer: fine) { .timeline.movable .bar.booking { touch-action: none; cursor: grab; } }
   /* phones: tabs scroll sideways, the date bar wraps, narrower names */
   @media (max-width: 640px) {
     .app { padding: 12px; }
