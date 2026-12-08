@@ -399,17 +399,24 @@
     return d.length > 1 ? `${dur(d[0])} – ${dur(d[d.length - 1])}` : dur(d[0]);
   };
 
+  // "15:00–17:00": the time with its end, for hover and screen readers
+  const span = (sl) => (sl.end ? `${time(sl.start, v.timeZone, currentLang, v.timeFormat)}–${time(sl.end, v.timeZone, currentLang, v.timeFormat)}` : undefined);
+
   // The robot check for the next question: fetched and solved as soon as
   // the guest starts typing, so it is usually ready when they press Find.
   let proofJob = null;
   function prepareProof() {
-    proofJob ??= c.challenge().then(solve).catch(() => null);
+    if (!proofJob) {
+      const job = c.challenge().then(solve);
+      job.catch(() => { if (proofJob === job) proofJob = null; }); // failed: try again next time
+      proofJob = job;
+    }
     return proofJob;
   }
   async function askOnce() {
-    const proof = await prepareProof();
+    const job = prepareProof();
     proofJob = null; // each answer works once
-    return c.ask(askText.trim(), currentLang, v.offers.map((o) => o.id), proof);
+    return c.ask(askText.trim(), currentLang, v.offers.map((o) => o.id), await job);
   }
 
   async function ask(e) {
@@ -636,7 +643,7 @@
         {:else if slots.length}
           <div class="slots">
             {#each slots as s}
-              <button type="button" class="slot" disabled={!priceReady} title={s.end ? `${time(s.start, v.timeZone, currentLang, v.timeFormat)}–${time(s.end, v.timeZone, currentLang, v.timeFormat)}` : undefined} onclick={() => choose(s)}>{time(s.start, v.timeZone, currentLang, v.timeFormat)}</button>
+              <button type="button" class="slot" disabled={!priceReady} title={span(s)} aria-label={span(s)} onclick={() => choose(s)}>{time(s.start, v.timeZone, currentLang, v.timeFormat)}</button>
             {/each}
           </div>
           {#if quoteError}

@@ -88,7 +88,7 @@ type API struct {
 	askDay   *limiter
 	askTrial *limiter
 	askAll   *limiter
-	askIP    *limiter // questions per client address and day
+	askIP    *limiter // questions per client address and day (per instance, like all limiters here)
 	chLim    *limiter // challenges per client address
 	// the waiting list: sign-ups and confirmations per address, emails per hour
 	wlJoin, wlConfirm, wlWide, wlMails *limiter

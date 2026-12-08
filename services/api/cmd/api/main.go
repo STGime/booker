@@ -177,6 +177,8 @@ func main() {
 	if k := os.Getenv("ROBOT_KEY") + os.Getenv("EUROBASE_API_KEY") + os.Getenv("PROXY_SECRET"); k != "" {
 		sum := sha256.Sum256([]byte("booker robot check\x00" + k))
 		cfg.Robot = &pow.Issuer{Key: sum[:]}
+	} else if env("STORE", "memory") != "memory" {
+		log.Warn("robot check: no ROBOT_KEY, EUROBASE_API_KEY or PROXY_SECRET; a random key works on one instance only")
 	}
 	api := httpapi.New(svc, cfg)
 	// Reminders, retries and housekeeping: the "emails" cron job on
