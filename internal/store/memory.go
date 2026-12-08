@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sort"
 	"strings"
 	"sync"
@@ -21,6 +22,7 @@ type Memory struct {
 	locks    map[string]LockRow
 	notes    map[string]GuestNote
 	erasures map[string]Erasure
+	apiKeys  map[string]APIKey
 	emails   map[string]Email
 	plans    map[string]Plan
 	settings map[string][]byte
@@ -33,7 +35,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, emails: map[string]Email{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, apiKeys: map[string]APIKey{}, emails: map[string]Email{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -686,5 +688,64 @@ func (m *Memory) PutSetting(_ context.Context, key string, value []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.settings[key] = append([]byte(nil), value...)
+	return nil
+}
+
+func (m *Memory) InsertAPIKey(_ context.Context, k APIKey) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.apiKeys[k.ID]; ok {
+		return ErrConflict
+	}
+	m.apiKeys[k.ID] = k
+	return nil
+}
+
+func (m *Memory) GetAPIKey(_ context.Context, id string) (APIKey, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k, ok := m.apiKeys[id]
+	if !ok {
+		return APIKey{}, ErrNotFound
+	}
+	return k, nil
+}
+
+func (m *Memory) APIKeys(_ context.Context, venueID string) ([]APIKey, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []APIKey{}
+	for _, k := range m.apiKeys {
+		if k.VenueID == venueID {
+			out = append(out, k)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].CreatedAt.Before(out[j].CreatedAt)
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
+
+func (m *Memory) UpdateAPIKey(_ context.Context, k APIKey, fields ...string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cur, ok := m.apiKeys[k.ID]
+	if !ok {
+		return ErrNotFound
+	}
+	for _, f := range fields {
+		switch f {
+		case "revoked_at":
+			cur.RevokedAt = k.RevokedAt
+		case "last_used_at":
+			cur.LastUsedAt = k.LastUsedAt
+		default:
+			return fmt.Errorf("store: unknown api key field %q", f)
+		}
+	}
+	m.apiKeys[k.ID] = cur
 	return nil
 }

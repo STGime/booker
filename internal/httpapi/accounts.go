@@ -30,6 +30,9 @@ type principal struct {
 	UserID, Email string
 	Super         bool
 	Dev           bool // ADMIN_TOKEN: everything, no user
+	// Key: an integrator's API key (one venue, read or write); never a
+	// person, so it only reaches the venue's staff routes.
+	Key *store.APIKey
 }
 
 type ctxKey struct{}
@@ -53,6 +56,22 @@ func (a *API) authenticate(w http.ResponseWriter, r *http.Request) (principal, b
 	}
 	if a.cfg.AdminToken != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(a.cfg.AdminToken)) == 1 {
 		return principal{Super: true, Dev: true}, true
+	}
+	if booking.LooksLikeAPIKey(tok) {
+		k, err := a.svc.AuthAPIKey(r.Context(), tok)
+		if errors.Is(err, booking.ErrAPIKey) {
+			writeJSON(w, 401, apiError{Code: "unauthorized", Message: "invalid or revoked API key"})
+			return principal{}, false
+		}
+		if err != nil {
+			fail(w, err)
+			return principal{}, false
+		}
+		if !a.keyLim.allow(k.ID) {
+			writeJSON(w, 429, apiError{Code: "rate_limited", Message: "too many requests for this API key"})
+			return principal{}, false
+		}
+		return principal{UserID: "key:" + k.ID[:12], Email: "API key " + k.Name, Key: &k}, true
 	}
 	if a.cfg.Auth == nil {
 		unauthorized(w)
@@ -93,10 +112,18 @@ func (a *API) authenticate(w http.ResponseWriter, r *http.Request) (principal, b
 	return principal{UserID: u.ID, Email: email, Super: super}, true
 }
 
-func (a *API) signedIn(h http.HandlerFunc) http.HandlerFunc {
+// signedIn: a person (or the admin token). API keys only reach the venue
+// routes (venueAccess).
+func (a *API) signedIn(h http.HandlerFunc) http.HandlerFunc { return a.auth(false, h) }
+
+func (a *API) auth(keys bool, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		p, ok := a.authenticate(w, r)
 		if !ok {
+			return
+		}
+		if p.Key != nil && !keys {
+			writeJSON(w, 403, apiError{Code: "forbidden", Message: "API keys can't use this"})
 			return
 		}
 		h(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, p)))
@@ -108,7 +135,7 @@ func (a *API) staff(h http.HandlerFunc) http.HandlerFunc { return a.venueAccess(
 func (a *API) owner(h http.HandlerFunc) http.HandlerFunc { return a.venueAccess(true, h) }
 
 func (a *API) venueAccess(ownerOnly bool, h http.HandlerFunc) http.HandlerFunc {
-	return a.signedIn(func(w http.ResponseWriter, r *http.Request) {
+	return a.auth(!ownerOnly, func(w http.ResponseWriter, r *http.Request) {
 		p := who(r)
 		if p.Super {
 			h(w, r)
@@ -122,6 +149,18 @@ func (a *API) venueAccess(ownerOnly bool, h http.HandlerFunc) http.HandlerFunc {
 				return
 			}
 			venueID = b.VenueID
+		}
+		if p.Key != nil { // its own venue; read keys only read
+			if p.Key.VenueID != venueID {
+				writeJSON(w, 403, apiError{Code: "forbidden", Message: "this API key is for another venue"})
+				return
+			}
+			if p.Key.Scope != booking.ScopeWrite && r.Method != http.MethodGet && r.Method != http.MethodHead {
+				writeJSON(w, 403, apiError{Code: "forbidden", Message: "this API key may only read"})
+				return
+			}
+			h(w, r)
+			return
 		}
 		role, err := a.roles.role(r.Context(), a.svc, p.UserID, venueID)
 		if err != nil {
@@ -362,4 +401,77 @@ func clock(s string) (engine.Minutes, bool) {
 		return 0, false
 	}
 	return engine.Minutes(hh*60 + mm), true
+}
+
+// keyView: an API key as owners see it (never the secret or its hash).
+type keyView struct {
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	Prefix     string     `json:"prefix"`
+	Scope      string     `json:"scope"`
+	CreatedBy  string     `json:"createdBy"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+	RevokedAt  *time.Time `json:"revokedAt,omitempty"`
+}
+
+// keyRef: a short handle for a key in URLs (its hash's first 16 hex
+// characters; the full hash is the stored id).
+func keyRef(k store.APIKey) string { return k.ID[:16] }
+
+func viewKey(k store.APIKey) keyView {
+	return keyView{ID: keyRef(k), Name: k.Name, Prefix: k.Prefix, Scope: k.Scope, CreatedBy: k.CreatedBy, CreatedAt: k.CreatedAt,
+		LastUsedAt: k.LastUsedAt, RevokedAt: k.RevokedAt}
+}
+
+func (a *API) apiKeys(w http.ResponseWriter, r *http.Request) {
+	ks, err := a.svc.APIKeys(r.Context(), r.PathValue("venue"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	out := []keyView{}
+	for _, k := range ks {
+		out = append(out, viewKey(k))
+	}
+	writeJSON(w, 200, map[string]any{"keys": out})
+}
+
+// createAPIKey answers the secret once; it can't be shown again.
+func (a *API) createAPIKey(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name  string `json:"name"`
+		Scope string `json:"scope"`
+	}
+	if err := decode(r, &in); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	secret, k, err := a.svc.CreateAPIKey(r.Context(), r.PathValue("venue"), in.Name, in.Scope, who(r).Email)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 201, map[string]any{"key": viewKey(k), "secret": secret})
+}
+
+func (a *API) revokeAPIKey(w http.ResponseWriter, r *http.Request) {
+	ref := r.PathValue("id")
+	ks, err := a.svc.APIKeys(r.Context(), r.PathValue("venue"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	for _, k := range ks {
+		if len(ref) == 16 && keyRef(k) == ref {
+			k, err := a.svc.RevokeAPIKey(r.Context(), k.VenueID, k.ID)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, 200, viewKey(k))
+			return
+		}
+	}
+	fail(w, store.ErrNotFound)
 }

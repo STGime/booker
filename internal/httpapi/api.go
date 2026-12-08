@@ -73,6 +73,7 @@ type API struct {
 	askDay   *limiter
 	askTrial *limiter
 	askAll   *limiter
+	keyLim   *limiter // per API key
 }
 
 // New builds the handler.
@@ -81,8 +82,8 @@ func New(svc *booking.Service, cfg Config) *API {
 		cfg.BookingsPerMinute = 20
 	}
 	a := &API{svc: svc, cfg: cfg, mux: http.NewServeMux(), lim: newLimiter(cfg.BookingsPerMinute, time.Minute),
-		quoteLim: newLimiter(240, time.Minute),
-		askLim:   newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
+		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute),
+		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
 		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour)}
 	m := idMux{a.mux}
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -91,6 +92,10 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/openapi.json", a.openapi)
 	m.HandleFunc("GET /v1/venues/{venue}", a.venue)
 	m.HandleFunc("GET /v1/venues/{venue}/availability", a.availability)
+	m.HandleFunc("GET /v1/venues/{venue}/availability/range", a.availabilityRange)
+	m.HandleFunc("GET /v1/docs", a.docs)
+	m.HandleFunc("GET /v1/docs/{file}", a.docsAsset)
+	m.HandleFunc("GET /v1/admin/venues/{venue}/bookings", a.staff(a.listBookings))
 	m.HandleFunc("GET /v1/venues/{venue}/suggest", a.suggest)
 	m.HandleFunc("POST /v1/venues/{venue}/bookings", a.limited(a.createBooking))
 	m.HandleFunc("POST /v1/venues/{venue}/quote", a.limitedBy(a.quoteLim, a.quote))
@@ -105,6 +110,9 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/me", a.signedIn(a.me))
 	m.HandleFunc("POST /v1/me/venues", a.signedIn(a.createVenue))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/members", a.owner(a.members))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/api-keys", a.owner(a.apiKeys))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/api-keys", a.owner(a.createAPIKey))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/api-keys/{id}", a.owner(a.revokeAPIKey))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/members", a.owner(a.addMember))
 	m.HandleFunc("PATCH /v1/admin/venues/{venue}/members/{user}", a.owner(a.changeMember))
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/members/{user}", a.owner(a.removeMember))
@@ -413,6 +421,90 @@ func (a *API) availability(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"slots": slots(opts)})
+}
+
+// availabilityRange: the bookable starts of each date from..to (≤14 days).
+func (a *API) availabilityRange(w http.ResponseWriter, r *http.Request) {
+	q, err := parseQuery(r)
+	if err != nil {
+		bad(w, err.Error())
+		return
+	}
+	if !a.quoteLim.allow(a.clientIP(r)) {
+		writeJSON(w, 429, apiError{Code: "rate_limited", Message: "too many requests"})
+		return
+	}
+	days, err := a.svc.AvailabilityRange(r.Context(), r.PathValue("venue"), q, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	type day struct {
+		Date  string `json:"date"`
+		Slots []Slot `json:"slots"`
+	}
+	out := []day{}
+	for _, d := range days {
+		out = append(out, day{d.Date, slots(d.Options)})
+	}
+	writeJSON(w, 200, map[string]any{"days": out})
+}
+
+// listBookings: the venue's bookings by start, a page at a time.
+// from/to: dates (YYYY-MM-DD, to included) or RFC 3339 times; default
+// today and 30 days on.
+func (a *API) listBookings(w http.ResponseWriter, r *http.Request) {
+	e, err := a.svc.Engine(r.Context(), r.PathValue("venue"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	qs := r.URL.Query()
+	parse := func(s string, end bool) (time.Time, bool) {
+		if d, err := time.ParseInLocation("2006-01-02", s, e.Location()); err == nil {
+			if end {
+				d = d.AddDate(0, 0, 1)
+			}
+			return d, true
+		}
+		t, err := time.Parse(time.RFC3339, strings.ReplaceAll(s, " ", "+"))
+		return t, err == nil
+	}
+	now := a.svc.Now().In(e.Location())
+	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, e.Location())
+	to := from.AddDate(0, 0, 30)
+	if s := qs.Get("from"); s != "" {
+		t, ok := parse(s, false)
+		if !ok {
+			bad(w, "from is a date (YYYY-MM-DD) or an RFC 3339 time")
+			return
+		}
+		from, to = t, t.AddDate(0, 0, 30)
+	}
+	if s := qs.Get("to"); s != "" {
+		t, ok := parse(s, true)
+		if !ok {
+			bad(w, "to is a date (YYYY-MM-DD) or an RFC 3339 time")
+			return
+		}
+		to = t
+	}
+	limit := 0
+	if s := qs.Get("limit"); s != "" {
+		if limit, err = strconv.Atoi(s); err != nil || limit < 1 {
+			bad(w, "limit is 1 to 500")
+			return
+		}
+	}
+	page, err := a.svc.ListBookings(r.Context(), r.PathValue("venue"), from, to, qs.Get("status"), limit, qs.Get("cursor"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	for i, b := range page.Bookings {
+		page.Bookings[i] = staffView(b)
+	}
+	writeJSON(w, 200, page)
 }
 
 func (a *API) suggest(w http.ResponseWriter, r *http.Request) {
@@ -867,15 +959,30 @@ func (a *API) guests(w http.ResponseWriter, r *http.Request) {
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	gs, err := a.svc.Guests(r.Context(), r.PathValue("venue"), r.URL.Query().Get("q"), limit)
+	// paging: cursor is where the next page starts (as nextCursor gave it)
+	off := 0
+	if c := r.URL.Query().Get("cursor"); c != "" {
+		var err error
+		if off, err = strconv.Atoi(c); err != nil || off < 0 {
+			bad(w, "bad cursor")
+			return
+		}
+	}
+	gs, err := a.svc.Guests(r.Context(), r.PathValue("venue"), r.URL.Query().Get("q"), 0)
 	if err != nil {
 		fail(w, err)
 		return
 	}
+	total := len(gs)
+	gs = gs[min(off, total):]
+	next := ""
+	if len(gs) > limit {
+		gs, next = gs[:limit], strconv.Itoa(off+limit)
+	}
 	if gs == nil {
 		gs = []booking.Guest{}
 	}
-	writeJSON(w, 200, map[string]any{"guests": gs})
+	writeJSON(w, 200, map[string]any{"guests": gs, "total": total, "nextCursor": next})
 }
 
 func (a *API) guest(w http.ResponseWriter, r *http.Request) {

@@ -4,6 +4,7 @@
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import Widget from '../../widget/src/Widget.svelte';
   import Backups from './Backups.svelte';
+  import ApiKeys from './ApiKeys.svelte';
   import Emails from './Emails.svelte';
   import brand from '../../../packages/brand/brand.json';
   import {
@@ -233,7 +234,7 @@
   // ---- resources ----
   const typeInUse = (id) => cfg.offers.some((o) => o.requirements.some((r) => r.typeId === id));
   // Sub-tabs; the save bar below covers all of them.
-  const TABS = ['general', 'resources', 'offers', 'widget', 'emails', 'backups'];
+  const TABS = ['general', 'resources', 'offers', 'widget', 'emails', 'backups', 'api'];
   let sub = $state((() => {
     try { const x = sessionStorage.getItem('admin.settingsTab'); return TABS.includes(x) ? x : 'general'; } catch { return 'general'; }
   })());
@@ -241,7 +242,7 @@
     sub = x;
     try { sessionStorage.setItem('admin.settingsTab', x); } catch {}
   }
-  const tabLabel = (x) => t({ general: 'general', resources: 'resources', offers: 'offers', widget: 'widgetTab', emails: 'emailsTab', backups: 'backups' }[x]);
+  const tabLabel = (x) => t({ general: 'general', resources: 'resources', offers: 'offers', widget: 'widgetTab', emails: 'emailsTab', backups: 'backups', api: 'apiTab' }[x]);
   const count = (x) => (x === 'resources' ? cfg?.resourceTypes?.length : x === 'offers' ? cfg?.offers?.length : null);
 
   function addType() {
@@ -727,6 +728,9 @@
     {/if}
     {#if sub === 'backups'}
     <Backups {client} {lang} {t} tz={cfg.timeZone} {fmt} venueName={original?.name || cfg.name} onRestored={() => { load(); onSaved(); }} />
+    {/if}
+    {#if sub === 'api'}
+    <ApiKeys {client} {lang} {t} tz={cfg.timeZone} {fmt} venueId={cfg.id} />
     {/if}
     </div>
 

@@ -1,0 +1,133 @@
+package booking
+
+import (
+	"context"
+	"encoding/base64"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/store"
+)
+
+// For integrators: availability over several days at once, and bookings
+// as a list to page through.
+
+// MaxRangeDays: days one availability request may cover.
+const MaxRangeDays = 14
+
+// DayOptions: one date's bookable starts.
+type DayOptions struct {
+	Date    string          `json:"date"`
+	Options []engine.Option `json:"-"`
+}
+
+// AvailabilityRange answers the bookable starts for every date from
+// fromDate to toDate (YYYY-MM-DD, at most MaxRangeDays).
+func (s *Service) AvailabilityRange(ctx context.Context, venueID string, q engine.Query, fromDate, toDate string) ([]DayOptions, error) {
+	e, err := s.Engine(ctx, venueID)
+	if err != nil {
+		return nil, err
+	}
+	first, err1 := time.ParseInLocation("2006-01-02", fromDate, e.Location())
+	last, err2 := time.ParseInLocation("2006-01-02", toDate, e.Location())
+	if err1 != nil || err2 != nil || last.Before(first) {
+		return nil, fmt.Errorf("%w: from and to are dates (YYYY-MM-DD), to not before from", ErrInvalid)
+	}
+	n := int(last.Sub(first).Hours()/24+0.5) + 1
+	if n > MaxRangeDays {
+		return nil, fmt.Errorf("%w: at most %d days at once", ErrInvalid, MaxRangeDays)
+	}
+	from, _, _ := dayRange(e, fromDate)
+	_, to, _ := dayRange(e, toDate)
+	occ, err := s.occupancy(ctx, venueID, from, to, "")
+	if err != nil {
+		return nil, err
+	}
+	q.Now = s.Now()
+	var out []DayOptions
+	for i := 0; i < n; i++ {
+		d := time.Date(first.Year(), first.Month(), first.Day()+i, 0, 0, 0, 0, e.Location()).Format("2006-01-02")
+		q.Date = d
+		opts, err := e.Options(q, occ)
+		if err != nil && err != engine.ErrDate {
+			return nil, err
+		}
+		out = append(out, DayOptions{Date: d, Options: opts})
+	}
+	return out, nil
+}
+
+// BookingPage: one page of a booking list.
+type BookingPage struct {
+	Bookings []store.Booking `json:"bookings"`
+	Total    int             `json:"total"`                // all bookings that match
+	Next     string          `json:"nextCursor,omitempty"` // for the next page; empty at the end
+}
+
+// MaxListDays: the widest booking list (a year and a day).
+const MaxListDays = 367
+
+// ListBookings: the venue's bookings starting from `from` until before
+// `to`, by start then id, optionally of one status, `limit` (1-500) per
+// page after `cursor`.
+func (s *Service) ListBookings(ctx context.Context, venueID string, from, to time.Time, status string, limit int, cursor string) (BookingPage, error) {
+	if !to.After(from) || to.Sub(from) > MaxListDays*24*time.Hour {
+		return BookingPage{}, fmt.Errorf("%w: to after from, at most %d days apart", ErrInvalid, MaxListDays)
+	}
+	if limit <= 0 {
+		limit = 100
+	}
+	if limit > 500 {
+		return BookingPage{}, fmt.Errorf("%w: limit is 1 to 500", ErrInvalid)
+	}
+	if status != "" && !map[string]bool{string(store.Confirmed): true, string(store.Requested): true, string(store.Cancelled): true, string(store.PendingPayment): true}[status] {
+		return BookingPage{}, fmt.Errorf("%w: unknown status", ErrInvalid)
+	}
+	var after time.Time
+	afterID := ""
+	if cursor != "" {
+		raw, err := base64.RawURLEncoding.DecodeString(cursor)
+		at, id, ok := strings.Cut(string(raw), "|")
+		t, perr := time.Parse(time.RFC3339Nano, at)
+		if err != nil || !ok || perr != nil {
+			return BookingPage{}, fmt.Errorf("%w: bad cursor", ErrInvalid)
+		}
+		after, afterID = t, id
+	}
+	if _, err := s.Engine(ctx, venueID); err != nil {
+		return BookingPage{}, err
+	}
+	bs, err := s.Store.Bookings(ctx, venueID, from, to)
+	if err != nil {
+		return BookingPage{}, err
+	}
+	var list []store.Booking
+	for _, b := range bs {
+		if b.Start.Before(from) || !b.Start.Before(to) || status != "" && string(b.Status) != status {
+			continue
+		}
+		list = append(list, b)
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if !list[i].Start.Equal(list[j].Start) {
+			return list[i].Start.Before(list[j].Start)
+		}
+		return list[i].ID < list[j].ID
+	})
+	page := BookingPage{Total: len(list), Bookings: []store.Booking{}}
+	for _, b := range list {
+		if cursor != "" && (b.Start.Before(after) || b.Start.Equal(after) && b.ID <= afterID) {
+			continue
+		}
+		if len(page.Bookings) == limit {
+			last := page.Bookings[len(page.Bookings)-1]
+			page.Next = base64.RawURLEncoding.EncodeToString([]byte(last.Start.UTC().Format(time.RFC3339Nano) + "|" + last.ID))
+			break
+		}
+		page.Bookings = append(page.Bookings, b)
+	}
+	return page, nil
+}
