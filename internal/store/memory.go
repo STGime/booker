@@ -416,6 +416,7 @@ func (m *Memory) GetGuestNote(_ context.Context, venueID, key string) (GuestNote
 func (n GuestNote) clone() GuestNote {
 	if n.Profile != nil {
 		p := *n.Profile
+		p.Tags = append([]string(nil), p.Tags...)
 		n.Profile = &p
 	}
 	return n
@@ -427,6 +428,7 @@ func (m *Memory) PutGuestNote(_ context.Context, n GuestNote) error {
 	n.ID = GuestNoteID(n.VenueID, n.Key)
 	if n.Profile != nil { // a copy: callers keep theirs
 		p := *n.Profile
+		p.Tags = append([]string(nil), p.Tags...)
 		n.Profile = &p
 	}
 	if cur, ok := m.notes[n.ID]; ok && n.MergedInto == "" {

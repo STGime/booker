@@ -135,6 +135,8 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/venues/{venue}/guests", a.staff(a.createGuest))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/profile", a.staff(a.guestProfile))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/guests/{key}/merge", a.staff(a.mergeGuest))
+	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/tags", a.staff(a.guestTags))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/guest-tags", a.staff(a.venueTags))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}/export", a.owner(a.guestExport))
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/guests/{key}", a.owner(a.forgetGuest))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/restore", a.staff(a.restore))
@@ -968,7 +970,7 @@ func (a *API) guests(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	gs, err := a.svc.Guests(r.Context(), r.PathValue("venue"), r.URL.Query().Get("q"), 0)
+	gs, err := a.svc.Guests(r.Context(), r.PathValue("venue"), r.URL.Query().Get("q"), 0, r.URL.Query().Get("tag"))
 	if err != nil {
 		fail(w, err)
 		return
@@ -1051,6 +1053,37 @@ func failGuest(w http.ResponseWriter, err error) {
 		return
 	}
 	fail(w, err)
+}
+
+// guestTags sets a guest's tags.
+func (a *API) guestTags(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Tags *[]string `json:"tags"`
+	}
+	if err := decode(r, &body); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	if body.Tags == nil {
+		bad(w, "tags is required ([] removes all)")
+		return
+	}
+	g, err := a.svc.SetGuestTags(r.Context(), r.PathValue("venue"), r.PathValue("key"), *body.Tags)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, g)
+}
+
+// venueTags lists the venue's guest tags, most used first.
+func (a *API) venueTags(w http.ResponseWriter, r *http.Request) {
+	ts, err := a.svc.GuestTags(r.Context(), r.PathValue("venue"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"tags": ts})
 }
 
 // mergeGuest makes the guest {from} part of {key}.

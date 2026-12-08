@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -38,6 +39,11 @@ func cleanProfile(p store.GuestProfile) (store.GuestProfile, error) {
 			return p, fmt.Errorf("%w: guest fields are one line of at most %d characters", ErrInvalid, MaxProfileField)
 		}
 	}
+	tags, err := cleanTags(p.Tags)
+	if err != nil {
+		return p, err
+	}
+	p.Tags = tags
 	if !salutations[p.Salutation] {
 		return p, fmt.Errorf("%w: unknown salutation", ErrInvalid)
 	}
@@ -140,6 +146,7 @@ func (s *Service) SetGuestProfile(ctx context.Context, venueID, key string, p st
 		return Guest{}, err
 	}
 	defer endWrite()
+	keepTags := p.Tags == nil // tags not given: the guest keeps theirs
 	if p, err = cleanProfile(p); err != nil {
 		return Guest{}, err
 	}
@@ -151,6 +158,9 @@ func (s *Service) SetGuestProfile(ctx context.Context, venueID, key string, p st
 		return Guest{}, err
 	}
 	p.Manual = n.Profile != nil && n.Profile.Manual
+	if n.Profile != nil && keepTags {
+		p.Tags = n.Profile.Tags // tags are set on their own (SetGuestTags)
+	}
 	old := n.Profile
 	n.VenueID, n.Key, n.Profile, n.UpdatedAt = venueID, key, &p, s.Now()
 	if p.Manual && p.Name == "" && p.Company == "" {
@@ -261,6 +271,7 @@ func (s *Service) MergeGuests(ctx context.Context, venueID, keep, drop string) (
 			}
 		}
 		p.Manual = kn.Profile != nil && kn.Profile.Manual // keep's key decides
+		p.Tags = joinTags(p.Tags, d.Tags)
 		kn.Profile = &p
 	}
 	if !resume && dn.Note != "" && !strings.Contains(kn.Note, dn.Note) {
@@ -305,4 +316,140 @@ func (s *Service) MergeGuests(ctx context.Context, venueID, keep, drop string) (
 	s.guestsChanged(venueID)
 	g, _, err := s.GuestDetail(ctx, venueID, keep)
 	return g, err
+}
+
+// Tag limits: per guest, and characters per tag.
+const (
+	MaxGuestTags = 10
+	MaxTagLen    = 30
+)
+
+// cleanTags trims tags and drops empty ones and repeats (ignoring case;
+// the guest's first spelling wins), keeping their order.
+func cleanTags(in []string) ([]string, error) {
+	var out []string
+	seen := map[string]bool{}
+	for _, t := range in {
+		t = strings.Join(strings.Fields(t), " ")
+		if t == "" || seen[strings.ToLower(t)] {
+			continue
+		}
+		if utf8.RuneCountInString(t) > MaxTagLen || strings.ContainsAny(t, ",#") {
+			return nil, fmt.Errorf("%w: a tag has at most %d characters and no comma or #", ErrInvalid, MaxTagLen)
+		}
+		seen[strings.ToLower(t)] = true
+		out = append(out, t)
+	}
+	if len(out) > MaxGuestTags {
+		return nil, fmt.Errorf("%w: at most %d tags per guest", ErrInvalid, MaxGuestTags)
+	}
+	return out, nil
+}
+
+// SetGuestTags sets a guest's tags; only the tags change (read and written
+// inside the venue's write section, so a record edit at the same time stays).
+func (s *Service) SetGuestTags(ctx context.Context, venueID, key string, tags []string) (Guest, error) {
+	tags, err := cleanTags(tags)
+	if err != nil {
+		return Guest{}, err
+	}
+	endWrite, err := s.beginWrite(ctx, venueID)
+	if err != nil {
+		return Guest{}, err
+	}
+	defer endWrite()
+	unlock := s.lock(venueID)
+	if _, _, err := s.GuestDetail(ctx, venueID, key); err != nil {
+		unlock()
+		return Guest{}, err
+	}
+	n, err := s.Store.GetGuestNote(ctx, venueID, key)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		unlock()
+		return Guest{}, err
+	}
+	p := store.GuestProfile{}
+	if n.Profile != nil {
+		p = *n.Profile
+	}
+	p.Tags = tags
+	n.VenueID, n.Key, n.Profile, n.UpdatedAt = venueID, key, &p, s.Now()
+	if n.Profile.Empty() {
+		n.Profile = nil
+	}
+	if n.Profile == nil && n.Note == "" {
+		err = s.Store.DeleteGuestNote(ctx, venueID, key)
+	} else {
+		err = s.Store.PutGuestNote(ctx, n)
+	}
+	unlock()
+	if err != nil {
+		return Guest{}, err
+	}
+	s.guestsChanged(venueID)
+	g, _, err := s.GuestDetail(ctx, venueID, key)
+	return g, err
+}
+
+// joinTags: both guests' tags for a merge, repeats dropped, at most
+// MaxGuestTags (the kept guest's first).
+func joinTags(keep, drop []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, t := range append(append([]string(nil), keep...), drop...) {
+		if k := strings.ToLower(t); t != "" && !seen[k] && len(out) < MaxGuestTags {
+			seen[k] = true
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// TagCount: a tag and how many guests have it.
+type TagCount struct {
+	Tag    string `json:"tag"`
+	Guests int    `json:"guests"`
+}
+
+// GuestTags lists the venue's tags, most used first (for suggestions and
+// the filter), each in its most used spelling.
+func (s *Service) GuestTags(ctx context.Context, venueID string) ([]TagCount, error) {
+	notes, _, err := s.listNotes(ctx, venueID)
+	if err != nil {
+		return nil, err
+	}
+	// one entry per tag ignoring case, shown in its most used spelling
+	count, spellings := map[string]int{}, map[string]map[string]int{}
+	for _, n := range notes {
+		if n.Profile == nil {
+			continue
+		}
+		for _, t := range n.Profile.Tags {
+			k := strings.ToLower(t)
+			if spellings[k] == nil {
+				spellings[k] = map[string]int{}
+			}
+			spellings[k][t]++
+			count[k]++
+		}
+	}
+	spell := map[string]string{}
+	for k, sp := range spellings {
+		for t, c := range sp {
+			if best, ok := spell[k]; !ok || c > sp[best] || c == sp[best] && t < best {
+				spell[k] = t
+			}
+		}
+	}
+	out := []TagCount{}
+	for k, c := range count {
+		out = append(out, TagCount{Tag: spell[k], Guests: c})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Guests != out[j].Guests {
+			return out[i].Guests > out[j].Guests
+		}
+		return strings.ToLower(out[i].Tag) < strings.ToLower(out[j].Tag)
+	})
+	return out, nil
 }

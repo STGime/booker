@@ -134,6 +134,7 @@ type Guest struct {
 	NextVisit *time.Time `json:"nextVisit,omitempty"`
 	Note      string     `json:"note,omitempty"`
 	Company   string     `json:"company,omitempty"`
+	Tags      []string   `json:"tags,omitempty"`
 	// Profile: the details staff keep (salutation, address …); nil if none.
 	Profile *store.GuestProfile `json:"profile,omitempty"`
 }
@@ -146,7 +147,7 @@ func (g *Guest) withNote(n store.GuestNote) {
 		return
 	}
 	p := *n.Profile
-	g.Profile, g.Company = &p, p.Company
+	g.Profile, g.Company, g.Tags = &p, p.Company, p.Tags
 	if p.Name != "" {
 		g.Name = p.Name
 	}
@@ -274,7 +275,23 @@ func (s *Service) groupByGuest(ctx context.Context, bs []store.Booking, merged m
 
 // Guests lists a venue's guests, most recently seen first, optionally
 // filtered by a search over name, email and phone.
-func (s *Service) Guests(ctx context.Context, venueID, q string, limit int) ([]Guest, error) {
+// tag: only guests with this tag (any case); "" for all.
+func (s *Service) Guests(ctx context.Context, venueID, q string, limit int, tag ...string) ([]Guest, error) {
+	want := ""
+	if len(tag) > 0 {
+		want = strings.ToLower(strings.TrimSpace(tag[0]))
+	}
+	hasTag := func(g Guest) bool {
+		if want == "" {
+			return true
+		}
+		for _, t := range g.Tags {
+			if strings.ToLower(t) == want {
+				return true
+			}
+		}
+		return false
+	}
 	bs, err := s.recentBookings(ctx, venueID)
 	if err != nil {
 		return nil, err
@@ -305,6 +322,11 @@ func (s *Service) Guests(ctx context.Context, venueID, q string, limit int) ([]G
 			strings.Contains(strings.ToLower(g.Company), q) || phone(g.Phone) {
 			return true
 		}
+		for _, t := range g.Tags { // a search word can be a tag
+			if strings.ToLower(t) == q {
+				return true
+			}
+		}
 		return g.Profile != nil && phone(g.Profile.Phone2)
 	}
 	var out []Guest
@@ -313,7 +335,7 @@ func (s *Service) Guests(ctx context.Context, venueID, q string, limit int) ([]G
 		if n, ok := notes[k]; ok {
 			g.withNote(n)
 		}
-		if !match(g) {
+		if !match(g) || !hasTag(g) {
 			continue
 		}
 		out = append(out, g)

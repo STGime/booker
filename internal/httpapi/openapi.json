@@ -2611,6 +2611,15 @@
       }
      },
      {
+      "name": "tag",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "only guests with this tag (any case)"
+      }
+     },
+     {
       "name": "limit",
       "in": "query",
       "required": false,
@@ -2944,6 +2953,142 @@
       }
      }
     },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/guests/{key}/tags": {
+   "put": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Set a guest's tags (up to 10, 30 characters each, no comma or #); the rest of the record stays",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Guest"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "guest key from the guest list"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "tags": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        },
+        "required": [
+         "tags"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/guest-tags": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "The venue's guest tags, most used first",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "tags": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "tag": {
+              "type": "string"
+             },
+             "guests": {
+              "type": "integer"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
     "security": [
      {
       "admin": []
@@ -6183,6 +6328,13 @@
      },
      "phone2": {
       "type": "string"
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "set with PUT …/tags; left out here, the guest keeps theirs"
      }
     },
     "description": "what staff keep about a guest beyond the bookings; one line of at most 200 characters per field"
@@ -6269,6 +6421,12 @@
      },
      "company": {
       "type": "string"
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
      },
      "profile": {
       "$ref": "#/components/schemas/GuestProfile"

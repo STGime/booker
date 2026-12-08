@@ -112,7 +112,9 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
       return data;
     },
     restore: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/restore`),
-    guests: (q = '') => req('GET', `${v}/guests?q=${encodeURIComponent(q)}`).then((d) => d.guests),
+    guests: (q = '', tag = '') => req('GET', `${v}/guests?q=${encodeURIComponent(q)}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}`).then((d) => d.guests),
+    guestTags: (key, tags) => req('PUT', `${v}/guests/${encodeURIComponent(key)}/tags`, { tags }),
+    venueTags: () => req('GET', `${v}/guest-tags`).then((d) => d.tags),
     guest: (key) => req('GET', `${v}/guests/${encodeURIComponent(key)}`),
     guestNote: (key, note) => req('PUT', `${v}/guests/${encodeURIComponent(key)}/note`, { note }),
     guestProfile: (key, profile) => req('PUT', `${v}/guests/${encodeURIComponent(key)}/profile`, profile),
