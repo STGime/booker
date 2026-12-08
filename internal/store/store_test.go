@@ -799,7 +799,18 @@ func TestStoreWaitlist(t *testing.T) {
 				t.Fatalf("update only the named fields: %+v", got)
 			}
 			if _, err := s.WaitlistByToken(ctx, hash); !errors.Is(err, store.ErrNotFound) {
-				t.Fatalf("used token: %v", err)
+				t.Fatalf("cleared token: %v", err)
+			}
+			prev, sent := "ee77", now.Add(time.Hour)
+			e.PrevTokenHash, e.Sends, e.SendsSince = &prev, 2, &sent
+			if err := s.UpdateWaitlist(ctx, e, "prev_token_hash", "sends", "sends_since"); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := s.WaitlistByToken(ctx, prev); err != nil || got.ID != "w1" || got.Sends != 2 || got.SendsSince == nil || !got.SendsSince.Equal(sent) {
+				t.Fatalf("by the previous token: %+v %v", got, err)
+			}
+			if err := s.UpdateWaitlist(ctx, store.WaitlistEntry{ID: "nope", Lang: "de"}, "lang"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("update a missing entry: %v", err)
 			}
 			all, err := s.WaitlistEntries(ctx)
 			if err != nil || len(all) != 2 || all[0].ID != "w1" || all[1].ID != "w2" {

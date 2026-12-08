@@ -220,8 +220,9 @@ type Store interface {
 
 	// The marketing site's waiting list: InsertWaitlist (ErrConflict for an
 	// existing id), GetWaitlist by id (hash of the email) or by the hash of
-	// its confirmation token, UpdateWaitlist of the named fields
-	// (token_hash, token_sent_at, confirmed_at, lang, kind), DeleteWaitlist,
+	// its confirmation token (current or previous), UpdateWaitlist of the named fields
+	// (token_hash, prev_token_hash, token_sent_at, sends, sends_since,
+	// confirmed_at, lang, kind), DeleteWaitlist,
 	// and all entries (for the purge and the platform's list).
 	InsertWaitlist(ctx context.Context, e WaitlistEntry) error
 	GetWaitlist(ctx context.Context, id string) (WaitlistEntry, error)
@@ -431,14 +432,21 @@ var (
 // opt-in: it counts once ConfirmedAt is set). The id is the hex SHA-256 of
 // the lower-cased email, so one address has one entry.
 type WaitlistEntry struct {
-	ID          string     `json:"id"`
-	Email       string     `json:"email"`
-	Lang        string     `json:"lang"`
-	Kind        string     `json:"kind"`   // kind of venue they run (bowling, …), may be ""
-	Source      string     `json:"source"` // the page they signed up on
-	Consent     string     `json:"consent"`
-	TokenHash   *string    `json:"token_hash"`
-	TokenSentAt *time.Time `json:"token_sent_at"`
+	ID        string  `json:"id"`
+	Email     string  `json:"email"`
+	Lang      string  `json:"lang"`
+	Kind      string  `json:"kind"`   // kind of venue they run (bowling, …), may be ""
+	Source    string  `json:"source"` // the page they signed up on
+	Consent   string  `json:"consent"`
+	TokenHash *string `json:"token_hash"`
+	// PrevTokenHash: the link sent before the latest one keeps working
+	// until it expires (a resend must not break the first email's link).
+	PrevTokenHash *string    `json:"prev_token_hash"`
+	TokenSentAt   *time.Time `json:"token_sent_at"`
+	// Sends and SendsSince: confirmation emails in the current 24 hours
+	// (at most 3 per address and day).
+	Sends       int        `json:"sends"`
+	SendsSince  *time.Time `json:"sends_since"`
 	ConfirmedAt *time.Time `json:"confirmed_at"`
 	CreatedAt   time.Time  `json:"created_at"`
 }

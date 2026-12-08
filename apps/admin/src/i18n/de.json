@@ -491,6 +491,8 @@
   "ph_count": "Anzahl der Termine bzw. Buchungen",
   "ph_bookings": "Tabelle der heutigen Buchungen (Tagesübersicht)",
   "err_plan_required": "E-Mails werden mit einem bezahlten Tarif verschickt.",
+  "waitlistCountOne": "1 bestätigte Anmeldung von der Website",
+  "waitlistRemoveConfirm": "{email} von der Warteliste nehmen? Der Eintrag wird gelöscht.",
   "waitlistTab": "Warteliste",
   "waitlistCount": "{n} bestätigte Anmeldungen von der Website",
   "downloadCsv": "Als CSV herunterladen",

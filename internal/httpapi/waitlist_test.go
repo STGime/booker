@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"errors"
 	"net/http/httptest"
 	"net/url"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/httpapi"
 	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
@@ -33,7 +35,8 @@ func TestWaitlistEndpoints(t *testing.T) {
 	svc := booking.New(mem)
 	box := &mailbox{}
 	wl := &waitlist.Service{Store: mem, Sender: box, From: "f@x.test", SiteURL: "https://site.test"}
-	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{AdminToken: "secret", Waitlist: wl}))
+	api := httpapi.New(svc, httpapi.Config{AdminToken: "secret", Waitlist: wl})
+	ts := httptest.NewServer(api)
 	t.Cleanup(ts.Close)
 	u := ts.URL + "/v1/waitlist"
 
@@ -41,6 +44,7 @@ func TestWaitlistEndpoints(t *testing.T) {
 	if code := call(t, "POST", u, "", map[string]any{"email": "a@example.com", "lang": "de", "kind": "bowling", "source": "/de"}, &res); code != 202 || res.Status != "check_inbox" {
 		t.Fatalf("join: %d %+v", code, res)
 	}
+	api.WaitEmails()
 	if len(box.msgs) != 1 {
 		t.Fatalf("emails: %d", len(box.msgs))
 	}
@@ -66,6 +70,12 @@ func TestWaitlistEndpoints(t *testing.T) {
 	if code := call(t, "GET", ts.URL+"/v1/platform/waitlist", "", nil, nil); code != 401 {
 		t.Fatalf("list without sign-in: %d", code)
 	}
+	if code := call(t, "DELETE", ts.URL+"/v1/platform/waitlist/"+list.Entries[0].ID, "secret", nil, nil); code != 204 {
+		t.Fatalf("delete: %d", code)
+	}
+	if call(t, "GET", ts.URL+"/v1/platform/waitlist", "secret", nil, &list); len(list.Entries) != 0 {
+		t.Fatal("deleted entry still listed")
+	}
 	// 5 sign-ups per address and 10 minutes (one already used above, the
 	// honeypot and the bad email count too)
 	for i := 0; i < 2; i++ {
@@ -88,7 +98,7 @@ func TestDemoVenueSeedAndReset(t *testing.T) {
 	if paid, _ := svc.Paid(ctx, "demo"); paid {
 		t.Fatal("the demo sends no emails: trial")
 	}
-	a := httpapi.New(svc, httpapi.Config{DemoVenue: "demo"})
+	a := httpapi.New(svc, httpapi.Config{DemoVenue: "demo", AdminToken: "secret"})
 	ts := httptest.NewServer(a)
 	t.Cleanup(ts.Close)
 	var b struct{ ID string }
@@ -103,6 +113,23 @@ func TestDemoVenueSeedAndReset(t *testing.T) {
 	}
 	if got, _ := mem.GetBooking(ctx, b.ID); got.Status != store.Cancelled {
 		t.Fatalf("demo booking after 2h: %s", got.Status)
+	}
+	if b, _ := mem.GetBooking(ctx, b.ID); b.Name != "" || b.Email != "" {
+		t.Fatalf("visitor data kept: %+v", b)
+	}
+	if v, _ := mem.GetVenue(ctx, "demo"); v.Offers[0].Price.Deposit != 0 {
+		t.Fatal("deposits on the demo")
+	}
+	if code := call(t, "PUT", ts.URL+"/v1/platform/venues/demo/plan", "secret", map[string]any{"plan": "paid"}, nil); code != 409 {
+		t.Fatalf("demo on a paid plan: %d", code)
+	}
+	// never adopt or reset a real venue
+	_ = httpapi.Seed(ctx, svc, fixture.Schwarzlicht()) // paid
+	if err := httpapi.SeedDemo(ctx, svc, "schwarzlicht-insel", "Demo"); !errors.Is(err, booking.ErrNotDemo) {
+		t.Fatalf("seed over a paid venue: %v", err)
+	}
+	if _, err := svc.ResetDemo(ctx, "schwarzlicht-insel"); !errors.Is(err, booking.ErrNotDemo) {
+		t.Fatalf("reset a paid venue: %v", err)
 	}
 	// a second seed leaves the venue as it is
 	if err := httpapi.SeedDemo(ctx, svc, "demo", "Other"); err != nil {

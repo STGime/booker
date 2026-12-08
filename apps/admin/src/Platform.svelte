@@ -3,7 +3,7 @@
   // (suspend, message) and the platform's own emails.
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import Emails from './Emails.svelte';
-  import { normRole } from './lib/config.js';
+  import { normRole, toCSV } from './lib/config.js';
 
   let { client, t, lang, errText } = $props();
 
@@ -123,17 +123,27 @@
 
   // ---- waiting list (confirmed sign-ups from the website) ----
   let waitlist = $state(null);
+  let waitlistMsg = $state('');
   async function loadWaitlist() {
+    waitlistMsg = '';
     try {
       waitlist = await client.platformWaitlist();
     } catch (e) {
       waitlist = [];
+      waitlistMsg = errText(e);
     }
   }
-  const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  async function removeWaitlist(e) {
+    if (!confirm(t('waitlistRemoveConfirm', { email: e.email }))) return;
+    try {
+      await client.removeWaitlist(e.id);
+      waitlist = waitlist.filter((x) => x.id !== e.id);
+    } catch (err) {
+      waitlistMsg = errText(err);
+    }
+  }
   const waitlistCSV = $derived(
-    'data:text/csv;charset=utf-8,' +
-      encodeURIComponent(['email,lang,kind,source,confirmed_at', ...(waitlist || []).map((e) => [e.email, e.lang, e.kind, e.source, e.confirmed_at].map(csvCell).join(','))].join('\n')),
+    'data:text/csv;charset=utf-8,' + encodeURIComponent(toCSV(['email', 'lang', 'kind', 'source', 'confirmed_at'], (waitlist || []).map((e) => [e.email, e.lang, e.kind, e.source, e.confirmed_at]))),
   );
 
   $effect(() => {
@@ -254,13 +264,14 @@
       {#if waitlist === null}
         <p class="muted">{t('loading')}</p>
       {:else}
-        <p class="muted">{t('waitlistCount', { n: waitlist.length })} {#if waitlist.length}· <a href={waitlistCSV} download="waitlist.csv">{t('downloadCsv')}</a>{/if}</p>
+        {#if waitlistMsg}<p class="note" role="alert">{waitlistMsg}</p>{/if}
+        <p class="muted">{waitlist.length === 1 ? t('waitlistCountOne') : t('waitlistCount', { n: waitlist.length })} {#if waitlist.length}· <a href={waitlistCSV} download="waitlist.csv">{t('downloadCsv')}</a>{/if}</p>
         {#if waitlist.length}
           <table>
-            <thead><tr><th>{t('contactEmail')}</th><th>{t('waitlistKind')}</th><th>{t('language')}</th><th>{t('waitlistConfirmed')}</th></tr></thead>
+            <thead><tr><th>{t('contactEmail')}</th><th>{t('waitlistKind')}</th><th>{t('language')}</th><th>{t('waitlistConfirmed')}</th><th></th></tr></thead>
             <tbody>
               {#each waitlist as e (e.id)}
-                <tr><td>{e.email}</td><td>{e.kind ? t(`waitlistKind_${e.kind}`) : '–'}</td><td>{e.lang}</td><td>{fmtDate(e.confirmed_at)}</td></tr>
+                <tr><td>{e.email}</td><td>{e.kind ? t(`waitlistKind_${e.kind}`) : '–'}</td><td>{e.lang}</td><td>{fmtDate(e.confirmed_at)}</td><td><button class="linkish danger" onclick={() => removeWaitlist(e)}>{t('remove')}</button></td></tr>
               {/each}
             </tbody>
           </table>

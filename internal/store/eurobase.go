@@ -137,7 +137,7 @@ func (s *Eurobase) schema() map[string][]col {
 		s.t("api_keys"): {id, txt("venue_id"), txt("name"), txt("prefix"), txt("scope"), txt("created_by"), ts("created_at"),
 			tsN("last_used_at"), tsN("revoked_at"), owner},
 		s.t("waitlist"): {id, txt("email"), txt("lang"), txt("kind"), txt("source"), txt("consent"), txt("token_hash"),
-			tsN("token_sent_at"), tsN("confirmed_at"), ts("created_at"), owner},
+			txt("prev_token_hash"), {Name: "sends", Type: "bigint", Nullable: true}, tsN("sends_since"), tsN("token_sent_at"), tsN("confirmed_at"), ts("created_at"), owner},
 		s.t("settings"): {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
 		s.t("emails"): {id, txt("venue_id"), txt("booking_id"), txt("kind"), txt("status"), num("attempts"),
 			txt("error"), txt("provider_id"), ts("created_at"), tsN("sent_at"), owner},
@@ -1007,7 +1007,11 @@ func (s *Eurobase) GetWaitlist(ctx context.Context, id string) (WaitlistEntry, e
 }
 
 func (s *Eurobase) WaitlistByToken(ctx context.Context, tokenHash string) (WaitlistEntry, error) {
-	return s.oneWaitlist(ctx, url.Values{"token_hash": eq(tokenHash)})
+	e, err := s.oneWaitlist(ctx, url.Values{"token_hash": eq(tokenHash)})
+	if errors.Is(err, ErrNotFound) {
+		return s.oneWaitlist(ctx, url.Values{"prev_token_hash": eq(tokenHash)})
+	}
+	return e, err
 }
 
 func (s *Eurobase) oneWaitlist(ctx context.Context, q url.Values) (WaitlistEntry, error) {
@@ -1022,6 +1026,9 @@ func (s *Eurobase) oneWaitlist(ctx context.Context, q url.Values) (WaitlistEntry
 }
 
 func (s *Eurobase) UpdateWaitlist(ctx context.Context, e WaitlistEntry, fields ...string) error {
+	if _, err := s.GetWaitlist(ctx, e.ID); err != nil {
+		return err // like memory: ErrNotFound for a missing entry
+	}
 	patch := map[string]any{}
 	for _, f := range fields {
 		switch f {
@@ -1029,6 +1036,12 @@ func (s *Eurobase) UpdateWaitlist(ctx context.Context, e WaitlistEntry, fields .
 			patch[f] = e.TokenHash
 		case "token_sent_at":
 			patch[f] = e.TokenSentAt
+		case "prev_token_hash":
+			patch[f] = e.PrevTokenHash
+		case "sends":
+			patch[f] = e.Sends
+		case "sends_since":
+			patch[f] = e.SendsSince
 		case "confirmed_at":
 			patch[f] = e.ConfirmedAt
 		case "lang":

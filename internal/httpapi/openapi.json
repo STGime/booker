@@ -4247,7 +4247,7 @@
       }
      }
     },
-    "description": "invalid_email (400); 5 sign-ups per address and 10 minutes (429); unavailable (503) when the hourly email cap is reached."
+    "description": "invalid_email (400); 5 sign-ups per address and 10 minutes, 30 per network and hour (429); unavailable (503) when the hourly email budget is used up. At most 3 confirmation emails per address and day."
    }
   },
   "/v1/waitlist/confirm": {
@@ -4304,7 +4304,45 @@
       }
      }
     },
-    "description": "invalid_token (400) when the link is unknown, used or older than 7 days."
+    "description": "invalid_token (400) when the link is unknown or older than 7 days. A link that already worked answers 200 again; the link before the latest email also works."
+   }
+  },
+  "/v1/platform/waitlist/{id}": {
+   "delete": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Take an address off the waiting list (superusers)",
+    "responses": {
+     "204": {
+      "description": "done"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
    }
   },
   "/v1/platform/waitlist": {

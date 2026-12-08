@@ -491,6 +491,8 @@
   "ph_count": "Number of dates or bookings",
   "ph_bookings": "Table of today's bookings (daily summary)",
   "err_plan_required": "Emails are sent on a paid plan.",
+  "waitlistCountOne": "1 confirmed sign-up from the website",
+  "waitlistRemoveConfirm": "Take {email} off the waiting list? This deletes the entry.",
   "waitlistTab": "Waiting list",
   "waitlistCount": "{n} confirmed sign-ups from the website",
   "downloadCsv": "Download as CSV",

@@ -18,7 +18,9 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"log/slog"
 	"net/mail"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -39,6 +41,8 @@ const (
 	// ResendAfter: another sign-up with the same address within this time
 	// sends no new email (nobody can flood someone's inbox through us).
 	ResendAfter = 10 * time.Minute
+	// MaxSendsPerDay: confirmation emails to one address per 24 hours.
+	MaxSendsPerDay = 3
 )
 
 // Kinds of venue people can pick on the form.
@@ -47,7 +51,13 @@ var Kinds = []string{"bowling", "minigolf", "activity", "party", "restaurant", "
 var (
 	ErrEmail = errors.New("that doesn't look like an email address")
 	ErrToken = errors.New("this confirmation link doesn't work (anymore)")
+	// ErrBusy: the hourly email budget (Service.Gate) is used up.
+	ErrBusy = errors.New("lots of sign-ups right now, try again in a bit")
 )
+
+// sourceRe: the page a sign-up came from, a site path (no free text: the
+// value ends up in a spreadsheet).
+var sourceRe = regexp.MustCompile(`^/[a-z0-9/_-]{0,199}$`)
 
 //go:embed i18n/*.json
 var i18nFS embed.FS
@@ -79,6 +89,12 @@ type Service struct {
 	From    string // From header of the confirmation email
 	SiteURL string // e.g. https://example.com; the link points to /waitlist/confirm there
 	Now     func() time.Time
+	// Gate takes a slot of the overall email budget before an email goes
+	// out; false = none left (ErrBusy). nil = no budget.
+	Gate func() bool
+	// Go runs the sending in the background (so a sign-up answers at once
+	// whether or not an email goes out); nil = send before returning.
+	Go func(func())
 }
 
 // Join is what the form sends.
@@ -133,20 +149,29 @@ func (s *Service) Join(ctx context.Context, in Join) error {
 	if slices.Contains(Kinds, in.Kind) {
 		kind = in.Kind
 	}
+	source := ""
+	if src := strings.ToLower(strings.TrimSpace(in.Source)); sourceRe.MatchString(src) {
+		source = src
+	}
 	now := s.now()
 	e, err := s.Store.GetWaitlist(ctx, ID(email))
 	switch {
 	case errors.Is(err, store.ErrNotFound):
+		e = store.WaitlistEntry{ID: ID(email), Email: email, Lang: lang(in.Lang), Kind: kind, Source: source,
+			Consent: Consent, CreatedAt: now}
+		if !s.budget() {
+			return ErrBusy
+		}
 		token, hash := newToken()
-		e = store.WaitlistEntry{ID: ID(email), Email: email, Lang: lang(in.Lang), Kind: kind, Source: cut(strings.TrimSpace(in.Source), 200),
-			Consent: Consent, TokenHash: &hash, TokenSentAt: &now, CreatedAt: now}
+		e.TokenHash, e.TokenSentAt, e.Sends, e.SendsSince = &hash, &now, 1, &now
 		if err := s.Store.InsertWaitlist(ctx, e); err != nil {
 			if errors.Is(err, store.ErrConflict) {
 				return nil // the same address at the same moment (a double click)
 			}
 			return err
 		}
-		return s.send(ctx, e, token)
+		s.dispatch(e, token)
+		return nil
 	case err != nil:
 		return err
 	case e.ConfirmedAt != nil:
@@ -154,9 +179,23 @@ func (s *Service) Join(ctx context.Context, in Join) error {
 	case e.TokenSentAt != nil && now.Sub(*e.TokenSentAt) < ResendAfter:
 		return nil // the link is on its way
 	}
+	if e.SendsSince == nil || now.Sub(*e.SendsSince) >= 24*time.Hour {
+		e.Sends, e.SendsSince = 0, &now
+	}
+	if e.Sends >= MaxSendsPerDay {
+		return nil // enough emails to this address for today
+	}
+	if !s.budget() {
+		return ErrBusy
+	}
 	token, hash := newToken()
-	e.TokenHash, e.TokenSentAt, e.Lang = &hash, &now, lang(in.Lang)
-	fields := []string{"token_hash", "token_sent_at", "lang"}
+	// the link sent before keeps working until it expires
+	e.PrevTokenHash, e.TokenHash, e.TokenSentAt, e.Sends = e.TokenHash, &hash, &now, e.Sends+1
+	fields := []string{"prev_token_hash", "token_hash", "token_sent_at", "sends", "sends_since"}
+	if l := lang(in.Lang); in.Lang != "" && l != e.Lang {
+		e.Lang = l
+		fields = append(fields, "lang")
+	}
 	if kind != "" {
 		e.Kind = kind
 		fields = append(fields, "kind")
@@ -164,7 +203,23 @@ func (s *Service) Join(ctx context.Context, in Join) error {
 	if err := s.Store.UpdateWaitlist(ctx, e, fields...); err != nil {
 		return err
 	}
-	return s.send(ctx, e, token)
+	s.dispatch(e, token)
+	return nil
+}
+
+func (s *Service) budget() bool { return s.Gate == nil || s.Gate() }
+
+// dispatch sends the email, in the background when Go is set.
+func (s *Service) dispatch(e store.WaitlistEntry, token string) {
+	if s.Go == nil {
+		_ = s.send(context.Background(), e, token)
+		return
+	}
+	s.Go(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		_ = s.send(ctx, e, token)
+	})
 }
 
 // send emails the confirmation link. If that fails, the address may sign
@@ -176,7 +231,9 @@ func (s *Service) send(ctx context.Context, e store.WaitlistEntry, token string)
 	if _, err := s.Sender.Send(ctx, m); err != nil {
 		e.TokenSentAt = nil
 		_ = s.Store.UpdateWaitlist(ctx, e, "token_sent_at")
-		return fmt.Errorf("waitlist: confirmation email: %w", err)
+		err = fmt.Errorf("waitlist: confirmation email: %w", err)
+		slog.Error("waitlist", "err", err)
+		return err
 	}
 	return nil
 }
@@ -202,16 +259,17 @@ func (s *Service) Confirm(ctx context.Context, token string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	sent := e.CreatedAt // TokenSentAt is cleared when a send failed
-	if e.TokenSentAt != nil {
-		sent = *e.TokenSentAt
+	if e.ConfirmedAt != nil {
+		return e.Lang, nil // a second click on a link that worked
 	}
-	if s.now().Sub(sent) > TokenTTL {
+	// a link is good for TokenTTL after the latest email (TokenSentAt is
+	// cleared when a send failed: then from the sign-up)
+	if s.now().Sub(lastSent(e)) > TokenTTL {
 		return "", ErrToken
 	}
 	now := s.now()
-	e.ConfirmedAt, e.TokenHash = &now, nil
-	if err := s.Store.UpdateWaitlist(ctx, e, "confirmed_at", "token_hash"); err != nil {
+	e.ConfirmedAt = &now
+	if err := s.Store.UpdateWaitlist(ctx, e, "confirmed_at"); err != nil {
 		return "", err
 	}
 	return e.Lang, nil
@@ -235,7 +293,7 @@ func (s *Service) Purge(ctx context.Context) (int, error) {
 	}
 	n := 0
 	for _, e := range es {
-		if e.ConfirmedAt == nil && s.now().Sub(e.CreatedAt) > TokenTTL {
+		if e.ConfirmedAt == nil && s.now().Sub(lastSent(e)) > TokenTTL {
 			if err := s.Store.DeleteWaitlist(ctx, e.ID); err != nil {
 				return n, err
 			}
@@ -251,11 +309,19 @@ func (s *Service) Entries(ctx context.Context) ([]store.WaitlistEntry, error) {
 	out := []store.WaitlistEntry{}
 	for _, e := range es {
 		if e.ConfirmedAt != nil {
-			e.TokenHash = nil
+			e.TokenHash, e.PrevTokenHash = nil, nil
 			out = append(out, e)
 		}
 	}
 	return out, err
+}
+
+// lastSent: when the latest confirmation email went out (else the sign-up).
+func lastSent(e store.WaitlistEntry) time.Time {
+	if e.TokenSentAt != nil && e.TokenSentAt.After(e.CreatedAt) {
+		return *e.TokenSentAt
+	}
+	return e.CreatedAt
 }
 
 func newToken() (token, hash string) {
@@ -268,16 +334,6 @@ func newToken() (token, hash string) {
 func hashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
-}
-
-func cut(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	for n > 0 && s[n]&0xC0 == 0x80 {
-		n--
-	}
-	return s[:n]
 }
 
 // confirmMail is the double opt-in email: plain words, one link.

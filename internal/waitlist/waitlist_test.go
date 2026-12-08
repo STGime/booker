@@ -75,8 +75,8 @@ func TestJoinAndConfirm(t *testing.T) {
 	if l, err := s.Confirm(ctx, token); err != nil || l != "de" {
 		t.Fatalf("confirm: %v %v", l, err)
 	}
-	if _, err := s.Confirm(ctx, token); !errors.Is(err, waitlist.ErrToken) {
-		t.Fatalf("link used twice: %v", err)
+	if l, err := s.Confirm(ctx, token); err != nil || l != "de" {
+		t.Fatalf("a second click on a link that worked: %v %v", l, err)
 	}
 	// confirmed: joining again sends nothing and changes nothing
 	*now = now.Add(time.Hour)
@@ -130,9 +130,7 @@ func TestFailedSendAndPurge(t *testing.T) {
 	s, mem, box, now := setup()
 	ctx := context.Background()
 	box.fail = true
-	if err := s.Join(ctx, waitlist.Join{Email: "a@example.com"}); err == nil {
-		t.Fatal("send failure must show")
-	}
+	_ = s.Join(ctx, waitlist.Join{Email: "a@example.com"}) // logged, not shown: the answer is the same for everyone
 	box.fail = false
 	if err := s.Join(ctx, waitlist.Join{Email: "a@example.com"}); err != nil || len(box.msgs) != 1 {
 		t.Fatalf("retry right away after a failed send: %v %d", err, len(box.msgs))
@@ -148,5 +146,79 @@ func TestFailedSendAndPurge(t *testing.T) {
 	all, _ := mem.WaitlistEntries(ctx)
 	if len(all) != 1 || all[0].Email != "b@example.com" {
 		t.Fatalf("kept: %+v", all)
+	}
+}
+
+func TestResendLimitsAndOldLinks(t *testing.T) {
+	s, mem, box, now := setup()
+	ctx := context.Background()
+	_ = s.Join(ctx, waitlist.Join{Email: "v@example.com", Source: "=HYPERLINK(1)"})
+	_, first := box.last(t)
+	if e, _ := mem.GetWaitlist(ctx, waitlist.ID("v@example.com")); e.Source != "" {
+		t.Fatalf("free text as source: %q", e.Source)
+	}
+	for i := 0; i < 5; i++ {
+		*now = now.Add(waitlist.ResendAfter + time.Second)
+		_ = s.Join(ctx, waitlist.Join{Email: "v@example.com"})
+	}
+	if len(box.msgs) != waitlist.MaxSendsPerDay {
+		t.Fatalf("at most %d emails a day, got %d", waitlist.MaxSendsPerDay, len(box.msgs))
+	}
+	*now = now.Add(24 * time.Hour)
+	_ = s.Join(ctx, waitlist.Join{Email: "v@example.com"})
+	if len(box.msgs) != waitlist.MaxSendsPerDay+1 {
+		t.Fatal("a new day allows another email")
+	}
+	_, latest := box.last(t)
+	if _, err := s.Confirm(ctx, first); !errors.Is(err, waitlist.ErrToken) {
+		t.Fatalf("a link two emails back: %v", err)
+	}
+	if _, err := s.Confirm(ctx, latest); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPrevLinkAndPurgeAfterResend(t *testing.T) {
+	s, mem, box, now := setup()
+	ctx := context.Background()
+	_ = s.Join(ctx, waitlist.Join{Email: "p@example.com"})
+	_, first := box.last(t)
+	// someone signs the address up again on day 6: the first link keeps working
+	*now = now.Add(6*24*time.Hour + 23*time.Hour)
+	_ = s.Join(ctx, waitlist.Join{Email: "p@example.com"})
+	*now = now.Add(2 * time.Hour)
+	if n, _ := s.Purge(ctx); n != 0 {
+		t.Fatal("purged although a fresh link is out")
+	}
+	if _, err := s.Confirm(ctx, first); err != nil {
+		t.Fatalf("first link after a resend: %v", err)
+	}
+	if e, _ := mem.GetWaitlist(ctx, waitlist.ID("p@example.com")); e.ConfirmedAt == nil {
+		t.Fatal("not confirmed")
+	}
+}
+
+func TestGateAndBackground(t *testing.T) {
+	s, _, box, _ := setup()
+	ctx := context.Background()
+	open := false
+	s.Gate = func() bool { return open }
+	if err := s.Join(ctx, waitlist.Join{Email: "g@example.com"}); !errors.Is(err, waitlist.ErrBusy) {
+		t.Fatalf("no budget: %v", err)
+	}
+	open = true
+	var jobs []func()
+	s.Go = func(f func()) { jobs = append(jobs, f) }
+	if err := s.Join(ctx, waitlist.Join{Email: "g@example.com"}); err != nil || len(box.msgs) != 0 || len(jobs) != 1 {
+		t.Fatalf("sent in the background: %v %d %d", err, len(box.msgs), len(jobs))
+	}
+	jobs[0]()
+	if len(box.msgs) != 1 {
+		t.Fatal("background send")
+	}
+	// confirmed or waiting addresses take no budget
+	open = false
+	if err := s.Join(ctx, waitlist.Join{Email: "g@example.com"}); err != nil {
+		t.Fatalf("waiting address: %v", err)
 	}
 }

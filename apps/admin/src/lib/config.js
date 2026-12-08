@@ -136,3 +136,15 @@ export function fillOffer(o) {
   }
   return o;
 }
+
+// A CSV file for spreadsheets (Excel in Germany too): UTF-8 with BOM, ";"
+// between cells, and cells that start like a formula (= + - @, tab, CR)
+// prefixed with ' so a spreadsheet shows them as text.
+export function toCSV(head, rows) {
+  const cell = (v) => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  return '\ufeff' + [head, ...rows].map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
+}

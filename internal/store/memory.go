@@ -779,7 +779,7 @@ func (m *Memory) WaitlistByToken(_ context.Context, tokenHash string) (WaitlistE
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, e := range m.waitlist {
-		if e.TokenHash != nil && *e.TokenHash == tokenHash {
+		if e.TokenHash != nil && *e.TokenHash == tokenHash || e.PrevTokenHash != nil && *e.PrevTokenHash == tokenHash {
 			return e, nil
 		}
 	}
@@ -799,6 +799,12 @@ func (m *Memory) UpdateWaitlist(_ context.Context, e WaitlistEntry, fields ...st
 			cur.TokenHash = e.TokenHash
 		case "token_sent_at":
 			cur.TokenSentAt = e.TokenSentAt
+		case "prev_token_hash":
+			cur.PrevTokenHash = e.PrevTokenHash
+		case "sends":
+			cur.Sends = e.Sends
+		case "sends_since":
+			cur.SendsSince = e.SendsSince
 		case "confirmed_at":
 			cur.ConfirmedAt = e.ConfirmedAt
 		case "lang":

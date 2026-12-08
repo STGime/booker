@@ -83,9 +83,9 @@ type API struct {
 	askTrial *limiter
 	askAll   *limiter
 	// the waiting list: sign-ups and confirmations per address, emails per hour
-	wlJoin, wlConfirm, wlMails *limiter
-	keyLim                     *limiter // per API key
-	badKey                     *limiter // failed API key lookups per client address
+	wlJoin, wlConfirm, wlWide, wlMails *limiter
+	keyLim                             *limiter // per API key
+	badKey                             *limiter // failed API key lookups per client address
 }
 
 // New builds the handler.
@@ -97,7 +97,18 @@ func New(svc *booking.Service, cfg Config) *API {
 		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute), badKey: newLimiter(20, time.Minute),
 		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
 		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour),
-		wlJoin: newLimiter(5, 10*time.Minute), wlConfirm: newLimiter(20, 10*time.Minute), wlMails: newLimiter(300, time.Hour)}
+		wlJoin: newLimiter(5, 10*time.Minute), wlConfirm: newLimiter(20, 10*time.Minute), wlWide: newLimiter(30, time.Hour), wlMails: newLimiter(300, time.Hour)}
+	if w := cfg.Waitlist; w != nil {
+		// the overall email budget, and sending after the answer
+		w.Gate = func() bool { return a.wlMails.allow("all") }
+		w.Go = func(f func()) {
+			a.mails.Add(1)
+			go func() {
+				defer a.mails.Done()
+				f()
+			}()
+		}
+	}
 	m := idMux{a.mux}
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]string{"status": "ok", "product": brand.Get().Name})
@@ -122,6 +133,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/waitlist", a.limitedBy(a.wlJoin, a.joinWaitlist))
 	m.HandleFunc("POST /v1/waitlist/confirm", a.limitedBy(a.wlConfirm, a.confirmWaitlist))
 	m.HandleFunc("GET /v1/platform/waitlist", a.super(a.platformWaitlist))
+	m.HandleFunc("DELETE /v1/platform/waitlist/{id}", a.super(a.deleteWaitlist))
 	m.HandleFunc("GET /v1/auth/config", a.authConfig)
 	m.HandleFunc("GET /v1/me", a.signedIn(a.me))
 	m.HandleFunc("POST /v1/me/venues", a.signedIn(a.createVenue))
@@ -993,12 +1005,15 @@ func Seed(ctx context.Context, svc *booking.Service, v engine.Venue) error {
 // emails go out for bookings made there.
 func SeedDemo(ctx context.Context, svc *booking.Service, id, name string) error {
 	if _, err := svc.Store.GetVenue(ctx, id); err == nil {
-		return nil
+		return svc.DemoSafe(ctx, id) // never adopt a real venue
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
 	v := fixture.Schwarzlicht()
 	v.ID, v.Name = id, name
+	for i := range v.Offers { // nobody pays anything on the demo
+		v.Offers[i].Price.Deposit = 0
+	}
 	return svc.SetVenue(ctx, v)
 }
 
