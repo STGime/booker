@@ -5416,7 +5416,7 @@
            "type": "string"
           }
          },
-         "description": "groups of resource ids that may be pushed together (2-12 each); tables by seats combine only within one group. Without: any tables, neighbours in list order preferred"
+         "description": "groups of resource ids that may be pushed together (2-12 each); units booked by capacity combine only within one group. Without: any units, neighbours in list order preferred"
         }
        }
       }
@@ -5480,7 +5480,7 @@
         },
         "seats": {
          "type": "integer",
-         "description": "seats at a table; needed when an offer takes this type by seats"
+         "description": "capacity in people of a unit booked one by one (e.g. the seats at a table, players on a paintball field); needed when an offer takes this type by capacity (count.bySeats). Shared (pool) types use capacity instead"
         }
        }
       }

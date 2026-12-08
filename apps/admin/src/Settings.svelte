@@ -310,12 +310,13 @@
   function setCountMode(rq, mode) {
     rq.count = mode === 'per' ? { perGuests: 6, max: 0 } : mode === 'seats' ? { bySeats: true } : { fixed: 1 };
   }
-  // A pool type has no count; by seats needs seats. Start the new type plain.
+  // A pool type has no count; by capacity needs a capacity on each unit
+  // (stored as seats). Start the new type plain.
   function setPartType(rq, typeId) {
     rq.typeId = typeId;
     if (isPool(typeId) || rq.count.bySeats) rq.count = { fixed: 1 };
   }
-  // Seats are asked for on types an offer takes by seats (or already set).
+  // Types an offer takes by capacity (or that have capacities set).
   const seatedType = (typeId) =>
     cfg.offers.some((o) => o.requirements.some((rq) => rq.typeId === typeId && rq.count.bySeats)) ||
     cfg.resources.some((r) => r.typeId === typeId && r.seats);
@@ -545,7 +546,7 @@
       {#each cfg.resourceTypes as type (type.id)}
         <div class="card">
           <h3 class="cardtitle">{name(type.name) || t('newType')}
-            <span class="meta">{type.pool ? t('poolSummary', { n: cfg.resources.filter((r) => r.typeId === type.id).reduce((a, r) => a + (+r.capacity || 0), 0) }) : t('unitsSummary', { n: cfg.resources.filter((r) => r.typeId === type.id).length })} · {t('everyMinutes', { n: type.rule.startEvery })}</span>
+            <span class="meta">{type.pool ? t('poolSummary', { n: cfg.resources.filter((r) => r.typeId === type.id).reduce((a, r) => a + (+r.capacity || 0), 0) }) : (cfg.resources.filter((r) => r.typeId === type.id).length === 1 ? t('unitsSummaryOne') : t('unitsSummary', { n: cfg.resources.filter((r) => r.typeId === type.id).length }))} · {t('everyMinutes', { n: type.rule.startEvery })}</span>
           </h3>
           <div class="grid3">
             <label>{t('nameEn')} <input bind:value={type.name.en} /></label>
