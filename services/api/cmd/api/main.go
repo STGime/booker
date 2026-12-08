@@ -13,6 +13,7 @@
 //	BACKFILL_GUEST_KEYS  venue ids: set guest keys on bookings written before them
 //	BACKUPS              1 = daily venue backups into the storage (default with STORE=eurobase)
 //	BACKUP_HOUR          venue-local hour after which the daily backup runs (default 3)
+//	ROBOT_KEY            key for the robot check (default: derived from EUROBASE_API_KEY and PROXY_SECRET)
 //	CRON_SECRET          enables scheduled jobs by HTTP (POST / {"job","secret"}), for
 //	                     servers that scale to zero; then set BACKUPS=0
 //	SIMULATE_PAYMENTS    1 = enable the dev payment endpoint
@@ -31,6 +32,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"log/slog"
 	"net/http"
 	"os"
@@ -46,6 +48,7 @@ import (
 	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/httpapi"
 	"github.com/STGime/booker/internal/notify"
+	"github.com/STGime/booker/internal/pow"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/internal/waitlist"
 	"github.com/STGime/booker/packages/brand"
@@ -169,6 +172,14 @@ func main() {
 		cfg.Assistant = &assistant.Assistant{Svc: svc, LLM: &assistant.Fal{Key: os.Getenv("FAL_AI_KEY"), URL: os.Getenv("LLM_URL"), Model: env("LLM_MODEL", "mistralai/mistral-small-3.2-24b-instruct")}}
 	}
 	log.Info("assistant", "on", cfg.Assistant != nil, "model", env("LLM_MODEL", "default"))
+	// The robot check in front of it needs one key on all instances:
+	// ROBOT_KEY, else derived from the secrets every instance has.
+	if k := os.Getenv("ROBOT_KEY") + os.Getenv("EUROBASE_API_KEY") + os.Getenv("PROXY_SECRET"); k != "" {
+		sum := sha256.Sum256([]byte("booker robot check\x00" + k))
+		cfg.Robot = &pow.Issuer{Key: sum[:]}
+	} else if env("STORE", "memory") != "memory" {
+		log.Warn("robot check: no ROBOT_KEY, EUROBASE_API_KEY or PROXY_SECRET; a random key works on one instance only")
+	}
 	api := httpapi.New(svc, cfg)
 	// Reminders, retries and housekeeping: the "emails" cron job on
 	// serverless hosting, else a loop in this process.

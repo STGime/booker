@@ -751,6 +751,67 @@
     }
    }
   },
+  "/v1/venues/{venue}/challenge": {
+   "get": {
+    "tags": [
+     "widget"
+    ],
+    "summary": "Robot check for one free-text question (proof of work, ALTCHA format)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "algorithm": {
+           "type": "string",
+           "enum": [
+            "SHA-256"
+           ]
+          },
+          "challenge": {
+           "type": "string"
+          },
+          "maxnumber": {
+           "type": "integer"
+          },
+          "salt": {
+           "type": "string"
+          },
+          "signature": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "Find the number n in 0..maxnumber with hex(sha256(salt + n)) == challenge and send it, with the other fields, as `proof` to /ask. Valid for 5 minutes, once."
+   }
+  },
   "/v1/venues/{venue}/ask": {
    "post": {
     "tags": [
@@ -948,10 +1009,32 @@
            "type": "string"
           },
           "description": "only these offers (the widget's filter)"
+         },
+         "proof": {
+          "type": "object",
+          "properties": {
+           "algorithm": {
+            "type": "string"
+           },
+           "challenge": {
+            "type": "string"
+           },
+           "number": {
+            "type": "integer"
+           },
+           "salt": {
+            "type": "string"
+           },
+           "signature": {
+            "type": "string"
+           }
+          },
+          "description": "the solved robot check from GET …/challenge; without it: 403 robot_check"
          }
         },
         "required": [
-         "text"
+         "text",
+         "proof"
         ]
        }
       }

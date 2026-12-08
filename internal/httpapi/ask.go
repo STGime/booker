@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/STGime/booker/internal/assistant"
+	"github.com/STGime/booker/internal/pow"
 )
 
 // ask answers a guest's free-text question with bookable proposals.
@@ -23,9 +24,10 @@ func (a *API) ask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Text   string   `json:"text"`
-		Lang   string   `json:"lang"`
-		Offers []string `json:"offers"` // only these (the widget's offers filter)
+		Text   string       `json:"text"`
+		Lang   string       `json:"lang"`
+		Offers []string     `json:"offers"` // only these (the widget's offers filter)
+		Proof  pow.Solution `json:"proof"`  // the answer to GET …/challenge
 	}
 	if err := decode(r, &in); err != nil {
 		bad(w, "invalid JSON: "+err.Error())
@@ -35,8 +37,13 @@ func (a *API) ask(w http.ResponseWriter, r *http.Request) {
 		bad(w, "ask in 1 to 500 characters")
 		return
 	}
-	// cost brakes (each question is one model call): per venue and day,
-	// less on a trial, and for the whole platform
+	// a robot check (one fresh challenge per question), then the cost
+	// brakes, as each question is one model call: per client address and
+	// day, per venue and day (less on a trial), and for the whole platform
+	if err := a.cfg.Robot.Verify(in.Proof, venueID); err != nil {
+		writeJSON(w, 403, apiError{Code: "robot_check", Message: "the robot check failed; fetch a new challenge"})
+		return
+	}
 	key := venueID
 	if paid, _ := a.svc.Paid(r.Context(), venueID); !paid {
 		key = "trial:" + venueID
@@ -45,7 +52,7 @@ func (a *API) ask(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(key, "trial:") {
 		lim = a.askTrial
 	}
-	if !lim.allow(key) || !a.askAll.allow("all") {
+	if !a.askIP.allow(a.clientIP(r)) || !lim.allow(key) || !a.askAll.allow("all") {
 		writeJSON(w, 429, apiError{Code: "rate_limited", Message: "the assistant has answered enough questions today"})
 		return
 	}
@@ -60,4 +67,19 @@ func (a *API) ask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, ans)
+}
+
+// RobotWork: the challenge's secret number is drawn from 0..RobotWork; a
+// browser needs about half that many hashes, well under a second.
+const RobotWork = 100000
+
+// challenge hands out a robot check for one question to the assistant.
+func (a *API) challenge(w http.ResponseWriter, r *http.Request) {
+	venueID := r.PathValue("venue")
+	if _, err := a.svc.Engine(r.Context(), venueID); err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, 200, a.cfg.Robot.New(venueID))
 }
