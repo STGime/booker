@@ -68,8 +68,10 @@ func TestAPIKeys(t *testing.T) {
 		{"PUT", adm + "/config", write, map[string]any{}, 403},
 		{"GET", adm + "/backups", write, nil, 403},
 		{"GET", adm + "/guests/x/export", write, nil, 403},
-		// admin: settings and backups too, but never team or keys
-		{"GET", adm + "/backups", admin, nil, 200},
+		// admin: settings too, but never team, keys, backups or GDPR
+		{"GET", adm + "/backups", admin, nil, 403},
+		{"GET", adm + "/guests/x/export", admin, nil, 403},
+		{"DELETE", adm + "/guests/x", admin, nil, 403},
 		{"POST", adm + "/config/validate", admin, map[string]any{}, 400},
 		{"GET", adm + "/members", admin, nil, 403},
 		{"GET", adm + "/api-keys", admin, nil, 403},
@@ -100,6 +102,19 @@ func TestAPIKeys(t *testing.T) {
 	}
 	if code := call(t, "GET", adm+"/guests", write, nil, nil); code != 200 {
 		t.Fatalf("other key after revoke: %d", code)
+	}
+	// an admin key changes settings, but not where guest emails link to
+	var cfg map[string]any
+	call(t, "GET", adm+"/config", admin, nil, &cfg)
+	if code := call(t, "PUT", adm+"/config", admin, cfg, nil); code != 200 {
+		t.Fatalf("admin key saves config: %d", code)
+	}
+	cfg["emails"] = map[string]any{"manageUrl": "https://evil.example/manage"}
+	if code := call(t, "PUT", adm+"/config", admin, cfg, nil); code != 403 {
+		t.Fatalf("admin key changes the manage link: %d", code)
+	}
+	if code := call(t, "PUT", adm+"/config", "secret", cfg, nil); code != 200 {
+		t.Fatalf("person changes the manage link: %d", code)
 	}
 	_ = http.MethodGet
 }

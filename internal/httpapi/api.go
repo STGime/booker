@@ -125,12 +125,12 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/venues/{venue}/config/validate", a.admin(a.validateConfig))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/bookings", a.book(a.staffBooking))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/series", a.book(a.bookSeries))
-	m.HandleFunc("GET /v1/admin/venues/{venue}/backups", a.admin(a.backups))
-	m.HandleFunc("POST /v1/admin/venues/{venue}/backups", a.admin(a.createBackup))
-	m.HandleFunc("GET /v1/admin/venues/{venue}/backups/{name}", a.admin(a.downloadBackup))
-	m.HandleFunc("DELETE /v1/admin/venues/{venue}/backups/{name}", a.admin(a.deleteBackup))
-	m.HandleFunc("POST /v1/admin/venues/{venue}/backups/{name}/restore", a.admin(a.restoreStoredBackup))
-	m.HandleFunc("POST /v1/admin/venues/{venue}/restore", a.admin(a.restoreUploadedBackup))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/backups", a.person(a.backups))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/backups", a.person(a.createBackup))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/backups/{name}", a.person(a.downloadBackup))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/backups/{name}", a.person(a.deleteBackup))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/backups/{name}/restore", a.person(a.restoreStoredBackup))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/restore", a.person(a.restoreUploadedBackup))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guests", a.book(a.guests))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}", a.book(a.guest))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/note", a.book(a.guestNote))
@@ -139,8 +139,8 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/venues/{venue}/guests/{key}/merge", a.book(a.mergeGuest))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/tags", a.book(a.guestTags))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guest-tags", a.book(a.venueTags))
-	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}/export", a.admin(a.guestExport))
-	m.HandleFunc("DELETE /v1/admin/venues/{venue}/guests/{key}", a.admin(a.forgetGuest))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}/export", a.person(a.guestExport))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/guests/{key}", a.person(a.forgetGuest))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/restore", a.book(a.restore))
 	m.HandleFunc("GET /v1/admin/bookings/{id}/attachments", a.view(a.attachments))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/attachments", a.book(a.addAttachment))
@@ -807,6 +807,17 @@ func (a *API) putConfig(w http.ResponseWriter, r *http.Request) {
 	v, ok := a.decodeVenue(w, r)
 	if !ok {
 		return
+	}
+	if who(r).Key != nil { // guest emails link there, with the guest's token: people only
+		cur, err := a.svc.Engine(r.Context(), r.PathValue("venue"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if cur.Venue().Emails.ManageURL != v.Emails.ManageURL {
+			writeJSON(w, 403, apiError{Code: "forbidden", Message: "the manage link address can only be changed by a signed-in admin"})
+			return
+		}
 	}
 	orphans, err := a.svc.UpdateVenue(r.Context(), v, r.URL.Query().Get("force") == "1")
 	if errors.Is(err, booking.ErrConfigConflict) {

@@ -324,7 +324,7 @@
   // (keyboard / screen reader alternative: the "Change / move" panel)
   let drag = $state(null);
   let justDragged = false;
-  const canDrag = (b) => b.kind === 'booking' && b.booking.status !== 'cancelled';
+  const canDrag = (b) => canBook && b.kind === 'booking' && b.booking.status !== 'cancelled';
 
   function dragStart(e, b) {
     // touch: a swipe scrolls the timeline; tap → details → Change / move
@@ -473,9 +473,18 @@
       await load();
     } catch (err) {
       panel.error = errText(err);
+      if (err instanceof ApiError && err.status === 403) refreshMe(); // role changed meanwhile
     } finally {
       busy = false;
     }
+  }
+
+  // after a 403: maybe an admin changed this person's level; show what is allowed now
+  async function refreshMe() {
+    try {
+      me = await c.me();
+      if (!canBook && tab === 'guests' || !isAdmin && (tab === 'settings' || tab === 'team')) tab = 'day';
+    } catch {}
   }
 
   function clickRow(e, r) {
@@ -567,10 +576,10 @@
   {:else if tab === 'team' && isAdmin}
     {#key venueId}<Team client={c} {t} me={me.user.id} />{/key}
   {:else if day && rng}
-    <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{t(touch ? 'hintTouch' : 'hint')}</span></p>
+    <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{canBook ? t(touch ? 'hintTouch' : 'hint') : t('viewOnlyHint')}</span></p>
     {#if status}<p class="status">{status}</p>{/if}
     {#if day.over?.length}<p class="overlimit" role="status">⚠ {t('overLimit', { limit: day.venue.maxGuestsAtOnce, times: day.over.map((o) => t('overLimitAt', { from: tf(minuteOf(o.start, tz, day.date)), to: tf(minuteOf(o.end, tz, day.date)), guests: o.guests })).join(', ') })}</p>{/if}
-    <div class="timeline" role="grid">
+    <div class="timeline" class:movable={canBook} role="grid">
       <div class="head" role="row">
         <div class="label"></div>
         <div class="track">
@@ -948,7 +957,7 @@
   .track { position: relative; height: 34px; border-bottom: 1px solid #f0eef4; cursor: copy; }
   .grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid #f0eef4; pointer-events: none; }
   .bar { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; padding: 0 6px; font-size: 0.75rem; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 0; border: 0; color: #fff; background: #5b3df5; cursor: pointer; }
-  @media (pointer: fine) { .bar.booking { touch-action: none; cursor: grab; } }
+  @media (pointer: fine) { .timeline.movable .bar.booking { touch-action: none; cursor: grab; } }
   /* phones: tabs scroll sideways, the date bar wraps, narrower names */
   @media (max-width: 640px) {
     .app { padding: 12px; }

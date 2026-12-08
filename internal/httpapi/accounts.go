@@ -136,7 +136,6 @@ func (a *API) auth(keys bool, h http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// staff: venue team (owner or staff) or a superuser; owner: owners only.
 // Venue routes by the access level they need (see store.RoleView). API keys
 // work like a member with the key's level, except on person routes.
 func (a *API) view(h http.HandlerFunc) http.HandlerFunc {
@@ -149,8 +148,9 @@ func (a *API) admin(h http.HandlerFunc) http.HandlerFunc {
 	return a.venueAccess(booking.RoleAdmin, true, h)
 }
 
-// person: admin routes a key may not use (team and API keys: otherwise a
-// leaked key could make new keys; the email test mails the signed-in person).
+// person: admin routes a key may not use: team and API keys (a leaked key
+// could make new keys), backups (they hold guests' manage tokens), GDPR
+// export and erasure, and the email test (it mails the signed-in person).
 func (a *API) person(h http.HandlerFunc) http.HandlerFunc {
 	return a.venueAccess(booking.RoleAdmin, false, h)
 }

@@ -649,7 +649,7 @@
   "removeTag": "Remove tag {tag}",
   "filterByTag": "Filter by tag",
   "apiTab": "API keys",
-  "apiIntro": "Let other systems work with your venue: your POS, your website, a script. A key has an access level like a team member. View keys see bookings and the day plan. Book keys also book, change and cancel, block times and see guests with their contact details. Admin keys can also change settings and backups. No key can manage the team or other keys. Give each system the lowest level it needs.",
+  "apiIntro": "Let other systems work with your venue: your POS, your website, a script. A key has an access level like a team member. View keys see the day plan and bookings, including the name and contact details on each booking. Book keys also book, change and cancel, block times and work with guest records. Admin keys can also change settings. No key manages the team, other keys or backups, and none exports or deletes guest data: that takes a signed-in admin. Give each system the lowest level it needs.",
   "apiSecretOnce": "Copy this key now – it is shown only once:",
   "copy": "Copy",
   "apiKeyName": "Name",

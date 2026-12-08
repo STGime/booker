@@ -155,7 +155,7 @@ func (n *Notifier) RenderPlatform(ts map[string]engine.EmailTemplate, kind, lang
 	if kind == "platform_welcome" {
 		days = fmt.Sprint(booking.TrialDays)
 	}
-	role := l["role_"+d.Role]
+	role := l["role_"+store.NormRole(d.Role)]
 	values := map[string]string{"venue": d.Venue, "role": role, "days": days, "trial_end": trialEnd,
 		"subject": d.Subject, "message": d.Message, "brand": br.Name, "button": ""}
 	w.values = values

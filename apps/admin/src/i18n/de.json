@@ -649,7 +649,7 @@
   "removeTag": "Tag {tag} entfernen",
   "filterByTag": "Nach Tag filtern",
   "apiTab": "API-Schlüssel",
-  "apiIntro": "Lass andere Systeme mit deinem Standort arbeiten: deine Kasse, deine Website, ein Skript. Ein Schlüssel hat eine Zugriffsstufe wie ein Teammitglied. Ansehen-Schlüssel sehen Buchungen und den Tagesplan. Buchen-Schlüssel buchen, ändern und stornieren zusätzlich, sperren Zeiten und sehen Gäste mit Kontaktdaten. Admin-Schlüssel können auch Einstellungen und Datensicherungen ändern. Kein Schlüssel verwaltet das Team oder andere Schlüssel. Gib jedem System die niedrigste Stufe, die es braucht.",
+  "apiIntro": "Lass andere Systeme mit deinem Standort arbeiten: deine Kasse, deine Website, ein Skript. Ein Schlüssel hat eine Zugriffsstufe wie ein Teammitglied. Ansehen-Schlüssel sehen Tagesplan und Buchungen, mit Name und Kontaktdaten zu jeder Buchung. Buchen-Schlüssel buchen, ändern und stornieren zusätzlich, sperren Zeiten und arbeiten mit Gästedaten. Admin-Schlüssel können auch Einstellungen ändern. Kein Schlüssel verwaltet Team, andere Schlüssel oder Datensicherungen, und keiner exportiert oder löscht Gästedaten: Das geht nur angemeldet als Admin. Gib jedem System die niedrigste Stufe, die es braucht.",
   "apiSecretOnce": "Kopiere den Schlüssel jetzt – er wird nur einmal angezeigt:",
   "copy": "Kopieren",
   "apiKeyName": "Name",

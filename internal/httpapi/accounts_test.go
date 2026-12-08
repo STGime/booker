@@ -157,6 +157,9 @@ func TestAccountsAndRoles(t *testing.T) {
 	if code := call(t, "PATCH", vb+"/members/staff", "tok-owner", map[string]any{"role": "viewer"}, nil); code != 400 {
 		t.Errorf("unknown role: %d", code)
 	}
+	if code := call(t, "PATCH", vb+"/members/owner", "tok-owner", map[string]any{"role": "view"}, nil); code != 409 {
+		t.Errorf("last admin to view: %d", code)
+	}
 	// last owner stays
 	if code := call(t, "DELETE", vb+"/members/owner", "tok-owner", nil, nil); code != 409 {
 		t.Fatalf("remove last owner: %d", code)

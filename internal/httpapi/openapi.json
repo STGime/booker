@@ -347,6 +347,7 @@
      }
     ],
     "x-access": "admin",
+    "x-person-only": true,
     "description": "Access: admin, signed-in person only (API keys cannot)."
    },
    "post": {
@@ -430,7 +431,8 @@
       "admin": []
      }
     ],
-    "x-access": "admin"
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/venues/{venue}/api-keys/{id}": {
@@ -485,6 +487,7 @@
      }
     ],
     "x-access": "admin",
+    "x-person-only": true,
     "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
@@ -1536,6 +1539,7 @@
      }
     ],
     "x-access": "admin",
+    "x-person-only": true,
     "description": "Access: admin, signed-in person only (API keys cannot)."
    },
    "post": {
@@ -1609,7 +1613,8 @@
       "admin": []
      }
     ],
-    "x-access": "admin"
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/venues/{venue}/members/{user}": {
@@ -1689,7 +1694,8 @@
       "admin": []
      }
     ],
-    "x-access": "admin"
+    "x-access": "admin",
+    "x-person-only": true
    },
    "delete": {
     "tags": [
@@ -1736,7 +1742,8 @@
       "admin": []
      }
     ],
-    "x-access": "admin"
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/venues/{venue}/day": {
@@ -2292,13 +2299,14 @@
       }
      }
     ],
-    "description": "Access: admin. Daily backups (and safety backups taken before a restore) are kept keepDays days; manual ones until deleted.",
+    "description": "Access: admin, signed-in person only (API keys cannot). Daily backups (and safety backups taken before a restore) are kept keepDays days; manual ones until deleted.",
     "security": [
      {
       "admin": []
      }
     ],
-    "x-access": "admin"
+    "x-access": "admin",
+    "x-person-only": true
    },
    "post": {
     "tags": [
@@ -2343,7 +2351,8 @@
      }
     ],
     "x-access": "admin",
-    "description": "Access: admin."
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
   "/v1/admin/venues/{venue}/backups/{name}": {
@@ -2400,7 +2409,8 @@
      }
     ],
     "x-access": "admin",
-    "description": "Access: admin."
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    },
    "delete": {
     "tags": [
@@ -2447,7 +2457,8 @@
      }
     ],
     "x-access": "admin",
-    "description": "Access: admin."
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
   "/v1/admin/venues/{venue}/backups/{name}/restore": {
@@ -2505,13 +2516,14 @@
       "description": "backup file name from the list"
      }
     ],
-    "description": "Access: admin. A safety backup of the current state is taken first (restore it to undo). If the restore stops halfway, run it again.",
+    "description": "Access: admin, signed-in person only (API keys cannot). A safety backup of the current state is taken first (restore it to undo). If the restore stops halfway, run it again.",
     "security": [
      {
       "admin": []
      }
     ],
-    "x-access": "admin"
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/venues/{venue}/restore": {
@@ -2579,13 +2591,14 @@
       }
      }
     },
-    "description": "Access: admin. 400 invalid_backup when the file is not a backup of this venue.",
+    "description": "Access: admin, signed-in person only (API keys cannot). 400 invalid_backup when the file is not a backup of this venue.",
     "security": [
      {
       "admin": []
      }
     ],
-    "x-access": "admin"
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/venues/{venue}/guests": {
@@ -2883,13 +2896,14 @@
       "description": "guest key from the guest list"
      }
     ],
-    "description": "Access: admin. Refused while the guest has upcoming bookings (409 future_bookings).",
+    "description": "Access: admin, signed-in person only (API keys cannot). Refused while the guest has upcoming bookings (409 future_bookings).",
     "security": [
      {
       "admin": []
      }
     ],
-    "x-access": "admin"
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/venues/{venue}/guests/{key}/note": {
@@ -3290,7 +3304,8 @@
      }
     ],
     "x-access": "admin",
-    "description": "Access: admin."
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
   "/v1/admin/venues/{venue}/blocks": {
@@ -4805,7 +4820,8 @@
       "admin": []
      }
     ],
-    "x-access": "admin"
+    "x-access": "admin",
+    "x-person-only": true
    }
   },
   "/v1/admin/bookings/{id}/emails": {
@@ -6541,7 +6557,7 @@
    "admin": {
     "type": "http",
     "scheme": "bearer",
-    "description": "A team member's access token (Eurobase Auth), or a venue API key (vk_…) for integrations. Team members and API keys have one of three access levels for a venue: view (day plan and bookings, read only), book (also book, change and cancel; blocks, guests, attachments, emails) and admin (also settings, backups, GDPR export and delete). Each operation names the level it needs (Access, x-access). A key belongs to one venue and acts with its level, but never manages the team or API keys and never sends test emails: that takes a signed-in admin. 600 requests a minute per key; repeated invalid keys from one address get 429. Create keys in the admin under Settings → API keys."
+    "description": "A team member's access token (Eurobase Auth), or a venue API key (vk_…) for integrations. Team members and API keys have one of three access levels for a venue: view (day plan and bookings, read only), book (also book, change and cancel; blocks, guests, attachments, emails) and admin (also settings, backups, GDPR export and delete). Each operation names the level it needs (Access, x-access). A key belongs to one venue and acts with its level, but never manages the team, API keys or backups, never exports or erases guest data, never changes the manage link address and never sends test emails: that takes a signed-in admin (x-person-only). 600 requests a minute per key; repeated invalid keys from one address get 429. Create keys in the admin under Settings → API keys."
    }
   }
  }

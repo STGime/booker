@@ -368,7 +368,7 @@ spec = {
     "components": {"schemas": schemas, "securitySchemes": {"admin": {"type": "http", "scheme": "bearer", "description": "A team member's access token (Eurobase Auth), or a venue API key (vk_…) for integrations. "
     "Team members and API keys have one of three access levels for a venue: view (day plan and bookings, read only), book (also book, change and cancel; blocks, guests, attachments, emails) "
     "and admin (also settings, backups, GDPR export and delete). Each operation names the level it needs (Access, x-access). "
-    "A key belongs to one venue and acts with its level, but never manages the team or API keys and never sends test emails: that takes a signed-in admin. "
+    "A key belongs to one venue and acts with its level, but never manages the team, API keys or backups, never exports or erases guest data, never changes the manage link address and never sends test emails: that takes a signed-in admin (x-person-only). "
     "600 requests a minute per key; repeated invalid keys from one address get 429. "
     "Create keys in the admin under Settings → API keys."}}},
 }
@@ -376,11 +376,17 @@ spec = {
 import re
 api_go = open(os.path.join(os.path.dirname(__file__), "..", "internal", "httpapi", "api.go")).read()
 LEVEL = {"view": "view", "book": "book", "admin": "admin", "person": "admin, signed-in person only (API keys cannot)"}
-for method, path, wrap in re.findall(r'HandleFunc\("(\w+) (/v1/admin/[^"]+)", a\.(view|book|admin|person)\(', api_go):
+admin_routes = re.findall(r'HandleFunc\("\w+ /v1/admin/[^"]+"', api_go)
+levelled = re.findall(r'HandleFunc\("(\w+) (/v1/admin/[^"]+)", a\.(view|book|admin|person)\(', api_go)
+if len(levelled) != len(admin_routes):
+    raise SystemExit("every /v1/admin route needs a.view, a.book, a.admin or a.person")
+for method, path, wrap in levelled:
     o = paths.get(path, {}).get(method.lower())
     if o is None:
         raise SystemExit(f"api.go route {method} {path} is not documented")
     o["x-access"] = wrap if wrap != "person" else "admin"
+    if wrap == "person":
+        o["x-person-only"] = True
     o["description"] = ("Access: " + LEVEL[wrap] + ". " + o.get("description", "")).strip()
 out = os.path.join(os.path.dirname(__file__), "..", "internal", "httpapi", "openapi.json")
 with open(out, "w") as f:
