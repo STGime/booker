@@ -1,14 +1,15 @@
 <script>
-  // API keys for integrators (a POS, the venue's website, a script): read
-  // keys only read, write keys can do what staff can. A secret is
-  // shown once, right after it is made.
+  // API keys for integrators (a POS, the venue's website, a script), each
+  // with an access level like a team member (view, book, admin). A secret
+  // is shown once, right after it is made.
   import { formatMinutes } from './lib/time.js';
+  import { normRole } from './lib/config.js';
 
   let { client, lang, t, tz, fmt = '24h', venueId } = $props();
 
   let list = $state(null);
   let name = $state('');
-  let scope = $state('read');
+  let scope = $state('view');
   let busy = $state(false);
   let err = $state('');
   let secret = $state(''); // the new key's secret, until the page is left
@@ -95,8 +96,7 @@
     <label>{t('apiKeyName')} <input required maxlength="60" bind:value={name} placeholder={t('apiKeyNameHint')} /></label>
     <label>{t('apiKeyScope')}
       <select bind:value={scope}>
-        <option value="read">{t('apiScopeRead')}</option>
-        <option value="write">{t('apiScopeWrite')}</option>
+        {#each ['view', 'book', 'admin'] as r}<option value={r}>{t(`role_${r}`)}</option>{/each}
       </select>
     </label>
     <button class="primary" disabled={busy || !name.trim() || active.length >= 10}>{t('apiCreate')}</button>
@@ -113,7 +113,7 @@
         {#each list as k (k.id)}
           <tr class:revoked={k.revokedAt}>
             <td>{k.name}<br /><small class="muted">{t('apiCreatedBy', { who: k.createdBy || '–', when: when(k.createdAt) })}</small></td>
-            <td>{k.scope === 'write' ? t('apiScopeWrite') : t('apiScopeRead')}</td>
+            <td>{t(`role_${normRole(k.scope) || 'view'}`)}</td>
             <td><code>{k.prefix}…</code></td>
             <td>{k.revokedAt ? t('apiRevokedAt', { when: when(k.revokedAt) }) : when(k.lastUsedAt)}</td>
             <td>{#if !k.revokedAt}<button class="danger" disabled={busy} onclick={() => revoke(k)}>{t('apiRevoke')}</button>{/if}</td>

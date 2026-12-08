@@ -301,6 +301,7 @@ func (m *Memory) PutMembership(_ context.Context, x Membership) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	x.ID = MembershipID(x.VenueID, x.UserID)
+	x.Role = NormRole(x.Role)
 	m.members[x.ID] = x
 	return nil
 }
@@ -699,6 +700,7 @@ func (m *Memory) InsertAPIKey(_ context.Context, k APIKey) error {
 	if _, ok := m.apiKeys[k.ID]; ok {
 		return ErrConflict
 	}
+	k.Scope = NormRole(k.Scope)
 	m.apiKeys[k.ID] = k
 	return nil
 }

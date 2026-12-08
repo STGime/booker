@@ -616,7 +616,7 @@ func TestStoreMemberships(t *testing.T) {
 			// replacing changes the role
 			_ = s.PutMembership(ctx, store.Membership{VenueID: "ma", UserID: "u2", Email: "b@x.test", Role: "owner", CreatedAt: now})
 			ms, err := s.VenueMembers(ctx, "ma")
-			if err != nil || len(ms) != 2 || ms[1].UserID != "u2" || ms[1].Role != "owner" {
+			if err != nil || len(ms) != 2 || ms[1].UserID != "u2" || ms[1].Role != "admin" {
 				t.Fatalf("venue members: %+v %v", ms, err)
 			}
 			us, _ := s.UserMemberships(ctx, "u1")
@@ -741,7 +741,7 @@ func TestStoreAPIKeys(t *testing.T) {
 			_ = s.InsertAPIKey(ctx, store.APIKey{ID: "bb22", VenueID: "kv", Name: "Web", Prefix: "vk_def", Scope: "write", CreatedAt: now.Add(time.Second)})
 			_ = s.InsertAPIKey(ctx, store.APIKey{ID: "cc33", VenueID: "other", Name: "X", Prefix: "vk_x", Scope: "read", CreatedAt: now})
 			got, err := s.GetAPIKey(ctx, "aa11")
-			if err != nil || got.Name != "POS" || got.Scope != "read" || got.RevokedAt != nil || !got.CreatedAt.Equal(now) {
+			if err != nil || got.Name != "POS" || got.Scope != "view" || got.RevokedAt != nil || !got.CreatedAt.Equal(now) {
 				t.Fatalf("get: %+v %v", got, err)
 			}
 			if _, err := s.GetAPIKey(ctx, "zz"); !errors.Is(err, store.ErrNotFound) {

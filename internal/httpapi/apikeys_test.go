@@ -21,15 +21,26 @@ func TestAPIKeys(t *testing.T) {
 		Key    map[string]any `json:"key"`
 		Secret string         `json:"secret"`
 	}
-	if code := call(t, "POST", adm+"/api-keys", "secret", map[string]any{"name": "Kasse", "scope": "read"}, &created); code != 201 || len(created.Secret) < 40 || created.Key["scope"] != "read" {
+	if code := call(t, "POST", adm+"/api-keys", "secret", map[string]any{"name": "Kasse", "scope": "read"}, &created); code != 201 || len(created.Secret) < 40 || created.Key["scope"] != "view" {
 		t.Fatalf("create: %d %+v", code, created)
 	}
 	read := created.Secret
-	call(t, "POST", adm+"/api-keys", "secret", map[string]any{"name": "Website", "scope": "write"}, &created)
+	call(t, "POST", adm+"/api-keys", "secret", map[string]any{"name": "Website", "scope": "book"}, &created)
 	write := created.Secret
+	if created.Key["scope"] != "book" {
+		t.Fatalf("book key: %+v", created.Key)
+	}
+	call(t, "POST", adm+"/api-keys", "secret", map[string]any{"name": "Setup", "scope": "admin"}, &created)
+	admin := created.Secret
+	if code := call(t, "POST", adm+"/api-keys", "secret", map[string]any{"name": "X", "scope": "owner"}, nil); code != 201 {
+		t.Fatalf("legacy scope owner: %d", code)
+	}
+	if code := call(t, "POST", adm+"/api-keys", "secret", map[string]any{"name": "X", "scope": "root"}, nil); code != 400 {
+		t.Fatalf("bad scope: %d", code)
+	}
 	var list struct{ Keys []map[string]any }
 	call(t, "GET", adm+"/api-keys", "secret", nil, &list)
-	if len(list.Keys) != 2 || list.Keys[0]["prefix"] == "" {
+	if len(list.Keys) != 4 || list.Keys[0]["prefix"] == "" {
 		t.Fatalf("list: %+v", list)
 	}
 	for _, k := range list.Keys {
@@ -44,14 +55,27 @@ func TestAPIKeys(t *testing.T) {
 		body             any
 		want             int
 	}{
+		// view: sees bookings and the day plan, nothing else
 		{"GET", adm + "/bookings?from=2026-12-05&to=2026-12-05", read, nil, 200},
-		{"GET", adm + "/guests", read, nil, 200},
-		{"POST", adm + "/bookings", read, body, 403},  // read only
-		{"POST", adm + "/bookings", write, body, 201}, // write books
-		{"GET", adm + "/members", write, nil, 403},    // owner route
-		{"GET", adm + "/api-keys", write, nil, 403},   // keys don't manage keys
+		{"GET", adm + "/day?date=2026-12-05", read, nil, 200},
+		{"GET", adm + "/config", read, nil, 200},
+		{"GET", adm + "/guests", read, nil, 403},
+		{"POST", adm + "/bookings", read, body, 403},
+		{"POST", adm + "/blocks", read, map[string]any{}, 403},
+		// book: bookings and the day's work, no settings
+		{"POST", adm + "/bookings", write, body, 201},
+		{"GET", adm + "/guests", write, nil, 200},
 		{"PUT", adm + "/config", write, map[string]any{}, 403},
-		{"GET", ts.URL + "/v1/me", write, nil, 403},
+		{"GET", adm + "/backups", write, nil, 403},
+		{"GET", adm + "/guests/x/export", write, nil, 403},
+		// admin: settings and backups too, but never team or keys
+		{"GET", adm + "/backups", admin, nil, 200},
+		{"POST", adm + "/config/validate", admin, map[string]any{}, 400},
+		{"GET", adm + "/members", admin, nil, 403},
+		{"GET", adm + "/api-keys", admin, nil, 403},
+		{"POST", adm + "/api-keys", admin, map[string]any{"name": "more", "scope": "admin"}, 403},
+		{"POST", adm + "/emails/test", admin, map[string]any{}, 403},
+		{"GET", ts.URL + "/v1/me", admin, nil, 403},
 		{"GET", ts.URL + "/v1/platform/venues", write, nil, 403},
 		{"GET", ts.URL + "/v1/admin/venues/other/bookings", read, nil, 403},
 		{"GET", adm + "/bookings", "vk_unknown", nil, 401},
@@ -71,7 +95,7 @@ func TestAPIKeys(t *testing.T) {
 	if code := call(t, "DELETE", adm+"/api-keys/"+id, "secret", nil, nil); code != 200 {
 		t.Fatalf("revoke: %d", code)
 	}
-	if code := call(t, "GET", adm+"/guests", read, nil, nil); code != 401 {
+	if code := call(t, "GET", adm+"/day?date=2026-12-05", read, nil, nil); code != 401 {
 		t.Fatalf("revoked key: %d", code)
 	}
 	if code := call(t, "GET", adm+"/guests", write, nil, nil); code != 200 {

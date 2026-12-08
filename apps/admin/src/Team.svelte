@@ -1,10 +1,12 @@
 <script>
-  // The venue's team: who may open it, as owner or staff (owners only).
+  // The venue's team: who may open it, with which access level (admins only).
+  import { normRole } from './lib/config.js';
   let { client, t, me } = $props();
 
   let list = $state(null);
   let email = $state('');
-  let role = $state('staff');
+  let role = $state('book');
+  const roles = ['view', 'book', 'admin'];
   let busy = $state(false);
   let err = $state('');
   let msg = $state('');
@@ -58,10 +60,9 @@
           <tr>
             <td>{m.email}{#if m.user_id === me}<span class="you"> ({t('you')})</span>{/if}</td>
             <td>
-              <select aria-label={t('roleOf', { email: m.email })} value={m.role} disabled={busy}
+              <select aria-label={t('roleOf', { email: m.email })} value={normRole(m.role)} disabled={busy}
                 onchange={(e) => run(() => client.setRole(m.user_id, e.currentTarget.value), t('roleChanged'))}>
-                <option value="owner">{t('role_owner')}</option>
-                <option value="staff">{t('role_staff')}</option>
+                {#each roles as r}<option value={r}>{t(`role_${r}`)}</option>{/each}
               </select>
             </td>
             <td class="r">
@@ -76,7 +77,7 @@
   <form class="add" onsubmit={add}>
     <label>{t('emailAddress')} <input type="email" required bind:value={email} /></label>
     <label>{t('role')}
-      <select bind:value={role}><option value="staff">{t('role_staff')}</option><option value="owner">{t('role_owner')}</option></select>
+      <select bind:value={role}>{#each roles as r}<option value={r}>{t(`role_${r}`)}</option>{/each}</select>
     </label>
     <button class="primary" disabled={busy || !email.trim()}>{t('addMember')}</button>
   </form>

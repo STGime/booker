@@ -124,7 +124,7 @@ func TestPlatformArea(t *testing.T) {
 		t.Fatalf("users: %d %+v", code, us)
 	}
 	for _, u := range us.Users {
-		if u.ID == "staff" && (len(u.Venues) != 1 || u.Venues[0].Role != "staff") {
+		if u.ID == "staff" && (len(u.Venues) != 1 || u.Venues[0].Role != "book") {
 			t.Fatalf("user venues %+v", u)
 		}
 	}

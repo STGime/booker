@@ -17,10 +17,10 @@ import (
 
 // API keys let an integrator's system (a POS, a website, a script) use one
 // venue's admin API without a person's login. The secret is shown once;
-// only its SHA-256 is stored. "read" keys may only read.
+// only its SHA-256 is stored. A key has one of the access levels of team
+// members (view, book, admin); admin keys still cannot manage the team or
+// API keys, which takes a person.
 const (
-	ScopeRead  = "read"
-	ScopeWrite = "write"
 	// APIKeyPrefix starts every secret, so leaked keys are easy to find.
 	APIKeyPrefix = "vk_"
 	// MaxAPIKeys: active keys per venue.
@@ -77,8 +77,8 @@ func (s *Service) CreateAPIKey(ctx context.Context, venueID, name, scope, by str
 	if name == "" || utf8.RuneCountInString(name) > 60 || strings.ContainsAny(name, "\r\n") {
 		return "", store.APIKey{}, fmt.Errorf("%w: a key needs a name of at most 60 characters", ErrInvalid)
 	}
-	if scope != ScopeRead && scope != ScopeWrite {
-		return "", store.APIKey{}, fmt.Errorf("%w: scope is read or write", ErrInvalid)
+	if scope = store.NormRole(scope); scope == "" {
+		return "", store.APIKey{}, fmt.Errorf("%w: scope is view, book or admin", ErrInvalid)
 	}
 	if _, err := s.Engine(ctx, venueID); err != nil {
 		return "", store.APIKey{}, err

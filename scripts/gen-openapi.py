@@ -11,6 +11,7 @@ import json, os
 def ref(n): return {"$ref": f"#/components/schemas/{n}"}
 def arr(x): return {"type": "array", "items": x}
 S = {"type": "string"}; I = {"type": "integer"}; B = {"type": "boolean"}
+ROLE = {"type": "string", "enum": ["view", "book", "admin"], "description": "access level: view sees the day plan and bookings; book also books, changes and cancels and does the day's work (blocks, guests, attachments, emails); admin also settings, team, API keys, backups and GDPR. The older names still work: owner = admin, staff = book, and for keys read = view, write = book"}
 DT = {"type": "string", "format": "date-time"}
 DATE = {"type": "string", "format": "date", "example": "2026-12-05"}
 CENTS = {"type": "integer", "description": "amount in euro cents"}
@@ -105,8 +106,8 @@ schemas = {
         "dryRun": {**B, "description": "only report which dates are free"},
         "seriesId": {**S, "description": "optional, makes retries safe"}})]},
     "SeriesResult": obj({"seriesId": S, "ok": I, "failed": I, "occurrences": arr(obj({"date": DATE, "start": DT, "bookingId": S, "error": S, "message": S}))}),
-    "Membership": obj({"id": S, "venue_id": S, "user_id": S, "email": S, "role": {**S, "enum": ["owner", "staff"]}, "created_at": DT}),
-    "MyVenue": obj({"id": S, "name": S, "role": {**S, "enum": ["owner", "staff"]}, "plan": {**S, "enum": ["trial", "paid"]},
+    "Membership": obj({"id": S, "venue_id": S, "user_id": S, "email": S, "role": ROLE, "created_at": DT}),
+    "MyVenue": obj({"id": S, "name": S, "role": ROLE, "plan": {**S, "enum": ["trial", "paid"]},
                     "trialEnds": {**DT, "description": "end of the test period; emails are sent only on a paid plan"}}),
     "BackupInfo": obj({"name": S, "kind": {**S, "enum": ["daily", "manual", "pre-restore"]}, "size": I, "created": DT}),
     "Attachment": obj({"id": S, "venue_id": S, "booking_id": S, "name": S, "content_type": S, "size": I, "file_key": S, "created_at": DT}),
@@ -128,7 +129,7 @@ schemas = {
                          "tags": {**arr(S), "description": "set with PUT …/tags; left out here, the guest keeps theirs"}},
                         desc="what staff keep about a guest beyond the bookings; one line of at most 200 characters per field"),
     "APIKey": obj({"id": {**S, "description": "short handle, for revoking"}, "name": S, "prefix": {**S, "description": "the secret's first characters"},
-                   "scope": {**S, "enum": ["read", "write"]}, "createdBy": S, "createdAt": DT, "lastUsedAt": DT, "revokedAt": DT}),
+                   "scope": ROLE, "createdBy": S, "createdAt": DT, "lastUsedAt": DT, "revokedAt": DT}),
     "Guest": obj({"key": S, "name": S, "email": S, "phone": S, "visits": I, "upcoming": I, "cancelled": I, "noShows": I, "spent": CENTS,
                   "lastVisit": DT, "nextVisit": DT, "note": S, "company": S, "tags": arr(S), "profile": ref("GuestProfile")}),
 }
@@ -169,12 +170,12 @@ paths = {
         [P_VENUE, *[p for p in SEARCH if p["name"] != "date"], q("from", DATE, True, "first date"), q("to", DATE, True, "last date (included)")],
         resp=ok(obj({"days": arr(obj({"date": DATE, "slots": arr(ref("Slot"))}))})))},
     "/v1/admin/venues/{venue}/api-keys": {
-        "get": op("admin", "The venue's API keys (owner only; never the secret)", [P_VENUE], resp=ok(obj({"keys": arr(ref("APIKey"))})), admin=True),
-        "post": op("admin", "Create an API key (owner only); the secret is in this answer only", [P_VENUE],
-            json_body(obj({"name": {**S, "maxLength": 60}, "scope": {**S, "enum": ["read", "write"]}}, ["name", "scope"])),
+        "get": op("admin", "The venue's API keys (admin only; never the secret)", [P_VENUE], resp=ok(obj({"keys": arr(ref("APIKey"))})), admin=True),
+        "post": op("admin", "Create an API key (admin only); the secret is in this answer only", [P_VENUE],
+            json_body(obj({"name": {**S, "maxLength": 60}, "scope": ROLE}, ["name", "scope"])),
             ok(obj({"key": ref("APIKey"), "secret": {**S, "description": "vk_…: send as Authorization: Bearer; shown once"}}), "201"), admin=True,
             desc="At most 10 active keys per venue.")},
-    "/v1/admin/venues/{venue}/api-keys/{id}": {"delete": op("admin", "Revoke an API key (owner only); other servers stop accepting it within 30 seconds",
+    "/v1/admin/venues/{venue}/api-keys/{id}": {"delete": op("admin", "Revoke an API key (admin only); other servers stop accepting it within 30 seconds",
         [P_VENUE, {"name": "id", "in": "path", "required": True, "schema": S}], resp=ok(ref("APIKey")), admin=True)},
     "/v1/venues/{venue}/availability": {"get": op("widget", "Bookable start times for a day", [P_VENUE, *SEARCH,
         q("booking", S, desc="with X-Manage-Token: the times this booking can move to (its own slot included)"),
@@ -213,7 +214,7 @@ paths = {
         resp=ok(obj({"url": S, "publicKey": S, "enabled": B})))},
     "/v1/me": {"get": op("admin", "The signed-in user, superuser flag and their venues", resp=ok(obj({"user": obj({"id": S, "email": S}),
         "super": B, "dev": B, "venues": arr(ref("MyVenue"))})), admin=True)},
-    "/v1/me/venues": {"post": op("admin", "Create a venue (self-service signup); the caller becomes its owner",
+    "/v1/me/venues": {"post": op("admin", "Create a venue (self-service signup); the caller becomes its admin",
         body=json_body(obj({"name": S, "timeZone": S, "lang": {**S, "enum": ["en", "de"]},
                             "kind": {**S, "enum": ["bowling", "party", "restaurant"], "description": "template to start from (default bowling)"},
                             "units": {**I, "minimum": 1, "maximum": 60, "description": "lanes, party rooms or tables; default per template"},
@@ -222,15 +223,15 @@ paths = {
                             "description": {**S, "maxLength": 300, "description": "one line for guests"}}, ["name", "timeZone"])),
         resp=ok(ref("MyVenue"), "201"), admin=True, desc="409 too_many_venues after 5 own venues.")},
     "/v1/admin/venues/{venue}/members": {
-        "get": op("admin", "The venue's team (owner only)", [P_VENUE], resp=ok(obj({"members": arr(ref("Membership"))})), admin=True),
-        "post": op("admin", "Add an existing account to the team (owner only)", [P_VENUE],
-            json_body(obj({"email": S, "role": {**S, "enum": ["owner", "staff"]}}, ["email", "role"])), ok(ref("Membership"), "201"), admin=True,
+        "get": op("admin", "The venue's team (admin only)", [P_VENUE], resp=ok(obj({"members": arr(ref("Membership"))})), admin=True),
+        "post": op("admin", "Add an existing account to the team (admin only)", [P_VENUE],
+            json_body(obj({"email": S, "role": ROLE}, ["email", "role"])), ok(ref("Membership"), "201"), admin=True,
             desc="404 no_account when nobody signed up with this email yet."),
     },
     "/v1/admin/venues/{venue}/members/{user}": {
-        "patch": op("admin", "Change a member's role (owner only)", [P_VENUE, P_USER], json_body(obj({"role": {**S, "enum": ["owner", "staff"]}}, ["role"])),
-            ok(ref("Membership")), admin=True, desc="409 last_owner: a venue keeps at least one owner."),
-        "delete": op("admin", "Remove a member (owner only)", [P_VENUE, P_USER], admin=True, desc="409 last_owner: a venue keeps at least one owner."),
+        "patch": op("admin", "Change a member's role (admin only)", [P_VENUE, P_USER], json_body(obj({"role": ROLE}, ["role"])),
+            ok(ref("Membership")), admin=True, desc="409 last_owner: a venue keeps at least one admin."),
+        "delete": op("admin", "Remove a member (admin only)", [P_VENUE, P_USER], admin=True, desc="409 last_owner: a venue keeps at least one admin."),
     },
     "/v1/admin/venues/{venue}/day": {"get": op("admin", "Day plan: bookings, allocations and blocks", [P_VENUE, q("date", DATE, True)],
         resp=ok(ref("Day")), admin=True)},
@@ -365,11 +366,22 @@ spec = {
     "tags": [{"name": "widget"}, {"name": "guest"}, {"name": "admin"}, {"name": "system"}],
     "paths": paths,
     "components": {"schemas": schemas, "securitySchemes": {"admin": {"type": "http", "scheme": "bearer", "description": "A team member's access token (Eurobase Auth), or a venue API key (vk_…) for integrations. "
-    "API keys act like a staff member of their one venue. Read keys may call the staff GET endpoints (bookings, day plan, availability, guests with their contact data, notes and attachments). "
-    "Write keys may also do everything else staff can: book, change and cancel bookings and series, block times, edit, tag and merge guests, upload attachments, resend emails. "
-    "Keys never reach settings, backups, the team, API keys or GDPR export/delete (owner role). 600 requests a minute per key; repeated invalid keys from one address get 429. "
+    "Team members and API keys have one of three access levels for a venue: view (day plan and bookings, read only), book (also book, change and cancel; blocks, guests, attachments, emails) "
+    "and admin (also settings, backups, GDPR export and delete). Each operation names the level it needs (Access, x-access). "
+    "A key belongs to one venue and acts with its level, but never manages the team or API keys and never sends test emails: that takes a signed-in admin. "
+    "600 requests a minute per key; repeated invalid keys from one address get 429. "
     "Create keys in the admin under Settings → API keys."}}},
 }
+# each admin operation says the access level it needs, read from the routes
+import re
+api_go = open(os.path.join(os.path.dirname(__file__), "..", "internal", "httpapi", "api.go")).read()
+LEVEL = {"view": "view", "book": "book", "admin": "admin", "person": "admin, signed-in person only (API keys cannot)"}
+for method, path, wrap in re.findall(r'HandleFunc\("(\w+) (/v1/admin/[^"]+)", a\.(view|book|admin|person)\(', api_go):
+    o = paths.get(path, {}).get(method.lower())
+    if o is None:
+        raise SystemExit(f"api.go route {method} {path} is not documented")
+    o["x-access"] = wrap if wrap != "person" else "admin"
+    o["description"] = ("Access: " + LEVEL[wrap] + ". " + o.get("description", "")).strip()
 out = os.path.join(os.path.dirname(__file__), "..", "internal", "httpapi", "openapi.json")
 with open(out, "w") as f:
     json.dump(spec, f, indent=1, ensure_ascii=False)

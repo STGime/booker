@@ -3,6 +3,7 @@
   // (suspend, message) and the platform's own emails.
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import Emails from './Emails.svelte';
+  import { normRole } from './lib/config.js';
 
   let { client, t, lang, errText } = $props();
 
@@ -196,7 +197,7 @@
                   {#if u.suspended}<span class="badge warn">{t('suspended')}</span>{/if}
                   {#if !u.confirmedAt}<span class="badge">{t('unconfirmed')}</span>{/if}
                 </td>
-                <td>{u.venues.map((v) => `${v.name} (${t(`role_${v.role}`)})`).join(', ') || '–'}</td>
+                <td>{u.venues.map((v) => `${v.name} (${t(`role_${normRole(v.role) || "view"}`)})`).join(', ') || '–'}</td>
                 <td>{fmtDate(u.createdAt)}</td>
                 <td>{fmtDate(u.lastSignIn)}</td>
                 <td class="acts">

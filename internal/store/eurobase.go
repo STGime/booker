@@ -494,6 +494,7 @@ type membershipRow struct {
 
 func (s *Eurobase) PutMembership(ctx context.Context, m Membership) error {
 	m.ID = MembershipID(m.VenueID, m.UserID)
+	m.Role = NormRole(m.Role)
 	row := membershipRow{m.ID, m.VenueID, m.UserID, m.Email, m.Role, m.CreatedAt}
 	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("memberships"), nil, row, nil)
 	if errors.Is(err, ErrConflict) {
@@ -523,7 +524,7 @@ func (s *Eurobase) memberships(ctx context.Context, q url.Values) ([]Membership,
 	rows, err := list[membershipRow](ctx, s, s.t("memberships"), q)
 	out := make([]Membership, len(rows))
 	for i, r := range rows {
-		out[i] = Membership{r.ID, r.VenueID, r.MemberID, r.Email, r.Role, r.CreatedAt}
+		out[i] = Membership{r.ID, r.VenueID, r.MemberID, r.Email, NormRole(r.Role), r.CreatedAt}
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].VenueID != out[j].VenueID {
@@ -959,6 +960,7 @@ func (s *Eurobase) PutSetting(ctx context.Context, key string, value []byte) err
 }
 
 func (s *Eurobase) InsertAPIKey(ctx context.Context, k APIKey) error {
+	k.Scope = NormRole(k.Scope)
 	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("api_keys"), nil, k, nil)
 }
 
@@ -970,13 +972,13 @@ func (s *Eurobase) GetAPIKey(ctx context.Context, id string) (APIKey, error) {
 	if len(rows) == 0 {
 		return APIKey{}, ErrNotFound
 	}
-	return rows[0], nil
+	return normKeys(rows)[0], nil
 }
 
 func (s *Eurobase) APIKeys(ctx context.Context, venueID string) ([]APIKey, error) {
 	ks, err := list[APIKey](ctx, s, s.t("api_keys"), url.Values{"venue_id": eq(venueID)})
 	sort.SliceStable(ks, func(i, j int) bool { return ks[i].CreatedAt.Before(ks[j].CreatedAt) })
-	return ks, err
+	return normKeys(ks), err
 }
 
 func (s *Eurobase) UpdateAPIKey(ctx context.Context, k APIKey, fields ...string) error {

@@ -86,7 +86,7 @@ func (a *API) platformVenues(w http.ResponseWriter, r *http.Request) {
 		}
 		pv := PlatformVenue{ID: id, Name: v.Name, Plan: p.Plan, TrialEnds: p.TrialEnds, Owners: []string{}, Members: len(ms), TimeZone: v.TimeZone}
 		for _, m := range ms {
-			if m.Role == booking.RoleOwner {
+			if m.Role == booking.RoleAdmin {
 				pv.Owners = append(pv.Owners, m.Email)
 			}
 		}

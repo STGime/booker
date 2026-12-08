@@ -29,7 +29,7 @@ func TestCreateVenueAndTeam(t *testing.T) {
 		}
 	}
 	m, err := s.Member(ctx, v.ID, "u1")
-	if err != nil || m.Role != booking.RoleOwner || m.Email != "owner@example.com" {
+	if err != nil || m.Role != booking.RoleAdmin || m.Email != "owner@example.com" {
 		t.Fatalf("owner: %+v %v", m, err)
 	}
 	if _, err := s.Member(ctx, v.ID, "u2"); !errors.Is(err, booking.ErrNotAMember) {
@@ -45,19 +45,19 @@ func TestCreateVenueAndTeam(t *testing.T) {
 	}
 
 	// team
-	if _, err := s.SetMember(ctx, v.ID, "u2", "Staff@Example.com", booking.RoleStaff); err != nil {
+	if _, err := s.SetMember(ctx, v.ID, "u2", "Staff@Example.com", booking.RoleBook); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SetMember(ctx, v.ID, "u2", "staff@example.com", "admin"); !errors.Is(err, booking.ErrBadRole) {
+	if _, err := s.SetMember(ctx, v.ID, "u2", "staff@example.com", "manager"); !errors.Is(err, booking.ErrBadRole) {
 		t.Fatalf("bad role: %v", err)
 	}
-	if _, err := s.SetMember(ctx, v.ID, "u1", "owner@example.com", booking.RoleStaff); !errors.Is(err, booking.ErrLastOwner) {
+	if _, err := s.SetMember(ctx, v.ID, "u1", "owner@example.com", booking.RoleBook); !errors.Is(err, booking.ErrLastOwner) {
 		t.Fatalf("demote last owner: %v", err)
 	}
 	if err := s.RemoveMember(ctx, v.ID, "u1"); !errors.Is(err, booking.ErrLastOwner) {
 		t.Fatalf("remove last owner: %v", err)
 	}
-	if _, err := s.SetMember(ctx, v.ID, "u2", "staff@example.com", booking.RoleOwner); err != nil {
+	if _, err := s.SetMember(ctx, v.ID, "u2", "staff@example.com", booking.RoleAdmin); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RemoveMember(ctx, v.ID, "u1"); err != nil {
@@ -89,14 +89,14 @@ func TestCreateVenueAndTeam(t *testing.T) {
 func TestTeamOnVenuesWithoutOwnerAndLeftovers(t *testing.T) {
 	s, mem, _ := setup(t)
 	// the seeded pilot venue has no owner yet: adding staff works
-	if _, err := s.SetMember(ctx, "schwarzlicht-insel", "u5", "s@x.test", booking.RoleStaff); err != nil {
+	if _, err := s.SetMember(ctx, "schwarzlicht-insel", "u5", "s@x.test", booking.RoleBook); err != nil {
 		t.Fatalf("add staff to an owner-less venue: %v", err)
 	}
 	if err := s.RemoveMember(ctx, "schwarzlicht-insel", "u5"); err != nil {
 		t.Fatalf("remove from an owner-less venue: %v", err)
 	}
 	// a membership left over for an id without a venue: the id isn't reused
-	_ = mem.PutMembership(ctx, store.Membership{VenueID: "kugel", UserID: "attacker", Role: booking.RoleOwner})
+	_ = mem.PutMembership(ctx, store.Membership{VenueID: "kugel", UserID: "attacker", Role: booking.RoleAdmin})
 	v, err := s.CreateVenue(ctx, "victim", "v@x.test", "Kugel", "Europe/Berlin", "de")
 	if err != nil || v.ID != "kugel-2" {
 		t.Fatalf("leftover id reused: %+v %v", v, err)
