@@ -140,8 +140,9 @@ export default {
         { h: 'Zugriffsstufen fürs Team', p: 'Ansehen, Buchen oder Admin pro Person. Die meisten im Team bekommen Buchen, die Einstellungen bleiben bei den Admins.' },
         { h: 'Offene API', p: 'API-Schlüssel pro Betrieb mit denselben Zugriffsstufen, dokumentiert unter /v1/docs. Verbinden Sie Kasse oder Website.' },
       ],
-      euTitle: 'Die Daten Ihrer Gäste bleiben in Europa',
-      euText: `${B} wird von der Eurobase OÜ betrieben, einem estnischen Unternehmen. Buchungen und Gästedaten liegen auf Eurobase, gehostet von Scaleway in Frankreich. Die KI-Suche nutzt ein Modell von Mistral AI, betrieben von Scaleway. Buchungen und Gästedaten werden nur in der EU gespeichert, und diese Website setzt keine Tracking-Cookies.`,
+      euLabel: 'EU',
+    euTitle: 'Die Daten Ihrer Gäste bleiben in Europa',
+      euText: `${B} wird von der Eurobase OÜ betrieben, einem estnischen Unternehmen. Buchungen und Gästedaten liegen auf Eurobase, gehostet von Scaleway in Frankreich. Die KI-Suche nutzt ein Modell von Mistral AI, betrieben von Scaleway. Buchungen und Gästedaten werden in der EU gespeichert, und diese Website setzt keine Tracking-Cookies.`,
       euLink: 'Was wo läuft',
       pricingTitle: 'Einfache Preise, keine Gebühr pro Buchung',
       pricingText: 'Starten Sie mit dem kostenlosen Demo-Tarif. Basic und Pro kosten einen festen Monatsbetrag, egal ob Sie 50 oder 5.000 Buchungen haben.',
@@ -246,7 +247,7 @@ export default {
       lead: 'Ein fester Monatspreis pro Betrieb. Keine Provision, keine Gebühr pro Buchung, keine Gebühr pro Gast.',
       note: 'Das sind die geplanten Preise zum Start des Early Access. Betriebe auf der Warteliste bekommen sie bestätigt, bevor sie etwas bezahlen.',
       plans: [
-        { name: 'Demo', price: '0 €', per: 'kostenlos', lead: 'Alles ausprobieren, mit Ihrem eigenen Betrieb.', cta: 'Auf die Warteliste' },
+        { name: 'Demo', price: '0 €', per: 'kostenlos', lead: 'Mit Ihrem eigenen Betrieb ausprobieren, ohne E-Mails an Gäste.', cta: 'Auf die Warteliste' },
         { name: 'Basic', price: '29 €', per: 'pro Monat, zzgl. MwSt.', lead: 'Für einen Betrieb mit Onlinebuchung.', cta: 'Auf die Warteliste', featured: true },
         { name: 'Pro', price: '59 €', per: 'pro Monat, zzgl. MwSt.', lead: 'Mit KI-Suche, API und mehr Personen.', cta: 'Auf die Warteliste' },
       ],
@@ -280,7 +281,7 @@ export default {
         ['Server für App, Widget und API', 'Scaleway Serverless Containers', 'Paris, Frankreich'],
         ['KI-Freitextsuche', 'Modell von Mistral AI, betrieben von Scaleway', 'Frankreich'],
         ['Anzahlungen (bald)', 'Mollie, auf Ihr eigenes Konto', 'Niederlande'],
-        ['E-Mails an Gäste und Teams', 'vorerst Resend', 'USA (Versand aus der EU-Region); Umzug zu einem EU-Anbieter vor dem Start'],
+        ['E-Mails an Gäste und Teams', 'vorerst Resend', 'USA; Umzug zu einem EU-Anbieter vor dem Start'],
       ],
       points: [
         { h: 'Ein EU-Unternehmen betreibt es', p: `${B} ist ein Dienst der Eurobase OÜ mit Sitz in Tallinn, Estland. Keine Muttergesellschaft außerhalb der EU.` },
@@ -289,7 +290,7 @@ export default {
         { h: 'Kein KI-Training', p: 'Wir nutzen Ihre Buchungen und Gästedaten nicht, um KI-Modelle zu trainieren. Die KI-Suche liest nur, was der Gast eintippt, und Ihre Angebote.' },
         { h: 'Exportieren und löschen', p: 'Die Daten eines Gastes exportieren oder löschen, auch zusammengeführte Doppelte. Ihren ganzen Betrieb jederzeit als Sicherungsdatei exportieren.' },
       ],
-      honest: 'Warum „vorerst“ bei E-Mails: Resend ist ein US-Unternehmen. Wir versenden aus seiner EU-Region, abgesichert durch EU-Standardvertragsklauseln, wollen aber auch diesen letzten Teil in der EU haben und ziehen ihn vor dem offiziellen Start um.',
+      honest: 'Warum „vorerst“ bei E-Mails: Resend ist ein US-Unternehmen. E-Mails, die Namen von Gästen und Buchungsdetails enthalten, laufen über Resend, abgesichert durch die EU-Standardvertragsklauseln. Wir wollen auch diesen letzten Teil in der EU haben und ziehen ihn vor dem offiziellen Start um.',
     },
     compare: {
       title: `${B} vs. CentralPlanner, bookingkit und resmio: Vergleich`,
@@ -298,10 +299,9 @@ export default {
       lead: 'Drei Systeme, nach denen Betriebe uns oft fragen. Fakten aus öffentlichen Quellen, datiert und verlinkt. Jedes hat seine Stärken; hier liegen die Unterschiede.',
       tableHead: ['', B, 'CentralPlanner', 'bookingkit', 'resmio'],
       rows: [
-        ['Gemacht für', 'Bowling, Minigolf, Freizeit- und Partylocations; Restauranttische', 'Restaurants, Cafés und Freizeiteinrichtungen', 'Freizeitaktivitäten, Touren, Kurse', 'Restaurants und Cafés'],
+        ['Gemacht für', 'Bowling, Minigolf, Freizeit- und Partylocations; Restauranttische', 'Restaurants und Cafés', 'Freizeitaktivitäten, Touren, Kurse', 'Restaurants und Cafés'],
         ['Monatspreis', '0 € / 29 € / 59 € (geplant)', '0 € / 19,90 € / 34,90 € / 59,90 €', 'ab 49 € (jährlich), 99–119 €, ProKit auf Anfrage', 'Basic kostenlos; bezahlte Tarife ab etwa 69,90 €'],
-        ['Gebühr pro Buchung', 'keine', 'keine angegeben', '2–3 % Buchungsgebühr, 3 % Online-Zahlungsgebühr, 0,50 € pro Ticket', 'keine (keine Provision)'],
-        ['Firmensitz', 'Estland (EU)', 'Köln, Deutschland', '–', 'Hamburg, Deutschland'],
+        ['Gebühr pro Buchung', 'keine', 'keine angegeben', '2–3 % Buchungsgebühr, 3 % Online-Zahlungsgebühr, 0,60 € pro Ticket', 'keine (keine Provision)'],
       ],
       pagesTitle: 'Im direkten Vergleich',
       pages: [
@@ -314,11 +314,10 @@ export default {
       title: `CentralPlanner-Alternative: ${B} und CentralPlanner im Vergleich`,
       description: `CentralPlanner-Alternative gesucht? ${B} im Vergleich mit CentralPlanner: Preise, Pakete über mehrere Ressourcen, KI-Suche, API, Daten in der EU.`,
       h1: `${B} vs. CentralPlanner`,
-      lead: 'CentralPlanner ist ein etabliertes Reservierungssystem aus Köln für Restaurants, Cafés und Freizeiteinrichtungen, mit einem kostenlosen Starter-Tarif. Wenn Sie Bahnen, Parcours und Partypakete betreiben, ist das bei uns anders.',
+      lead: 'CentralPlanner ist ein etabliertes Reservierungssystem aus Köln, vor allem für Restaurants, mit einem kostenlosen Starter-Tarif. Wenn Sie Bahnen, Parcours und Partypakete betreiben, ist das bei uns anders.',
       them: [
         'Vier Tarife: Starter (kostenlos), Basis 19,90 €, Premium 34,90 € und Professional 59,90 € pro Monat, zzgl. MwSt.; keine Mindestlaufzeit.',
         'Einzel- und Serienbuchungen, Buchungshistorie, Bestätigungen, Stornierungen und Gruppenbuchungen.',
-        'Erinnerungen, Dankes- und Bewertungsmails und Dateianhänge im Premium-Tarif; individuelle Widget-Felder für 4,99 € im Monat extra.',
       ],
       us: [
         'Pakete über mehrere Ressourcenarten zu verschiedenen Zeiten (Tisch plus Bahnen plus Minigolf), auf einmal gebucht.',
@@ -342,11 +341,11 @@ export default {
       h1: `${B} vs. bookingkit`,
       lead: 'bookingkit ist eine große Buchungsplattform für Freizeitaktivitäten, Touren und Kurse, mit vielen Vertriebskanälen. Seine Tarife berechnen Gebühren auf jede Buchung. Unsere nicht.',
       them: [
-        'StarterKit 49 € pro Monat bei Jahresvertrag, mit 3 % Buchungsgebühr, 3 % Online-Zahlungsgebühr und 0,50 € pro Ticket.',
-        'BusinessKit 99 € pro Monat jährlich oder 119 € monatlich, mit 2 % Buchungsgebühr, 3 % Online-Zahlungsgebühr und 0,50 € pro Ticket.',
+        'StarterKit 49 € pro Monat bei Jahresvertrag, mit 3 % Buchungsgebühr, 3 % Online-Zahlungsgebühr und 0,60 € pro Ticket.',
+        'BusinessKit 99 € pro Monat jährlich oder 119 € monatlich, mit 2 % Buchungsgebühr, 3 % Online-Zahlungsgebühr und 0,60 € pro Ticket.',
         'ProKit auf Anfrage, mit API-Anbindung und Account-Management.',
       ],
-      example: 'Ein Beispiel: 600 Buchungen im Monat zu je 40 €. 2 % Buchungsgebühr plus 0,50 € pro Ticket ergeben 780 € im Monat zusätzlich zum Tarif, vor Zahlungsgebühren. Bei uns bleibt es beim Monatspreis.',
+      example: 'Ein Beispiel: 600 Buchungen im Monat zu je 40 €, ein Ticket pro Buchung. 2 % Buchungsgebühr plus 0,60 € pro Ticket ergeben 840 € im Monat zusätzlich zum Tarif, vor Zahlungsgebühren. Bei uns bleibt es beim Monatspreis.',
       us: [
         'Keine Buchungsgebühr, keine Ticketgebühr, keine Provision: ein Monatspreis.',
         'Gebaut für Betriebe mit Bahnen, Parcours, Tischen und Räumen: Startraster pro Ressource, Pakete über mehrere Ressourcen.',
@@ -359,17 +358,17 @@ export default {
       sources: [
         ['trusted.de: bookingkit Kosten', 'https://trusted.de/bookingkit-kosten'],
         ['Capterra: bookingkit Preise', 'https://www.capterra.com/p/148805/Booking-System-for-Leisure-Activity-Providers/pricing/'],
-        ['bookingkit: Tarife', 'https://bookingkit.com/tarifs'],
+        ['bookingkit: Tarife', 'https://bookingkit.com/de/tarife/'],
       ],
     },
     'vs-resmio': {
       title: `${B} vs. resmio: Buchung für Freizeitbetriebe und Restaurants`,
       description: `${B} im Vergleich mit resmio: resmio ist für Restaurants gemacht, ${B} für Bowling, Minigolf und Partylocations mit Tischen. Preise und Ausrichtung.`,
       h1: `${B} vs. resmio`,
-      lead: 'resmio ist ein Reservierungssystem aus Hamburg, das Tausende Restaurants nutzen, mit einem kostenlosen Basic-Tarif. Wenn Ihr Betrieb vor allem Bahnen, Parcours und Partypakete hat und dazu ein paar Tische, sind wir für genau diese Mischung gebaut.',
+      lead: 'resmio ist ein Reservierungssystem aus Nürnberg, das Tausende Restaurants nutzen, mit einem kostenlosen Basic-Tarif. Wenn Ihr Betrieb vor allem Bahnen, Parcours und Partypakete hat und dazu ein paar Tische, sind wir für genau diese Mischung gebaut.',
       them: [
         'Ein kostenloser Basic-Tarif mit eingeschränkten Funktionen; bezahlte Tarife ab etwa 69,90 € pro Monat, zzgl. MwSt.',
-        'Keine Provision auf Reservierungen.',
+        'Keine Provision auf Reservierungen; Gebühren auf Bestellungen und Gutscheine.',
         'Ausrichtung auf Restaurants: Tischplan, Reservierungen, Marketing und Bestellungen.',
       ],
       us: [
@@ -383,7 +382,7 @@ export default {
       switchText: 'Tragen Sie sich in die Warteliste ein und erzählen Sie uns von Ihrem Betrieb. Wir helfen beim Einrichten von Tischen, Räumen und Angeboten.',
       sources: [
         ['trusted.de: resmio Kosten', 'https://trusted.de/resmio-kosten'],
-        ['FitGap: resmio', 'https://us.fitgap.com/products/023635/resmio'],
+        ['resmio: Preise', 'https://www.resmio.com/de/preise/'],
         ['resmio: Über uns', 'https://www.resmio.com/en/about-us/'],
       ],
     },
@@ -444,8 +443,6 @@ export default {
         ['Fragen zum Produkt', brand.supportEmail],
         ['Datenschutz', 'dpo@eurobase.app'],
         ['Unternehmen, Verträge und förmliche Mitteilungen', 'contact@eurobase.app'],
-        ['Sicherheitslücken', 'security@eurobase.app'],
-        ['Meldungen von Missbrauch (Kontaktstelle nach EU Digital Services Act)', 'abuse@eurobase.app'],
       ],
       address: 'Eurobase OÜ, Ahtri 12, 15551 Tallinn, Estland',
     },

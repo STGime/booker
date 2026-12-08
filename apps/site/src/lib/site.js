@@ -3,8 +3,11 @@
 // under /de with German slugs.
 import brand from '../../../../packages/brand/brand.json';
 
-/** Placeholder origin, replaced by the web server with the real one. */
-export const SITE_URL = 'https://site.invalid';
+/**
+ * The site's own address. In the built HTML a placeholder that the web
+ * server replaces with the real one; in the browser the page's origin.
+ */
+export const SITE_URL = import.meta.env.SSR || typeof location === 'undefined' ? 'https://site.invalid' : location.origin;
 export const LANGS = ['en', 'de'];
 
 /**

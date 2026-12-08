@@ -72,6 +72,13 @@ server {
     }
 
     # Fetched by the browser without the staging login.
+    location = /app/manifest.webmanifest {
+        auth_basic off;
+        default_type application/manifest+json;
+        add_header Cache-Control "public, max-age=86400";
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
     location = /manifest.webmanifest {
         auth_basic off;
         default_type application/manifest+json;
@@ -107,15 +114,28 @@ server {
         auth_basic off;
         default_type text/plain;
         add_header Cache-Control "public, max-age=3600";
+        sub_filter_types text/plain;
+        sub_filter_once off;
+        sub_filter 'https://site.invalid' '${SITE_URL}';
         try_files /${ROBOTS_FILE} =404;
     }
-    location ^~ /_app/ {
+    # Only the hashed files can be cached forever; version.json and the
+    # like under /_app/ change with every build.
+    location ^~ /_app/immutable/ {
         add_header Cache-Control "public, max-age=31536000, immutable";
         add_header X-Content-Type-Options "nosniff" always;
         add_header Strict-Transport-Security "max-age=31536000" always;
         try_files $uri =404;
     }
+    location ^~ /_app/ {
+        add_header Cache-Control "no-cache";
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        try_files $uri =404;
+    }
     location / {
+        # One address per page: /pricing/ → /pricing.
+        rewrite ^/(.+)/$ /$1 permanent;
         sub_filter_types text/xml application/xml text/plain text/markdown;
         sub_filter_once off;
         sub_filter 'https://site.invalid' '${SITE_URL}';
@@ -130,6 +150,13 @@ server {
     }
     location = /404.html {
         internal;
-        add_header X-Robots-Tag "noindex";
+        sub_filter_once off;
+        sub_filter 'https://site.invalid' '${SITE_URL}';
+        add_header Cache-Control "no-cache" always;
+        add_header X-Robots-Tag "noindex" always;
+        add_header Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
     }
 }

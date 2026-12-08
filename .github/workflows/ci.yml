@@ -109,6 +109,13 @@ jobs:
           for i in $(seq 25); do curl -s -o /dev/null -XPOST -H 'X-Forwarded-For: 10.0.0.1' -H 'Content-Type: application/json' -d '{}' localhost:8080/v1/venues/schwarzlicht-insel/bookings; done
           test "$(curl -s -o /dev/null -w '%{http_code}' -XPOST -H 'X-Forwarded-For: 10.0.0.1' -H 'Content-Type: application/json' -d '{}' localhost:8080/v1/venues/schwarzlicht-insel/bookings)" = 429
           test "$(curl -s -o /dev/null -w '%{http_code}' -XPOST -H 'X-Forwarded-For: 10.0.0.2' -H 'Content-Type: application/json' -d '{}' localhost:8080/v1/venues/schwarzlicht-insel/bookings)" = 400
+          test "$(curl -s -o /dev/null -w '%{http_code}' -u test:pw localhost:8080/de/preise/)" = 301  # one address per page
+          # production: open to search engines, with the real address
+          docker run -d --name webprod -p 8081:8080 -e API_UPSTREAM=http://api2:8080 -e PROXY_SECRET=ps -e SITE_URL=https://example.test -e SITE_INDEX=1 --network t web:ci
+          for i in $(seq 30); do curl -fs localhost:8081/healthz && break; sleep 1; done
+          curl -fs localhost:8081/robots.txt | grep -q 'Sitemap: https://example.test/sitemap.xml'
+          curl -fs localhost:8081/sitemap.xml | grep -q '<loc>https://example.test/de/preise</loc>'
+          ! curl -fsI localhost:8081/ | grep -qi 'x-robots-tag: noindex'
       - name: Logs
         if: failure()
         run: docker logs api2; docker logs web

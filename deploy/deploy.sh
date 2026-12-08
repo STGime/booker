@@ -55,6 +55,11 @@ if [[ $ENV_NAME == prod ]]; then
 		echo "$CONF: SIMULATE_PAYMENTS and ADMIN_TOKEN must be empty on prod" >&2
 		exit 1
 	}
+	# the site's canonical links, sitemap and email links need the real address
+	[[ -n ${WEB_DOMAIN:-} ]] || {
+		echo "$CONF: WEB_DOMAIN must be set on prod" >&2
+		exit 1
+	}
 elif [[ -z ${WEB_LOGIN_PASSWORD:-} ]]; then
 	echo "warning: no WEB_LOGIN_USER/WEB_LOGIN_PASSWORD: $ENV_NAME is open to everyone" >&2
 fi

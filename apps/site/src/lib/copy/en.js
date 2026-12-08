@@ -140,8 +140,9 @@ export default {
         { h: 'Team access levels', p: 'View, Book or Admin per person. Most of the team gets Book; settings stay with the admins.' },
         { h: 'Open API', p: 'API keys per venue with the same access levels, documented at /v1/docs. Connect your till or your website.' },
       ],
-      euTitle: 'Your guests’ data stays in Europe',
-      euText: `${B} is run by Eurobase OÜ, an Estonian company. Bookings and guest records are stored on Eurobase, hosted by Scaleway in France. The AI search uses a model from Mistral AI, run by Scaleway. Bookings and guest records are stored only in the EU, and this website sets no tracking cookies.`,
+      euLabel: 'EU',
+    euTitle: 'Your guests’ data stays in Europe',
+      euText: `${B} is run by Eurobase OÜ, an Estonian company. Bookings and guest records are stored on Eurobase, hosted by Scaleway in France. The AI search uses a model from Mistral AI, run by Scaleway. Bookings and guest records are stored in the EU, and this website sets no tracking cookies.`,
       euLink: 'What runs where',
       pricingTitle: 'Simple prices, no fee per booking',
       pricingText: 'Start with the free Demo plan. Basic and Pro cost a fixed monthly amount, whether you take 50 bookings or 5,000.',
@@ -246,7 +247,7 @@ export default {
       lead: 'A fixed monthly price per venue. No commission, no fee per booking, no fee per guest.',
       note: 'These are the planned prices for the start of early access. Venues on the waiting list get them confirmed before they pay anything.',
       plans: [
-        { name: 'Demo', price: '0 €', per: 'free', lead: 'Try everything with your own venue.', cta: 'Join the waiting list' },
+        { name: 'Demo', price: '0 €', per: 'free', lead: 'Try it with your own venue, without emails to guests.', cta: 'Join the waiting list' },
         { name: 'Basic', price: '29 €', per: 'per month, excl. VAT', lead: 'For one venue with online booking.', cta: 'Join the waiting list', featured: true },
         { name: 'Pro', price: '59 €', per: 'per month, excl. VAT', lead: 'With AI search, API and more people.', cta: 'Join the waiting list' },
       ],
@@ -280,7 +281,7 @@ export default {
         ['App, widget and API servers', 'Scaleway Serverless Containers', 'Paris, France'],
         ['AI free-text search', 'Mistral AI model, run by Scaleway', 'France'],
         ['Deposits (coming soon)', 'Mollie, to your own account', 'Netherlands'],
-        ['Emails to guests and teams', 'Resend, for now', 'USA (EU sending region); moving to an EU provider before launch'],
+        ['Emails to guests and teams', 'Resend, for now', 'USA; moving to an EU provider before launch'],
       ],
       points: [
         { h: 'An EU company runs it', p: `${B} is a service of Eurobase OÜ, registered in Tallinn, Estonia. No parent company outside the EU.` },
@@ -289,7 +290,7 @@ export default {
         { h: 'Not used for AI training', p: 'We do not use your bookings or guest data to train AI models. The AI search only reads what the guest types and your offers.' },
         { h: 'Export and erase', p: 'Export a guest’s data or erase it, including merged duplicates. Export your whole venue as a backup file at any time.' },
       ],
-      honest: 'Why we say “for now” about email: Resend is a US company. We send from its EU region and it is covered by EU standard contractual clauses, but we want this last part in the EU as well, and are moving it before the public launch.',
+      honest: 'Why we say “for now” about email: Resend is a US company. Emails, which contain guests’ names and booking details, pass through it under the EU standard contractual clauses. We want this last part in the EU as well and are moving it before the public launch.',
     },
     compare: {
       title: `${B} vs CentralPlanner, bookingkit and resmio: comparison`,
@@ -298,10 +299,9 @@ export default {
       lead: 'Three systems that venues often ask us about. Facts from public sources, dated, linked. Each has its strengths; this is where we differ.',
       tableHead: ['', B, 'CentralPlanner', 'bookingkit', 'resmio'],
       rows: [
-        ['Made for', 'Bowling, minigolf, activity and party venues; restaurant tables', 'Restaurants, cafés and leisure venues', 'Leisure activities, tours, courses', 'Restaurants and cafés'],
+        ['Made for', 'Bowling, minigolf, activity and party venues; restaurant tables', 'Restaurants and cafés', 'Leisure activities, tours, courses', 'Restaurants and cafés'],
         ['Monthly price', '0 € / 29 € / 59 € (planned)', '0 € / 19.90 € / 34.90 € / 59.90 €', 'from 49 € (yearly), 99–119 €, Prokit on request', 'Basic free; paid plans from about 69.90 €'],
-        ['Fee per booking', 'none', 'none listed', '2–3 % booking fee, 3 % online payment fee, 0.50 € per ticket', 'none (no commission)'],
-        ['Company seat', 'Estonia (EU)', 'Cologne, Germany', '–', 'Hamburg, Germany'],
+        ['Fee per booking', 'none', 'none listed', '2–3 % booking fee, 3 % online payment fee, 0.60 € per ticket', 'none (no commission)'],
       ],
       pagesTitle: 'Side by side',
       pages: [
@@ -314,11 +314,10 @@ export default {
       title: `CentralPlanner alternative: ${B} vs CentralPlanner compared`,
       description: `Looking for a CentralPlanner alternative? ${B} compared with CentralPlanner: prices, packages over several resources, AI search, API and data in the EU.`,
       h1: `${B} vs CentralPlanner`,
-      lead: 'CentralPlanner is an established reservation system from Cologne for restaurants, cafés and leisure venues, with a free Starter plan. If you run lanes, courses and party packages, here is what is different with us.',
+      lead: 'CentralPlanner is an established reservation system from Cologne, made mainly for restaurants, with a free Starter plan. If you run lanes, courses and party packages, here is what is different with us.',
       them: [
         'Four plans: Starter (free), Basis 19.90 €, Premium 34.90 € and Professional 59.90 € per month, excl. VAT; no minimum term.',
         'Single and recurring bookings, booking history, confirmations, cancellations and group bookings.',
-        'Reminders, thank-you and review emails and file attachments in the Premium plan; custom widget fields for 4.99 € a month extra.',
       ],
       us: [
         'Packages over several resource types at different times (table plus lanes plus minigolf), booked all at once.',
@@ -342,11 +341,11 @@ export default {
       h1: `${B} vs bookingkit`,
       lead: 'bookingkit is a large booking platform for leisure activities, tours and courses, with many sales channels. Its plans add fees on each booking. Ours do not.',
       them: [
-        'StarterKit 49 € per month on a yearly contract, with a 3 % booking fee, a 3 % online payment fee and 0.50 € per ticket.',
-        'BusinessKit 99 € per month yearly or 119 € monthly, with a 2 % booking fee, a 3 % online payment fee and 0.50 € per ticket.',
+        'StarterKit 49 € per month on a yearly contract, with a 3 % booking fee, a 3 % online payment fee and 0.60 € per ticket.',
+        'BusinessKit 99 € per month yearly or 119 € monthly, with a 2 % booking fee, a 3 % online payment fee and 0.60 € per ticket.',
         'ProKit on request, with API integration and account management.',
       ],
-      example: 'An example: 600 bookings a month at 40 € each. A 2 % booking fee plus 0.50 € per ticket comes to 780 € a month on top of the plan, before payment fees. With us it stays at the monthly price.',
+      example: 'An example: 600 bookings a month at 40 € each, one ticket per booking. A 2 % booking fee plus 0.60 € per ticket comes to 840 € a month on top of the plan, before payment fees. With us it stays at the monthly price.',
       us: [
         'No booking fee, no ticket fee, no commission: one monthly price.',
         'Built for venues with lanes, courses, tables and rooms: start grids per resource, packages over several resources.',
@@ -359,17 +358,17 @@ export default {
       sources: [
         ['trusted.de: bookingkit prices', 'https://trusted.de/bookingkit-kosten'],
         ['Capterra: bookingkit pricing', 'https://www.capterra.com/p/148805/Booking-System-for-Leisure-Activity-Providers/pricing/'],
-        ['bookingkit: plans', 'https://bookingkit.com/tarifs'],
+        ['bookingkit: plans', 'https://bookingkit.com/de/tarife/'],
       ],
     },
     'vs-resmio': {
       title: `${B} vs resmio: booking for leisure venues and restaurants`,
       description: `${B} compared with resmio: resmio is made for restaurants, ${B} for bowling, minigolf and party venues with tables. Prices, focus and data location.`,
       h1: `${B} vs resmio`,
-      lead: 'resmio is a reservation system from Hamburg used by thousands of restaurants, with a free Basic plan. If your venue is mostly lanes, courses and party packages, with a few tables, we are built for that mix.',
+      lead: 'resmio is a reservation system from Nuremberg used by thousands of restaurants, with a free Basic plan. If your venue is mostly lanes, courses and party packages, with a few tables, we are built for that mix.',
       them: [
         'A free Basic plan with limited functions; paid plans from about 69.90 € per month, excl. VAT.',
-        'No commission on reservations.',
+        'No commission on reservations; fees on orders and vouchers.',
         'Focus on restaurants: table plan, reservations, marketing and ordering.',
       ],
       us: [
@@ -383,7 +382,7 @@ export default {
       switchText: 'Join the waiting list and tell us about your venue. We help you set up your tables, rooms and offers.',
       sources: [
         ['trusted.de: resmio prices', 'https://trusted.de/resmio-kosten'],
-        ['FitGap: resmio', 'https://us.fitgap.com/products/023635/resmio'],
+        ['resmio: prices', 'https://www.resmio.com/en/price/'],
         ['resmio: about us', 'https://www.resmio.com/en/about-us/'],
       ],
     },
@@ -444,8 +443,6 @@ export default {
         ['Questions about the product', brand.supportEmail],
         ['Data protection', 'dpo@eurobase.app'],
         ['Company, contracts and formal notices', 'contact@eurobase.app'],
-        ['Security issues', 'security@eurobase.app'],
-        ['Abuse reports (EU Digital Services Act contact point)', 'abuse@eurobase.app'],
       ],
       address: 'Eurobase OÜ, Ahtri 12, 15551 Tallinn, Estonia',
     },

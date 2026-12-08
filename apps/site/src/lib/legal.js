@@ -80,7 +80,7 @@ const en = {
         h: '2. Visiting this website',
         blocks: [
           'When you open a page, our servers receive your IP address, your browser type, the page you asked for and the time. We use this to deliver the page and to protect the service against misuse (Art. 6(1)(f) GDPR, legitimate interest). Server logs are kept for at most 30 days.',
-          'This website sets no cookies and uses no analytics, advertising or social media trackers. Fonts and scripts come from our own servers. The live demo of the booking widget runs on test data: what you type in there is deleted within about an hour.',
+          'This website sets no cookies and uses no analytics, advertising or social media trackers. Fonts and scripts come from our own servers. The live demo of the booking widget runs on test data: what you type in there is deleted within about an hour; copies in our backups are deleted when those backups expire.',
           'If you log in, your browser keeps your sign-in in its local storage until you log out. That is needed for the login to work (Art. 6(1)(b) GDPR).',
         ],
       },
@@ -115,7 +115,7 @@ const en = {
               'Eurobase, our own platform, hosted by Scaleway SAS (France): stores all data, files and backups, and handles sign-in.',
               'Scaleway SAS (France): runs our servers.',
               'Mistral AI models run by Scaleway SAS (France): the free-text search in the booking widget. They receive the text a guest types and the venue’s offers.',
-              'Resend, Inc. (USA, sending from its EU region): sends emails, such as the waiting-list confirmation and booking emails. It receives the recipient’s address and the email’s content. We are moving to an EU email provider before the public launch.',
+              'Resend, Inc. (USA): sends emails, such as the waiting-list confirmation and booking emails. It receives the recipient’s address and the email’s content. We are moving to an EU email provider before the public launch.',
               'Mollie B.V. (Netherlands), once payments are live: processes deposits directly for the venue.',
             ],
           },
@@ -199,7 +199,7 @@ const en = {
       {
         h: '7. Your content and export',
         blocks: [
-          'What you put into the service stays yours. You allow us to store and process it only to run the service for you. You can export your venue at any time. When you close your account we delete your data after 30 days, unless the law requires us to keep it.',
+          'What you put into the service stays yours. You allow us to store and process it only to run the service for you. You can export your venue at any time. When you close your account we delete your data without undue delay, unless the law requires us to keep it.',
         ],
       },
       {
@@ -285,7 +285,7 @@ const de = {
         h: '2. Besuch dieser Website',
         blocks: [
           'Wenn Sie eine Seite öffnen, erhalten unsere Server Ihre IP-Adresse, Ihren Browsertyp, die aufgerufene Seite und die Uhrzeit. Wir nutzen das, um die Seite auszuliefern und den Dienst vor Missbrauch zu schützen (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse). Server-Logs werden höchstens 30 Tage aufbewahrt.',
-          'Diese Website setzt keine Cookies und nutzt keine Analyse-, Werbe- oder Social-Media-Tracker. Schriften und Skripte kommen von unseren eigenen Servern. Die Live-Demo des Buchungs-Widgets läuft mit Testdaten: Was Sie dort eingeben, wird nach etwa einer Stunde gelöscht.',
+          'Diese Website setzt keine Cookies und nutzt keine Analyse-, Werbe- oder Social-Media-Tracker. Schriften und Skripte kommen von unseren eigenen Servern. Die Live-Demo des Buchungs-Widgets läuft mit Testdaten: Was Sie dort eingeben, wird nach etwa einer Stunde gelöscht; Kopien in unseren Sicherungen werden gelöscht, wenn diese ablaufen.',
           'Wenn Sie sich anmelden, speichert Ihr Browser Ihre Anmeldung im lokalen Speicher, bis Sie sich abmelden. Das ist für die Anmeldung nötig (Art. 6 Abs. 1 lit. b DSGVO).',
         ],
       },
@@ -320,7 +320,7 @@ const de = {
               'Eurobase, unsere eigene Plattform, gehostet von Scaleway SAS (Frankreich): speichert alle Daten, Dateien und Sicherungen und übernimmt die Anmeldung.',
               'Scaleway SAS (Frankreich): betreibt unsere Server.',
               'Modelle von Mistral AI, betrieben von Scaleway SAS (Frankreich): die Freitextsuche im Buchungs-Widget. Sie erhalten den Text, den ein Gast eintippt, und die Angebote des Betriebs.',
-              'Resend, Inc. (USA, Versand aus der EU-Region): versendet E-Mails, etwa die Bestätigung der Warteliste und Buchungs-E-Mails. Resend erhält die Adresse und den Inhalt der E-Mail. Vor dem offiziellen Start wechseln wir zu einem E-Mail-Anbieter in der EU.',
+              'Resend, Inc. (USA): versendet E-Mails, etwa die Bestätigung der Warteliste und Buchungs-E-Mails. Resend erhält die Adresse und den Inhalt der E-Mail. Vor dem offiziellen Start wechseln wir zu einem E-Mail-Anbieter in der EU.',
               'Mollie B.V. (Niederlande), sobald Zahlungen live sind: wickelt Anzahlungen direkt für den Betrieb ab.',
             ],
           },
@@ -404,7 +404,7 @@ const de = {
       {
         h: '7. Ihre Inhalte und Export',
         blocks: [
-          'Was Sie in den Dienst eingeben, bleibt Ihres. Sie erlauben uns, es nur zu speichern und zu verarbeiten, um den Dienst für Sie zu betreiben. Sie können Ihren Betrieb jederzeit exportieren. Wenn Sie Ihr Konto schließen, löschen wir Ihre Daten nach 30 Tagen, soweit uns kein Gesetz zur Aufbewahrung verpflichtet.',
+          'Was Sie in den Dienst eingeben, bleibt Ihres. Sie erlauben uns, es nur zu speichern und zu verarbeiten, um den Dienst für Sie zu betreiben. Sie können Ihren Betrieb jederzeit exportieren. Wenn Sie Ihr Konto schließen, löschen wir Ihre Daten unverzüglich, soweit uns kein Gesetz zur Aufbewahrung verpflichtet.',
         ],
       },
       {

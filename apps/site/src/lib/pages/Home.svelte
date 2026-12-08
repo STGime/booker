@@ -49,7 +49,7 @@
 
 <section class="block eu">
   <div class="wrap split">
-    <div><p class="label">EU</p><h2>{h.euTitle}</h2></div>
+    <div><p class="label">{h.euLabel}</p><h2>{h.euTitle}</h2></div>
     <div>
       <p class="lead">{h.euText}</p>
       <p><a href={p('eu')}>{h.euLink}</a></p>

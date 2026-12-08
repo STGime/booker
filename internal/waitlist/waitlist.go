@@ -38,6 +38,9 @@ const (
 	// TokenTTL: how long a confirmation link works; unconfirmed entries
 	// are deleted after it.
 	TokenTTL = 7 * 24 * time.Hour
+	// MaxKeep: confirmed entries are deleted this long after the sign-up
+	// (the privacy policy promises at most 24 months).
+	MaxKeep = 730 * 24 * time.Hour
 	// ResendAfter: another sign-up with the same address within this time
 	// sends no new email (nobody can flood someone's inbox through us).
 	ResendAfter = 10 * time.Minute
@@ -293,7 +296,8 @@ func (s *Service) Purge(ctx context.Context) (int, error) {
 	}
 	n := 0
 	for _, e := range es {
-		if e.ConfirmedAt == nil && s.now().Sub(lastSent(e)) > TokenTTL {
+		stale := e.ConfirmedAt == nil && s.now().Sub(lastSent(e)) > TokenTTL
+		if stale || (!e.CreatedAt.IsZero() && s.now().Sub(e.CreatedAt) > MaxKeep) {
 			if err := s.Store.DeleteWaitlist(ctx, e.ID); err != nil {
 				return n, err
 			}

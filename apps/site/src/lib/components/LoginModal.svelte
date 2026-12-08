@@ -16,6 +16,7 @@
     if (open && !dialog.open) {
       error = '';
       dialog.showModal();
+      dialog.querySelector('#login-email')?.focus();
     } else if (!open && dialog.open) dialog.close();
   });
 
@@ -27,6 +28,7 @@
     try {
       const session = createSession({ apiUrl: location.origin });
       await session.signIn(email.trim(), password);
+      if (!session.current()) throw new Error('no session'); // e.g. the email is not confirmed yet
       location.href = '/app/';
     } catch (err) {
       error = l.errors[err?.code] || (err instanceof TypeError ? l.errors.network : l.errors.failed);
