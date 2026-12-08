@@ -764,3 +764,6 @@ func (n *Notifier) deliverSummary(ctx context.Context, e *engine.Engine, rec sto
 	}
 	return err
 }
+
+// FromHeader is the From line with a display name ("Name <addr>").
+func FromHeader(name, addr string) string { return fromHeader(name, addr) }

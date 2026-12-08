@@ -96,6 +96,11 @@ func (a *API) platformVenues(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) setPlan(w http.ResponseWriter, r *http.Request) {
+	if v := r.PathValue("venue"); v != "" && v == a.cfg.DemoVenue {
+		// a paid demo would email whatever address a visitor types in
+		writeJSON(w, 409, apiError{Code: "demo_venue", Message: "the website's demo venue stays on trial"})
+		return
+	}
 	var in struct {
 		Plan      string     `json:"plan"`
 		TrialEnds *time.Time `json:"trialEnds"`

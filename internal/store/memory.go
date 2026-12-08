@@ -23,6 +23,7 @@ type Memory struct {
 	notes    map[string]GuestNote
 	erasures map[string]Erasure
 	apiKeys  map[string]APIKey
+	waitlist map[string]WaitlistEntry
 	emails   map[string]Email
 	plans    map[string]Plan
 	settings map[string][]byte
@@ -35,7 +36,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, apiKeys: map[string]APIKey{}, emails: map[string]Email{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, emails: map[string]Email{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -752,4 +753,86 @@ func (m *Memory) UpdateAPIKey(_ context.Context, k APIKey, fields ...string) err
 	}
 	m.apiKeys[k.ID] = cur
 	return nil
+}
+
+func (m *Memory) InsertWaitlist(_ context.Context, e WaitlistEntry) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.waitlist[e.ID]; ok {
+		return ErrConflict
+	}
+	m.waitlist[e.ID] = e
+	return nil
+}
+
+func (m *Memory) GetWaitlist(_ context.Context, id string) (WaitlistEntry, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e, ok := m.waitlist[id]
+	if !ok {
+		return WaitlistEntry{}, ErrNotFound
+	}
+	return e, nil
+}
+
+func (m *Memory) WaitlistByToken(_ context.Context, tokenHash string) (WaitlistEntry, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, e := range m.waitlist {
+		if e.TokenHash != nil && *e.TokenHash == tokenHash || e.PrevTokenHash != nil && *e.PrevTokenHash == tokenHash {
+			return e, nil
+		}
+	}
+	return WaitlistEntry{}, ErrNotFound
+}
+
+func (m *Memory) UpdateWaitlist(_ context.Context, e WaitlistEntry, fields ...string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cur, ok := m.waitlist[e.ID]
+	if !ok {
+		return ErrNotFound
+	}
+	for _, f := range fields {
+		switch f {
+		case "token_hash":
+			cur.TokenHash = e.TokenHash
+		case "token_sent_at":
+			cur.TokenSentAt = e.TokenSentAt
+		case "prev_token_hash":
+			cur.PrevTokenHash = e.PrevTokenHash
+		case "sends":
+			cur.Sends = e.Sends
+		case "sends_since":
+			cur.SendsSince = e.SendsSince
+		case "confirmed_at":
+			cur.ConfirmedAt = e.ConfirmedAt
+		case "lang":
+			cur.Lang = e.Lang
+		case "kind":
+			cur.Kind = e.Kind
+		default:
+			return fmt.Errorf("store: unknown waitlist field %q", f)
+		}
+	}
+	m.waitlist[e.ID] = cur
+	return nil
+}
+
+func (m *Memory) DeleteWaitlist(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.waitlist, id)
+	return nil
+}
+
+func (m *Memory) WaitlistEntries(_ context.Context) ([]WaitlistEntry, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []WaitlistEntry{}
+	for _, e := range m.waitlist {
+		out = append(out, e)
+	}
+	sortWaitlist(out)
+	return out, nil
 }

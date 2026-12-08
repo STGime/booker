@@ -763,3 +763,68 @@ func TestStoreAPIKeys(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreWaitlist(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			hash := "ab12cd"
+			e := store.WaitlistEntry{ID: "w1", Email: "a@example.com", Lang: "de", Kind: "bowling", Source: "/de",
+				Consent: "waitlist-v1", TokenHash: &hash, TokenSentAt: &now, CreatedAt: now}
+			if err := s.InsertWaitlist(ctx, e); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.InsertWaitlist(ctx, e); !errors.Is(err, store.ErrConflict) {
+				t.Fatalf("duplicate: %v", err)
+			}
+			_ = s.InsertWaitlist(ctx, store.WaitlistEntry{ID: "w2", Email: "b@example.com", Lang: "en", CreatedAt: now.Add(time.Second)})
+			got, err := s.GetWaitlist(ctx, "w1")
+			if err != nil || got.Email != "a@example.com" || got.Kind != "bowling" || got.TokenHash == nil || *got.TokenHash != hash || got.ConfirmedAt != nil {
+				t.Fatalf("get: %+v %v", got, err)
+			}
+			if got, err := s.WaitlistByToken(ctx, hash); err != nil || got.ID != "w1" {
+				t.Fatalf("by token: %+v %v", got, err)
+			}
+			if _, err := s.WaitlistByToken(ctx, "ffff"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("unknown token: %v", err)
+			}
+			confirmed := now.Add(time.Minute)
+			e.ConfirmedAt, e.TokenHash, e.Lang = &confirmed, nil, "en"
+			if err := s.UpdateWaitlist(ctx, e, "confirmed_at", "token_hash"); err != nil {
+				t.Fatal(err)
+			}
+			got, _ = s.GetWaitlist(ctx, "w1")
+			if got.ConfirmedAt == nil || !got.ConfirmedAt.Equal(confirmed) || got.TokenHash != nil || got.Lang != "de" {
+				t.Fatalf("update only the named fields: %+v", got)
+			}
+			if _, err := s.WaitlistByToken(ctx, hash); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("cleared token: %v", err)
+			}
+			prev, sent := "ee77", now.Add(time.Hour)
+			e.PrevTokenHash, e.Sends, e.SendsSince = &prev, 2, &sent
+			if err := s.UpdateWaitlist(ctx, e, "prev_token_hash", "sends", "sends_since"); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := s.WaitlistByToken(ctx, prev); err != nil || got.ID != "w1" || got.Sends != 2 || got.SendsSince == nil || !got.SendsSince.Equal(sent) {
+				t.Fatalf("by the previous token: %+v %v", got, err)
+			}
+			if err := s.UpdateWaitlist(ctx, store.WaitlistEntry{ID: "nope", Lang: "de"}, "lang"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("update a missing entry: %v", err)
+			}
+			all, err := s.WaitlistEntries(ctx)
+			if err != nil || len(all) != 2 || all[0].ID != "w1" || all[1].ID != "w2" {
+				t.Fatalf("all: %+v %v", all, err)
+			}
+			if err := s.DeleteWaitlist(ctx, "w2"); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.DeleteWaitlist(ctx, "w2"); err != nil {
+				t.Fatalf("delete twice: %v", err)
+			}
+			if _, err := s.GetWaitlist(ctx, "w2"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("deleted: %v", err)
+			}
+		})
+	}
+}

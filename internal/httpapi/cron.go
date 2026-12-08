@@ -18,8 +18,8 @@ import (
 //
 //	daily-backups  each venue's nightly backup (once per day, after
 //	               CronBackupHour venue time; call it hourly)
-//	emails         due reminders and retries of failed emails (call it
-//	               every 15 minutes)
+//	emails         due reminders and retries of failed emails, then the
+//	               housekeeping (call it every 15 minutes)
 func (a *API) cron(w http.ResponseWriter, r *http.Request) {
 	if a.cfg.CronSecret == "" {
 		writeJSON(w, 404, apiError{Code: "not_found", Message: "not found"})
@@ -52,12 +52,18 @@ func (a *API) cron(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, status, map[string]any{"job": in.Job, "errors": msgs})
 	case "emails":
 		if a.cfg.Notifier == nil {
-			writeJSON(w, 200, map[string]any{"job": in.Job, "errors": []string{}})
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Minute)
+			defer cancel()
+			msgs := []string{}
+			for _, err := range a.Housekeeping(ctx) {
+				msgs = append(msgs, err.Error())
+			}
+			writeJSON(w, 200, map[string]any{"job": in.Job, "errors": msgs})
 			return
 		}
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Minute)
 		defer cancel()
-		errs := a.cfg.Notifier.Retry(ctx)
+		errs := append(a.cfg.Notifier.Retry(ctx), a.Housekeeping(ctx)...)
 		msgs := make([]string, len(errs))
 		for i, err := range errs {
 			msgs[i] = err.Error()
@@ -71,4 +77,24 @@ func (a *API) cron(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, 400, apiError{Code: "invalid_request", Message: "unknown job"})
 	}
+}
+
+// Housekeeping: deletes waiting-list sign-ups never confirmed and frees the
+// demo venue of bookings older than an hour. Run with the emails job (or a
+// loop in the process when there is no cron).
+func (a *API) Housekeeping(ctx context.Context) []error {
+	var errs []error
+	if a.cfg.Waitlist != nil {
+		if n, err := a.cfg.Waitlist.Purge(ctx); err != nil {
+			errs = append(errs, err)
+		} else if n > 0 {
+			slog.Info("waitlist: purged unconfirmed", "n", n)
+		}
+	}
+	if a.cfg.DemoVenue != "" {
+		if _, err := a.svc.ResetDemo(ctx, a.cfg.DemoVenue); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errs
 }

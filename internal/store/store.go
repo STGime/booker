@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/STGime/booker/internal/engine"
@@ -217,6 +218,19 @@ type Store interface {
 	APIKeys(ctx context.Context, venueID string) ([]APIKey, error)
 	UpdateAPIKey(ctx context.Context, k APIKey, fields ...string) error
 
+	// The marketing site's waiting list: InsertWaitlist (ErrConflict for an
+	// existing id), GetWaitlist by id (hash of the email) or by the hash of
+	// its confirmation token (current or previous), UpdateWaitlist of the named fields
+	// (token_hash, prev_token_hash, token_sent_at, sends, sends_since,
+	// confirmed_at, lang, kind), DeleteWaitlist,
+	// and all entries (for the purge and the platform's list).
+	InsertWaitlist(ctx context.Context, e WaitlistEntry) error
+	GetWaitlist(ctx context.Context, id string) (WaitlistEntry, error)
+	WaitlistByToken(ctx context.Context, tokenHash string) (WaitlistEntry, error)
+	UpdateWaitlist(ctx context.Context, e WaitlistEntry, fields ...string) error
+	DeleteWaitlist(ctx context.Context, id string) error
+	WaitlistEntries(ctx context.Context) ([]WaitlistEntry, error)
+
 	// Emails: the delivery log (kept when a venue's data is wiped).
 	// InsertEmail answers ErrConflict for an existing id, which makes
 	// deterministic ids (e.g. one reminder per booking and start) a
@@ -414,6 +428,29 @@ var (
 	AllTo   = time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
 )
 
+// WaitlistEntry is someone on the marketing site's waiting list (double
+// opt-in: it counts once ConfirmedAt is set). The id is the hex SHA-256 of
+// the lower-cased email, so one address has one entry.
+type WaitlistEntry struct {
+	ID        string  `json:"id"`
+	Email     string  `json:"email"`
+	Lang      string  `json:"lang"`
+	Kind      string  `json:"kind"`   // kind of venue they run (bowling, …), may be ""
+	Source    string  `json:"source"` // the page they signed up on
+	Consent   string  `json:"consent"`
+	TokenHash *string `json:"token_hash"`
+	// PrevTokenHash: the link sent before the latest one keeps working
+	// until it expires (a resend must not break the first email's link).
+	PrevTokenHash *string    `json:"prev_token_hash"`
+	TokenSentAt   *time.Time `json:"token_sent_at"`
+	// Sends and SendsSince: confirmation emails in the current 24 hours
+	// (at most 3 per address and day).
+	Sends       int        `json:"sends"`
+	SendsSince  *time.Time `json:"sends_since"`
+	ConfirmedAt *time.Time `json:"confirmed_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
 // APIKey lets an integrator's system use a venue's admin API. Only the
 // SHA-256 of the secret is stored (as the id); the secret is shown once.
 type APIKey struct {
@@ -426,4 +463,14 @@ type APIKey struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	LastUsedAt *time.Time `json:"last_used_at"`
 	RevokedAt  *time.Time `json:"revoked_at"`
+}
+
+// sortWaitlist: oldest first, then by id.
+func sortWaitlist(es []WaitlistEntry) {
+	sort.Slice(es, func(i, j int) bool {
+		if !es[i].CreatedAt.Equal(es[j].CreatedAt) {
+			return es[i].CreatedAt.Before(es[j].CreatedAt)
+		}
+		return es[i].ID < es[j].ID
+	})
 }

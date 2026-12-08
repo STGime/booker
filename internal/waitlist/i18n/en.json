@@ -1,0 +1,9 @@
+{
+  "subject": "Confirm your spot on the {brand} waiting list",
+  "hello": "Hello,",
+  "ask": "please confirm that you would like to join the {brand} waiting list:",
+  "button": "Yes, put me on the list",
+  "after": "We will email you when we open {brand} for your venue, and now and then about what's new. To leave the list, just reply to any of these emails.",
+  "notYou": "Didn't sign up? Then just ignore this email. We delete unconfirmed addresses after 7 days.",
+  "footer": "{brand} · Eurobase OÜ, Tallinn, Estonia"
+}

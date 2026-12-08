@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { minToTime, timeToMin, windowFromTimes, windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError, weekdayName, isDirty, fillOffer } from '../src/lib/config.js';
+import { minToTime, timeToMin, windowFromTimes, windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError, weekdayName, isDirty, fillOffer, toCSV } from '../src/lib/config.js';
 import { t } from '../src/lib/i18n.js';
 
 describe('config helpers', () => {
@@ -77,5 +77,15 @@ describe('fillOffer', () => {
     expect(o.price.perPerson).toBe(900);
     expect(o.price.categories).toHaveLength(1);
     expect(o.policy.cancelUntil).toBe(24);
+  });
+});
+
+describe('toCSV', () => {
+  it('keeps formulas as text and suits German Excel', () => {
+    const csv = toCSV(['a', 'b'], [['=HYPERLINK("x")', '+1'], ['ä"b', null], ['-x@y.de', '@z']]);
+    expect(csv.startsWith('﻿"a";"b"\r\n')).toBe(true);
+    expect(csv).toContain(`"'=HYPERLINK(""x"")";"'+1"`);
+    expect(csv).toContain('"ä""b";""');
+    expect(csv).toContain(`"'-x@y.de";"'@z"`);
   });
 });

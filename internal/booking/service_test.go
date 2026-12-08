@@ -796,3 +796,33 @@ func TestStaffNoPastBookings(t *testing.T) {
 		t.Fatalf("online 15:00 at 15:30: %v", err)
 	}
 }
+
+// The demo venue's bookings go away again after DemoKeep.
+func TestResetDemo(t *testing.T) {
+	s, _, c := setup(t, lanesOnly(2))
+	ctx := context.Background()
+	c.set(at(12, 0))
+	old, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 4, 60, at(16, 0)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.set(at(12, 50))
+	fresh, err := s.Book(ctx, "schwarzlicht-insel", req("bowling", 4, 60, at(17, 0)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.set(at(13, 30))
+	n, err := s.ResetDemo(ctx, "schwarzlicht-insel")
+	if err != nil || n != 1 {
+		t.Fatalf("reset: %d %v", n, err)
+	}
+	if b, _ := s.Store.GetBooking(ctx, old.ID); b.Status != store.Cancelled {
+		t.Fatalf("old booking: %s", b.Status)
+	}
+	if b, _ := s.Store.GetBooking(ctx, fresh.ID); b.Status == store.Cancelled {
+		t.Fatal("fresh booking stays")
+	}
+	if n, _ := s.ResetDemo(ctx, "schwarzlicht-insel"); n != 0 {
+		t.Fatalf("again: %d", n)
+	}
+}
