@@ -14,7 +14,7 @@
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
   import { weekdayName, shownStatus, normRole, roleLevel } from './lib/config.js';
-  import { parseRoute, showRoute } from './lib/route.js';
+  import { parseRoute, showRoute, startRoute } from './lib/route.js';
   // phones and tablets: bookings are moved by tapping, not dragging
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
@@ -37,7 +37,10 @@
   let status = $state('');
   let panel = $state(null); // {kind:'booking'|'block'|'detail', ...}
   let busy = $state(false);
-  let tab = $state(parseRoute(location.hash).tab); // from the address, so a reload stays here
+  let firstRoute = parseRoute(location.hash); // from the address, so a reload stays here
+  let tab = $state(firstRoute.tab);
+  let platformSub = $state(firstRoute.tab === 'platform' ? firstRoute.sub : '');
+  let started = false; // the start page is chosen once, on the first sign-in of this page
   let guestQuery = $state(''); // opens the Guests tab searching for a booking's guest
 
   const t = (k, v) => translate(lang, k, v);
@@ -67,6 +70,12 @@
     }
     if (!me.venues.some((v) => v.id === venueId)) venueId = me.venues[0]?.id || '';
     save('admin.venue', venueId);
+    if (!started) {
+      started = true;
+      const r = startRoute(firstRoute, me);
+      tab = r.tab;
+      if (r.tab === 'platform') platformSub = r.sub;
+    }
     if (tab === 'platform' && !me.super || (tab === 'settings' || tab === 'team') && !isAdminOf(venueId) || tab === 'guests' && roleLevel(me.venues.find((v) => v.id === venueId)?.role) < 2) tab = 'day';
     creating = !venueId;
     if (venueId) load();
@@ -94,9 +103,12 @@
     connected = false;
     day = null;
     tab = 'day';
+    // the next sign-in on this page starts like a fresh one
+    started = false;
+    firstRoute = parseRoute('');
   }
   $effect(() => {
-    if (me && tab !== 'settings') showRoute({ tab });
+    if (me && tab !== 'settings' && tab !== 'platform') showRoute({ tab });
   });
   const venue = $derived(day?.venue);
   // the shown day is over: no new bookings or blocks (checked when it is shown)
@@ -582,7 +594,7 @@
   {:else if tab === 'settings' && isAdmin}
     <Settings client={c} {lang} {t} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} />
   {:else if tab === 'platform' && me.super}
-    <Platform client={c} {t} {lang} {errText} />
+    <Platform client={c} {t} {lang} {errText} sub={platformSub} onOpenVenue={(id) => { pickVenue(id); tab = 'day'; }} />
   {:else if tab === 'team' && isAdmin}
     {#key venueId}<Team client={c} {t} me={me.user.id} />{/key}
   {:else if day && rng}

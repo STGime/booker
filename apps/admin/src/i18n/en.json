@@ -684,5 +684,8 @@
   "apiRevoke": "Revoke",
   "confirmRevokeKey": "Revoke “{name}”? Systems using it stop working (within 30 seconds).",
   "apiHowTo": "Send the key as “{header}”; your venue id is {venue}.",
-  "apiDocs": "API documentation"
+  "apiDocs": "API documentation",
+  "platformOverview": "Overview",
+  "demoBadge": "Website demo",
+  "openDayPlan": "Open day plan"
 }
