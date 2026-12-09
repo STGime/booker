@@ -102,6 +102,8 @@ type emailDraft struct {
 	Kind     string                `json:"kind"`
 	Lang     string                `json:"lang"`
 	Template *engine.EmailTemplate `json:"template"`
+	// Look: an unsaved email look to preview
+	Look *engine.EmailLook `json:"look"`
 	// To: test recipient; only for the developer admin token (signed-in
 	// users get the test at their own address).
 	To string `json:"to"`
@@ -117,7 +119,7 @@ func (a *API) emailPreview(w http.ResponseWriter, r *http.Request) {
 		bad(w, "invalid JSON: "+err.Error())
 		return
 	}
-	out, err := n.Preview(r.Context(), r.PathValue("venue"), d.Kind, notify.Lang(d.Lang, "en"), d.Template)
+	out, err := n.Preview(r.Context(), r.PathValue("venue"), d.Kind, notify.Lang(d.Lang, "en"), d.Template, d.Look)
 	if err != nil {
 		fail(w, err)
 		return
@@ -140,7 +142,7 @@ func (a *API) emailTest(w http.ResponseWriter, r *http.Request) {
 	if p.Dev {
 		to = d.To
 	}
-	err := n.Test(r.Context(), r.PathValue("venue"), d.Kind, notify.Lang(d.Lang, "en"), to, d.Template)
+	err := n.Test(r.Context(), r.PathValue("venue"), d.Kind, notify.Lang(d.Lang, "en"), to, d.Template, d.Look)
 	var se notify.SendError
 	if errors.As(err, &se) {
 		writeJSON(w, 502, apiError{Code: "email_failed", Message: notify.Redact(err.Error())})

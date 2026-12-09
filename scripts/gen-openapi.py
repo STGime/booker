@@ -25,7 +25,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -116,10 +116,15 @@ schemas = {
                           "manageUrl": {**S, "description": "https page with the booking widget; emails link there for changes"},
                           "reminderHours": {**I, "description": "0 = 24"}, "thankYouHours": {**I, "description": "0 = 2"},
                           "reviewUrl": {**S, "description": "https review page for the thank-you email"}, "summaryHour": {**I, "description": "venue-local hour of the daily summary (0 = 7)"}, "templates": {"type": "object", "additionalProperties": ref("EmailTemplate"),
-                          "description": "by kind: confirmation, request_received, request_accepted, request_declined, changed, cancelled, reminder, staff_new, staff_changed, staff_cancelled"}}),
+                          "description": "by kind: confirmation, request_received, request_accepted, request_declined, changed, cancelled, reminder, staff_new, staff_changed, staff_cancelled"},
+                          "look": ref("EmailLook")}),
+    "EmailLook": obj({"header": {**S, "enum": ["name", "logo", "banner"], "description": "name on the header colour (default), logo above the name, or a banner image"},
+                      "image": {**S, "description": "file name from PUT …/email-image"}, "imageW": I, "imageH": I,
+                      "headerBg": HEX, "headerFg": HEX, "accent": {**HEX, "description": "buttons and links"}, "background": {**HEX, "description": "around the email"}},
+                     desc="how the venue's emails look; empty colours use the widget's"),
     "Email": obj({"id": S, "venue_id": S, "booking_id": S, "kind": S, "status": {**S, "enum": ["pending", "sent", "failed", "gave_up"]},
                   "attempts": I, "error": S, "provider_id": S, "created_at": DT, "sent_at": DT}),
-    "EmailDraft": obj({"kind": S, "lang": {**S, "enum": ["en", "de"]}, "template": ref("EmailTemplate"),
+    "EmailDraft": obj({"kind": S, "lang": {**S, "enum": ["en", "de"]}, "template": ref("EmailTemplate"), "look": ref("EmailLook"),
                        "to": {**S, "description": "test recipient, admin token only (signed-in users get it at their own address)"}}, ["kind"]),
     "PlatformEmails": obj({"templates": {"type": "object", "additionalProperties": ref("EmailTemplate")}, "kinds": arr(S), "langs": arr(S),
                            "placeholders": arr(S), "defaults": {"type": "object", "description": "language → kind → {subject, body}"}}),
@@ -366,6 +371,12 @@ paths = {
     "/v1/admin/venues/{venue}/emails/preview": {"post": op("admin", "Render an email for an example booking", [P_VENUE],
         json_body(ref("EmailDraft")), ok(obj({"subject": S, "html": S, "text": S})), admin=True,
         desc="template (optional) previews unsaved text.")},
+    "/v1/admin/venues/{venue}/email-image": {"put": op("admin", "Upload a logo or banner for the venue's emails", [P_VENUE],
+        {"required": True, "content": {"image/png": {"schema": {**S, "format": "binary"}}, "image/jpeg": {"schema": {**S, "format": "binary"}}, "image/gif": {"schema": {**S, "format": "binary"}}}},
+        ok(obj({"image": S, "width": I, "height": I})), admin=True,
+        desc="The body is the image (PNG, JPEG or GIF, at most 1 MB and 4000 × 4000 px). Put the returned name into emails.look.image. 413 too_large, 400 not_an_image / image_size, 429 after 20 uploads in an hour, 409 too_many_images at 50 images per venue.")},
+    "/v1/venues/{venue}/email-image/{name}": {"get": op("widget", "An email image (public, cached for good)", [P_VENUE, {"name": "name", "in": "path", "required": True, "schema": S}],
+        resp={"200": {"description": "the image", "content": {"image/png": {"schema": {**S, "format": "binary"}}}}})},
     "/v1/admin/venues/{venue}/emails/test": {"post": op("admin", "Send a test email for an example booking to yourself", [P_VENUE],
         json_body(ref("EmailDraft")), ok(obj({"to": S})), admin=True, desc="502 email_failed when the provider refuses it.")},
     "/v1/admin/bookings/{id}/emails": {

@@ -5084,6 +5084,136 @@
     "x-access": "admin"
    }
   },
+  "/v1/admin/venues/{venue}/email-image": {
+   "put": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Upload a logo or banner for the venue's emails",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "image": {
+           "type": "string"
+          },
+          "width": {
+           "type": "integer"
+          },
+          "height": {
+           "type": "integer"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "image/png": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      },
+      "image/jpeg": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      },
+      "image/gif": {
+       "schema": {
+        "type": "string",
+        "format": "binary"
+       }
+      }
+     }
+    },
+    "description": "Access: admin. The body is the image (PNG, JPEG or GIF, at most 1 MB and 4000 × 4000 px). Put the returned name into emails.look.image. 413 too_large, 400 not_an_image / image_size, 429 after 20 uploads in an hour, 409 too_many_images at 50 images per venue.",
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin"
+   }
+  },
+  "/v1/venues/{venue}/email-image/{name}": {
+   "get": {
+    "tags": [
+     "widget"
+    ],
+    "summary": "An email image (public, cached for good)",
+    "responses": {
+     "200": {
+      "description": "the image",
+      "content": {
+       "image/png": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
   "/v1/admin/venues/{venue}/emails/test": {
    "post": {
     "tags": [
@@ -5352,6 +5482,10 @@
        "too_many_venues",
        "guest_exists",
        "no_account",
+       "too_large",
+       "not_an_image",
+       "image_size",
+       "too_many_images",
        "unauthorized",
        "account_suspended",
        "email_not_confirmed",
@@ -6620,8 +6754,54 @@
        "$ref": "#/components/schemas/EmailTemplate"
       },
       "description": "by kind: confirmation, request_received, request_accepted, request_declined, changed, cancelled, reminder, staff_new, staff_changed, staff_cancelled"
+     },
+     "look": {
+      "$ref": "#/components/schemas/EmailLook"
      }
     }
+   },
+   "EmailLook": {
+    "type": "object",
+    "properties": {
+     "header": {
+      "type": "string",
+      "enum": [
+       "name",
+       "logo",
+       "banner"
+      ],
+      "description": "name on the header colour (default), logo above the name, or a banner image"
+     },
+     "image": {
+      "type": "string",
+      "description": "file name from PUT …/email-image"
+     },
+     "imageW": {
+      "type": "integer"
+     },
+     "imageH": {
+      "type": "integer"
+     },
+     "headerBg": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+     },
+     "headerFg": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+     },
+     "accent": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "description": "buttons and links"
+     },
+     "background": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "description": "around the email"
+     }
+    },
+    "description": "how the venue's emails look; empty colours use the widget's"
    },
    "Email": {
     "type": "object",
@@ -6681,6 +6861,9 @@
      },
      "template": {
       "$ref": "#/components/schemas/EmailTemplate"
+     },
+     "look": {
+      "$ref": "#/components/schemas/EmailLook"
      },
      "to": {
       "type": "string",

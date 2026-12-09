@@ -21,6 +21,7 @@
 //	MAIL_FROM            sending address (default reservations@ the brand domain)
 //	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
 //	APP_URL              the admin app's address, for buttons in platform emails
+//	PUBLIC_URL           where the API is reached from outside, for images in emails (default: APP_URL's origin)
 //	SITE_URL             the marketing site (waiting-list confirmation links; default https://<brand domain>)
 //	WAITLIST             0 = close the waiting list (default open)
 //	DEMO_VENUE           id of the venue in the site's live widget (stored if missing; bookings there go away after an hour)
@@ -36,6 +37,7 @@ import (
 	"encoding/hex"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -147,7 +149,7 @@ func main() {
 	}
 	limit, _ := strconv.Atoi(env("MAIL_DAILY_LIMIT", "0"))
 	cfg.Notifier = &notify.Notifier{Svc: svc, Sender: sender, From: env("MAIL_FROM", "reservations@"+brand.Get().Domain), DailyLimit: limit,
-		AppURL: os.Getenv("APP_URL")}
+		AppURL: os.Getenv("APP_URL"), PublicURL: publicURL()}
 	log.Info("email", "provider", map[bool]string{true: "resend", false: "log only"}[os.Getenv("RESEND_API_KEY") != ""], "from", cfg.Notifier.From)
 	// The marketing site's waiting list (double opt-in) and live demo.
 	if env("WAITLIST", "1") == "1" {
@@ -220,4 +222,17 @@ func origins(s string) []string {
 		}
 	}
 	return out
+}
+
+// publicURL: the API's address from outside (images in emails). The API is
+// served on the same host as the admin app (/v1/), so APP_URL's origin.
+func publicURL() string {
+	if u := os.Getenv("PUBLIC_URL"); u != "" {
+		return strings.TrimSuffix(u, "/")
+	}
+	u, err := url.Parse(os.Getenv("APP_URL"))
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
 }

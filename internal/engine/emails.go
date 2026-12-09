@@ -3,6 +3,7 @@ package engine
 import (
 	"net/mail"
 	"net/url"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -55,6 +56,58 @@ type EmailSettings struct {
 	SummaryHour int `json:"summaryHour,omitempty"`
 	// Templates by kind (see EmailKinds).
 	Templates map[string]EmailTemplate `json:"templates,omitempty"`
+	// Look: colours, header and image of the venue's emails.
+	Look EmailLook `json:"look,omitempty"`
+}
+
+// EmailLook is how the venue's emails look. Empty colours use the widget's
+// colours (Theme), then the defaults.
+type EmailLook struct {
+	// Header: "name" (default: the venue's name on the header colour),
+	// "logo" (the image above the name) or "banner" (the image across
+	// the top, no name).
+	Header string `json:"header,omitempty"`
+	// Image: the uploaded image's file name (content hash and type, see
+	// EmailImageName); ImageW and ImageH its size in pixels.
+	Image  string `json:"image,omitempty"`
+	ImageW int    `json:"imageW,omitempty"`
+	ImageH int    `json:"imageH,omitempty"`
+	// HeaderBg, HeaderFg: the header's background and text; Accent:
+	// buttons and links; Background: around the email. "#rrggbb".
+	HeaderBg   string `json:"headerBg,omitempty"`
+	HeaderFg   string `json:"headerFg,omitempty"`
+	Accent     string `json:"accent,omitempty"`
+	Background string `json:"background,omitempty"`
+}
+
+// MaxEmailImageSide: the largest width or height of an email image.
+const MaxEmailImageSide = 4000
+
+var emailImageRe = regexp.MustCompile(`^[0-9a-f]{64}\.(png|jpg|gif)$`)
+
+// EmailImageName reports whether name is an uploaded email image's name.
+func EmailImageName(name string) bool { return emailImageRe.MatchString(name) }
+
+// Validate checks a look on its own (e.g. an unsaved one to preview).
+func (l EmailLook) Validate() error { return l.validate() }
+
+func (l EmailLook) validate() error {
+	switch l.Header {
+	case "", "name", "logo", "banner":
+	default:
+		return cfgErr("email_look", A{"field": "header"})
+	}
+	for _, c := range []string{l.HeaderBg, l.HeaderFg, l.Accent, l.Background} {
+		if c != "" && !hexColor(c) {
+			return cfgErr("email_look", A{"field": "colour"})
+		}
+	}
+	if l.Image != "" || l.Header == "logo" || l.Header == "banner" {
+		if !EmailImageName(l.Image) || l.ImageW < 1 || l.ImageH < 1 || l.ImageW > MaxEmailImageSide || l.ImageH > MaxEmailImageSide {
+			return cfgErr("email_look", A{"field": "image"})
+		}
+	}
+	return nil
 }
 
 // EmailTemplate overrides one email. Subject and Body per language; a
@@ -148,6 +201,9 @@ func (e EmailSettings) validate() error {
 		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || len(e.ReviewURL) > 500 {
 			return cfgErr("review_url", A{"url": e.ReviewURL})
 		}
+	}
+	if err := e.Look.validate(); err != nil {
+		return err
 	}
 	for k, t := range e.Templates {
 		if !IsEmailKind(k) {

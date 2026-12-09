@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -48,6 +49,19 @@ type Notifier struct {
 	DailyLimit int
 	// AppURL: the admin app, for buttons in platform emails ("" = none).
 	AppURL string
+	// PublicURL: where the API is reached from outside (e.g.
+	// https://<brand domain>), for the images in emails. "" = no images, the
+	// venue's name instead.
+	PublicURL string
+}
+
+// withImage adds the address of the venue's email image, if there is one
+// and images can be served.
+func (n *Notifier) withImage(v engine.Venue, x Extras) Extras {
+	if n.PublicURL != "" && v.Emails.Look.Image != "" && (v.Emails.Look.Header == "logo" || v.Emails.Look.Header == "banner") {
+		x.ImageURL = strings.TrimSuffix(n.PublicURL, "/") + "/v1/venues/" + url.PathEscape(v.ID) + "/email-image/" + v.Emails.Look.Image
+	}
+	return x
 }
 
 // Limits against abuse of the shared sending domain.
@@ -284,7 +298,7 @@ func (n *Notifier) message(e *engine.Engine, b store.Booking, kind string, test 
 	if strings.HasPrefix(kind, "staff_") {
 		lang = Lang(v.DefaultLang, "")
 	}
-	r := RenderWith(v, e.Location(), b, kind, lang, test, x)
+	r := RenderWith(v, e.Location(), b, kind, lang, test, n.withImage(v, x))
 	m := Message{From: fromHeader(v.Name, n.From), To: to, ReplyTo: replyTo, Subject: r.Subject, HTML: r.HTML, Text: r.Text}
 	// guests get a calendar invitation with every confirmation (and its
 	// cancellation when the booking goes)
@@ -583,15 +597,22 @@ func Sample(e *engine.Engine, lang string, now time.Time) store.Booking {
 	return b
 }
 
-// Preview renders kind for an example booking; t (optional) replaces the
-// venue's saved text, so unsaved edits can be previewed.
-func (n *Notifier) Preview(ctx context.Context, venueID, kind, lang string, t *engine.EmailTemplate) (Rendered, error) {
+// Preview renders kind for an example booking; t and look (optional)
+// replace the venue's saved text and look, so unsaved edits can be
+// previewed.
+func (n *Notifier) Preview(ctx context.Context, venueID, kind, lang string, t *engine.EmailTemplate, look *engine.EmailLook) (Rendered, error) {
 	e, v, err := n.withTemplate(ctx, venueID, kind, t)
 	if err != nil {
 		return Rendered{}, err
 	}
+	if look != nil {
+		if err := look.Validate(); err != nil {
+			return Rendered{}, fmt.Errorf("%w: %w", booking.ErrInvalid, err)
+		}
+		v.Emails.Look = *look
+	}
 	b := Sample(e, lang, n.now())
-	return RenderWith(v, e.Location(), b, kind, lang, false, sampleExtras(kind, b)), nil
+	return RenderWith(v, e.Location(), b, kind, lang, false, n.withImage(v, sampleExtras(kind, b))), nil
 }
 
 // sampleExtras: three weekly dates, or a day with the sample booking.
@@ -611,7 +632,7 @@ func sampleExtras(kind string, b store.Booking) Extras {
 }
 
 // Test sends kind for an example booking to one address.
-func (n *Notifier) Test(ctx context.Context, venueID, kind, lang, to string, t *engine.EmailTemplate) error {
+func (n *Notifier) Test(ctx context.Context, venueID, kind, lang, to string, t *engine.EmailTemplate, look *engine.EmailLook) error {
 	if !engine.ValidEmail(to) {
 		return fmt.Errorf("%w: no valid address to send the test to", booking.ErrInvalid)
 	}
@@ -619,8 +640,14 @@ func (n *Notifier) Test(ctx context.Context, venueID, kind, lang, to string, t *
 	if err != nil {
 		return err
 	}
+	if look != nil {
+		if err := look.Validate(); err != nil {
+			return fmt.Errorf("%w: %w", booking.ErrInvalid, err)
+		}
+		v.Emails.Look = *look
+	}
 	sb := Sample(e, lang, n.now())
-	r := RenderWith(v, e.Location(), sb, kind, lang, true, sampleExtras(kind, sb))
+	r := RenderWith(v, e.Location(), sb, kind, lang, true, n.withImage(v, sampleExtras(kind, sb)))
 	if _, err = n.Sender.Send(ctx, Message{From: fromHeader(v.Name, n.From), To: []string{to}, ReplyTo: v.Emails.ReplyTo,
 		Subject: r.Subject, HTML: r.HTML, Text: r.Text}); err != nil {
 		return SendError{err}

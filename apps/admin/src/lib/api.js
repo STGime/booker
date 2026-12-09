@@ -79,6 +79,14 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     platformPreview: (draft) => req('POST', `${root}/v1/platform/emails/preview`, draft),
     platformTest: (draft) => req('POST', `${root}/v1/platform/emails/test`, draft),
     emailPreview: (draft) => req('POST', `${v}/emails/preview`, draft),
+    // a logo or banner for the venue's emails: the image itself as the body
+    uploadEmailImage: async (file) => {
+      const res = await authed(`${v}/email-image`, { method: 'PUT', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(res.status, data);
+      return data;
+    },
+    emailImageURL: (name) => `${root}/v1/venues/${encodeURIComponent(venue)}/email-image/${encodeURIComponent(name)}`,
     emailTest: (draft) => req('POST', `${v}/emails/test`, draft),
     attachments: (id) => req('GET', `${a}/bookings/${encodeURIComponent(id)}/attachments`).then((d) => d.attachments),
     attach: async (id, file) => {

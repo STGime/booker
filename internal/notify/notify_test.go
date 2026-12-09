@@ -299,17 +299,17 @@ func TestRemindersSwitchedOff(t *testing.T) {
 
 func TestPreviewAndTest(t *testing.T) {
 	n, capt, _, _ := setup(t)
-	r, err := n.Preview(ctx, "schwarzlicht-insel", "confirmation", "de", &engine.EmailTemplate{Subject: engine.I18n{"de": "Hallo {name}"}})
+	r, err := n.Preview(ctx, "schwarzlicht-insel", "confirmation", "de", &engine.EmailTemplate{Subject: engine.I18n{"de": "Hallo {name}"}}, nil)
 	if err != nil || r.Subject != "Hallo Alex Beispiel" || !strings.Contains(r.HTML, "Dark Olympic Bowling") {
 		t.Fatalf("preview %q %v", r.Subject, err)
 	}
-	if _, err := n.Preview(ctx, "schwarzlicht-insel", "confirmation", "de", &engine.EmailTemplate{Subject: engine.I18n{"de": "a\nb"}}); !errors.Is(err, booking.ErrInvalid) {
+	if _, err := n.Preview(ctx, "schwarzlicht-insel", "confirmation", "de", &engine.EmailTemplate{Subject: engine.I18n{"de": "a\nb"}}, nil); !errors.Is(err, booking.ErrInvalid) {
 		t.Fatalf("invalid template: %v", err)
 	}
-	if _, err := n.Preview(ctx, "schwarzlicht-insel", "nope", "de", nil); !errors.Is(err, booking.ErrInvalid) {
+	if _, err := n.Preview(ctx, "schwarzlicht-insel", "nope", "de", nil, nil); !errors.Is(err, booking.ErrInvalid) {
 		t.Fatalf("unknown kind: %v", err)
 	}
-	if err := n.Test(ctx, "schwarzlicht-insel", "reminder", "en", "me@example.com", nil); err != nil {
+	if err := n.Test(ctx, "schwarzlicht-insel", "reminder", "en", "me@example.com", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if m := capt.To("me@example.com"); len(m) != 1 || !strings.Contains(m[0].Text, "Test email") {
@@ -426,7 +426,7 @@ func TestTrialVenuesSendNoEmails(t *testing.T) {
 		t.Fatalf("trial sent: %s", capt.Sent()[0].Subject)
 	}
 	// a test to yourself still works, to see what guests will get
-	if err := n.Test(ctx, "schwarzlicht-insel", "confirmation", "en", "me@example.com", nil); err != nil {
+	if err := n.Test(ctx, "schwarzlicht-insel", "confirmation", "en", "me@example.com", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.SetPlan(ctx, "schwarzlicht-insel", store.PlanPaid, nil); err != nil {
@@ -637,5 +637,78 @@ func TestNoCalendarCancelWithoutInvite(t *testing.T) {
 	ms := capt.To("req@example.com")
 	if len(ms) != 2 || len(ms[0].Attachments) != 0 || len(ms[1].Attachments) != 0 {
 		t.Fatalf("request: no invitation, so no cancellation: %+v", ms)
+	}
+}
+
+func TestEmailLook(t *testing.T) {
+	img := strings.Repeat("ab", 32) + ".png"
+	n, capt, s, _ := setup(t, func(v *engine.Venue) {
+		v.Emails.Look = engine.EmailLook{Header: "logo", Image: img, ImageW: 400, ImageH: 200,
+			HeaderBg: "#111111", Accent: "#e4002b", Background: "#fafafa"}
+	})
+	n.PublicURL = "https://book.example"
+	src := `src="https://book.example/v1/venues/schwarzlicht-insel/email-image/` + img + `"`
+
+	// a real email: logo (scaled to 80 px high) above the name, the colours
+	b, err := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "anna@example.com", "en"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.Notify(ctx, notify.Booked, b, engine.Online, "", true)
+	m := capt.To("anna@example.com")
+	if len(m) == 0 {
+		t.Fatal("no confirmation")
+	}
+	h := m[0].HTML
+	for _, want := range []string{src, `width="160" height="80"`, "background:#111111", "background:#fafafa", "background:#e4002b", ">Schwarzlicht-Insel<"} {
+		if !strings.Contains(h, want) {
+			t.Errorf("logo email lacks %q", want)
+		}
+	}
+	// light text on the dark header, worked out when not set
+	if !strings.Contains(h, "background:#111111;color:#ffffff") {
+		t.Error("header text colour not derived")
+	}
+
+	// the preview shows unsaved changes: a banner across the top, no name
+	r, err := n.Preview(ctx, "schwarzlicht-insel", "confirmation", "en", nil,
+		&engine.EmailLook{Header: "banner", Image: img, ImageW: 1120, ImageH: 300})
+	if err != nil || !strings.Contains(r.HTML, src) || !strings.Contains(r.HTML, `width="560" height="150"`) || strings.Contains(r.HTML, ">Schwarzlicht-Insel</td>") {
+		t.Fatalf("banner preview: %v", err)
+	}
+	if _, err := n.Preview(ctx, "schwarzlicht-insel", "confirmation", "en", nil, &engine.EmailLook{HeaderBg: "red"}); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("invalid look: %v", err)
+	}
+
+	// without a public address for images: the name, as before
+	n.PublicURL = ""
+	r, _ = n.Preview(ctx, "schwarzlicht-insel", "confirmation", "en", nil, nil)
+	if strings.Contains(r.HTML, "<img") || !strings.Contains(r.HTML, "Schwarzlicht-Insel</td>") {
+		t.Fatal("no image without a public address")
+	}
+}
+
+func TestEmailLookExtremeImages(t *testing.T) {
+	img := strings.Repeat("cd", 32) + ".png"
+	n, _, _, _ := setup(t)
+	n.PublicURL = "https://book.example"
+	for _, c := range []struct {
+		look engine.EmailLook
+		bad  []string
+	}{
+		{engine.EmailLook{Header: "banner", Image: img, ImageW: 4000, ImageH: 1}, []string{`height="0"`}},
+		{engine.EmailLook{Header: "banner", Image: img, ImageW: 1, ImageH: 4000}, []string{`height="2240000"`}},
+		{engine.EmailLook{Header: "logo", Image: img, ImageW: 1, ImageH: 4000}, []string{`width="0"`}},
+		{engine.EmailLook{Header: "logo", Image: img, ImageW: 4000, ImageH: 1}, []string{`height="0"`}},
+	} {
+		r, err := n.Preview(ctx, "schwarzlicht-insel", "confirmation", "en", nil, &c.look)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range c.bad {
+			if strings.Contains(r.HTML, b) {
+				t.Errorf("%+v: %s", c.look, b)
+			}
+		}
 	}
 }
