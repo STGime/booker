@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -383,34 +384,60 @@ func (s *Service) GuestDetail(ctx context.Context, venueID, key string) (Guest, 
 	if err := s.ensureGuestKeys(ctx, venueID, false); err != nil && !errors.Is(err, ErrBusy) {
 		return Guest{}, nil, err // busy: a restore runs, the next view backfills
 	}
-	list, err := s.Store.GuestBookings(ctx, venueID, key)
-	if err != nil {
-		return Guest{}, nil, err
+	// the bookings and the venue's notes (this guest's, and which guests
+	// were merged into it) at the same time: each is a round trip
+	var (
+		list       []store.Booking
+		notes      map[string]store.GuestNote
+		merged     map[string]string
+		errB, errN error
+		wg         sync.WaitGroup
+	)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		list, errB = s.Store.GuestBookings(ctx, venueID, key)
+	}()
+	notes, merged, errN = s.guestNotes(ctx, venueID)
+	wg.Wait()
+	if errB != nil {
+		return Guest{}, nil, errB
 	}
-	n, err := s.Store.GetGuestNote(ctx, venueID, key)
-	if err == nil && n.MergedInto != "" {
+	if errN != nil {
+		return Guest{}, nil, errN
+	}
+	if merged[key] != "" {
 		return Guest{}, nil, store.ErrNotFound // merged into another guest
 	}
 	// bookings of guests merged into this one that still carry their old
 	// key (written by an instance that hadn't seen the merge yet)
-	if _, merged, merr := s.guestNotes(ctx, venueID); merr == nil {
-		for from, to := range merged {
-			if to == "" || follow(merged, from) != key {
-				continue
-			}
-			more, err := s.Store.GuestBookings(ctx, venueID, from)
-			if err != nil {
-				return Guest{}, nil, err
-			}
-			list = append(list, more...)
+	var from []string
+	for f, to := range merged {
+		if to != "" && follow(merged, f) == key {
+			from = append(from, f)
 		}
 	}
+	more := make([][]store.Booking, len(from))
+	errs := make([]error, len(from))
+	for i, f := range from {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			more[i], errs[i] = s.Store.GuestBookings(ctx, venueID, f)
+		}()
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		return Guest{}, nil, err
+	}
+	for _, m := range more {
+		list = append(list, m...)
+	}
+	n, hasNote := notes[key]
 	g := summarize(key, append([]store.Booking(nil), list...), s.Now())
 	switch {
-	case err == nil:
+	case hasNote:
 		g.withNote(n)
-	case !errors.Is(err, store.ErrNotFound):
-		return g, nil, err
 	case len(list) == 0:
 		return Guest{}, nil, store.ErrNotFound
 	}
