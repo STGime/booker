@@ -82,9 +82,9 @@
   .skip { position: absolute; left: -999px; top: 8px; background: #fff; padding: 8px 12px; z-index: 10; }
   .skip:focus { left: 8px; }
   .top { border-bottom: 1px solid var(--line); background: var(--paper); }
-  .bar { display: flex; align-items: center; gap: 24px; min-height: 72px; }
-  .logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.2rem; color: var(--ink); text-decoration: none; margin: 0; }
-  .mark { width: 14px; height: 14px; background: var(--primary); border-radius: 3px; box-shadow: 4px 4px 0 var(--accent); }
+  .bar { display: flex; align-items: center; gap: 24px; min-height: 80px; }
+  .logo { display: inline-flex; align-items: center; gap: 14px; font-weight: 700; font-size: 1.6rem; letter-spacing: -0.02em; color: var(--ink); text-decoration: none; margin: 0; }
+  .mark { width: 20px; height: 20px; background: var(--primary); border-radius: 4px; box-shadow: 6px 6px 0 var(--accent); margin-bottom: 6px; }
   nav { margin-left: auto; display: flex; align-items: center; gap: 22px; }
   nav a:not(.btn) { color: var(--ink); text-decoration: none; font-size: 0.97rem; }
   nav a:not(.btn):hover, nav a[aria-current='page'] { text-decoration: underline; }
@@ -94,7 +94,7 @@
   .menu { display: none; margin-left: auto; background: none; border: 1px solid var(--ink); border-radius: 6px; font: inherit; padding: 6px 12px; cursor: pointer; }
   @media (max-width: 1040px) {
     .menu { display: block; }
-    nav { display: none; position: absolute; left: 0; right: 0; top: 72px; background: var(--paper); border-bottom: 1px solid var(--line); flex-direction: column; align-items: flex-start; padding: 16px 28px 24px; gap: 14px; z-index: 5; }
+    nav { display: none; position: absolute; left: 0; right: 0; top: 80px; background: var(--paper); border-bottom: 1px solid var(--line); flex-direction: column; align-items: flex-start; padding: 16px 28px 24px; gap: 14px; z-index: 5; }
     nav.open { display: flex; }
     .top { position: relative; }
   }
