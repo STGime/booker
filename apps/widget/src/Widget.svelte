@@ -1,4 +1,5 @@
 <script>
+  import { tick } from 'svelte';
   import { client, ApiError } from './lib/api.js';
   import { pickLang, t as translate, languages } from './lib/i18n.js';
   import { money, time, day, today, durationKey } from './lib/format.js';
@@ -30,7 +31,29 @@
   let alternatives = $state([]);
   let slotsLoading = $state(false);
   // While times load, as many empty boxes as last time: the layout stays put.
-  let slotGhosts = $state(8);
+  let slotGhosts = $state(5);
+  let ghostMore = $state(false);
+  // A long list of times overwhelms: the first few, then more on request.
+  const FIRST_TIMES = 5;
+  const MORE_TIMES = 10;
+  let shown = $state(FIRST_TIMES);
+  let mShown = $state(FIRST_TIMES);
+  let grid = $state();
+  let mGrid = $state();
+  // reveal more and put the keyboard focus on the first new time
+  async function showMore(which) {
+    const from = which === 'm' ? mShown : shown;
+    if (which === 'm') mShown += MORE_TIMES;
+    else shown += MORE_TIMES;
+    await tick();
+    (which === 'm' ? mGrid : grid)?.querySelectorAll('.slot')[from]?.focus();
+  }
+  // placeholders while loading: what will show first
+  function ghostsFor(list) {
+    if (!list.length) return;
+    slotGhosts = Math.min(list.length, FIRST_TIMES);
+    ghostMore = list.length > FIRST_TIMES;
+  }
   let chosen = $state(null);
   let takenNotice = $state(false);
   let form = $state({ name: '', email: '', phone: '', notes: '' });
@@ -193,7 +216,8 @@
       const s = await c.availability({ offer: mb.offerId, guests: mGuests, date: mDate, duration: mDuration, booking: mb.id }, mToken);
       if (seq === mSeq) {
         mSlots = s;
-        if (s.length) slotGhosts = s.length;
+        mShown = FIRST_TIMES;
+        ghostsFor(s);
       }
     } catch {
       if (seq === mSeq) mSlots = [];
@@ -300,7 +324,8 @@
       const s = await c.availability(params());
       if (seq !== reqSeq) return;
       slots = s;
-      if (s.length) slotGhosts = s.length;
+      shown = FIRST_TIMES;
+      ghostsFor(s);
       if (s.length === 0) {
         const noon = new Date(`${date}T12:00:00Z`).toISOString();
         const alts = await c.suggest(params(), noon);
@@ -643,13 +668,17 @@
             <span class="sr" role="status">{t('loading')}</span>
             {#each { length: slotGhosts } as _}<span class="slot ghost-slot" aria-hidden="true">00:00</span>{/each}
           </div>
+          {#if ghostMore}<span class="more-times ghost-more" aria-hidden="true">…</span>{/if}
           <p class="total" aria-hidden="true">{t('total')}: <strong>…</strong></p>
         {:else if slots.length}
-          <div class="slots">
-            {#each slots as s}
+          <div class="slots" bind:this={grid}>
+            {#each slots.slice(0, shown) as s}
               <button type="button" class="slot" disabled={!priceReady} title={span(s)} aria-label={span(s)} onclick={() => choose(s)}>{time(s.start, v.timeZone, currentLang, v.timeFormat)}</button>
             {/each}
           </div>
+          {#if slots.length > shown}
+            <button type="button" class="more-times" onclick={() => showMore('')}>{t('moreTimes', { n: slots.length - shown })}</button>
+          {/if}
           {#if quoteError}
             <p class="error" role="alert">{t('priceUnavailable')}</p>
           {:else}
@@ -772,12 +801,16 @@
                 <span class="sr" role="status">{t('loading')}</span>
                 {#each { length: slotGhosts } as _}<span class="slot ghost-slot" aria-hidden="true">00:00</span>{/each}
               </div>
+              {#if ghostMore}<span class="more-times ghost-more" aria-hidden="true">…</span>{/if}
             {:else if mSlots.length}
-              <div class="slots">
-                {#each mSlots as sl}
+              <div class="slots" bind:this={mGrid}>
+                {#each mSlots.slice(0, mShown) as sl}
                   <button type="button" class="slot" class:picked={mChosen?.start === sl.start} aria-pressed={mChosen?.start === sl.start} onclick={() => pickManageSlot(sl)}>{time(sl.start, v.timeZone, currentLang, v.timeFormat)}</button>
                 {/each}
               </div>
+              {#if mSlots.length > mShown}
+                <button type="button" class="more-times" onclick={() => showMore('m')}>{t('moreTimes', { n: mSlots.length - mShown })}</button>
+              {/if}
             {:else}
               <p class="muted">{t('noSlots')}</p>
             {/if}
@@ -902,6 +935,9 @@
   .slot:hover:not(:disabled) { border-color: var(--_primary); }
   .slot.wide { grid-column: span 2; }
   .dur { font-weight: 400; }
+  .more-times { display: block; width: 100%; margin-top: 6px; padding: 10px 0; border: 1px dashed var(--_line); border-radius: var(--_radius); background: none; color: var(--_primary); font: inherit; font-weight: 600; cursor: pointer; }
+  .more-times:hover { border-style: solid; }
+  .ghost-more { color: transparent; text-align: center; box-sizing: border-box; }
   .ghost-slot { display: block; text-align: center; color: transparent; background: var(--_surface); border-color: transparent; user-select: none; }
   .total { font-size: 0.9rem; margin: 10px 0 0; }
   .summary { font-weight: 600; }

@@ -387,3 +387,31 @@ describe('offers filter and venue theme', () => {
     expect(target.querySelectorAll('.slot').length).toBe(1);
   });
 });
+
+describe('many start times', () => {
+  it('shows the first five, then more on request', async () => {
+    const hours = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+    const { f } = api({ slots: hours.map(slot) });
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: f } });
+    await settle();
+    const times = () => [...target.querySelectorAll('.slot')].map((b) => b.textContent);
+    expect(times()).toEqual(['10:00', '11:00', '12:00', '13:00', '14:00']);
+    const more = () => target.querySelector('.more-times');
+    expect(more().textContent).toBe(en.moreTimes.replace('{n}', '8'));
+    more().click();
+    await settle();
+    expect(times()).toHaveLength(13);
+    expect(more()).toBeNull();
+    // the keyboard lands on the first new time
+    expect(document.activeElement.textContent).toBe('15:00');
+  });
+  it('shows no button when five or fewer', async () => {
+    const { f } = api({ slots: [15, 16, 17, 18, 19].map(slot) });
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: f } });
+    await settle();
+    expect(target.querySelectorAll('.slot')).toHaveLength(5);
+    expect(target.querySelector('.more-times')).toBeNull();
+  });
+});

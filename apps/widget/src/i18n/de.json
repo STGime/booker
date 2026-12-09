@@ -90,5 +90,6 @@
   "askContinue": "Weiter mit dieser Zeit",
   "askMore": "Weitere Zeiten anzeigen ({n})",
   "askFewer": "Weniger Zeiten anzeigen",
-  "askIncludes": "Enthält:"
+  "askIncludes": "Enthält:",
+  "moreTimes": "Weitere Zeiten ({n})"
 }

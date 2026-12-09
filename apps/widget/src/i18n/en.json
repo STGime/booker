@@ -90,5 +90,6 @@
   "askContinue": "Continue with this time",
   "askMore": "Show more times ({n})",
   "askFewer": "Show fewer times",
-  "askIncludes": "Includes:"
+  "askIncludes": "Includes:",
+  "moreTimes": "More times ({n})"
 }
