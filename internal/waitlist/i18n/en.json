@@ -5,5 +5,14 @@
   "button": "Yes, put me on the list",
   "after": "We will email you when we open {brand} for your venue, and now and then about what's new. To leave the list, just reply to any of these emails.",
   "notYou": "Didn't sign up? Then just ignore this email. We delete unconfirmed addresses after 7 days.",
-  "footer": "{brand} · Eurobase OÜ, Tallinn, Estonia"
+  "footer": "{brand} · Eurobase OÜ, Tallinn, Estonia",
+  "demoSubject": "Your way into the {brand} demo",
+  "demoHello": "Hello,",
+  "demoIntro": "thank you for joining the waiting list. Until we open {brand} for your venue, you can try the app with a demo venue: book, move bookings, change offers and the widget, everything.",
+  "demoEmail": "Email",
+  "demoPassword": "Password",
+  "demoButton": "Open the demo",
+  "demoHow": "Your changes stay only while you are signed in: when you sign out (or after 8 hours) the demo starts fresh. No emails go to anyone from the demo.",
+  "demoAsk": "Questions? Use \"Ask us!\" in the app, or just reply to this email.",
+  "demoLost": "Lost this email? Sign up again with the same address on our website and we will send you a new password."
 }

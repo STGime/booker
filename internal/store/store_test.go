@@ -10,6 +10,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -850,6 +851,102 @@ func TestStoreClaims(t *testing.T) {
 			}
 			if ok, _ := s.ClaimOnce(ctx, "robot:a1", now.Add(time.Minute)); ok {
 				t.Fatal("unexpired claim purged")
+			}
+		})
+	}
+}
+
+func TestStoreDemoFieldsAndDeleteVenue(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			// the waiting list keeps the demo password's hash and the session's venue
+			e := store.WaitlistEntry{ID: "demo-" + name, Email: "d@example.com", Lang: "en", Consent: "c", CreatedAt: now, ConfirmedAt: &now}
+			if err := s.InsertWaitlist(ctx, e); err != nil {
+				t.Fatal(err)
+			}
+			h, ph, v := "argon2id$x", "argon2id$p", "sbx-0123456789ab"
+			e.DemoHash, e.DemoPrevHash, e.DemoVenue = &h, &ph, &v
+			if err := s.UpdateWaitlist(ctx, e, "demo_hash", "demo_prev_hash", "demo_venue"); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.GetWaitlist(ctx, e.ID)
+			if err != nil || got.DemoHash == nil || *got.DemoHash != h || got.DemoPrevHash == nil || *got.DemoPrevHash != ph || got.DemoVenue == nil || *got.DemoVenue != v {
+				t.Fatalf("demo fields: %+v %v", got, err)
+			}
+
+			// a whole venue goes: config, plan, team, bookings
+			venue := fixture.Schwarzlicht()
+			venue.ID = "sbx-test" + strings.ToLower(name)
+			if err := s.PutVenue(ctx, venue); err != nil {
+				t.Fatal(err)
+			}
+			end := now.Add(time.Hour)
+			_ = s.PutPlan(ctx, store.Plan{ID: venue.ID, Plan: store.PlanTrial, TrialEnds: &end, UpdatedAt: now})
+			_ = s.PutMembership(ctx, store.Membership{VenueID: venue.ID, UserID: "u1", Email: "x@example.com", Role: "admin", CreatedAt: now})
+			// and its emails, API keys and erasure records
+			_ = s.InsertEmail(ctx, store.Email{ID: "em-" + venue.ID, VenueID: venue.ID, BookingID: "b1", Kind: "confirmation", Status: store.EmailSent, CreatedAt: now})
+			_ = s.InsertAPIKey(ctx, store.APIKey{ID: "k-" + venue.ID, VenueID: venue.ID, Name: "k", Prefix: "p", Scope: "view", CreatedBy: "u1", CreatedAt: now})
+			_ = s.PutErasure(ctx, store.Erasure{ID: venue.ID + "-g", VenueID: venue.ID, Key: "g", CreatedAt: now})
+			if err := s.DeleteVenue(ctx, venue.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.GetVenue(ctx, venue.ID); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("venue still there: %v", err)
+			}
+			if ms, _ := s.VenueMembers(ctx, venue.ID); len(ms) != 0 {
+				t.Fatalf("members left: %v", ms)
+			}
+			if es, _ := s.BookingEmails(ctx, venue.ID, "b1"); len(es) != 0 {
+				t.Fatalf("emails left: %v", es)
+			}
+			if ks, _ := s.APIKeys(ctx, venue.ID); len(ks) != 0 {
+				t.Fatalf("keys left: %v", ks)
+			}
+			if es, _ := s.Erasures(ctx, venue.ID); len(es) != 0 {
+				t.Fatalf("erasures left: %v", es)
+			}
+			if p, err := s.GetPlan(ctx, venue.ID); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("plan left: %+v %v", p, err)
+			}
+			if !store.IsSandbox(venue.ID) || store.IsSandbox("schwarzlicht-insel") {
+				t.Fatal("IsSandbox")
+			}
+		})
+	}
+}
+
+func TestStoreQuestions(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			q1 := store.Question{ID: "q1-" + name, Email: "anna@example.com", Message: "Can I import from CentralPlanner?", Page: "settings", CreatedAt: now.Add(-time.Minute)}
+			q2 := store.Question{ID: "q2-" + name, Email: "ben@example.com", Message: "Price for two venues?", CreatedAt: now}
+			for _, q := range []store.Question{q1, q2} {
+				if err := s.InsertQuestion(ctx, q); err != nil {
+					t.Fatal(err)
+				}
+			}
+			qs, err := s.Questions(ctx)
+			if err != nil || len(qs) < 2 || qs[0].ID != q2.ID {
+				t.Fatalf("newest first: %+v %v", qs, err)
+			}
+			q1.AnsweredAt = &now
+			if err := s.UpdateQuestion(ctx, q1, "answered_at"); err != nil {
+				t.Fatal(err)
+			}
+			qs, _ = s.Questions(ctx)
+			for _, q := range qs {
+				if q.ID == q1.ID && (q.AnsweredAt == nil || q.Message != q1.Message || q.Page != "settings") {
+					t.Fatalf("answered: %+v", q)
+				}
+			}
+			for _, q := range []store.Question{q1, q2} {
+				if err := s.DeleteQuestion(ctx, q.ID); err != nil {
+					t.Fatal(err)
+				}
 			}
 		})
 	}

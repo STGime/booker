@@ -25,7 +25,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -334,6 +334,18 @@ paths = {
         json_body(obj({"plan": {**S, "enum": ["trial", "paid"]}, "trialEnds": DT,
             "trialEndDate": {**DATE, "description": "last day of the trial (venue time); the trial runs to its end"}}, ["plan"])),
         ok(obj({"id": S, "plan": S, "trial_ends": DT, "updated_at": DT})), admin=True, desc="Emails to guests and teams are sent only on paid.")},
+    "/v1/demo/login": {"post": op("site", "Sign in to try the app (confirmed waiting-list address and the emailed password)",
+        body=json_body(obj({"email": S, "password": S}, ["email", "password"])),
+        resp=ok(obj({"token": {**S, "description": "bearer token for this session"}, "venue": {**S, "description": "the session's own copy of the demo venue"}, "expiresAt": DT})),
+        desc="Each sign-in gets a fresh copy of the demo venue (the previous one is deleted). The token reaches only that venue, as its admin, and not the team, API keys, backups or GDPR routes. 401 wrong email or password, 429 too many tries, 503 busy.")},
+    "/v1/demo/logout": {"post": op("site", "End a demo session: its copy of the demo venue is deleted", admin=True)},
+    "/v1/demo/question": {"post": op("site", "Ask us! A question from someone trying the app (demo session only)",
+        body=json_body(obj({"message": {**S, "maxLength": 2000}, "page": {**S, "description": "where in the app (route)"}, "lang": {**S, "enum": ["en", "de"]}}, ["message"])),
+        resp={"202": {"description": "received"}}, admin=True, desc="At most 5 per hour. Kept for the platform's superusers (and emailed to QUESTIONS_TO if set), deleted after a year.")},
+    "/v1/platform/questions": {"get": op("platform", "Questions from people trying the app, newest first (superusers)",
+        resp=ok(obj({"questions": arr(obj({"id": S, "email": S, "message": S, "page": S, "lang": S, "created_at": DT, "answered_at": DT}))})), admin=True)},
+    "/v1/platform/questions/{id}/answered": {"post": op("platform", "Mark a question answered (superusers)", [P_ID], admin=True)},
+    "/v1/platform/questions/{id}": {"delete": op("platform", "Delete a question (superusers)", [P_ID], admin=True)},
     "/v1/waitlist": {"post": op("site", "Join the waiting list (double opt-in: an email with a confirmation link follows)",
         body=json_body(obj({"email": S, "lang": {**S, "enum": ["en", "de"]}, "kind": {**S, "enum": ["bowling", "minigolf", "activity", "party", "restaurant", "other"]},
                             "source": {**S, "description": "the page of the form"}, "website": {**S, "description": "leave empty"}}, ["email"])),

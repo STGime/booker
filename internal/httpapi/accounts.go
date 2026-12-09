@@ -16,6 +16,7 @@ import (
 	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
+	"github.com/STGime/booker/internal/waitlist"
 )
 
 // Authenticator checks sign-ins (auth.Eurobase in production).
@@ -33,6 +34,9 @@ type principal struct {
 	// Key: an integrator's API key (one venue, read or write); never a
 	// person, so it only reaches the venue's staff routes.
 	Key *store.APIKey
+	// DemoVenue: someone trying the app (demo.go); only this copy of the
+	// demo venue, as its admin, and none of the person routes.
+	DemoVenue string
 }
 
 type ctxKey struct{}
@@ -56,6 +60,14 @@ func (a *API) authenticate(w http.ResponseWriter, r *http.Request) (principal, b
 	}
 	if a.cfg.AdminToken != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(a.cfg.AdminToken)) == 1 {
 		return principal{Super: true, Dev: true}, true
+	}
+	if strings.HasPrefix(tok, demoPrefix) {
+		c, ok := a.demoClaims(tok)
+		if !ok {
+			unauthorized(w)
+			return principal{}, false
+		}
+		return principal{UserID: "demo:" + waitlist.ID(c.Email)[:16], Email: c.Email, DemoVenue: c.Venue}, true
 	}
 	if booking.LooksLikeAPIKey(tok) {
 		ip := a.clientIP(r)
@@ -162,6 +174,10 @@ func (a *API) venueAccess(need string, keys bool, h http.HandlerFunc) http.Handl
 			h(w, r)
 			return
 		}
+		if p.DemoVenue != "" {
+			a.demoAccess(w, r, keys, h)
+			return
+		}
 		venueID := r.PathValue("venue")
 		if venueID == "" { // /v1/admin/bookings/{id}/…: the booking's venue
 			b, err := a.svc.Store.GetBooking(r.Context(), r.PathValue("id"))
@@ -252,6 +268,19 @@ func (a *API) authConfig(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) me(w http.ResponseWriter, r *http.Request) {
 	p := who(r)
+	if p.DemoVenue != "" {
+		v, err := a.svc.VenueAs(r.Context(), p.DemoVenue, booking.RoleAdmin)
+		if errors.Is(err, store.ErrNotFound) {
+			unauthorized(w) // the copy is gone: the session is over
+			return
+		}
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"user": map[string]string{"id": p.UserID, "email": p.Email}, "demo": true, "venues": []booking.MyVenue{v}})
+		return
+	}
 	vs, err := a.svc.MyVenues(r.Context(), p.UserID, p.Super)
 	if err != nil {
 		fail(w, err)
@@ -262,6 +291,10 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) createVenue(w http.ResponseWriter, r *http.Request) {
 	p := who(r)
+	if p.DemoVenue != "" {
+		writeJSON(w, 403, apiError{Code: "demo", Message: "not in the demo"})
+		return
+	}
 	if p.UserID == "" {
 		writeJSON(w, 403, apiError{Code: "forbidden", Message: "sign in with an account to create a venue"})
 		return
@@ -500,4 +533,43 @@ func (a *API) revokeAPIKey(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	fail(w, store.ErrNotFound)
+}
+
+// demoAccess: a demo session reaches its own copy only, and none of the
+// person routes (team, API keys, backups, GDPR, email test).
+func (a *API) demoAccess(w http.ResponseWriter, r *http.Request, keys bool, h http.HandlerFunc) {
+	p := who(r)
+	if !keys {
+		writeJSON(w, 403, apiError{Code: "demo", Message: "not in the demo"})
+		return
+	}
+	venueID := r.PathValue("venue")
+	if venueID == "" { // /v1/admin/bookings/{id}/…
+		b, err := a.svc.Store.GetBooking(r.Context(), r.PathValue("id"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if b.VenueID != p.DemoVenue {
+			fail(w, store.ErrNotFound)
+			return
+		}
+		venueID = b.VenueID
+	}
+	if venueID != p.DemoVenue {
+		writeJSON(w, 403, apiError{Code: "forbidden", Message: "no access to this venue"})
+		return
+	}
+	// the session ends with its copy (signed out, signed in again
+	// elsewhere, or cleared up): an old token must not reach or recreate it
+	pl, err := a.svc.Store.GetPlan(r.Context(), venueID)
+	if errors.Is(err, store.ErrNotFound) || err == nil && (pl.TrialEnds == nil || a.svc.Now().After(*pl.TrialEnds)) {
+		unauthorized(w)
+		return
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	h(w, r)
 }
