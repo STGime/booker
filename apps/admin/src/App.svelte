@@ -968,15 +968,15 @@
     </aside>
   {/if}
   {#if demo && connected}
-    <AskUs client={c} {t} {lang} {errText} />
+    <AskUs client={c} {t} {lang} {errText} lift={tab === 'settings'} />
     {#if touring}<Tour {t} steps={tourSteps} onDone={endTour} />{/if}
   {/if}
 </div>
 
 <style>
-  .demobar { background: var(--primary-soft); display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
   .demobar .linkish { background: none; border: 0; padding: 0; min-height: 0; color: var(--primary-ink); text-decoration: underline; cursor: pointer; font: inherit; }
   .trialbar { background: #fff6d6; border-radius: 10px; padding: 8px 14px; margin: 10px 0 0; font-size: 0.9rem; }
+  .trialbar.demobar { background: var(--primary-soft); display: flex; gap: 4px 12px; flex-wrap: wrap; align-items: center; }
   :global(body) { margin: 0; font: 400 16px/1.5 var(--sans); color: var(--ink); background: var(--paper); }
   .app { max-width: var(--wrap); margin: 0 auto; padding: 28px 32px 56px; }
   /* the bar stays put on every tab; the page's title and tools sit under it */

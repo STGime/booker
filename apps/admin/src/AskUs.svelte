@@ -1,7 +1,7 @@
 <script>
   // "Ask us!": a gently pulsing button in the bottom right corner for
   // people trying the app; a short form sends the question to the team.
-  let { client, t, lang, errText = (e) => e.message } = $props();
+  let { client, t, lang, errText = (e) => e.message, lift = false } = $props(); // lift: above the settings' save bar
   let open = $state(false);
   let text = $state('');
   let busy = $state(false);
@@ -31,7 +31,7 @@
   }
 </script>
 
-<div class="askus">
+<div class="askus" class:lift>
   {#if open}
     <form class="panel" onsubmit={send} aria-label={t('askUs')}>
       <h3>{t('askUsTitle')}</h3>
@@ -57,6 +57,7 @@
 
 <style>
   .askus { position: fixed; right: 22px; bottom: 22px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+  .askus.lift { bottom: 88px; }
   .fab { border: 0; border-radius: 999px; background: var(--primary); color: #fff; font-weight: 600; font-size: 1rem; padding: 12px 22px; min-height: 48px;
     box-shadow: 4px 4px 0 var(--accent), 0 6px 20px rgb(91 61 245 / 0.25); animation: pulse 2.4s ease-in-out infinite; }
   .fab:hover:not(:disabled) { background: var(--primary-ink); border-color: transparent; }

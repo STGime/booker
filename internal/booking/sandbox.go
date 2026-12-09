@@ -63,10 +63,17 @@ func (s *Service) sampleBookings(ctx context.Context, v engine.Venue) {
 	}
 	loc := e.Location()
 	today := s.Now().In(loc)
+	// a few each day from today on, at hours still ahead (someone trying
+	// the app in the evening still sees today's plan filled)
 	made, try := 0, 0
-	for d := 0; d < 3 && made < 10; d++ {
+	for d := 0; d < 4 && made < 12; d++ {
 		day := time.Date(today.Year(), today.Month(), today.Day()+d, 0, 0, 0, 0, loc)
-		for _, h := range []int{15, 16, 17, 18, 19, 20} {
+		perDay := 0
+		for _, h := range []int{12, 14, 15, 16, 17, 18, 19, 20, 21} {
+			start := day.Add(time.Duration(h) * time.Hour)
+			if perDay >= 4 || !start.After(today.Add(30*time.Minute)) {
+				continue
+			}
 			o := v.Offers[try%len(v.Offers)]
 			g := sampleGuests[try%len(sampleGuests)]
 			try++
@@ -78,9 +85,10 @@ func (s *Service) sampleBookings(ctx context.Context, v engine.Venue) {
 				guests = min(guests, o.MaxGuests)
 			}
 			r := Request{OfferID: o.ID, Guests: guests, Date: day.Format("2006-01-02"), Duration: o.Durations[0],
-				Start: day.Add(time.Duration(h) * time.Hour), Name: g.name, Email: g.email, Lang: v.DefaultLang, Channel: engine.Staff}
+				Start: start, Name: g.name, Email: g.email, Lang: v.DefaultLang, Channel: engine.Staff}
 			if _, err := s.Book(ctx, v.ID, r); err == nil {
 				made++
+				perDay++
 			}
 		}
 	}
