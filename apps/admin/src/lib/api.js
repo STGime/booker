@@ -131,6 +131,14 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     createGuest: (profile, note) => req('POST', `${v}/guests`, { profile, note }),
     mergeGuest: (key, from) => req('POST', `${v}/guests/${encodeURIComponent(key)}/merge`, { from }),
     guestExport: (key) => req('GET', `${v}/guests/${encodeURIComponent(key)}/export`),
+    // the same as an Excel file to send to the guest: { blob, name }
+    guestExportXlsx: async (key, lang) => {
+      const res = await authed(`${v}/guests/${encodeURIComponent(key)}/export?format=xlsx&lang=${encodeURIComponent(lang || '')}`);
+      if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
+      const cd = res.headers.get('Content-Disposition') || '';
+      const m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+      return { blob: await res.blob(), name: m ? decodeURIComponent(m[1]) : 'export.xlsx' };
+    },
     forgetGuest: (key) => req('DELETE', `${v}/guests/${encodeURIComponent(key)}`),
   };
 }

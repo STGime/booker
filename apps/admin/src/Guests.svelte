@@ -137,6 +137,21 @@
       await search();
     }, t('restored'));
 
+  // the guest's language: of their latest booking, else the venue's
+  const guestLang = $derived(sel?.bookings?.find((b) => b.lang)?.lang || '');
+  function download(blob, name) {
+    const url = URL.createObjectURL(blob);
+    Object.assign(document.createElement('a'), { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function exportExcel() {
+    await act(async () => {
+      const { blob, name } = await client.guestExportXlsx(sel.guest.key, guestLang);
+      download(blob, name);
+    }, t('exportedExcel'));
+  }
+
   async function exportData() {
     await act(async () => {
       const data = await client.guestExport(sel.guest.key);
@@ -339,7 +354,8 @@
       </ul>
       <div class="buttons">
         {#if canGdpr}
-          <button disabled={busy} onclick={exportData}>{t('exportData')}</button>
+          <button disabled={busy} onclick={exportExcel} title={t('exportExcelHint')}>{t('exportExcel')}</button>
+          <button class="link" disabled={busy} onclick={exportData} title={t('exportJsonHint')}>{t('exportJson')}</button>
           <button class="danger" disabled={busy} onclick={forget}>{t('forgetGuest')}</button>
         {/if}
       </div>
