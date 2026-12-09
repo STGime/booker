@@ -133,20 +133,20 @@
 <style>
   .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
   .filebtn { display: inline-block; border: 1px solid #d6d3de; border-radius: 8px; padding: 6px 12px; background: #fff; cursor: pointer; }
-  .filebtn:focus-within { outline: 2px solid #3a26c9; outline-offset: 2px; }
+  .filebtn:focus-within { outline: 2px solid var(--primary-ink); outline-offset: 2px; }
   .filebtn.disabled { opacity: 0.5; pointer-events: none; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .confirm { border: 1px solid #f0b4b4; background: #fff6f6; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
   .confirm p { margin: 0 0 6px; }
   .confirm label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; max-width: 360px; }
   table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-  th { text-align: left; font-size: 0.75rem; color: #6b6878; padding: 4px 6px; border-bottom: 1px solid #e4e2ea; }
-  td { padding: 4px 6px; border-bottom: 1px solid #f0eef4; }
+  th { text-align: left; font-size: 0.75rem; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 4px 6px; border-bottom: 1px solid var(--line-soft); }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .row-actions { display: flex; gap: 10px; justify-content: flex-end; }
-  .link { background: none; border: 0; padding: 0; color: #3a26c9; cursor: pointer; font: inherit; }
-  .danger { color: #c62828; }
-  .muted, .hint { color: #6b6878; font-size: 0.85rem; }
+  .link { background: none; border: 0; padding: 0; color: var(--primary-ink); cursor: pointer; font: inherit; }
+  .danger { color: var(--bad); }
+  .muted, .hint { color: var(--muted); font-size: 0.85rem; }
   .ok { color: #1b7a3a; }
-  .error { color: #c62828; }
+  .error { color: var(--bad); }
 </style>

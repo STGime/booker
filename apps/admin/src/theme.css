@@ -1,0 +1,21 @@
+/* The admin's look, the same as the website: warm paper, dark ink, the
+   brand violet for actions, yellow as the accent. */
+:root {
+  --paper: #faf9f6;
+  --paper-2: #f1efe9;
+  --card: #ffffff;
+  --ink: #1c1b22;
+  --muted: #5c5a66;
+  --line: #dedad1;
+  --line-soft: #ebe8e1;
+  --primary: #5b3df5;
+  --primary-ink: #3a22c4;
+  --primary-soft: #ece9fb;
+  --accent: #ffd23f;
+  --ok: #1f7a4d;
+  --bad: #b3261e;
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --wrap: 1240px;
+  color-scheme: light;
+}

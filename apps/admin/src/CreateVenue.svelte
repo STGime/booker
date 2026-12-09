@@ -135,23 +135,23 @@
 </div>
 
 <style>
-  .card { max-width: 520px; margin-top: 24px; display: flex; flex-direction: column; gap: 10px; background: #fff; padding: 20px; border-radius: 12px; box-sizing: border-box; }
+  .card { max-width: 560px; margin: 48px auto 0; display: flex; flex-direction: column; gap: 10px; background: var(--card); border: 1px solid var(--line); padding: 26px 28px; border-radius: 14px; box-sizing: border-box; }
   .card h2 { margin: 0; font-size: 1.1rem; }
   form { display: flex; flex-direction: column; gap: 10px; }
-  label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: #6b6878; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
   .row { display: flex; gap: 8px; justify-content: space-between; margin-top: 4px; }
-  .hint { color: #6b6878; font-size: 0.85rem; margin: 0; }
-  .error { color: #c62828; margin: 0; }
+  .hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
+  .error { color: var(--bad); margin: 0; }
   .steps { display: flex; gap: 6px; margin: 0; }
-  .steps span { flex: 1; height: 4px; border-radius: 2px; background: #e9e7ef; }
-  .steps span.on { background: #5b3df5; }
+  .steps span { flex: 1; height: 4px; border-radius: 2px; background: var(--paper-2); }
+  .steps span.on { background: var(--primary); }
   .kinds { display: grid; gap: 8px; }
   .kind { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 10px; }
-  .kind span { color: #6b6878; font-size: 0.85rem; }
-  .kind.chosen, .kind:hover { border-color: #5b3df5; }
-  fieldset { border: 1px solid #e9e7ef; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; margin: 0; }
-  legend { font-size: 0.85rem; color: #6b6878; padding: 0 4px; }
+  .kind span { color: var(--muted); font-size: 0.85rem; }
+  .kind.chosen, .kind:hover { border-color: var(--primary); }
+  fieldset { border: 1px solid var(--paper-2); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; margin: 0; }
+  legend { font-size: 0.85rem; color: var(--muted); padding: 0 4px; }
   .hours { display: flex; align-items: center; gap: 8px; }
   .days { display: flex; flex-wrap: wrap; gap: 6px 14px; }
-  .day { flex-direction: row; align-items: center; gap: 6px; color: #16151a; }
+  .day { flex-direction: row; align-items: center; gap: 6px; color: var(--ink); }
 </style>

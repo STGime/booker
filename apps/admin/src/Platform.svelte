@@ -308,29 +308,29 @@
   .platform { max-width: 1120px; }
   .panelhead { margin: 18px 0 4px; }
   .panelhead h2 { font-size: 1.45rem; margin: 0 0 4px; }
-  .panelhead p { margin: 0; color: #6b6878; max-width: 760px; }
-  .subtabs { display: flex; gap: 4px; border-bottom: 2px solid #e4e2ea; margin-top: 10px; }
-  .subtabs button { background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: 10px 14px; font-size: 0.95rem; color: #6b6878; cursor: pointer; }
-  .subtabs button.active { color: #3a26c9; border-bottom-color: #5b3df5; font-weight: 600; }
-  section { background: #fff; border-radius: 12px; padding: 16px 18px; margin-top: 14px; overflow-x: auto; }
+  .panelhead p { margin: 0; color: var(--muted); max-width: 760px; }
+  .subtabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin-top: 10px; }
+  .subtabs button { background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: 10px 14px; font-size: 0.95rem; color: var(--muted); cursor: pointer; }
+  .subtabs button.active { color: var(--primary-ink); border-bottom-color: var(--primary); font-weight: 600; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 26px 30px 28px; margin-top: 28px; overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-  th { text-align: left; color: #6b6878; font-weight: 500; padding: 6px 8px; border-bottom: 1px solid #eeecf3; }
-  td { padding: 8px; border-bottom: 1px solid #f2f1f6; vertical-align: top; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line-soft); }
+  td { padding: 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
   tr.off td { color: #8a8794; }
   .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-  button { border: 1px solid #d4d1dc; background: #fff; border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; }
-  button.primary { background: #5b3df5; border-color: #5b3df5; color: #fff; }
+  button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
   button.danger { color: #b3261e; }
   button:disabled { opacity: 0.5; cursor: default; }
-  select, input:not([type=checkbox]), textarea { font: inherit; padding: 7px 10px; border: 1px solid #d4d1dc; border-radius: 8px; box-sizing: border-box; }
+  select, input:not([type=checkbox]), textarea { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; box-sizing: border-box; }
   .search { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
   .search input { flex: 1; min-width: 200px; }
-  .badge { font-size: 0.72rem; background: #ece8ff; color: #3a26c9; border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
+  .badge { font-size: 0.72rem; background: var(--primary-soft); color: var(--primary-ink); border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
   .badge.warn { background: #fde2e0; color: #b3261e; }
-  .muted { color: #6b6878; font-size: 0.85rem; }
-  .note { background: #f7f6fb; border-radius: 8px; padding: 8px 12px; }
+  .muted { color: var(--muted); font-size: 0.85rem; }
+  .note { background: var(--paper); border-radius: 8px; padding: 8px 12px; }
   .pager { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 10px; }
-  .savebar { position: sticky; bottom: 0; display: flex; gap: 12px; justify-content: flex-end; align-items: center; background: #fff; padding: 12px 16px; margin-top: 14px; border-radius: 12px; box-shadow: 0 -2px 10px rgba(0,0,0,.05); }
+  .savebar { position: sticky; bottom: 0; display: flex; gap: 12px; justify-content: flex-end; align-items: center; background: var(--card); border: 1px solid var(--line); padding: 12px 16px; margin-top: 28px; border-radius: 14px; box-shadow: 0 -2px 10px rgba(0,0,0,.05); }
   .overlay { position: fixed; inset: 0; background: rgba(22, 21, 26, 0.35); display: flex; align-items: center; justify-content: center; z-index: 50; }
   .dialog { background: #fff; border-radius: 14px; padding: 20px; width: min(560px, 92vw); display: flex; flex-direction: column; gap: 10px; }
   .dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }

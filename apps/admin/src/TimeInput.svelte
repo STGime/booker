@@ -46,5 +46,5 @@
 
 <style>
   .time { width: 84px; height: 34px; min-height: 34px; padding: 4px 6px; box-sizing: border-box; font-variant-numeric: tabular-nums; text-align: center; }
-  .invalid { border-color: #c62828 !important; background: #fff5f5; }
+  .invalid { border-color: var(--bad) !important; background: #fff5f5; }
 </style>
