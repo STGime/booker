@@ -648,8 +648,14 @@ func TestEmailLook(t *testing.T) {
 	})
 	n.PublicURL = "https://book.example"
 	src := `src="https://book.example/v1/venues/schwarzlicht-insel/email-image/` + img + `"`
+	logo := []byte("\x89PNG fake logo")
+	if err := s.Store.PutFile(ctx, store.EmailImageKey("schwarzlicht-insel", img), "image/png", logo); err != nil {
+		t.Fatal(err)
+	}
 
-	// a real email: logo (scaled to 80 px high) above the name, the colours
+	// a real email: logo (scaled to 80 px high) above the name, the colours;
+	// the image travels inside the email (clients that block images from
+	// the web still show it)
 	b, err := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "anna@example.com", "en"))
 	if err != nil {
 		t.Fatal(err)
@@ -660,7 +666,16 @@ func TestEmailLook(t *testing.T) {
 		t.Fatal("no confirmation")
 	}
 	h := m[0].HTML
-	for _, want := range []string{src, `width="160" height="80"`, "background:#111111", "background:#fafafa", "background:#e4002b", ">Schwarzlicht-Insel<"} {
+	var inline *notify.Attachment
+	for i, at := range m[0].Attachments {
+		if at.ContentID != "" {
+			inline = &m[0].Attachments[i]
+		}
+	}
+	if inline == nil || inline.ContentID != "venue-image" || string(inline.Content) != string(logo) || inline.ContentType != "image/png" {
+		t.Fatalf("inline image: %+v", m[0].Attachments)
+	}
+	for _, want := range []string{`src="cid:venue-image"`, `width="160" height="80"`, "background:#111111", "background:#fafafa", "background:#e4002b", ">Schwarzlicht-Insel<"} {
 		if !strings.Contains(h, want) {
 			t.Errorf("logo email lacks %q", want)
 		}
@@ -668,6 +683,29 @@ func TestEmailLook(t *testing.T) {
 	// light text on the dark header, worked out when not set
 	if !strings.Contains(h, "background:#111111;color:#ffffff") {
 		t.Error("header text colour not derived")
+	}
+
+	if err := n.Test(ctx, "schwarzlicht-insel", "confirmation", "en", "me@example.com", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if tm := capt.To("me@example.com"); len(tm) != 1 || !strings.Contains(tm[0].HTML, `src="cid:venue-image"`) {
+		t.Fatal("test email without the inline image")
+	}
+
+	// a large image (uploaded before images were made smaller) is linked
+	if err := s.Store.PutFile(ctx, store.EmailImageKey("schwarzlicht-insel", img), "image/png", make([]byte, notify.MaxInlineImage+1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Test(ctx, "schwarzlicht-insel", "confirmation", "en", "big@example.com", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if tm := capt.To("big@example.com"); len(tm) != 1 || !strings.Contains(tm[0].HTML, src) || len(tm[0].Attachments) != 0 {
+		t.Fatal("large image not linked")
+	}
+
+	// the preview (a web page) loads it from its address
+	if r, _ := n.Preview(ctx, "schwarzlicht-insel", "confirmation", "en", nil, nil); !strings.Contains(r.HTML, src) {
+		t.Fatal("preview without the image address")
 	}
 
 	// the preview shows unsaved changes: a banner across the top, no name
@@ -710,5 +748,23 @@ func TestEmailLookExtremeImages(t *testing.T) {
 				t.Errorf("%+v: %s", c.look, b)
 			}
 		}
+	}
+}
+
+func TestResendInlineImage(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_, _ = w.Write([]byte(`{"id":"x"}`))
+	}))
+	defer srv.Close()
+	rs := &notify.Resend{APIKey: "k", URL: srv.URL}
+	if _, err := rs.Send(ctx, notify.Message{From: "a@b.de", To: []string{"c@d.de"}, Subject: "s", HTML: `<img src="cid:venue-image">`,
+		Attachments: []notify.Attachment{{Filename: "logo.png", ContentType: "image/png", Content: []byte("png"), ContentID: "venue-image"}}}); err != nil {
+		t.Fatal(err)
+	}
+	as, _ := got["attachments"].([]any)
+	if len(as) != 1 || as[0].(map[string]any)["content_id"] != "venue-image" || as[0].(map[string]any)["content"] != "cG5n" {
+		t.Fatalf("payload: %v", got["attachments"])
 	}
 }

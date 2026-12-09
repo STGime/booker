@@ -42,13 +42,13 @@
     e.currentTarget.value = '';
     if (!file) return;
     imageError = '';
-    if (file.size > 1024 * 1024) {
+    if (file.size > 5 * 1024 * 1024) {
       imageError = t('emailImageTooLarge');
       return;
     }
     uploading = true;
     try {
-      const r = await client.uploadEmailImage(file);
+      const r = await client.uploadEmailImage(file, emails.look.header);
       emails.look.image = r.image;
       emails.look.imageW = r.width;
       emails.look.imageH = r.height;

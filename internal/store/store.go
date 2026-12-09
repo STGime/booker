@@ -480,3 +480,6 @@ func sortWaitlist(es []WaitlistEntry) {
 		return es[i].ID < es[j].ID
 	})
 }
+
+// EmailImageKey: where a venue's email image (logo or banner) is stored.
+func EmailImageKey(venue, name string) string { return "email-images/" + venue + "/" + name }

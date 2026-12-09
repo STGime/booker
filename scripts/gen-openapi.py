@@ -374,7 +374,7 @@ paths = {
     "/v1/admin/venues/{venue}/email-image": {"put": op("admin", "Upload a logo or banner for the venue's emails", [P_VENUE],
         {"required": True, "content": {"image/png": {"schema": {**S, "format": "binary"}}, "image/jpeg": {"schema": {**S, "format": "binary"}}, "image/gif": {"schema": {**S, "format": "binary"}}}},
         ok(obj({"image": S, "width": I, "height": I})), admin=True,
-        desc="The body is the image (PNG, JPEG or GIF, at most 1 MB and 4000 × 4000 px). Put the returned name into emails.look.image. 413 too_large, 400 not_an_image / image_size, 429 after 20 uploads in an hour, 409 too_many_images at 50 images per venue.")},
+        desc="The body is the image (PNG, JPEG or GIF, at most 5 MB and 4000 × 4000 px). ?for=logo or banner: it is scaled down to 480 × 160 or 1120 × 800 px (never up) and encoded again. Put the returned name into emails.look.image. 413 too_large, 400 not_an_image / image_size, 429 after 20 uploads in an hour, 409 too_many_images at 50 images per venue.")},
     "/v1/venues/{venue}/email-image/{name}": {"get": op("widget", "An email image (public, cached for good)", [P_VENUE, {"name": "name", "in": "path", "required": True, "schema": S}],
         resp={"200": {"description": "the image", "content": {"image/png": {"schema": {**S, "format": "binary"}}}}})},
     "/v1/admin/venues/{venue}/emails/test": {"post": op("admin", "Send a test email for an example booking to yourself", [P_VENUE],
