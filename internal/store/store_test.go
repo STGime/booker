@@ -10,6 +10,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -850,6 +851,54 @@ func TestStoreClaims(t *testing.T) {
 			}
 			if ok, _ := s.ClaimOnce(ctx, "robot:a1", now.Add(time.Minute)); ok {
 				t.Fatal("unexpired claim purged")
+			}
+		})
+	}
+}
+
+func TestStoreDemoFieldsAndDeleteVenue(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			// the waiting list keeps the demo password's hash and the session's venue
+			e := store.WaitlistEntry{ID: "demo-" + name, Email: "d@example.com", Lang: "en", Consent: "c", CreatedAt: now, ConfirmedAt: &now}
+			if err := s.InsertWaitlist(ctx, e); err != nil {
+				t.Fatal(err)
+			}
+			h, v := "argon2id$x", "sbx-0123456789ab"
+			e.DemoHash, e.DemoVenue = &h, &v
+			if err := s.UpdateWaitlist(ctx, e, "demo_hash", "demo_venue"); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.GetWaitlist(ctx, e.ID)
+			if err != nil || got.DemoHash == nil || *got.DemoHash != h || got.DemoVenue == nil || *got.DemoVenue != v {
+				t.Fatalf("demo fields: %+v %v", got, err)
+			}
+
+			// a whole venue goes: config, plan, team, bookings
+			venue := fixture.Schwarzlicht()
+			venue.ID = "sbx-test" + strings.ToLower(name)
+			if err := s.PutVenue(ctx, venue); err != nil {
+				t.Fatal(err)
+			}
+			end := now.Add(time.Hour)
+			_ = s.PutPlan(ctx, store.Plan{ID: venue.ID, Plan: store.PlanTrial, TrialEnds: &end, UpdatedAt: now})
+			_ = s.PutMembership(ctx, store.Membership{VenueID: venue.ID, UserID: "u1", Email: "x@example.com", Role: "admin", CreatedAt: now})
+			if err := s.DeleteVenue(ctx, venue.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.GetVenue(ctx, venue.ID); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("venue still there: %v", err)
+			}
+			if ms, _ := s.VenueMembers(ctx, venue.ID); len(ms) != 0 {
+				t.Fatalf("members left: %v", ms)
+			}
+			if p, err := s.GetPlan(ctx, venue.ID); err == nil && p.Plan != "" && p.TrialEnds != nil {
+				t.Fatalf("plan left: %+v", p)
+			}
+			if !store.IsSandbox(venue.ID) || store.IsSandbox("schwarzlicht-insel") {
+				t.Fatal("IsSandbox")
 			}
 		})
 	}

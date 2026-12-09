@@ -114,6 +114,9 @@ func (s *Service) MyVenues(ctx context.Context, userID string, super bool) ([]My
 			return nil, err
 		}
 		for _, id := range ids {
+			if store.IsSandbox(id) { // someone's demo session
+				continue
+			}
 			if v, err := s.Store.GetVenue(ctx, id); err == nil {
 				out = append(out, s.myVenue(ctx, v, RoleAdmin))
 			}
@@ -446,4 +449,14 @@ func lastOwner(ms []store.Membership, userID string) bool {
 		}
 	}
 	return isOwner && owners == 1
+}
+
+// VenueAs: one venue as the venue list shows it, with the given role (a
+// demo session's copy).
+func (s *Service) VenueAs(ctx context.Context, venueID, role string) (MyVenue, error) {
+	v, err := s.Store.GetVenue(ctx, venueID)
+	if err != nil {
+		return MyVenue{}, err
+	}
+	return s.myVenue(ctx, v, role), nil
 }

@@ -245,3 +245,99 @@ func TestPurgeAfterMaxKeep(t *testing.T) {
 		t.Fatalf("kept: %+v", all)
 	}
 }
+
+// password pulls the demo password out of the access email.
+func password(t *testing.T, m notify.Message) string {
+	t.Helper()
+	p := regexp.MustCompile(`(?m)^(?:Password|Passwort): (\S+)$`).FindStringSubmatch(m.Text)
+	if p == nil {
+		t.Fatalf("no password in %q", m.Text)
+	}
+	return p[1]
+}
+
+func TestDemoAccess(t *testing.T) {
+	s, mem, box, now := setup()
+	s.Demo, s.AppURL = true, "https://site.test/app/"
+	ctx := context.Background()
+	_ = s.Join(ctx, waitlist.Join{Email: "anna@example.com", Lang: "en"})
+	_, token := box.last(t)
+	if _, err := s.Confirm(ctx, token); err != nil {
+		t.Fatal(err)
+	}
+	// confirming sends the way in: the address and a simple password
+	m := box.msgs[len(box.msgs)-1]
+	pw := password(t, m)
+	if !strings.Contains(m.Text, "anna@example.com") || !strings.Contains(m.Text, "https://site.test/app/") || len(pw) < 8 {
+		t.Fatalf("access email: %q", m.Text)
+	}
+	e, _ := mem.GetWaitlist(ctx, waitlist.ID("anna@example.com"))
+	if e.DemoHash == nil || strings.Contains(*e.DemoHash, pw) {
+		t.Fatalf("password not stored as a hash: %+v", e.DemoHash)
+	}
+	// a second click on the link sends nothing more
+	n := len(box.msgs)
+	_, _ = s.Confirm(ctx, token)
+	if len(box.msgs) != n {
+		t.Fatal("second confirmation sent again")
+	}
+
+	// signing in: the address (any case) and the password
+	if _, err := s.DemoLogin(ctx, " Anna@Example.com", pw); err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	for _, bad := range [][2]string{{"anna@example.com", pw + "x"}, {"anna@example.com", ""}, {"bob@example.com", pw}, {"nope", pw}} {
+		if _, err := s.DemoLogin(ctx, bad[0], bad[1]); !errors.Is(err, waitlist.ErrLogin) {
+			t.Fatalf("%v: %v", bad, err)
+		}
+	}
+	// unconfirmed addresses get no access
+	_ = s.Join(ctx, waitlist.Join{Email: "bob@example.com"})
+	if _, err := s.DemoLogin(ctx, "bob@example.com", ""); !errors.Is(err, waitlist.ErrLogin) {
+		t.Fatal("unconfirmed login")
+	}
+
+	// lost the email: signing up again sends a new password (the old one stops)
+	*now = now.Add(waitlist.ResendAfter + time.Minute)
+	if err := s.Join(ctx, waitlist.Join{Email: "anna@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	pw2 := password(t, box.msgs[len(box.msgs)-1])
+	if pw2 == pw {
+		t.Fatal("same password again")
+	}
+	if _, err := s.DemoLogin(ctx, "anna@example.com", pw); !errors.Is(err, waitlist.ErrLogin) {
+		t.Fatal("old password still works")
+	}
+	if _, err := s.DemoLogin(ctx, "anna@example.com", pw2); err != nil {
+		t.Fatal(err)
+	}
+	// but not more often than the confirmation emails
+	k := len(box.msgs)
+	_ = s.Join(ctx, waitlist.Join{Email: "anna@example.com"})
+	if len(box.msgs) != k {
+		t.Fatal("resent within ResendAfter")
+	}
+
+	// without the demo, confirming sends nothing more (as before)
+	s2, _, box2, _ := setup()
+	_ = s2.Join(ctx, waitlist.Join{Email: "c@example.com"})
+	_, tok := box2.last(t)
+	_, _ = s2.Confirm(ctx, tok)
+	if len(box2.msgs) != 1 {
+		t.Fatal("access email without the demo")
+	}
+}
+
+func TestDemoAccessGerman(t *testing.T) {
+	s, _, box, _ := setup()
+	s.Demo, s.AppURL = true, "https://site.test/app/"
+	ctx := context.Background()
+	_ = s.Join(ctx, waitlist.Join{Email: "jan@example.com", Lang: "de"})
+	_, token := box.last(t)
+	_, _ = s.Confirm(ctx, token)
+	m := box.msgs[len(box.msgs)-1]
+	if !strings.Contains(m.Subject, "Demo") || password(t, m) == "" || !strings.Contains(m.HTML, "Passwort") {
+		t.Fatalf("german access email: %s / %q", m.Subject, m.Text)
+	}
+}

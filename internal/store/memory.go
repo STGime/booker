@@ -812,6 +812,10 @@ func (m *Memory) UpdateWaitlist(_ context.Context, e WaitlistEntry, fields ...st
 			cur.Lang = e.Lang
 		case "kind":
 			cur.Kind = e.Kind
+		case "demo_hash":
+			cur.DemoHash = e.DemoHash
+		case "demo_venue":
+			cur.DemoVenue = e.DemoVenue
 		default:
 			return fmt.Errorf("store: unknown waitlist field %q", f)
 		}
@@ -859,4 +863,30 @@ func (m *Memory) PurgeClaims(_ context.Context, now time.Time) (int, error) {
 		}
 	}
 	return n, nil
+}
+
+func (m *Memory) DeleteVenue(ctx context.Context, venueID string) error {
+	if err := m.DeleteVenueData(ctx, venueID); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.venues, venueID)
+	delete(m.plans, venueID)
+	for k, x := range m.members {
+		if x.VenueID == venueID {
+			delete(m.members, k)
+		}
+	}
+	for k, x := range m.apiKeys {
+		if x.VenueID == venueID {
+			delete(m.apiKeys, k)
+		}
+	}
+	for k, x := range m.emails {
+		if x.VenueID == venueID {
+			delete(m.emails, k)
+		}
+	}
+	return nil
 }

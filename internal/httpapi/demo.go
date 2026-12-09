@@ -1,0 +1,142 @@
+package httpapi
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/store"
+	"github.com/STGime/booker/internal/waitlist"
+)
+
+// Trying the app: people on the waiting list who confirmed their address
+// get a password by email (waitlist.Service.Demo). Signing in with it
+// gives a session with its own copy of the demo venue (booking.CreateSandbox):
+// everything can be changed there, nothing touches the demo venue, and the
+// copy is deleted on sign-out or after booking.SandboxTTL.
+
+// MaxSandboxes: demo sessions at the same time (each is a venue copy).
+const MaxSandboxes = 300
+
+const demoPrefix = "dm1."
+
+type demoClaims struct {
+	Email string `json:"e"`
+	Venue string `json:"v"`
+	Exp   int64  `json:"x"`
+}
+
+func (a *API) demoOn() bool {
+	return a.cfg.DemoVenue != "" && a.cfg.Waitlist != nil && a.cfg.Waitlist.Demo
+}
+
+// demoToken signs a session: dm1.<claims>.<HMAC>.
+func (a *API) demoToken(c demoClaims) string {
+	b, _ := json.Marshal(c)
+	body := base64.RawURLEncoding.EncodeToString(b)
+	m := hmac.New(sha256.New, a.sessionKey)
+	m.Write([]byte(demoPrefix + body))
+	return demoPrefix + body + "." + base64.RawURLEncoding.EncodeToString(m.Sum(nil))
+}
+
+func (a *API) demoClaims(tok string) (demoClaims, bool) {
+	rest, ok := strings.CutPrefix(tok, demoPrefix)
+	body, sig, ok2 := strings.Cut(rest, ".")
+	if !ok || !ok2 {
+		return demoClaims{}, false
+	}
+	m := hmac.New(sha256.New, a.sessionKey)
+	m.Write([]byte(demoPrefix + body))
+	got, err := base64.RawURLEncoding.DecodeString(sig)
+	if err != nil || !hmac.Equal(got, m.Sum(nil)) {
+		return demoClaims{}, false
+	}
+	var c demoClaims
+	b, err := base64.RawURLEncoding.DecodeString(body)
+	if err != nil || json.Unmarshal(b, &c) != nil || !store.IsSandbox(c.Venue) || a.svc.Now().Unix() > c.Exp {
+		return demoClaims{}, false
+	}
+	return c, true
+}
+
+func (a *API) demoLogin(w http.ResponseWriter, r *http.Request) {
+	if !a.demoOn() {
+		http.NotFound(w, r)
+		return
+	}
+	var in struct{ Email, Password string }
+	if err := decode(r, &in); err != nil {
+		bad(w, "invalid JSON")
+		return
+	}
+	// guesses: per address and per client address
+	if !a.demoMail.allow(waitlist.CleanEmail(in.Email)) {
+		writeJSON(w, 429, apiError{Code: "rate_limited", Message: "too many tries, wait a bit"})
+		return
+	}
+	e, err := a.cfg.Waitlist.DemoLogin(r.Context(), in.Email, in.Password)
+	if errors.Is(err, waitlist.ErrLogin) {
+		writeJSON(w, 401, apiError{Code: "unauthorized", Message: "email or password not right"})
+		return
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if ps, err := a.svc.Store.Plans(r.Context()); err == nil {
+		n := 0
+		for _, p := range ps {
+			if store.IsSandbox(p.ID) {
+				n++
+			}
+		}
+		if n >= MaxSandboxes {
+			writeJSON(w, 503, apiError{Code: "busy", Message: "many people are trying the app right now, try again soon"})
+			return
+		}
+	}
+	// a new session starts fresh: the previous copy goes
+	if e.DemoVenue != nil {
+		if err := a.svc.DeleteSandbox(r.Context(), *e.DemoVenue); err != nil {
+			slog.Warn("demo: old copy", "venue", *e.DemoVenue, "err", err)
+		}
+	}
+	exp := a.svc.Now().Add(booking.SandboxTTL)
+	id, err := a.svc.CreateSandbox(r.Context(), a.cfg.DemoVenue, exp)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if err := a.cfg.Waitlist.SetDemoVenue(r.Context(), e, id); err != nil {
+		_ = a.svc.DeleteSandbox(r.Context(), id)
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"token": a.demoToken(demoClaims{Email: e.Email, Venue: id, Exp: exp.Unix()}), "venue": id, "expiresAt": exp.UTC()})
+}
+
+// demoLogout ends a session: its copy is deleted.
+func (a *API) demoLogout(w http.ResponseWriter, r *http.Request) {
+	tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	c, ok := a.demoClaims(tok)
+	if !ok {
+		unauthorized(w)
+		return
+	}
+	if err := a.svc.DeleteSandbox(r.Context(), c.Venue); err != nil {
+		fail(w, err)
+		return
+	}
+	if a.cfg.Waitlist != nil {
+		if e, err := a.svc.Store.GetWaitlist(r.Context(), waitlist.ID(c.Email)); err == nil && e.DemoVenue != nil && *e.DemoVenue == c.Venue {
+			_ = a.cfg.Waitlist.SetDemoVenue(r.Context(), e, "")
+		}
+	}
+	w.WriteHeader(204)
+}

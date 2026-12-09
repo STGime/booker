@@ -71,6 +71,9 @@ func (a *API) platformVenues(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []PlatformVenue{}
 	for _, id := range ids {
+		if store.IsSandbox(id) { // demo sessions are not customers
+			continue
+		}
 		v, err := a.svc.Store.GetVenue(r.Context(), id)
 		if err != nil {
 			continue

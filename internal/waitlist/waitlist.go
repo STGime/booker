@@ -98,6 +98,10 @@ type Service struct {
 	// Go runs the sending in the background (so a sign-up answers at once
 	// whether or not an email goes out); nil = send before returning.
 	Go func(func())
+	// Demo: confirmed addresses get a password for trying the app (see
+	// DemoLogin); AppURL is where they sign in.
+	Demo   bool
+	AppURL string
 }
 
 // Join is what the form sends.
@@ -177,10 +181,10 @@ func (s *Service) Join(ctx context.Context, in Join) error {
 		return nil
 	case err != nil:
 		return err
-	case e.ConfirmedAt != nil:
+	case e.ConfirmedAt != nil && !s.Demo:
 		return nil // already on the list
 	case e.TokenSentAt != nil && now.Sub(*e.TokenSentAt) < ResendAfter:
-		return nil // the link is on its way
+		return nil // the link (or the demo password) is on its way
 	}
 	if e.SendsSince == nil || now.Sub(*e.SendsSince) >= 24*time.Hour {
 		e.Sends, e.SendsSince = 0, &now
@@ -190,6 +194,15 @@ func (s *Service) Join(ctx context.Context, in Join) error {
 	}
 	if !s.budget() {
 		return ErrBusy
+	}
+	if e.ConfirmedAt != nil {
+		// on the list already: a new demo password instead (lost the email)
+		e.TokenSentAt, e.Sends = &now, e.Sends+1
+		if err := s.Store.UpdateWaitlist(ctx, e, "token_sent_at", "sends", "sends_since"); err != nil {
+			return err
+		}
+		s.grantDemoLater(e)
+		return nil
 	}
 	token, hash := newToken()
 	// the link sent before keeps working until it expires
@@ -274,6 +287,9 @@ func (s *Service) Confirm(ctx context.Context, token string) (string, error) {
 	e.ConfirmedAt = &now
 	if err := s.Store.UpdateWaitlist(ctx, e, "confirmed_at"); err != nil {
 		return "", err
+	}
+	if s.Demo && s.budget() {
+		s.grantDemoLater(e)
 	}
 	return e.Lang, nil
 }

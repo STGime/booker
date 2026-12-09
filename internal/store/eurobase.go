@@ -137,7 +137,8 @@ func (s *Eurobase) schema() map[string][]col {
 		s.t("api_keys"): {id, txt("venue_id"), txt("name"), txt("prefix"), txt("scope"), txt("created_by"), ts("created_at"),
 			tsN("last_used_at"), tsN("revoked_at"), owner},
 		s.t("waitlist"): {id, txt("email"), txt("lang"), txt("kind"), txt("source"), txt("consent"), txt("token_hash"),
-			txt("prev_token_hash"), {Name: "sends", Type: "bigint", Nullable: true}, tsN("sends_since"), tsN("token_sent_at"), tsN("confirmed_at"), ts("created_at"), owner},
+			txt("prev_token_hash"), {Name: "sends", Type: "bigint", Nullable: true}, tsN("sends_since"), tsN("token_sent_at"), tsN("confirmed_at"), ts("created_at"),
+			txt("demo_hash"), txt("demo_venue"), owner},
 		s.t("claims"):   {id, ts("expires_at"), owner},
 		s.t("settings"): {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
 		s.t("emails"): {id, txt("venue_id"), txt("booking_id"), txt("kind"), txt("status"), num("attempts"),
@@ -1045,6 +1046,10 @@ func (s *Eurobase) UpdateWaitlist(ctx context.Context, e WaitlistEntry, fields .
 			patch[f] = e.SendsSince
 		case "confirmed_at":
 			patch[f] = e.ConfirmedAt
+		case "demo_hash":
+			patch[f] = e.DemoHash
+		case "demo_venue":
+			patch[f] = e.DemoVenue
 		case "lang":
 			patch[f] = e.Lang
 		case "kind":
@@ -1104,4 +1109,26 @@ func (s *Eurobase) PurgeClaims(ctx context.Context, now time.Time) (int, error) 
 		n += len(ids)
 	}
 	return n, nil
+}
+
+func (s *Eurobase) DeleteVenue(ctx context.Context, venueID string) error {
+	if err := s.DeleteVenueData(ctx, venueID); err != nil {
+		return err
+	}
+	ms, err := s.VenueMembers(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	for _, m := range ms {
+		if err := s.DeleteMembership(ctx, venueID, m.UserID); err != nil {
+			return err
+		}
+	}
+	for _, table := range []string{"plans", "venues"} {
+		err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t(table)+"/"+url.PathEscape(venueID), nil, nil, nil)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+	}
+	return nil
 }

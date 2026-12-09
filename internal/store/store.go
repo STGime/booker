@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/STGime/booker/internal/engine"
@@ -194,6 +195,9 @@ type Store interface {
 	// DeleteVenueData removes the venue's bookings, blocks, allocations,
 	// guest notes and attachment metadata (not the config, not files).
 	DeleteVenueData(ctx context.Context, venueID string) error
+	// DeleteVenue removes all of a venue: its data, team, plan and config
+	// (not files).
+	DeleteVenue(ctx context.Context, venueID string) error
 
 	// Lock takes a named lock shared by all instances until ttl passes or
 	// Unlock is called with the same token; ErrLocked if someone holds it.
@@ -455,6 +459,11 @@ type WaitlistEntry struct {
 	SendsSince  *time.Time `json:"sends_since"`
 	ConfirmedAt *time.Time `json:"confirmed_at"`
 	CreatedAt   time.Time  `json:"created_at"`
+	// DemoHash: the hash of the password for trying the app (sent after
+	// confirming); DemoVenue: the copy of the demo venue of the session
+	// signed in now, if any.
+	DemoHash  *string `json:"demo_hash"`
+	DemoVenue *string `json:"demo_venue"`
 }
 
 // APIKey lets an integrator's system use a venue's admin API. Only the
@@ -483,3 +492,11 @@ func sortWaitlist(es []WaitlistEntry) {
 
 // EmailImageKey: where a venue's email image (logo or banner) is stored.
 func EmailImageKey(venue, name string) string { return "email-images/" + venue + "/" + name }
+
+// SandboxPrefix starts the ids of the demo copies that people trying the
+// app get for one session (see booking.CreateSandbox).
+const SandboxPrefix = "sbx-"
+
+// IsSandbox reports whether a venue is such a copy: not a customer, no
+// backups, not in platform lists, deleted when the session ends.
+func IsSandbox(venueID string) bool { return strings.HasPrefix(venueID, SandboxPrefix) }
