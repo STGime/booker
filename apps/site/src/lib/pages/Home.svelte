@@ -7,6 +7,8 @@
   let { lang, c } = $props();
   const h = $derived(c.pages.home);
   const p = (k) => path(k, lang);
+  // product screenshots (static/shots, made from the demo venue): sizes
+  const SHOT = { resources: [1600, 1660], package: [1600, 1252], dayplan: [1600, 1000], guests: [1600, 1000] };
 </script>
 
 <section class="hero">
@@ -30,6 +32,23 @@
         {#each h.benefits as b (b.h)}<div><dt>{b.h}</dt><dd>{b.p}</dd></div>{/each}
       </dl>
     </div>
+  </div>
+</section>
+
+<section class="block see">
+  <div class="wrap">
+    <p class="label">{h.seeLabel}</p>
+    <h2 class="wide">{h.seeTitle}</h2>
+    <ol class="shots">
+      {#each h.see as s, i (s.img)}
+        <li class:flip={i % 2 === 1}>
+          <div class="text"><span class="num" aria-hidden="true">0{i + 1}</span><h3>{s.h}</h3><p class="muted">{s.p}</p></div>
+          <figure class="frame {s.img}">
+            <img src="/shots/{s.img}-{lang === 'de' ? 'de' : 'en'}.webp" alt={s.alt} width={SHOT[s.img][0]} height={SHOT[s.img][1]} loading="lazy" decoding="async" />
+          </figure>
+        </li>
+      {/each}
+    </ol>
   </div>
 </section>
 
@@ -132,5 +151,24 @@
     .benefits { margin-top: 0; }
     .jobs { grid-template-columns: 1fr; gap: 28px; }
     .hero { padding: 40px 0 56px; }
+  }
+  /* how it works: screenshot and text side by side, alternating */
+  .shots { list-style: none; padding: 0; margin: 40px 0 0; display: grid; gap: 88px; }
+  .shots li { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 56px; align-items: center; }
+  .shots li.flip { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); }
+  .shots li.flip .text { order: 2; }
+  .shots .text { border-top: 2px solid var(--ink); padding-top: 18px; }
+  .shots h3 { font-size: 1.5rem; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .shots .text p { font-size: 1.08rem; line-height: 1.6; margin: 0; max-width: 46ch; }
+  .frame { margin: 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #fff;
+    box-shadow: 0 1px 2px rgb(28 27 34 / 0.06), 0 24px 48px -20px rgb(58 34 196 / 0.28), 10px 10px 0 var(--accent);
+    aspect-ratio: 16 / 10; }
+  .frame img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+  .frame.package img { object-position: bottom center; } /* the parts of the package */
+  @media (max-width: 900px) {
+    .shots { gap: 56px; }
+    .shots li, .shots li.flip { grid-template-columns: 1fr; gap: 22px; }
+    .shots li.flip .text { order: 0; }
+    .frame { box-shadow: 0 16px 32px -16px rgb(58 34 196 / 0.28), 6px 6px 0 var(--accent); }
   }
 </style>
