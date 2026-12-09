@@ -20,6 +20,9 @@
     // future: a short date like "5.1." means the next 5 January (guests);
     // otherwise this year's (staff looking at past days too)
     future = false,
+    // steps: ‹ › buttons beside the field for the day before and after,
+    // to look through the days without opening the calendar
+    steps = false,
   } = $props();
 
   let text = $state(untrack(() => format(value, lang)));
@@ -111,6 +114,11 @@
     };
   });
 
+  function step(n) {
+    const d = clamp(addDays(value || startOf(), n));
+    if (allowed(d)) set(d);
+  }
+
   function pick(d) {
     if (!allowed(d)) return;
     set(d);
@@ -133,6 +141,11 @@
 </script>
 
 <span class="di" bind:this={wrap}>
+  {#if steps}
+    <button type="button" class="di-step" aria-label={labels.prevDay} disabled={!value || (min && value <= min)} onclick={() => step(-1)}>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M10 3 5 8l5 5" /></svg>
+    </button>
+  {/if}
   <input
     {id}
     bind:this={input}
@@ -153,6 +166,11 @@
       if (e.key === 'Enter' && !commit()) e.preventDefault();
     }}
   />
+  {#if steps}
+    <button type="button" class="di-step" aria-label={labels.nextDay} disabled={!!max && value >= max} onclick={() => step(1)}>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" d="m6 3 5 5-5 5" /></svg>
+    </button>
+  {/if}
   <button type="button" class="di-open" aria-label={labels.open} aria-expanded={open} onclick={toggle}>
     <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 1h1v2h6V1h1v2h2.5v12h-13V3H4V1zm-2.5 5v8h13V6h-13z" /></svg>
   </button>
@@ -191,6 +209,8 @@
   .di-input { width: 8.5em; font-variant-numeric: tabular-nums; }
   .di-input[aria-invalid='true'] { border-color: #c62828; }
   .di-open { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 0; background: none; border: 1px solid var(--di-border, #d6d3e0); border-radius: 8px; color: inherit; cursor: pointer; }
+  .di-step { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 0; background: none; border: 1px solid var(--di-border, #d6d3e0); border-radius: 8px; color: inherit; cursor: pointer; }
+  .di-step:disabled { opacity: 0.35; cursor: default; }
   .di-err { position: absolute; top: 100%; left: 0; font-size: 0.75rem; color: #c62828; white-space: nowrap; }
   .di-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; background: var(--di-bg, #fff); color: var(--di-fg, #1d1b26); border: 1px solid var(--di-border, #d6d3e0); border-radius: 10px; padding: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); width: 17.5em; max-width: calc(100vw - 24px); box-sizing: border-box; }
   /* narrow phones: the calendar spans the screen instead of sticking out */

@@ -91,5 +91,7 @@
   "askMore": "Show more times ({n})",
   "askFewer": "Show fewer times",
   "askIncludes": "Includes:",
-  "moreTimes": "More times ({n})"
+  "moreTimes": "More times ({n})",
+  "prevDay": "Previous day",
+  "nextDay": "Next day"
 }

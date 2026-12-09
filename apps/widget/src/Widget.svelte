@@ -69,7 +69,7 @@
   let reqSeq = 0;
 
   const t = (key, vars) => translate(currentLang, key, vars);
-  const dateLabels = $derived({ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') });
+  const dateLabels = $derived({ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), prevDay: t('prevDay'), nextDay: t('nextDay'), invalid: t('invalidDate') });
   const offer = $derived(v?.offers.find((o) => o.id === offerId));
   const categories = $derived(offer?.price.categories || []);
   const selection = () => ({
@@ -634,7 +634,7 @@
         {/if}
         <div class="field">
           <span class="label">{t('date')}</span>
-          <DateInput bind:value={date} min={today(v.timeZone)} today={today(v.timeZone)} onchange={refresh} future lang={currentLang} label={t('date')} labels={dateLabels} />
+          <DateInput bind:value={date} min={today(v.timeZone)} today={today(v.timeZone)} onchange={refresh} future steps lang={currentLang} label={t('date')} labels={dateLabels} />
         </div>
       </section>
 
@@ -793,7 +793,7 @@
               {/if}
               <div class="field">
                 <span class="label">{t('date')}</span>
-                <DateInput bind:value={mDate} min={mb.date && mb.date < today(v.timeZone) ? mb.date : today(v.timeZone)} today={today(v.timeZone)} onchange={loadManageSlots} future lang={currentLang} label={t('date')} labels={dateLabels} />
+                <DateInput bind:value={mDate} min={mb.date && mb.date < today(v.timeZone) ? mb.date : today(v.timeZone)} today={today(v.timeZone)} onchange={loadManageSlots} future steps lang={currentLang} label={t('date')} labels={dateLabels} />
               </div>
             </div>
             {#if mLoading}
@@ -893,7 +893,7 @@
   .notice { background: var(--_surface); border-left: 3px solid var(--_primary); padding: 8px 10px; font-size: 0.9rem; }
   button { font: inherit; cursor: pointer; color: inherit; }
   button:disabled { opacity: 0.4; cursor: default; }
-  .field :global(.di-input:focus-visible), .field :global(.di-day:focus-visible), button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--_primary); outline-offset: 2px; }
+  .field :global(.di-input:focus-visible), .field :global(.di-day:focus-visible), .field :global(.di-step:focus-visible), button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--_primary); outline-offset: 2px; }
   .ask label { font-weight: 600; display: block; margin-bottom: 6px; }
   .askrow { display: flex; gap: 6px; }
   .askrow input { flex: 1; min-width: 0; }
@@ -916,7 +916,7 @@
   .field { --di-accent: var(--_primary); --di-on-accent: var(--_on-primary, #fff); --di-bg: var(--_bg); --di-fg: var(--_fg); --di-border: var(--_line); --di-hover: color-mix(in srgb, var(--_primary) 15%, transparent); }
   .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
   .label { font-size: 0.8rem; color: var(--_muted); }
-  input, textarea, select, .field :global(.di-input), .field :global(.di-open) { font: inherit; color: var(--_fg); background: var(--_bg); border: 1px solid var(--_line); border-radius: var(--_radius); padding: 8px 10px; min-height: 40px; }
+  input, textarea, select, .field :global(.di-input), .field :global(.di-open), .field :global(.di-step) { font: inherit; color: var(--_fg); background: var(--_bg); border: 1px solid var(--_line); border-radius: var(--_radius); padding: 8px 10px; min-height: 40px; }
   .stepper { display: flex; align-items: center; border: 1px solid var(--_line); border-radius: var(--_radius); }
   .stepper button { background: none; border: 0; width: 40px; height: 40px; font-size: 1.2rem; }
   .stepper output { min-width: 32px; text-align: center; font-weight: 600; }
