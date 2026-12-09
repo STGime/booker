@@ -42,7 +42,14 @@ func (s *Service) CreateSandbox(ctx context.Context, from string, expires time.T
 		_ = s.DeleteSandbox(context.WithoutCancel(ctx), v.ID)
 		return "", err
 	}
-	s.sampleBookings(ctx, v)
+	// the sample bookings take a round trip each: in the background when
+	// the service has one (the admin reloads the day plan meanwhile)
+	if s.Background != nil {
+		bg := context.WithoutCancel(ctx)
+		s.Background(func() { s.sampleBookings(bg, v) })
+	} else {
+		s.sampleBookings(ctx, v)
+	}
 	return v.ID, nil
 }
 

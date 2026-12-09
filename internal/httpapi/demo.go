@@ -119,9 +119,19 @@ func (a *API) demoLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// a new session starts fresh: the previous copy goes
+	// (in the background: deleting takes a few round trips; until it's
+	// done the old session still works, and a failure is cleared up later)
 	if e.DemoVenue != nil {
-		if err := a.svc.DeleteSandbox(r.Context(), *e.DemoVenue); err != nil {
-			slog.Warn("demo: old copy", "venue", *e.DemoVenue, "err", err)
+		old, bg := *e.DemoVenue, context.WithoutCancel(r.Context())
+		del := func() {
+			if err := a.svc.DeleteSandbox(bg, old); err != nil {
+				slog.Warn("demo: old copy", "venue", old, "err", err)
+			}
+		}
+		if a.svc.Background != nil {
+			a.svc.Background(del)
+		} else {
+			del()
 		}
 	}
 	exp := a.svc.Now().Add(booking.SandboxTTL)

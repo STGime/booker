@@ -140,3 +140,32 @@ func TestSandboxNotRecreated(t *testing.T) {
 		t.Fatal("orphan kept")
 	}
 }
+
+// With a background runner the copy is ready at once and the sample
+// bookings follow; a copy deleted meanwhile gets none.
+func TestSandboxSamplesInBackground(t *testing.T) {
+	ctx := context.Background()
+	s, mem, c := setup(t)
+	var later []func()
+	s.Background = func(f func()) { later = append(later, f) }
+	id, err := s.CreateSandbox(ctx, "schwarzlicht-insel", c.now().Add(time.Hour))
+	if err != nil || len(later) != 1 {
+		t.Fatalf("%v %d", err, len(later))
+	}
+	if bs, _ := mem.Bookings(ctx, id, store.AllFrom, store.AllTo); len(bs) != 0 {
+		t.Fatal("samples before the background ran")
+	}
+	later[0]()
+	if bs, _ := mem.Bookings(ctx, id, store.AllFrom, store.AllTo); len(bs) == 0 {
+		t.Fatal("no samples")
+	}
+	// deleted before the samples run: nothing is written
+	id2, _ := s.CreateSandbox(ctx, "schwarzlicht-insel", c.now().Add(time.Hour))
+	if err := s.DeleteSandbox(ctx, id2); err != nil {
+		t.Fatal(err)
+	}
+	later[1]()
+	if bs, _ := mem.Bookings(ctx, id2, store.AllFrom, store.AllTo); len(bs) != 0 {
+		t.Fatalf("samples for a deleted copy: %d", len(bs))
+	}
+}

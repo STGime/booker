@@ -105,6 +105,9 @@
     if (tab === 'platform' && !me.super || (tab === 'settings' || tab === 'team') && !isAdminOf(venueId) || tab === 'guests' && roleLevel(me.venues.find((v) => v.id === venueId)?.role) < 2) tab = 'day';
     creating = !venueId;
     if (venueId) load();
+    // a new demo copy gets its sample bookings in the background: show
+    // them as they come (unless someone is busy with a booking)
+    if (me.demo) for (const ms of [3000, 8000, 16000]) setTimeout(() => { if (me?.demo && tab === 'day' && !panel && !drag) load(); }, ms);
   }
 
   function pickVenue(id) {
