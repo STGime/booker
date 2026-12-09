@@ -108,9 +108,9 @@
     .art { background: linear-gradient(var(--paper-2), rgb(241 239 233 / 0) 45%),
       image-set(url('/footer-art-1200.webp') type('image/webp'), url('/footer-art-1200.jpg') type('image/jpeg')) center bottom / cover no-repeat; }
   }
-  .big { display: inline-flex; align-items: center; gap: 0.35em; margin: 0 0 0.35em; color: #fff; font-weight: 700;
-    font-size: clamp(2.6rem, 9vw, 7.5rem); letter-spacing: -0.03em; line-height: 1; text-shadow: 0 2px 24px rgb(28 27 34 / 0.25); }
-  .big .mark { width: 0.42em; height: 0.42em; border-radius: 0.09em; background: #fff; box-shadow: 0.12em 0.12em 0 var(--accent); margin: 0; }
+  .big { display: inline-flex; align-items: center; gap: 0.35em; margin: 0 0 0.35em; color: var(--ink); font-weight: 700;
+    font-size: clamp(2.6rem, 9vw, 7.5rem); letter-spacing: -0.03em; line-height: 1; text-shadow: 0 0 28px rgb(250 249 246 / 0.9), 0 0 8px rgb(250 249 246 / 0.7); }
+  .big .mark { width: 0.42em; height: 0.42em; border-radius: 0.09em; background: var(--primary); box-shadow: 0.12em 0.12em 0 var(--accent); margin: 0; }
   .cols { display: grid; grid-template-columns: 2fr 1fr 1.3fr 1.3fr; gap: 32px; }
   .foot ul { list-style: none; padding: 0; margin: 8px 0 24px; }
   .foot li { margin: 6px 0; font-size: 0.95rem; }
