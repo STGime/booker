@@ -101,6 +101,11 @@ func TestDemoVenueSeedAndReset(t *testing.T) {
 	a := httpapi.New(svc, httpapi.Config{DemoVenue: "demo", AdminToken: "secret"})
 	ts := httptest.NewServer(a)
 	t.Cleanup(ts.Close)
+	// the platform overview marks it, so it can be told apart from customers
+	var vs struct{ Venues []httpapi.PlatformVenue }
+	if code := call(t, "GET", ts.URL+"/v1/platform/venues", "secret", nil, &vs); code != 200 || len(vs.Venues) != 1 || !vs.Venues[0].Demo {
+		t.Fatalf("platform venues: %d %+v", code, vs.Venues)
+	}
 	var b struct{ ID string }
 	body := map[string]any{"offer": "bowling", "guests": 2, "date": "2026-12-05", "duration": 60,
 		"start": time.Date(2026, 12, 5, 16, 0, 0, 0, berlin), "name": "A", "email": "a@example.com"}

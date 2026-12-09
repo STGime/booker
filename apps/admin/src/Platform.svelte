@@ -4,11 +4,14 @@
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import Emails from './Emails.svelte';
   import { normRole, toCSV } from './lib/config.js';
+  import { showRoute, PLATFORM_TABS } from './lib/route.js';
 
-  let { client, t, lang, errText } = $props();
+  let { client, t, lang, errText, sub: initial = '', onOpenVenue } = $props();
 
-  const TABS = ['venues', 'users', 'platformEmailsTab', 'waitlistTab'];
-  let sub = $state('venues');
+  // sub-tabs, each with its own address (#platform/users …)
+  const TAB_LABEL = { overview: 'platformOverview', users: 'platformUsers', emails: 'platformEmailsTab', waitlist: 'waitlistTab' };
+  let sub = $state(PLATFORM_TABS.includes(initial) ? initial : 'overview');
+  $effect(() => showRoute({ tab: 'platform', sub }));
 
   // ---- venues ----
   let venues = $state(null);
@@ -147,10 +150,10 @@
   );
 
   $effect(() => {
-    if (sub === 'waitlistTab' && waitlist === null) loadWaitlist();
-    if (sub === 'venues' && venues === null) loadVenues();
+    if (sub === 'waitlist' && waitlist === null) loadWaitlist();
+    if (sub === 'overview' && venues === null) loadVenues();
     if (sub === 'users' && users === null) loadUsers();
-    if (sub === 'platformEmailsTab' && holder === null) loadEmails();
+    if (sub === 'emails' && holder === null) loadEmails();
   });
 
   const fmtDate = (iso) => (iso ? new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }).format(new Date(iso)) : '–');
@@ -161,12 +164,12 @@
 <div class="platform">
   <header class="panelhead"><h2>{t('platformTab')}</h2><p>{t('platformIntro')}</p></header>
   <div class="subtabs" role="tablist" aria-label={t('platformTab')}>
-    {#each TABS as x}
-      <button role="tab" aria-selected={sub === x} class:active={sub === x} onclick={() => (sub = x)}>{t(x === 'venues' ? 'platformVenues' : x === 'users' ? 'platformUsers' : x)}</button>
+    {#each PLATFORM_TABS as x}
+      <button role="tab" aria-selected={sub === x} class:active={sub === x} onclick={() => (sub = x)}>{t(TAB_LABEL[x])}</button>
     {/each}
   </div>
 
-  {#if sub === 'venues'}
+  {#if sub === 'overview'}
     <section>
       {#if venueMsg}<p class="note" role="status">{venueMsg}</p>{/if}
       {#if venues === null}
@@ -177,7 +180,7 @@
           <tbody>
             {#each venues as v (v.id)}
               <tr>
-                <td><strong>{v.name}</strong><br /><span class="muted">{v.id} · {t('membersCount', { n: v.members })}</span></td>
+                <td><strong>{v.name}</strong>{#if v.demo} <span class="badge">{t('demoBadge')}</span>{/if}<br /><span class="muted">{v.id} · {t('membersCount', { n: v.members })}</span></td>
                 <td>{v.owners.join(', ') || '–'}</td>
                 <td>
                   <select bind:value={v.edit.plan} aria-label={t('plan')}>
@@ -193,6 +196,7 @@
                 <td class="acts">
                   <button class="primary" disabled={!changed(v)} onclick={() => savePlan(v)}>{t('save')}</button>
                   <button onclick={() => messageVenue(v)}>{t('messageTeam')}</button>
+                  <button onclick={() => onOpenVenue?.(v.id)}>{t('openDayPlan')}</button>
                 </td>
               </tr>
             {/each}
@@ -246,7 +250,7 @@
         </div>
       {/if}
     </section>
-  {:else if sub === 'platformEmailsTab'}
+  {:else if sub === 'emails'}
     {#if holder}
       <Emails emails={holder} {client} {t} defaultLang={lang} mode="platform" />
       <div class="savebar">
@@ -259,7 +263,7 @@
     {:else}
       <p class="muted">{t('loading')}</p>
     {/if}
-  {:else if sub === 'waitlistTab'}
+  {:else if sub === 'waitlist'}
     <section>
       {#if waitlist === null}
         <p class="muted">{t('loading')}</p>

@@ -324,7 +324,7 @@ paths = {
         "delete": op("admin", "Delete a file", [P_ID, P_ATT], admin=True),
     },
     "/v1/platform/venues": {"get": op("platform", "All venues with plan and owners (superusers)",
-        resp=ok(obj({"venues": arr(obj({"id": S, "name": S, "plan": {**S, "enum": ["trial", "paid"]}, "trialEnds": DT, "owners": arr(S), "members": I, "timeZone": S}))})), admin=True)},
+        resp=ok(obj({"venues": arr(obj({"id": S, "name": S, "plan": {**S, "enum": ["trial", "paid"]}, "trialEnds": DT, "owners": arr(S), "members": I, "timeZone": S, "demo": {**B, "description": "the website's demo venue"}}))})), admin=True)},
     "/v1/platform/venues/{venue}/plan": {"put": op("platform", "Set a venue's plan (superusers)", [P_VENUE],
         json_body(obj({"plan": {**S, "enum": ["trial", "paid"]}, "trialEnds": DT,
             "trialEndDate": {**DATE, "description": "last day of the trial (venue time); the trial runs to its end"}}, ["plan"])),

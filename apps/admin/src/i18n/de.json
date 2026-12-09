@@ -684,5 +684,8 @@
   "apiRevoke": "Widerrufen",
   "confirmRevokeKey": "„{name}“ widerrufen? Systeme, die ihn nutzen, funktionieren dann nicht mehr (innerhalb von 30 Sekunden).",
   "apiHowTo": "Sende den Schlüssel als „{header}“; deine Betriebs-ID ist {venue}.",
-  "apiDocs": "API-Dokumentation"
+  "apiDocs": "API-Dokumentation",
+  "platformOverview": "Übersicht",
+  "demoBadge": "Website-Demo",
+  "openDayPlan": "Tagesplan öffnen"
 }

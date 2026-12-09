@@ -60,6 +60,7 @@ type PlatformVenue struct {
 	Owners    []string   `json:"owners"`
 	Members   int        `json:"members"`
 	TimeZone  string     `json:"timeZone"`
+	Demo      bool       `json:"demo,omitempty"` // the website's demo venue: not a customer
 }
 
 func (a *API) platformVenues(w http.ResponseWriter, r *http.Request) {
@@ -84,7 +85,7 @@ func (a *API) platformVenues(w http.ResponseWriter, r *http.Request) {
 			fail(w, err)
 			return
 		}
-		pv := PlatformVenue{ID: id, Name: v.Name, Plan: p.Plan, TrialEnds: p.TrialEnds, Owners: []string{}, Members: len(ms), TimeZone: v.TimeZone}
+		pv := PlatformVenue{ID: id, Name: v.Name, Plan: p.Plan, TrialEnds: p.TrialEnds, Owners: []string{}, Members: len(ms), TimeZone: v.TimeZone, Demo: id == a.cfg.DemoVenue && id != ""}
 		for _, m := range ms {
 			if m.Role == booking.RoleAdmin {
 				pv.Owners = append(pv.Owners, m.Email)

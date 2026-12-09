@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { parseRoute, routeHash, showRoute } from '../src/lib/route.js';
+import { parseRoute, routeHash, showRoute, startRoute } from '../src/lib/route.js';
+
+describe('start page', () => {
+  it('sends superusers to the platform overview on a fresh start only', () => {
+    expect(startRoute(parseRoute(''), { super: true })).toEqual({ tab: 'platform', sub: 'overview' });
+    expect(startRoute(parseRoute(''), { super: false })).toEqual({ tab: 'day', sub: '' });
+    expect(startRoute(parseRoute('#day'), { super: true })).toEqual({ tab: 'day', sub: '' });
+    expect(startRoute(parseRoute('#guests'), { super: true })).toEqual({ tab: 'guests', sub: '' });
+    expect(startRoute(parseRoute('#platform/users'), { super: true })).toEqual({ tab: 'platform', sub: 'users' });
+  });
+});
 
 describe('route', () => {
   it('reads the tab and settings sub-tab from the hash', () => {
@@ -8,12 +18,16 @@ describe('route', () => {
     expect(parseRoute('#team')).toEqual({ tab: 'team', sub: '' });
     expect(parseRoute('#settings/nope')).toEqual({ tab: 'settings', sub: '' });
     expect(parseRoute('#guests/offers')).toEqual({ tab: 'guests', sub: '' });
-    expect(parseRoute('')).toEqual({ tab: 'day', sub: '' });
+    expect(parseRoute('')).toEqual({ tab: 'day', sub: '', fresh: true });
+    expect(parseRoute('#day')).toEqual({ tab: 'day', sub: '' });
     expect(parseRoute('#hack')).toEqual({ tab: 'day', sub: '' });
+    expect(parseRoute('#platform/inbox')).toEqual({ tab: 'platform', sub: '' });
+    expect(parseRoute('#platform/waitlist')).toEqual({ tab: 'platform', sub: 'waitlist' });
   });
   it('writes it back the same way', () => {
-    for (const h of ['#settings/offers', '#guests', '#team', '#platform', '#settings']) expect(routeHash(parseRoute(h))).toBe(h);
-    expect(routeHash({ tab: 'day' })).toBe('');
+    for (const h of ['#settings/offers', '#guests', '#team', '#platform', '#settings', '#platform/overview', '#platform/users', '#day']) expect(routeHash(parseRoute(h))).toBe(h);
+    // the day plan is written out, so an empty address means a fresh start
+    expect(routeHash({ tab: 'day' })).toBe('#day');
     expect(routeHash({ tab: 'guests', sub: 'offers' })).toBe('#guests');
   });
   it('keeps the query and adds no history entry', () => {
