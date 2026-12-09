@@ -53,49 +53,83 @@ func (s *Service) CreateSandbox(ctx context.Context, from string, expires time.T
 	return v.ID, nil
 }
 
-// sample guests for the copies (invented names, example.com addresses)
-var sampleGuests = []struct{ name, email string }{
-	{"Alex Beispiel", "alex@example.com"}, {"Mia Schneider", "mia@example.com"}, {"Jonas Weber", "jonas@example.com"},
-	{"Lea Fischer", "lea@example.com"}, {"Noah Wagner", "noah@example.com"}, {"Emma Becker", "emma@example.com"},
-	{"Ben Hoffmann", "ben@example.com"}, {"Sophie Koch", "sophie@example.com"}, {"Paul Richter", "paul@example.com"},
-	{"Hannah Klein", "hannah@example.com"},
+// sample guests for the copies (invented names, example.com addresses,
+// phone numbers from the range reserved for drama, 0170 00…); the first
+// few come back often, like regulars do
+var sampleGuests = []struct{ name, email, phone string }{
+	{"Alex Beispiel", "alex@example.com", "+49 170 0000101"}, {"Mia Schneider", "mia@example.com", "+49 170 0000102"},
+	{"Jonas Weber", "jonas@example.com", "+49 170 0000103"}, {"Lea Fischer", "lea@example.com", "+49 170 0000104"},
+	{"Noah Wagner", "noah@example.com", ""}, {"Emma Becker", "emma@example.com", "+49 170 0000106"},
+	{"Ben Hoffmann", "ben@example.com", ""}, {"Sophie Koch", "sophie@example.com", "+49 170 0000108"},
+	{"Paul Richter", "paul@example.com", ""}, {"Hannah Klein", "hannah@example.com", "+49 170 0000110"},
+	{"Luca Wolf", "luca@example.com", ""}, {"Marie Schröder", "marie@example.com", "+49 170 0000112"},
+	{"Elias Neumann", "elias@example.com", ""}, {"Clara Schwarz", "clara@example.com", "+49 170 0000114"},
+	{"Felix Zimmermann", "felix@example.com", ""}, {"Lina Braun", "lina@example.com", "+49 170 0000116"},
+	{"Leon Krüger", "leon@example.com", ""}, {"Ida Hofmann", "ida@example.com", "+49 170 0000118"},
+	{"Max Hartmann", "max@example.com", ""}, {"Frieda Lange", "frieda@example.com", "+49 170 0000120"},
+	{"Theo Schmitt", "theo@example.com", ""}, {"Emilia Werner", "emilia@example.com", "+49 170 0000122"},
+	{"Anton Krause", "anton@example.com", ""}, {"Greta Meier", "greta@example.com", "+49 170 0000124"},
+	{"Oskar Lehmann", "oskar@example.com", ""}, {"Mila Köhler", "mila@example.com", "+49 170 0000126"},
+	{"Jakob Herrmann", "jakob@example.com", ""}, {"Nora König", "nora@example.com", "+49 170 0000128"},
+	{"Firma Kranich GmbH", "events@kranich.example.com", "+49 170 0000129"}, {"Kita Sonnenschein", "kita@example.com", "+49 170 0000130"},
 }
 
-// sampleBookings books a handful of times today and on the next two days,
-// skipping any that don't fit (past, full, outside the hours).
+// what guests write when they book, by language (sample content)
+var sampleNotes = map[string][]string{
+	"de": {"Kindergeburtstag, Max wird 8", "Bitte eine Bahn nebeneinander", "Wir kommen evtl. 10 Min. später", "Eine Person im Rollstuhl", "Teamevent, Rechnung an die Firma", "Vegetarisch für alle"},
+	"en": {"Birthday party, Max turns 8", "Lanes next to each other, please", "We may be 10 minutes late", "One guest uses a wheelchair", "Team event, invoice to the company", "Vegetarian for everyone"},
+}
+
+// sampleBookings fills the week ahead: about ten bookings a day, at
+// hours still ahead, skipping any that don't fit (full, outside the hours).
 func (s *Service) sampleBookings(ctx context.Context, v engine.Venue) {
 	e, err := s.Engine(ctx, v.ID)
 	if err != nil || len(v.Offers) == 0 {
 		return
 	}
 	loc := e.Location()
-	today := s.Now().In(loc)
-	// a few each day from today on, at hours still ahead (someone trying
-	// the app in the evening still sees today's plan filled)
-	made, try := 0, 0
-	for d := 0; d < 4 && made < 12; d++ {
-		day := time.Date(today.Year(), today.Month(), today.Day()+d, 0, 0, 0, 0, loc)
-		perDay := 0
-		for _, h := range []int{12, 14, 15, 16, 17, 18, 19, 20, 21} {
-			start := day.Add(time.Duration(h) * time.Hour)
-			if perDay >= 4 || !start.After(today.Add(30*time.Minute)) {
+	now := s.Now().In(loc)
+	notes := sampleNotes[v.DefaultLang]
+	if notes == nil {
+		notes = sampleNotes["en"]
+	}
+	try := 0
+	for d := 0; d < 7; d++ {
+		day := time.Date(now.Year(), now.Month(), now.Day()+d, 0, 0, 0, 0, loc)
+		perDay, want := 0, 9+d%3*2 // busier towards the weekend rhythm
+		for _, m := range []int{12 * 60, 14 * 60, 14*60 + 30, 15 * 60, 15*60 + 30, 16 * 60, 16*60 + 30, 17 * 60, 17*60 + 30, 18 * 60, 18*60 + 30, 19 * 60, 19*60 + 30, 20 * 60, 21 * 60} {
+			start := day.Add(time.Duration(m) * time.Minute)
+			if perDay >= want || !start.After(now.Add(30*time.Minute)) {
 				continue
 			}
+			if ctx.Err() != nil {
+				return
+			}
 			o := v.Offers[try%len(v.Offers)]
-			g := sampleGuests[try%len(sampleGuests)]
+			// regulars: the first six guests take every third booking
+			gi := (try*7 + d) % len(sampleGuests)
+			if try%3 == 0 {
+				gi = try / 3 % 6
+			}
+			g := sampleGuests[gi]
 			try++
 			if len(o.Durations) == 0 {
 				continue
 			}
-			guests := max(o.MinGuests, 2+try%5)
+			guests := max(o.MinGuests, 2+try%7)
 			if o.MaxGuests > 0 {
 				guests = min(guests, o.MaxGuests)
 			}
+			note := ""
+			if try%4 == 0 {
+				note = notes[try/4%len(notes)]
+			}
 			r := Request{OfferID: o.ID, Guests: guests, Date: day.Format("2006-01-02"), Duration: o.Durations[0],
-				Start: start, Name: g.name, Email: g.email, Lang: v.DefaultLang, Channel: engine.Staff}
+				Start: start, Name: g.name, Email: g.email, Phone: g.phone, Notes: note, Lang: v.DefaultLang, Channel: engine.Staff}
 			if _, err := s.Book(ctx, v.ID, r); err == nil {
-				made++
 				perDay++
+			} else if errors.Is(err, store.ErrNotFound) {
+				return // the copy is gone
 			}
 		}
 	}

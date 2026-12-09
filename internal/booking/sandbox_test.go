@@ -169,3 +169,29 @@ func TestSandboxSamplesInBackground(t *testing.T) {
 		t.Fatalf("samples for a deleted copy: %d", len(bs))
 	}
 }
+
+// A demo copy shows a busy week: bookings on every coming day, many
+// different guests, some of them regulars.
+func TestSandboxFullWeek(t *testing.T) {
+	ctx := context.Background()
+	s, mem, c := setup(t)
+	id, err := s.CreateSandbox(ctx, "schwarzlicht-insel", c.now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bs, _ := mem.Bookings(ctx, id, store.AllFrom, store.AllTo)
+	days, guests := map[string]bool{}, map[string]int{}
+	for _, b := range bs {
+		days[b.Start.Format("2006-01-02")] = true
+		guests[b.Email]++
+	}
+	regulars := 0
+	for _, n := range guests {
+		if n >= 3 {
+			regulars++
+		}
+	}
+	if len(bs) < 50 || len(days) < 6 || len(guests) < 20 || regulars < 3 {
+		t.Fatalf("%d bookings on %d days, %d guests, %d regulars", len(bs), len(days), len(guests), regulars)
+	}
+}
