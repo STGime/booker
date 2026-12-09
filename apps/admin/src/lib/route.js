@@ -35,3 +35,11 @@ export function showRoute(route, loc = globalThis.location, hist = globalThis.hi
   if ((loc.hash || '') === h) return;
   try { hist.replaceState(hist.state, '', loc.pathname + loc.search + h); } catch {}
 }
+
+// landingURL: where signing out leads. The admin app lives under the
+// website (/app/), so back to the website's start page in the admin's
+// language; on its own (served at /) it stays on the sign-in.
+export function landingURL(base, lang) {
+  if (!base || base === '/' || base === './') return null;
+  return lang === 'de' ? '/de' : '/';
+}

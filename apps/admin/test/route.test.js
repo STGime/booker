@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseRoute, routeHash, showRoute, startRoute } from '../src/lib/route.js';
+import { parseRoute, routeHash, showRoute, startRoute, landingURL } from '../src/lib/route.js';
 
 describe('start page', () => {
   it('sends superusers to the platform overview on a fresh start only', () => {
@@ -39,5 +39,14 @@ describe('route', () => {
     loc.hash = '#settings/api';
     showRoute({ tab: 'settings', sub: 'api' }, loc, hist);
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('after signing out', () => {
+  it('goes to the website in the admin language when the admin lives under it', () => {
+    expect(landingURL('/app/', 'en')).toBe('/');
+    expect(landingURL('/app/', 'de')).toBe('/de');
+    // the admin on its own (development): stay on the sign-in
+    expect(landingURL('/', 'de')).toBe(null);
   });
 });
