@@ -70,6 +70,11 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     platformVenues: () => req('GET', `${root}/v1/platform/venues`).then((d) => d.venues),
     setPlan: (venue, plan, trialEndDate) => req('PUT', `${root}/v1/platform/venues/${encodeURIComponent(venue)}/plan`, { plan, trialEndDate }),
     removeWaitlist: (id) => req('DELETE', `${root}/v1/platform/waitlist/${encodeURIComponent(id)}`),
+    // "Ask us!" while trying the app, and the questions for superusers
+    demoQuestion: (message, page, lang) => req('POST', `${root}/v1/demo/question`, { message, page, lang }),
+    platformQuestions: () => req('GET', `${root}/v1/platform/questions`).then((d) => d.questions),
+    answerQuestion: (id) => req('POST', `${root}/v1/platform/questions/${encodeURIComponent(id)}/answered`),
+    deleteQuestion: (id) => req('DELETE', `${root}/v1/platform/questions/${encodeURIComponent(id)}`),
     platformWaitlist: () => req('GET', `${root}/v1/platform/waitlist`).then((d) => d.entries),
     platformUsers: (q = '', page = 1) => req('GET', `${root}/v1/platform/users${qs({ q, page })}`),
     suspendUser: (id, suspended) => req('POST', `${root}/v1/platform/users/${encodeURIComponent(id)}/suspend`, { suspended }),

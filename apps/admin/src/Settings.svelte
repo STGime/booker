@@ -14,7 +14,7 @@
     weekdayName, isDirty, fillOffer, DURATION_CHOICES, STEP_CHOICES, WEEK,
   } from './lib/config.js';
 
-  let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null } = $props();
+  let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null, demo = false } = $props();
 
   let cfg = $state(null);
   let original = $state(null);
@@ -206,14 +206,16 @@
   const typeInUse = (id) => cfg.offers.some((o) => o.requirements.some((r) => r.typeId === id));
   // Sub-tabs; the save bar below covers all of them.
   // The sub-tab is in the address (#settings/offers), so a reload stays on it.
-  const TABS = SETTINGS_TABS;
+  // trying the app: no backups and API keys (they belong to real venues)
+  const TABS = $derived(demo ? SETTINGS_TABS.filter((x) => x !== 'backups' && x !== 'api') : SETTINGS_TABS);
   let sub = $state(parseRoute(location.hash).sub || (() => {
-    try { const x = sessionStorage.getItem('admin.settingsTab'); return TABS.includes(x) ? x : 'general'; } catch { return 'general'; }
+    try { const x = sessionStorage.getItem('admin.settingsTab'); return SETTINGS_TABS.includes(x) ? x : 'general'; } catch { return 'general'; }
   })());
   function pick(x) {
     sub = x;
     try { sessionStorage.setItem('admin.settingsTab', x); } catch {}
   }
+  $effect(() => { if (!TABS.includes(sub)) sub = 'general'; });
   $effect(() => showRoute({ tab: 'settings', sub }));
   const tabLabel = (x) => t({ general: 'general', resources: 'resources', offers: 'offers', widget: 'widgetTab', emails: 'emailsTab', backups: 'backups', api: 'apiTab' }[x]);
   const count = (x) => (x === 'resources' ? cfg?.resourceTypes?.length : x === 'offers' ? cfg?.offers?.length : null);

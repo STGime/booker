@@ -143,4 +143,58 @@ describe('email confirmation', () => {
     expect(await s.verify('tok')).toBe(false);
     expect(s.current()).toBeNull();
   });
+
+  describe('demo access', () => {
+    // the API's demo sign-in next to Eurobase
+    const withDemo = (log, { demoPw = 'comet-482193', now = () => Date.now() } = {}) => {
+      const eb = fakeEurobase(log);
+      return async (url, init = {}) => {
+        if (url === 'http://api/v1/demo/login') {
+          log.push(`POST ${url}`);
+          const b = JSON.parse(init.body);
+          return b.password === demoPw && b.email === 'demo@x.test'
+            ? json(200, { token: 'dm1.abc.sig', venue: 'sbx-1', expiresAt: new Date(now() + 8 * 3600e3).toISOString() })
+            : json(401, { error: 'unauthorized' });
+        }
+        if (url === 'http://api/v1/demo/logout') { log.push(`POST ${url} ${init.headers?.Authorization}`); return json(204, {}); }
+        return eb(url, init);
+      };
+    };
+
+    it('signs in with a demo password in this tab only, and signs out on the server', async () => {
+      const log = [];
+      const storage = mem(), tab = mem();
+      const s = createSession({ apiUrl: 'http://api', storage, tab, fetchImpl: withDemo(log) });
+      await s.signIn('demo@x.test', 'comet-482193');
+      expect(log.filter((l) => l.includes('/auth/signin'))).toHaveLength(0);
+      expect(s.current()).toMatchObject({ demo: 'dm1.abc.sig' });
+      expect(storage.getItem('admin.session')).toBeNull(); // not in other tabs
+      expect(await s.token()).toBe('dm1.abc.sig');
+      s.signOut();
+      await Promise.resolve();
+      expect(log.at(-1)).toBe('POST http://api/v1/demo/logout Bearer dm1.abc.sig');
+      expect(s.current()).toBeNull();
+    });
+
+    it('only tries passwords that look like demo passwords, and falls back to accounts', async () => {
+      const log = [];
+      const s = createSession({ apiUrl: 'http://api', storage: mem(), tab: mem(), fetchImpl: withDemo(log) });
+      await s.signIn('a@x.test', 'right');
+      expect(log.some((l) => l.includes('/demo/login'))).toBe(false);
+      // looks like one but isn't: the account sign-in decides
+      await expect(s.signIn('a@x.test', 'comet-000000')).rejects.toThrow();
+      expect(log.filter((l) => l.includes('/demo/login'))).toHaveLength(1);
+      expect(log.at(-1)).toContain('/auth/signin');
+    });
+
+    it('ends when the demo session runs out', async () => {
+      let t = Date.now();
+      const tab = mem();
+      const s = createSession({ apiUrl: 'http://api', storage: mem(), tab, now: () => t, fetchImpl: withDemo([], { now: () => t }) });
+      await s.signIn('demo@x.test', ' comet-482193 ');
+      t += 8 * 3600e3 + 1000;
+      expect(await s.token()).toBe('');
+      expect(s.current()).toBeNull();
+    });
+  });
 });

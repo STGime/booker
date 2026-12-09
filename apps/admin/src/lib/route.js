@@ -3,7 +3,7 @@
 // an empty address means a fresh start (see startRoute).
 export const TABS = ['day', 'guests', 'settings', 'team', 'platform'];
 export const SETTINGS_TABS = ['general', 'resources', 'offers', 'widget', 'emails', 'backups', 'api'];
-export const PLATFORM_TABS = ['overview', 'users', 'emails', 'waitlist'];
+export const PLATFORM_TABS = ['overview', 'users', 'emails', 'waitlist', 'questions'];
 
 const SUBS = { settings: SETTINGS_TABS, platform: PLATFORM_TABS };
 
