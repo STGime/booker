@@ -14,7 +14,7 @@
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
   import { weekdayName, shownStatus, normRole, roleLevel } from './lib/config.js';
-  import { parseRoute, showRoute, startRoute } from './lib/route.js';
+  import { parseRoute, showRoute, startRoute, landingURL } from './lib/route.js';
   // phones and tablets: bookings are moved by tapping, not dragging
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
@@ -106,6 +106,9 @@
     // the next sign-in on this page starts like a fresh one
     started = false;
     firstRoute = parseRoute('');
+    // signed out on purpose: back to the website
+    const home = landingURL(import.meta.env.BASE_URL, lang);
+    if (home) location.assign(home);
   }
   $effect(() => {
     if (me && tab !== 'settings' && tab !== 'platform') showRoute({ tab });
