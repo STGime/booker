@@ -14,30 +14,31 @@ import (
 
 // Memory is an in-memory Store for tests and local demos.
 type Memory struct {
-	mu       sync.Mutex
-	venues   map[string][]byte
-	allocs   []Allocation
-	bookings map[string]Booking
-	blocks   map[string]Block
-	locks    map[string]LockRow
-	notes    map[string]GuestNote
-	erasures map[string]Erasure
-	apiKeys  map[string]APIKey
-	waitlist map[string]WaitlistEntry
-	claims   map[string]time.Time
-	emails   map[string]Email
-	plans    map[string]Plan
-	settings map[string][]byte
-	members  map[string]Membership
-	files    map[string]memFile
-	atts     map[string]Attachment
+	mu        sync.Mutex
+	venues    map[string][]byte
+	allocs    []Allocation
+	bookings  map[string]Booking
+	blocks    map[string]Block
+	locks     map[string]LockRow
+	notes     map[string]GuestNote
+	erasures  map[string]Erasure
+	apiKeys   map[string]APIKey
+	waitlist  map[string]WaitlistEntry
+	claims    map[string]time.Time
+	questions map[string]Question
+	emails    map[string]Email
+	plans     map[string]Plan
+	settings  map[string][]byte
+	members   map[string]Membership
+	files     map[string]memFile
+	atts      map[string]Attachment
 	// BeforeInsertAllocations lets tests simulate a concurrent writer.
 	BeforeInsertAllocations func()
 }
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, emails: map[string]Email{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -889,4 +890,60 @@ func (m *Memory) DeleteVenue(ctx context.Context, venueID string) error {
 		}
 	}
 	return nil
+}
+
+func (m *Memory) InsertQuestion(_ context.Context, q Question) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.questions[q.ID]; ok {
+		return ErrConflict
+	}
+	m.questions[q.ID] = q
+	return nil
+}
+
+func (m *Memory) Questions(_ context.Context) ([]Question, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]Question, 0, len(m.questions))
+	for _, q := range m.questions {
+		out = append(out, q)
+	}
+	sortQuestions(out)
+	return out, nil
+}
+
+func (m *Memory) UpdateQuestion(_ context.Context, q Question, fields ...string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cur, ok := m.questions[q.ID]
+	if !ok {
+		return ErrNotFound
+	}
+	for _, f := range fields {
+		switch f {
+		case "answered_at":
+			cur.AnsweredAt = q.AnsweredAt
+		default:
+			return fmt.Errorf("store: unknown question field %q", f)
+		}
+	}
+	m.questions[q.ID] = cur
+	return nil
+}
+
+func (m *Memory) DeleteQuestion(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.questions, id)
+	return nil
+}
+
+func sortQuestions(qs []Question) {
+	sort.Slice(qs, func(i, j int) bool {
+		if !qs[i].CreatedAt.Equal(qs[j].CreatedAt) {
+			return qs[i].CreatedAt.After(qs[j].CreatedAt)
+		}
+		return qs[i].ID < qs[j].ID
+	})
 }

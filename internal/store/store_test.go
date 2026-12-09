@@ -903,3 +903,38 @@ func TestStoreDemoFieldsAndDeleteVenue(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreQuestions(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			q1 := store.Question{ID: "q1-" + name, Email: "anna@example.com", Message: "Can I import from CentralPlanner?", Page: "settings", CreatedAt: now.Add(-time.Minute)}
+			q2 := store.Question{ID: "q2-" + name, Email: "ben@example.com", Message: "Price for two venues?", CreatedAt: now}
+			for _, q := range []store.Question{q1, q2} {
+				if err := s.InsertQuestion(ctx, q); err != nil {
+					t.Fatal(err)
+				}
+			}
+			qs, err := s.Questions(ctx)
+			if err != nil || len(qs) < 2 || qs[0].ID != q2.ID {
+				t.Fatalf("newest first: %+v %v", qs, err)
+			}
+			q1.AnsweredAt = &now
+			if err := s.UpdateQuestion(ctx, q1, "answered_at"); err != nil {
+				t.Fatal(err)
+			}
+			qs, _ = s.Questions(ctx)
+			for _, q := range qs {
+				if q.ID == q1.ID && (q.AnsweredAt == nil || q.Message != q1.Message || q.Page != "settings") {
+					t.Fatalf("answered: %+v", q)
+				}
+			}
+			for _, q := range []store.Question{q1, q2} {
+				if err := s.DeleteQuestion(ctx, q.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}

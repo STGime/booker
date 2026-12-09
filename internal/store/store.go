@@ -235,6 +235,12 @@ type Store interface {
 	DeleteWaitlist(ctx context.Context, id string) error
 	WaitlistEntries(ctx context.Context) ([]WaitlistEntry, error)
 
+	// Questions people trying the app send with "Ask us!" (newest first).
+	InsertQuestion(ctx context.Context, q Question) error
+	Questions(ctx context.Context) ([]Question, error)
+	UpdateQuestion(ctx context.Context, q Question, fields ...string) error
+	DeleteQuestion(ctx context.Context, id string) error
+
 	// One-time keys (the robot check's used answers), shared by all
 	// instances: ClaimOnce reports false when key is already claimed;
 	// PurgeClaims deletes those that expired before now.
@@ -500,3 +506,14 @@ const SandboxPrefix = "sbx-"
 // IsSandbox reports whether a venue is such a copy: not a customer, no
 // backups, not in platform lists, deleted when the session ends.
 func IsSandbox(venueID string) bool { return strings.HasPrefix(venueID, SandboxPrefix) }
+
+// Question: a message to the platform from someone trying the app.
+type Question struct {
+	ID         string     `json:"id"`
+	Email      string     `json:"email"`
+	Message    string     `json:"message"`
+	Page       string     `json:"page"` // where in the app they were
+	Lang       string     `json:"lang"`
+	CreatedAt  time.Time  `json:"created_at"`
+	AnsweredAt *time.Time `json:"answered_at"`
+}

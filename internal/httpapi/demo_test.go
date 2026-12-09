@@ -129,3 +129,64 @@ func TestDemoLoginLimits(t *testing.T) {
 		t.Fatalf("guesses before the brake: %d", n)
 	}
 }
+
+func TestDemoQuestions(t *testing.T) {
+	ts, svc, pw := demoSetup(t)
+	var s struct{ Token string }
+	call(t, "POST", ts.URL+"/v1/demo/login", "", map[string]string{"email": "anna@example.com", "password": pw}, &s)
+	q := ts.URL + "/v1/demo/question"
+	if code := call(t, "POST", q, s.Token, map[string]string{"message": "  ", "page": "day"}, nil); code != 400 {
+		t.Fatalf("empty: %d", code)
+	}
+	if code := call(t, "POST", q, "", map[string]string{"message": "hi"}, nil); code != 401 {
+		t.Fatalf("not signed in: %d", code)
+	}
+	if code := call(t, "POST", q, s.Token, map[string]string{"message": "Can I import from CentralPlanner?", "page": "settings/offers", "lang": "de"}, nil); code != 202 {
+		t.Fatalf("ask: %d", code)
+	}
+	qs, _ := svc.Store.Questions(context.Background())
+	if len(qs) != 1 || qs[0].Email != "anna@example.com" || qs[0].Page != "settings/offers" || qs[0].Lang != "de" {
+		t.Fatalf("stored: %+v", qs)
+	}
+	// a handful per hour
+	n := 1
+	for i := 0; i < 10; i++ {
+		if call(t, "POST", q, s.Token, map[string]string{"message": "again"}, nil) == 429 {
+			break
+		}
+		n++
+	}
+	if n != httpapi.QuestionsPerHour {
+		t.Fatalf("questions before the brake: %d", n)
+	}
+}
+
+func TestPlatformQuestions(t *testing.T) {
+	mem := store.NewMemory()
+	svc := booking.New(mem)
+	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{AdminToken: "secret"}))
+	defer ts.Close()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	_ = mem.InsertQuestion(ctx, store.Question{ID: "q1", Email: "a@example.com", Message: "hi", CreatedAt: now})
+	var out struct{ Questions []store.Question }
+	if code := call(t, "GET", ts.URL+"/v1/platform/questions", "secret", nil, &out); code != 200 || len(out.Questions) != 1 {
+		t.Fatalf("list: %d %+v", code, out)
+	}
+	if code := call(t, "GET", ts.URL+"/v1/platform/questions", "", nil, nil); code != 401 {
+		t.Fatalf("anonymous: %d", code)
+	}
+	if code := call(t, "POST", ts.URL+"/v1/platform/questions/q1/answered", "secret", nil, nil); code != 204 {
+		t.Fatalf("answered: %d", code)
+	}
+	qs, _ := mem.Questions(ctx)
+	if qs[0].AnsweredAt == nil {
+		t.Fatal("not marked")
+	}
+	if code := call(t, "DELETE", ts.URL+"/v1/platform/questions/q1", "secret", nil, nil); code != 204 {
+		t.Fatalf("delete: %d", code)
+	}
+	if qs, _ := mem.Questions(ctx); len(qs) != 0 {
+		t.Fatal("not deleted")
+	}
+}

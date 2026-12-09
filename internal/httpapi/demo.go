@@ -1,16 +1,23 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/internal/waitlist"
 )
@@ -137,6 +144,95 @@ func (a *API) demoLogout(w http.ResponseWriter, r *http.Request) {
 		if e, err := a.svc.Store.GetWaitlist(r.Context(), waitlist.ID(c.Email)); err == nil && e.DemoVenue != nil && *e.DemoVenue == c.Venue {
 			_ = a.cfg.Waitlist.SetDemoVenue(r.Context(), e, "")
 		}
+	}
+	w.WriteHeader(204)
+}
+
+// QuestionsPerHour: "Ask us!" messages per demo session and hour;
+// MaxQuestion: the longest message (characters).
+const (
+	QuestionsPerHour = 5
+	MaxQuestion      = 2000
+)
+
+// demoQuestion keeps a question from someone trying the app ("Ask us!")
+// for the platform's superusers, and emails it to QuestionsTo if set.
+func (a *API) demoQuestion(w http.ResponseWriter, r *http.Request) {
+	p := who(r)
+	if p.DemoVenue == "" {
+		writeJSON(w, 403, apiError{Code: "forbidden", Message: "only while trying the app"})
+		return
+	}
+	var in struct{ Message, Page, Lang string }
+	if err := decode(r, &in); err != nil {
+		bad(w, "invalid JSON")
+		return
+	}
+	in.Message = strings.TrimSpace(in.Message)
+	if in.Message == "" || utf8.RuneCountInString(in.Message) > MaxQuestion || !utf8.ValidString(in.Message) {
+		bad(w, "a message of at most 2000 characters is needed")
+		return
+	}
+	if !a.questLim.allow(p.UserID) {
+		writeJSON(w, 429, apiError{Code: "rate_limited", Message: "that's a lot of questions, we'll answer the ones you sent first"})
+		return
+	}
+	page := ""
+	if pageRe.MatchString(in.Page) {
+		page = in.Page
+	}
+	lang := "en"
+	if in.Lang == "de" {
+		lang = "de"
+	}
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	q := store.Question{ID: hex.EncodeToString(b), Email: p.Email, Message: in.Message, Page: page, Lang: lang, CreatedAt: a.svc.Now().UTC()}
+	if err := a.svc.Store.InsertQuestion(r.Context(), q); err != nil {
+		fail(w, err)
+		return
+	}
+	if a.cfg.QuestionsTo != "" && a.cfg.Notifier != nil && a.cfg.Notifier.Sender != nil {
+		m := notify.Message{From: a.cfg.Notifier.From, To: []string{a.cfg.QuestionsTo}, ReplyTo: p.Email,
+			Subject: "Question from " + p.Email, Text: in.Message + "\n\n-- " + p.Email + " (demo, " + page + ", " + lang + ")\n"}
+		a.mails.Add(1)
+		go func() {
+			defer a.mails.Done()
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			if _, err := a.cfg.Notifier.Sender.Send(ctx, m); err != nil {
+				slog.Warn("question email", "err", err)
+			}
+		}()
+	}
+	writeJSON(w, 202, map[string]string{"status": "received"})
+}
+
+// pageRe: where in the app a question was asked (a route, no free text)
+var pageRe = regexp.MustCompile(`^[a-z/]{0,40}$`)
+
+func (a *API) platformQuestions(w http.ResponseWriter, r *http.Request) {
+	qs, err := a.svc.Store.Questions(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"questions": qs})
+}
+
+func (a *API) answerQuestion(w http.ResponseWriter, r *http.Request) {
+	now := a.svc.Now().UTC()
+	if err := a.svc.Store.UpdateQuestion(r.Context(), store.Question{ID: r.PathValue("id"), AnsweredAt: &now}, "answered_at"); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(204)
+}
+
+func (a *API) deleteQuestion(w http.ResponseWriter, r *http.Request) {
+	if err := a.svc.Store.DeleteQuestion(r.Context(), r.PathValue("id")); err != nil {
+		fail(w, err)
+		return
 	}
 	w.WriteHeader(204)
 }
