@@ -127,6 +127,14 @@ export default {
         { h: 'Guests change it themselves', p: 'A link in the confirmation lets guests move or cancel, within the rules you set.' },
         { h: 'The day on one screen', p: 'Phone bookings in seconds, moves with a drag, on the counter PC, tablet or phone.' },
       ],
+      seeLabel: 'How it works',
+      seeTitle: 'From your lanes to a full Saturday',
+      see: [
+        { img: 'resources', h: 'Set up what can be booked', p: 'Lanes, tables, minigolf and laser as resources. Each kind gets its own start grid and capacity, so the widget only offers what really works.', alt: 'Settings: bowling lanes and party tables with their units and capacities' },
+        { img: 'package', h: 'Combine them into packages', p: 'Bowling, then minigolf, then laser, one after the other: one package, one price, one booking. Every part is reserved together.', alt: 'A package of bowling, minigolf and laser with start times and durations for each part' },
+        { img: 'dayplan', h: 'See the whole day at a glance', p: 'Every lane, table and course as a row, every booking as a bar. Click a free spot to book, drag a booking to move it.', alt: 'The day plan of a busy Saturday with bookings on lanes, tables and minigolf' },
+        { img: 'guests', h: 'Know your regulars', p: 'Visits, spending, labels and notes per guest, built from their bookings. The team sees who is coming and what they need.', alt: 'The guest list with a regular guest opened: visits, labels, a note and upcoming bookings' },
+      ],
       jobsTitle: 'Three things it does all day',
       jobs: [
         {

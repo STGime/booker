@@ -127,6 +127,14 @@ export default {
         { h: 'Gäste ändern selbst', p: 'Über einen Link in der Bestätigung verschieben oder stornieren Gäste selbst, nach Ihren Regeln.' },
         { h: 'Der Tag auf einem Bildschirm', p: 'Telefonbuchungen in Sekunden, Verschieben per Drag, am Tresen-PC, Tablet oder Handy.' },
       ],
+      seeLabel: 'So funktioniert es',
+      seeTitle: 'Von Ihren Bahnen zum vollen Samstag',
+      see: [
+        { img: 'resources', h: 'Festlegen, was buchbar ist', p: 'Bahnen, Tische, Minigolf und Laser als Ressourcen. Jede Art bekommt ihr eigenes Startraster und ihre Kapazität, damit das Widget nur anbietet, was wirklich geht.', alt: 'Einstellungen: Bowlingbahnen und Partytische mit Einheiten und Kapazitäten' },
+        { img: 'package', h: 'Zu Paketen kombinieren', p: 'Erst Bowling, dann Minigolf, dann Laser: ein Paket, ein Preis, eine Buchung. Alle Teile werden zusammen reserviert.', alt: 'Ein Paket aus Bowling, Minigolf und Laser mit Beginn und Dauer jedes Teils' },
+        { img: 'dayplan', h: 'Den ganzen Tag auf einen Blick', p: 'Jede Bahn, jeder Tisch, jeder Parcours als Zeile, jede Buchung als Balken. Auf einen freien Platz klicken, um zu buchen, zum Verschieben ziehen.', alt: 'Der Tagesplan eines vollen Samstags mit Buchungen auf Bahnen, Tischen und Minigolf' },
+        { img: 'guests', h: 'Ihre Stammgäste kennen', p: 'Besuche, Umsatz, Merkmale und Notizen je Gast, aus den Buchungen zusammengestellt. Das Team sieht, wer kommt und was gebraucht wird.', alt: 'Die Gästeliste mit einem geöffneten Stammgast: Besuche, Merkmale, Notiz und kommende Buchungen' },
+      ],
       jobsTitle: 'Drei Dinge, die es den ganzen Tag tut',
       jobs: [
         {
