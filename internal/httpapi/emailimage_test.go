@@ -67,8 +67,7 @@ func TestEmailImage(t *testing.T) {
 		t.Fatalf("too wide: %d", code)
 	}
 
-	img := pngOf(320, 80)
-	code, out := put(t, up, "secret", img)
+	code, out := put(t, up, "secret", pngOf(320, 80))
 	if code != 200 || out["width"] != 320.0 || out["height"] != 80.0 {
 		t.Fatalf("upload: %d %v", code, out)
 	}
@@ -84,7 +83,8 @@ func TestEmailImage(t *testing.T) {
 	}
 	body, _ := io.ReadAll(res.Body)
 	res.Body.Close()
-	if res.StatusCode != 200 || !bytes.Equal(body, img) || res.Header.Get("Content-Type") != "image/png" ||
+	got, _, derr := image.DecodeConfig(bytes.NewReader(body))
+	if res.StatusCode != 200 || derr != nil || got.Width != 320 || got.Height != 80 || res.Header.Get("Content-Type") != "image/png" ||
 		res.Header.Get("Cache-Control") != "public, max-age=31536000, immutable" || res.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("serve: %d %v", res.StatusCode, res.Header)
 	}
@@ -118,5 +118,39 @@ func TestEmailImageUploadLimits(t *testing.T) {
 	}
 	if n != httpapi.EmailImagesPerHour {
 		t.Fatalf("uploads before the brake: %d", n)
+	}
+}
+
+func TestEmailImageIsShrunk(t *testing.T) {
+	svc := booking.New(store.NewMemory())
+	if err := httpapi.Seed(context.Background(), svc, fixture.Schwarzlicht()); err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{AdminToken: "secret"}))
+	defer ts.Close()
+	up := ts.URL + "/v1/admin/venues/schwarzlicht-insel/email-image"
+	for _, c := range []struct {
+		use          string
+		w, h         int
+		wantW, wantH float64
+	}{
+		{"logo", 1536, 2752, 89, 160},    // twice the 80 px it is shown at
+		{"logo", 2000, 400, 480, 96},     // and at most 480 wide
+		{"banner", 3000, 900, 1120, 336}, // twice the 560 px email width
+		{"banner", 600, 200, 600, 200},   // never enlarged
+		{"", 3000, 900, 1120, 336},       // no use given: like a banner
+	} {
+		code, out := put(t, up+"?for="+c.use, "secret", pngOf(c.w, c.h))
+		if code != 200 || out["width"] != c.wantW || out["height"] != c.wantH {
+			t.Errorf("%s %dx%d: %d %v", c.use, c.w, c.h, code, out)
+			continue
+		}
+		// what is stored is the smaller image
+		res, _ := http.Get(ts.URL + "/v1/venues/schwarzlicht-insel/email-image/" + out["image"].(string))
+		cfg, _, err := image.DecodeConfig(res.Body)
+		res.Body.Close()
+		if err != nil || float64(cfg.Width) != c.wantW || float64(cfg.Height) != c.wantH {
+			t.Errorf("%s stored %dx%d %v", c.use, cfg.Width, cfg.Height, err)
+		}
 	}
 }

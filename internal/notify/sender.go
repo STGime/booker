@@ -33,6 +33,9 @@ type Attachment struct {
 	Filename    string
 	ContentType string
 	Content     []byte
+	// ContentID makes it an inline image, shown where the HTML has
+	// src="cid:<ContentID>".
+	ContentID string
 }
 
 // Sender delivers messages and returns the provider's message id.
@@ -60,6 +63,7 @@ func (r *Resend) Send(ctx context.Context, m Message) (string, error) {
 		Filename    string `json:"filename"`
 		Content     string `json:"content"`
 		ContentType string `json:"content_type,omitempty"`
+		ContentID   string `json:"content_id,omitempty"`
 	}
 	body := map[string]any{"from": m.From, "to": m.To, "subject": m.Subject, "html": m.HTML, "text": m.Text}
 	if m.ReplyTo != "" {
@@ -68,7 +72,7 @@ func (r *Resend) Send(ctx context.Context, m Message) (string, error) {
 	if len(m.Attachments) > 0 {
 		as := make([]att, len(m.Attachments))
 		for i, a := range m.Attachments {
-			as[i] = att{a.Filename, base64.StdEncoding.EncodeToString(a.Content), a.ContentType}
+			as[i] = att{a.Filename, base64.StdEncoding.EncodeToString(a.Content), a.ContentType, a.ContentID}
 		}
 		body["attachments"] = as
 	}

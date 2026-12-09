@@ -55,6 +55,35 @@ type Notifier struct {
 	PublicURL string
 }
 
+// inlineImageID: the Content-ID of the venue's image inside an email;
+// MaxInlineImage: the largest image carried inside emails.
+const (
+	inlineImageID  = "venue-image"
+	MaxInlineImage = 300 << 10
+)
+
+// inlineImage: the venue's logo or banner to send inside the email, so it
+// shows in clients that block images from the web (mailbox.org, Outlook,
+// Thunderbird). False when there is none or it can't be read; the email
+// then links it (withImage).
+func (n *Notifier) inlineImage(ctx context.Context, v engine.Venue) (Attachment, bool) {
+	l := v.Emails.Look
+	if (l.Header != "logo" && l.Header != "banner") || !engine.EmailImageName(l.Image) {
+		return Attachment{}, false
+	}
+	data, ct, err := n.Svc.Store.GetFile(ctx, store.EmailImageKey(v.ID, l.Image))
+	// images uploaded before they were made smaller can be large: those
+	// are linked rather than carried in every email
+	if err != nil || len(data) == 0 || len(data) > MaxInlineImage {
+		return Attachment{}, false
+	}
+	if ct == "" || !strings.HasPrefix(ct, "image/") {
+		ct = map[string]string{"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif"}[l.Image[len(l.Image)-3:]]
+	}
+	name := map[string]string{"logo": "logo.", "banner": "banner."}[l.Header] + l.Image[len(l.Image)-3:]
+	return Attachment{Filename: name, ContentType: ct, Content: data, ContentID: inlineImageID}, true
+}
+
 // withImage adds the address of the venue's email image, if there is one
 // and images can be served.
 func (n *Notifier) withImage(v engine.Venue, x Extras) Extras {
@@ -291,15 +320,21 @@ func (n *Notifier) recipients(v engine.Venue, b store.Booking, kind string) (to 
 // Enabled reports whether the venue sends this kind of email.
 func Enabled(v engine.Venue, kind string) bool { return v.Emails.Enabled(kind) }
 
-func (n *Notifier) message(e *engine.Engine, b store.Booking, kind string, test bool, stamp time.Time, x Extras) (Message, bool) {
+func (n *Notifier) message(ctx context.Context, e *engine.Engine, b store.Booking, kind string, test bool, stamp time.Time, x Extras) (Message, bool) {
 	v := e.Venue()
 	to, replyTo, ok := n.recipients(v, b, kind)
 	lang := Lang(b.Lang, v.DefaultLang)
 	if strings.HasPrefix(kind, "staff_") {
 		lang = Lang(v.DefaultLang, "")
 	}
-	r := RenderWith(v, e.Location(), b, kind, lang, test, n.withImage(v, x))
+	img, inline := n.inlineImage(ctx, v)
+	x = n.withImage(v, x)
+	if inline {
+		x.ImageURL = "cid:" + inlineImageID
+	}
+	r := RenderWith(v, e.Location(), b, kind, lang, test, x)
 	m := Message{From: fromHeader(v.Name, n.From), To: to, ReplyTo: replyTo, Subject: r.Subject, HTML: r.HTML, Text: r.Text}
+
 	// guests get a calendar invitation with every confirmation (and its
 	// cancellation when the booking goes)
 	organizer := v.Contact.Email
@@ -329,6 +364,9 @@ func (n *Notifier) message(e *engine.Engine, b store.Booking, kind string, test 
 		}
 	case "series_cancelled":
 		ics(x.Series, true)
+	}
+	if inline {
+		m.Attachments = append(m.Attachments, img)
 	}
 	return m, ok
 }
@@ -398,7 +436,7 @@ func (n *Notifier) deliver(ctx context.Context, e *engine.Engine, rec store.Emai
 			return rec, err // stays pending: retried later
 		}
 	}
-	m, ok := n.message(e, b, rec.Kind, false, rec.CreatedAt, x)
+	m, ok := n.message(ctx, e, b, rec.Kind, false, rec.CreatedAt, x)
 	rec.Attempts++
 	if !ok {
 		rec.Status, rec.Error = store.EmailGaveUp, "no recipient"
@@ -647,9 +685,16 @@ func (n *Notifier) Test(ctx context.Context, venueID, kind, lang, to string, t *
 		v.Emails.Look = *look
 	}
 	sb := Sample(e, lang, n.now())
-	r := RenderWith(v, e.Location(), sb, kind, lang, true, n.withImage(v, sampleExtras(kind, sb)))
+	x := n.withImage(v, sampleExtras(kind, sb))
+	img, inline := n.inlineImage(ctx, v)
+	var atts []Attachment
+	if inline {
+		x.ImageURL = "cid:" + inlineImageID
+		atts = []Attachment{img}
+	}
+	r := RenderWith(v, e.Location(), sb, kind, lang, true, x)
 	if _, err = n.Sender.Send(ctx, Message{From: fromHeader(v.Name, n.From), To: []string{to}, ReplyTo: v.Emails.ReplyTo,
-		Subject: r.Subject, HTML: r.HTML, Text: r.Text}); err != nil {
+		Subject: r.Subject, HTML: r.HTML, Text: r.Text, Attachments: atts}); err != nil {
 		return SendError{err}
 	}
 	return nil
@@ -768,7 +813,7 @@ func (n *Notifier) deliverSummary(ctx context.Context, e *engine.Engine, rec sto
 		}
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Start.Before(list[j].Start) })
-	m, ok := n.message(e, store.Booking{VenueID: rec.VenueID}, "staff_daily", false, rec.CreatedAt, Extras{Day: list, Date: day})
+	m, ok := n.message(ctx, e, store.Booking{VenueID: rec.VenueID}, "staff_daily", false, rec.CreatedAt, Extras{Day: list, Date: day})
 	rec.Attempts++
 	if !ok {
 		rec.Status, rec.Error = store.EmailGaveUp, "no recipient"

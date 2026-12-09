@@ -80,8 +80,8 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     platformTest: (draft) => req('POST', `${root}/v1/platform/emails/test`, draft),
     emailPreview: (draft) => req('POST', `${v}/emails/preview`, draft),
     // a logo or banner for the venue's emails: the image itself as the body
-    uploadEmailImage: async (file) => {
-      const res = await authed(`${v}/email-image`, { method: 'PUT', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
+    uploadEmailImage: async (file, use = '') => {
+      const res = await authed(`${v}/email-image${use ? `?for=${encodeURIComponent(use)}` : ''}`, { method: 'PUT', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new ApiError(res.status, data);
       return data;
