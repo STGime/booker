@@ -415,35 +415,3 @@ describe('many start times', () => {
     expect(target.querySelector('.more-times')).toBeNull();
   });
 });
-
-describe('free-text search switch', () => {
-  it('guests can turn the AI search off and on; the browser remembers it', async () => {
-    localStorage.clear();
-    const { f } = api();
-    const g = vi.fn(async (url, init) => {
-      if (new URL(url).pathname === '/v1/venues/v') return { ok: true, status: 200, json: async () => ({ ...venue, assistant: true }) };
-      return f(url, init);
-    });
-    const target = document.body;
-    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: g } });
-    await settle();
-    const sw = () => target.querySelector('[role="switch"]');
-    const box = () => target.querySelector('input[id^="ask-"]');
-    expect(sw().getAttribute('aria-checked')).toBe('true');
-    expect(box()).not.toBeNull();
-    sw().click();
-    await settle();
-    expect(sw().getAttribute('aria-checked')).toBe('false');
-    expect(box()).toBeNull();
-    // picking yourself still works
-    expect(target.querySelectorAll('.slot').length).toBeGreaterThan(0);
-    // remembered for the next visit
-    document.body.innerHTML = '';
-    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: g } });
-    await settle();
-    expect(box()).toBeNull();
-    sw().click();
-    await settle();
-    expect(box()).not.toBeNull();
-  });
-});

@@ -427,25 +427,6 @@
   // "15:00–17:00": the time with its end, for hover and screen readers
   const span = (sl) => (sl.end ? `${time(sl.start, v.timeZone, currentLang, v.timeFormat)}–${time(sl.end, v.timeZone, currentLang, v.timeFormat)}` : undefined);
 
-  // Guests can switch the free-text search off (and on again); the browser
-  // remembers it. Storage can be missing or blocked: then it just isn't kept.
-  const ASK_KEY = 'bw.askOff';
-  let askOn = $state(true);
-  try {
-    askOn = localStorage.getItem(ASK_KEY) !== '1';
-  } catch {}
-  function toggleAsk() {
-    askOn = !askOn;
-    if (!askOn) {
-      askResult = null;
-      picked = null;
-    }
-    try {
-      if (askOn) localStorage.removeItem(ASK_KEY);
-      else localStorage.setItem(ASK_KEY, '1');
-    } catch {}
-  }
-
   // The robot check uses the browser's PBKDF2, which needs https: on a page
   // without it the free-text search is left out (picking works as before).
   const robotReady = typeof globalThis.crypto?.subtle?.deriveBits === 'function';
@@ -554,12 +535,7 @@
 
     {#if step === 'pick'}
       {#if v.assistant && robotReady}
-        <section class="ask" class:off={!askOn}>
-          <div class="askhead">
-            <span id="asksw-{venue}" class="small">{t('askToggle')}</span>
-            <button type="button" role="switch" class="switch" aria-checked={askOn} aria-labelledby="asksw-{venue}" onclick={toggleAsk}><span class="knob"></span></button>
-          </div>
-          {#if askOn}
+        <section class="ask">
           <form onsubmit={ask}>
             <label for="ask-{venue}">{t('askTitle')}</label>
             <div class="askrow">
@@ -607,7 +583,6 @@
             {/if}
           {/if}
           <p class="muted small or">{t('askOr')}</p>
-          {/if}
         </section>
       {/if}
       <section>
@@ -920,13 +895,6 @@
   button:disabled { opacity: 0.4; cursor: default; }
   .field :global(.di-input:focus-visible), .field :global(.di-day:focus-visible), .field :global(.di-step:focus-visible), button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--_primary); outline-offset: 2px; }
   .ask label { font-weight: 600; display: block; margin-bottom: 6px; }
-  .askhead { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 4px; }
-  .ask.off { margin-bottom: 0; }
-  .switch { position: relative; width: 36px; height: 20px; min-height: 0; padding: 0; border-radius: 999px; border: 1px solid var(--_line); background: var(--_line); cursor: pointer; flex: none; }
-  .switch .knob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--_bg); transition: left 0.15s; }
-  .switch[aria-checked='true'] { background: var(--_primary); border-color: var(--_primary); }
-  .switch[aria-checked='true'] .knob { left: 18px; }
-  @media (prefers-reduced-motion: reduce) { .switch .knob { transition: none; } }
   .askrow { display: flex; gap: 6px; }
   .askrow input { flex: 1; min-width: 0; }
   .small { font-size: 0.8em; margin: 4px 0 0; }
