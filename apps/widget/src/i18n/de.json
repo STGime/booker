@@ -91,5 +91,7 @@
   "askMore": "Weitere Zeiten anzeigen ({n})",
   "askFewer": "Weniger Zeiten anzeigen",
   "askIncludes": "Enthält:",
-  "moreTimes": "Weitere Zeiten ({n})"
+  "moreTimes": "Weitere Zeiten ({n})",
+  "prevDay": "Vorheriger Tag",
+  "nextDay": "Nächster Tag"
 }

@@ -143,4 +143,24 @@ describe('DateInput review fixes', () => {
     flushSync();
     expect(document.body.querySelector('.di-pop')).toBeNull();
   });
+  it('steps a day back and forth with the arrow buttons, within min and max', () => {
+    const { input, changes } = setup({ value: '2026-12-06', min: '2026-12-05', max: '2026-12-07', steps: true,
+      labels: { open: 'Datum wählen', prev: 'Voriger Monat', next: 'Nächster Monat', prevDay: 'Vorheriger Tag', nextDay: 'Nächster Tag', invalid: 'Ungültig' } });
+    const back = document.body.querySelector('button[aria-label="Vorheriger Tag"]');
+    const fwd = document.body.querySelector('button[aria-label="Nächster Tag"]');
+    fwd.click();
+    flushSync();
+    expect(input.value).toBe('07.12.2026');
+    expect(fwd.disabled).toBe(true); // max reached
+    back.click();
+    back.click();
+    flushSync();
+    expect(input.value).toBe('05.12.2026');
+    expect(back.disabled).toBe(true); // min reached
+    expect(changes).toEqual(['2026-12-07', '2026-12-06', '2026-12-05']);
+  });
+  it('has no day buttons unless asked', () => {
+    setup({ value: '2026-12-06' });
+    expect(document.body.querySelectorAll('button')).toHaveLength(1);
+  });
 });
