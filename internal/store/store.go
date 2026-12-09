@@ -466,10 +466,13 @@ type WaitlistEntry struct {
 	ConfirmedAt *time.Time `json:"confirmed_at"`
 	CreatedAt   time.Time  `json:"created_at"`
 	// DemoHash: the hash of the password for trying the app (sent after
-	// confirming); DemoVenue: the copy of the demo venue of the session
+	// confirming); DemoPrevHash: the one sent before it, which keeps
+	// working (so signing up again with someone's address doesn't lock
+	// them out); DemoVenue: the copy of the demo venue of the session
 	// signed in now, if any.
-	DemoHash  *string `json:"demo_hash"`
-	DemoVenue *string `json:"demo_venue"`
+	DemoHash     *string `json:"demo_hash"`
+	DemoPrevHash *string `json:"demo_prev_hash"`
+	DemoVenue    *string `json:"demo_venue"`
 }
 
 // APIKey lets an integrator's system use a venue's admin API. Only the

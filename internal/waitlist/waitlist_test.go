@@ -268,7 +268,7 @@ func TestDemoAccess(t *testing.T) {
 	// confirming sends the way in: the address and a simple password
 	m := box.msgs[len(box.msgs)-1]
 	pw := password(t, m)
-	if !strings.Contains(m.Text, "anna@example.com") || !strings.Contains(m.Text, "https://site.test/app/") || len(pw) < 8 {
+	if !strings.Contains(m.Text, "anna@example.com") || !strings.Contains(m.Text, "https://site.test/app/") || !regexp.MustCompile(`^[a-z]+-\d{6}$`).MatchString(pw) {
 		t.Fatalf("access email: %q", m.Text)
 	}
 	e, _ := mem.GetWaitlist(ctx, waitlist.ID("anna@example.com"))
@@ -297,7 +297,9 @@ func TestDemoAccess(t *testing.T) {
 		t.Fatal("unconfirmed login")
 	}
 
-	// lost the email: signing up again sends a new password (the old one stops)
+	// lost the email: signing up again sends a new password; the one
+	// before keeps working (someone else typing the address can't lock
+	// its owner out), the one before that stops
 	*now = now.Add(waitlist.ResendAfter + time.Minute)
 	if err := s.Join(ctx, waitlist.Join{Email: "anna@example.com"}); err != nil {
 		t.Fatal(err)
@@ -306,11 +308,21 @@ func TestDemoAccess(t *testing.T) {
 	if pw2 == pw {
 		t.Fatal("same password again")
 	}
-	if _, err := s.DemoLogin(ctx, "anna@example.com", pw); !errors.Is(err, waitlist.ErrLogin) {
-		t.Fatal("old password still works")
+	for _, p := range []string{pw, pw2} {
+		if _, err := s.DemoLogin(ctx, "anna@example.com", p); err != nil {
+			t.Fatalf("%s: %v", p, err)
+		}
 	}
-	if _, err := s.DemoLogin(ctx, "anna@example.com", pw2); err != nil {
-		t.Fatal(err)
+	*now = now.Add(waitlist.ResendAfter + time.Minute)
+	_ = s.Join(ctx, waitlist.Join{Email: "anna@example.com"})
+	pw3 := password(t, box.msgs[len(box.msgs)-1])
+	if _, err := s.DemoLogin(ctx, "anna@example.com", pw); !errors.Is(err, waitlist.ErrLogin) {
+		t.Fatal("password from two emails ago still works")
+	}
+	for _, p := range []string{pw2, pw3} {
+		if _, err := s.DemoLogin(ctx, "anna@example.com", p); err != nil {
+			t.Fatalf("%s: %v", p, err)
+		}
 	}
 	// but not more often than the confirmation emails
 	k := len(box.msgs)

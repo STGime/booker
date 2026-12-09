@@ -103,6 +103,13 @@ func TestDemoSession(t *testing.T) {
 	if _, err := svc.Store.GetVenue(ctx, s.Venue); err == nil {
 		t.Fatal("old copy kept")
 	}
+	// the old session can't bring its copy back
+	if code := call(t, "PUT", adm+"/config", s.Token, cfg, nil); code == 200 {
+		t.Fatal("old session changed its deleted copy")
+	}
+	if _, err := svc.Store.GetVenue(ctx, s.Venue); err == nil {
+		t.Fatal("old copy recreated")
+	}
 	// signing out deletes the copy
 	if code := call(t, "POST", ts.URL+"/v1/demo/logout", s2.Token, nil, nil); code != 204 {
 		t.Fatalf("logout: %d", code)
@@ -110,8 +117,18 @@ func TestDemoSession(t *testing.T) {
 	if _, err := svc.Store.GetVenue(ctx, s2.Venue); err == nil {
 		t.Fatal("copy kept after sign-out")
 	}
-	if code := call(t, "GET", ts.URL+"/v1/admin/venues/"+s2.Venue+"/config", s2.Token, nil, nil); code == 200 {
-		t.Fatal("signed-out session still works")
+	if code := call(t, "GET", ts.URL+"/v1/admin/venues/"+s2.Venue+"/config", s2.Token, nil, nil); code != 401 {
+		t.Fatalf("signed-out session: %d", code)
+	}
+	if code := call(t, "GET", ts.URL+"/v1/me", s2.Token, nil, nil); code != 401 {
+		t.Fatalf("signed-out me: %d", code)
+	}
+	cfg["id"] = s2.Venue
+	if code := call(t, "PUT", ts.URL+"/v1/admin/venues/"+s2.Venue+"/config", s2.Token, cfg, nil); code == 200 {
+		t.Fatal("signed-out session changed its copy")
+	}
+	if _, err := svc.Store.GetVenue(ctx, s2.Venue); err == nil {
+		t.Fatal("copy recreated after sign-out")
 	}
 }
 
@@ -127,6 +144,16 @@ func TestDemoLoginLimits(t *testing.T) {
 	}
 	if n > 10 {
 		t.Fatalf("guesses before the brake: %d", n)
+	}
+}
+
+// Signing in with the right password isn't held back by sign-ins before.
+func TestDemoLoginOnlyFailuresCount(t *testing.T) {
+	ts, _, pw := demoSetup(t)
+	for i := 0; i < 12; i++ {
+		if code := call(t, "POST", ts.URL+"/v1/demo/login", "", map[string]string{"email": "anna@example.com", "password": pw}, nil); code != 200 {
+			t.Fatalf("sign-in %d: %d", i+1, code)
+		}
 	}
 }
 

@@ -82,13 +82,16 @@ func (a *API) demoLogin(w http.ResponseWriter, r *http.Request) {
 		bad(w, "invalid JSON")
 		return
 	}
-	// guesses: per address and per client address
-	if !a.demoMail.allow(waitlist.CleanEmail(in.Email)) {
+	// guesses: wrong passwords per address (signing in again and again
+	// with the right one is fine), and all tries per client address
+	addr := waitlist.CleanEmail(in.Email)
+	if a.demoMail.full(addr) {
 		writeJSON(w, 429, apiError{Code: "rate_limited", Message: "too many tries, wait a bit"})
 		return
 	}
 	e, err := a.cfg.Waitlist.DemoLogin(r.Context(), in.Email, in.Password)
 	if errors.Is(err, waitlist.ErrLogin) {
+		a.demoMail.allow(addr)
 		writeJSON(w, 401, apiError{Code: "unauthorized", Message: "email or password not right"})
 		return
 	}
@@ -96,17 +99,20 @@ func (a *API) demoLogin(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	if ps, err := a.svc.Store.Plans(r.Context()); err == nil {
-		n := 0
-		for _, p := range ps {
-			if store.IsSandbox(p.ID) {
-				n++
-			}
+	ps, err := a.svc.Store.Plans(r.Context())
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	n := 0
+	for _, p := range ps {
+		if store.IsSandbox(p.ID) {
+			n++
 		}
-		if n >= MaxSandboxes {
-			writeJSON(w, 503, apiError{Code: "busy", Message: "many people are trying the app right now, try again soon"})
-			return
-		}
+	}
+	if n >= MaxSandboxes {
+		writeJSON(w, 503, apiError{Code: "busy", Message: "many people are trying the app right now, try again soon"})
+		return
 	}
 	// a new session starts fresh: the previous copy goes
 	if e.DemoVenue != nil {

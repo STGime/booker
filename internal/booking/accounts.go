@@ -243,7 +243,7 @@ var reservedIDs = map[string]bool{"schwarzlicht-insel": true, "admin": true, "ap
 	"support": true, "help": true, "status": true, "billing": true, "platform": true, "demo": true, "test": true}
 
 func (s *Service) createVenue(ctx context.Context, id, userID, email, name, tz, lang string, su fixture.Setup) (engine.Venue, error) {
-	if reservedIDs[id] {
+	if reservedIDs[id] || store.IsSandbox(id) {
 		return engine.Venue{}, errTaken
 	}
 	if _, err := s.Store.GetVenue(ctx, id); err == nil {
@@ -304,6 +304,9 @@ func slug(name string) string {
 	s := strings.Trim(b.String(), "-")
 	if len(s) < 3 {
 		s = "venue-" + newID()[:6]
+	}
+	if store.IsSandbox(s) || s == "sbx" {
+		s = "venue-" + s // demo copies are sbx-…, and are deleted
 	}
 	return s
 }

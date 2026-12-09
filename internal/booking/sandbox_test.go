@@ -75,3 +75,68 @@ func TestSandbox(t *testing.T) {
 		}
 	}
 }
+
+// A venue someone signs up never looks like a demo copy, and the clean-up
+// never deletes a real venue even if one does.
+func TestSandboxOnlyCopies(t *testing.T) {
+	ctx := context.Background()
+	s, mem, c := setup(t)
+	for _, name := range []string{"SBX Bowling", "sbx", "Sbx-Lounge"} {
+		v, err := s.CreateVenue(ctx, "u-"+name, "o@example.com", name, "Europe/Berlin", "de")
+		if err != nil || store.IsSandbox(v.ID) {
+			t.Fatalf("%q → %q %v", name, v.ID, err)
+		}
+	}
+	// a venue with an sbx- id that has a team, or isn't on a trial, stays
+	end := c.now().Add(-time.Hour)
+	for id, p := range map[string]store.Plan{
+		"sbx-withteam": {ID: "sbx-withteam", Plan: store.PlanTrial, TrialEnds: &end},
+		"sbx-paid":     {ID: "sbx-paid", Plan: "pro"},
+	} {
+		v, _ := s.Engine(ctx, "schwarzlicht-insel")
+		cp := v.Venue()
+		cp.ID = id
+		_ = mem.PutVenue(ctx, cp)
+		_ = mem.PutPlan(ctx, p)
+	}
+	_ = mem.PutMembership(ctx, store.Membership{VenueID: "sbx-withteam", UserID: "u9", Email: "t@example.com", Role: booking.RoleAdmin, CreatedAt: c.now()})
+	if _, err := s.PurgeSandboxes(ctx); err == nil {
+		t.Fatal("purge: no error for the venues it refused")
+	}
+	for _, id := range []string{"sbx-withteam", "sbx-paid"} {
+		if err := s.DeleteSandbox(ctx, id); !errors.Is(err, booking.ErrNotSandbox) {
+			t.Fatalf("%s: %v", id, err)
+		}
+		if _, err := mem.GetVenue(ctx, id); err != nil {
+			t.Fatalf("%s deleted", id)
+		}
+	}
+}
+
+// After a copy is deleted, a change to its configuration can't bring it
+// back; a copy left without a plan is cleared up too.
+func TestSandboxNotRecreated(t *testing.T) {
+	ctx := context.Background()
+	s, mem, c := setup(t)
+	id, _ := s.CreateSandbox(ctx, "schwarzlicht-insel", c.now().Add(time.Hour))
+	e, _ := s.Engine(ctx, id)
+	v := e.Venue()
+	if err := s.DeleteSandbox(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateVenue(ctx, v, false); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("update of a deleted copy: %v", err)
+	}
+	if _, err := mem.GetVenue(ctx, id); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal("copy recreated")
+	}
+	// a configuration without plan (left by a crash) goes with the purge
+	v.ID = "sbx-orphan00000"
+	_ = mem.PutVenue(ctx, v)
+	if n, err := s.PurgeSandboxes(ctx); err != nil || n != 1 {
+		t.Fatalf("purge: %d %v", n, err)
+	}
+	if _, err := mem.GetVenue(ctx, v.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal("orphan kept")
+	}
+}

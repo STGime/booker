@@ -866,13 +866,13 @@ func TestStoreDemoFieldsAndDeleteVenue(t *testing.T) {
 			if err := s.InsertWaitlist(ctx, e); err != nil {
 				t.Fatal(err)
 			}
-			h, v := "argon2id$x", "sbx-0123456789ab"
-			e.DemoHash, e.DemoVenue = &h, &v
-			if err := s.UpdateWaitlist(ctx, e, "demo_hash", "demo_venue"); err != nil {
+			h, ph, v := "argon2id$x", "argon2id$p", "sbx-0123456789ab"
+			e.DemoHash, e.DemoPrevHash, e.DemoVenue = &h, &ph, &v
+			if err := s.UpdateWaitlist(ctx, e, "demo_hash", "demo_prev_hash", "demo_venue"); err != nil {
 				t.Fatal(err)
 			}
 			got, err := s.GetWaitlist(ctx, e.ID)
-			if err != nil || got.DemoHash == nil || *got.DemoHash != h || got.DemoVenue == nil || *got.DemoVenue != v {
+			if err != nil || got.DemoHash == nil || *got.DemoHash != h || got.DemoPrevHash == nil || *got.DemoPrevHash != ph || got.DemoVenue == nil || *got.DemoVenue != v {
 				t.Fatalf("demo fields: %+v %v", got, err)
 			}
 
@@ -885,6 +885,10 @@ func TestStoreDemoFieldsAndDeleteVenue(t *testing.T) {
 			end := now.Add(time.Hour)
 			_ = s.PutPlan(ctx, store.Plan{ID: venue.ID, Plan: store.PlanTrial, TrialEnds: &end, UpdatedAt: now})
 			_ = s.PutMembership(ctx, store.Membership{VenueID: venue.ID, UserID: "u1", Email: "x@example.com", Role: "admin", CreatedAt: now})
+			// and its emails, API keys and erasure records
+			_ = s.InsertEmail(ctx, store.Email{ID: "em-" + venue.ID, VenueID: venue.ID, BookingID: "b1", Kind: "confirmation", Status: store.EmailSent, CreatedAt: now})
+			_ = s.InsertAPIKey(ctx, store.APIKey{ID: "k-" + venue.ID, VenueID: venue.ID, Name: "k", Prefix: "p", Scope: "view", CreatedBy: "u1", CreatedAt: now})
+			_ = s.PutErasure(ctx, store.Erasure{ID: venue.ID + "-g", VenueID: venue.ID, Key: "g", CreatedAt: now})
 			if err := s.DeleteVenue(ctx, venue.ID); err != nil {
 				t.Fatal(err)
 			}
@@ -894,8 +898,17 @@ func TestStoreDemoFieldsAndDeleteVenue(t *testing.T) {
 			if ms, _ := s.VenueMembers(ctx, venue.ID); len(ms) != 0 {
 				t.Fatalf("members left: %v", ms)
 			}
-			if p, err := s.GetPlan(ctx, venue.ID); err == nil && p.Plan != "" && p.TrialEnds != nil {
-				t.Fatalf("plan left: %+v", p)
+			if es, _ := s.BookingEmails(ctx, venue.ID, "b1"); len(es) != 0 {
+				t.Fatalf("emails left: %v", es)
+			}
+			if ks, _ := s.APIKeys(ctx, venue.ID); len(ks) != 0 {
+				t.Fatalf("keys left: %v", ks)
+			}
+			if es, _ := s.Erasures(ctx, venue.ID); len(es) != 0 {
+				t.Fatalf("erasures left: %v", es)
+			}
+			if p, err := s.GetPlan(ctx, venue.ID); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("plan left: %+v %v", p, err)
 			}
 			if !store.IsSandbox(venue.ID) || store.IsSandbox("schwarzlicht-insel") {
 				t.Fatal("IsSandbox")

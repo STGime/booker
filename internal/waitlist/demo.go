@@ -53,19 +53,33 @@ var demoTexts = func() map[string]map[string]string {
 var pwWords = []string{"bowling", "minigolf", "strike", "spare", "laser", "party", "neon", "kegel",
 	"lane", "glow", "pin", "ball", "turbo", "rocket", "comet", "planet"}
 
-// newPassword: a word and four digits, e.g. "comet-4821".
+// newPassword: a word and six digits, e.g. "comet-482193" (16 million
+// combinations; guessing is braked per address and per client).
 func newPassword() string {
 	w, _ := rand.Int(rand.Reader, big.NewInt(int64(len(pwWords))))
-	n, _ := rand.Int(rand.Reader, big.NewInt(9000))
-	return fmt.Sprintf("%s-%d", pwWords[w.Int64()], 1000+n.Int64())
+	n, _ := rand.Int(rand.Reader, big.NewInt(900000))
+	return fmt.Sprintf("%s-%d", pwWords[w.Int64()], 100000+n.Int64())
+}
+
+// argon2 takes 19 MiB per hash: a few at a time, so a burst of sign-ins
+// can't take the memory of the instance.
+var hashing = make(chan struct{}, 4)
+
+func argonKey(pw string, salt []byte) []byte {
+	hashing <- struct{}{}
+	defer func() { <-hashing }()
+	return argon2.IDKey([]byte(pw), salt, 2, 19*1024, 1, 32)
 }
 
 func hashPassword(pw string) string {
 	salt := make([]byte, 16)
 	_, _ = rand.Read(salt)
-	sum := argon2.IDKey([]byte(pw), salt, 2, 19*1024, 1, 32)
-	return "argon2id$" + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(sum)
+	return "argon2id$" + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(argonKey(pw, salt))
 }
+
+// dummyHash: compared against when there is no password to check, so a
+// wrong address takes as long as a wrong password.
+var dummyHash = hashPassword("not a password")
 
 func checkPassword(hash, pw string) bool {
 	parts := strings.Split(hash, "$")
@@ -77,16 +91,16 @@ func checkPassword(hash, pw string) bool {
 	if err1 != nil || err2 != nil || len(want) != 32 {
 		return false
 	}
-	got := argon2.IDKey([]byte(pw), salt, 2, 19*1024, 1, 32)
-	return subtle.ConstantTimeCompare(got, want) == 1
+	return subtle.ConstantTimeCompare(argonKey(pw, salt), want) == 1
 }
 
-// grantDemo gives a confirmed address a new demo password and emails it.
+// grantDemo gives a confirmed address a new demo password and emails it;
+// the one sent before keeps working.
 func (s *Service) grantDemo(ctx context.Context, e store.WaitlistEntry) error {
 	pw := newPassword()
 	h := hashPassword(pw)
-	e.DemoHash = &h
-	if err := s.Store.UpdateWaitlist(ctx, e, "demo_hash"); err != nil {
+	e.DemoPrevHash, e.DemoHash = e.DemoHash, &h
+	if err := s.Store.UpdateWaitlist(ctx, e, "demo_hash", "demo_prev_hash"); err != nil {
 		return err
 	}
 	m := demoMail(e.Lang, e.Email, pw, s.AppURL)
@@ -122,13 +136,21 @@ func (s *Service) DemoLogin(ctx context.Context, email, password string) (store.
 		return store.WaitlistEntry{}, ErrLogin
 	}
 	e, err := s.Store.GetWaitlist(ctx, ID(email))
-	if errors.Is(err, store.ErrNotFound) {
-		return store.WaitlistEntry{}, ErrLogin
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return store.WaitlistEntry{}, err
 	}
-	if e.ConfirmedAt == nil || e.DemoHash == nil || !checkPassword(*e.DemoHash, strings.TrimSpace(password)) {
+	password = strings.TrimSpace(password)
+	if err != nil || e.ConfirmedAt == nil || e.DemoHash == nil {
+		checkPassword(dummyHash, password)
+		return store.WaitlistEntry{}, ErrLogin
+	}
+	ok := checkPassword(*e.DemoHash, password)
+	if e.DemoPrevHash != nil {
+		ok = checkPassword(*e.DemoPrevHash, password) || ok
+	} else {
+		checkPassword(dummyHash, password) // the same time either way
+	}
+	if !ok {
 		return store.WaitlistEntry{}, ErrLogin
 	}
 	return e, nil

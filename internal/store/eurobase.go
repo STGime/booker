@@ -138,7 +138,8 @@ func (s *Eurobase) schema() map[string][]col {
 			tsN("last_used_at"), tsN("revoked_at"), owner},
 		s.t("waitlist"): {id, txt("email"), txt("lang"), txt("kind"), txt("source"), txt("consent"), txt("token_hash"),
 			txt("prev_token_hash"), {Name: "sends", Type: "bigint", Nullable: true}, tsN("sends_since"), tsN("token_sent_at"), tsN("confirmed_at"), ts("created_at"),
-			txt("demo_hash"), txt("demo_venue"), owner},
+			{Name: "demo_hash", Type: "text", Nullable: true, Added: true}, {Name: "demo_prev_hash", Type: "text", Nullable: true, Added: true},
+			{Name: "demo_venue", Type: "text", Nullable: true, Added: true}, owner},
 		s.t("claims"):    {id, ts("expires_at"), owner},
 		s.t("questions"): {id, txt("email"), txt("message"), txt("page"), txt("lang"), ts("created_at"), tsN("answered_at"), owner},
 		s.t("settings"):  {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
@@ -1049,6 +1050,8 @@ func (s *Eurobase) UpdateWaitlist(ctx context.Context, e WaitlistEntry, fields .
 			patch[f] = e.ConfirmedAt
 		case "demo_hash":
 			patch[f] = e.DemoHash
+		case "demo_prev_hash":
+			patch[f] = e.DemoPrevHash
 		case "demo_venue":
 			patch[f] = e.DemoVenue
 		case "lang":
@@ -1122,6 +1125,23 @@ func (s *Eurobase) DeleteVenue(ctx context.Context, venueID string) error {
 	}
 	for _, m := range ms {
 		if err := s.DeleteMembership(ctx, venueID, m.UserID); err != nil {
+			return err
+		}
+	}
+	// rows that DeleteVenueData keeps (the venue lives on there)
+	for _, table := range []string{"emails", "api_keys", "erasures"} {
+		type row struct {
+			ID string `json:"id"`
+		}
+		rs, err := list[row](ctx, s, s.t(table), url.Values{"venue_id": eq(venueID)})
+		if err != nil {
+			return err
+		}
+		ids := make([]string, len(rs))
+		for i, r := range rs {
+			ids[i] = r.ID
+		}
+		if err := s.bulkDelete(ctx, table, ids); err != nil {
 			return err
 		}
 	}

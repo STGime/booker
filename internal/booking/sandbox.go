@@ -32,11 +32,13 @@ func (s *Service) CreateSandbox(ctx context.Context, from string, expires time.T
 	_, _ = rand.Read(b)
 	v := src.Venue()
 	v.ID = store.SandboxPrefix + hex.EncodeToString(b)
-	if err := s.SetVenue(ctx, v); err != nil {
-		return "", err
-	}
+	// the plan first: it says when the copy goes (a copy without one is
+	// cleared up as left over)
 	end := expires.UTC()
 	if err := s.Store.PutPlan(ctx, store.Plan{ID: v.ID, Plan: store.PlanTrial, TrialEnds: &end, UpdatedAt: s.Now().UTC()}); err != nil {
+		return "", err
+	}
+	if err := s.SetVenue(ctx, v); err != nil {
 		_ = s.DeleteSandbox(context.WithoutCancel(ctx), v.ID)
 		return "", err
 	}
@@ -84,10 +86,22 @@ func (s *Service) sampleBookings(ctx context.Context, v engine.Venue) {
 	}
 }
 
-// DeleteSandbox removes a session copy with everything in it.
+// DeleteSandbox removes a session copy with everything in it. It refuses
+// anything that doesn't look like one (an sbx- id, no team, a trial plan
+// or none), so a real venue is never deleted by mistake.
 func (s *Service) DeleteSandbox(ctx context.Context, id string) error {
 	if !store.IsSandbox(id) {
 		return fmt.Errorf("%w: %s", ErrNotSandbox, id)
+	}
+	if ms, err := s.Store.VenueMembers(ctx, id); err != nil {
+		return err
+	} else if len(ms) > 0 {
+		return fmt.Errorf("%w: %s has a team", ErrNotSandbox, id)
+	}
+	if p, err := s.Store.GetPlan(ctx, id); err == nil && p.Plan != store.PlanTrial {
+		return fmt.Errorf("%w: %s is on plan %s", ErrNotSandbox, id, p.Plan)
+	} else if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
 	}
 	for _, prefix := range []string{"attachments/" + id + "/", store.EmailImageKey(id, "")} {
 		if fs, err := s.Store.ListFiles(ctx, prefix); err == nil {
@@ -101,23 +115,39 @@ func (s *Service) DeleteSandbox(ctx context.Context, id string) error {
 	return err
 }
 
-// PurgeSandboxes deletes the copies whose session has ended; it returns
-// how many.
+// PurgeSandboxes deletes the copies whose session has ended, and copies
+// left without a plan (a crash while creating one); it returns how many.
 func (s *Service) PurgeSandboxes(ctx context.Context) (int, error) {
 	ps, err := s.Store.Plans(ctx)
 	if err != nil {
 		return 0, err
 	}
-	now, n := s.Now(), 0
-	var errs []error
+	ids, err := s.Store.VenueIDs(ctx)
+	if err != nil {
+		return 0, err
+	}
+	now := s.Now()
+	gone := map[string]bool{}
+	planned := map[string]bool{}
 	for _, p := range ps {
-		if store.IsSandbox(p.ID) && p.TrialEnds != nil && now.After(*p.TrialEnds) {
-			if err := s.DeleteSandbox(ctx, p.ID); err != nil {
-				errs = append(errs, err)
-				continue
-			}
-			n++
+		planned[p.ID] = true
+		if store.IsSandbox(p.ID) && (p.TrialEnds == nil || now.After(*p.TrialEnds)) {
+			gone[p.ID] = true
 		}
+	}
+	for _, id := range ids {
+		if store.IsSandbox(id) && !planned[id] {
+			gone[id] = true
+		}
+	}
+	n := 0
+	var errs []error
+	for id := range gone {
+		if err := s.DeleteSandbox(ctx, id); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		n++
 	}
 	return n, errors.Join(errs...)
 }

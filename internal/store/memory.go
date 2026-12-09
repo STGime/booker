@@ -815,6 +815,8 @@ func (m *Memory) UpdateWaitlist(_ context.Context, e WaitlistEntry, fields ...st
 			cur.Kind = e.Kind
 		case "demo_hash":
 			cur.DemoHash = e.DemoHash
+		case "demo_prev_hash":
+			cur.DemoPrevHash = e.DemoPrevHash
 		case "demo_venue":
 			cur.DemoVenue = e.DemoVenue
 		default:
@@ -887,6 +889,11 @@ func (m *Memory) DeleteVenue(ctx context.Context, venueID string) error {
 	for k, x := range m.emails {
 		if x.VenueID == venueID {
 			delete(m.emails, k)
+		}
+	}
+	for k, x := range m.erasures {
+		if x.VenueID == venueID {
+			delete(m.erasures, k)
 		}
 	}
 	return nil

@@ -270,6 +270,10 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 	p := who(r)
 	if p.DemoVenue != "" {
 		v, err := a.svc.VenueAs(r.Context(), p.DemoVenue, booking.RoleAdmin)
+		if errors.Is(err, store.ErrNotFound) {
+			unauthorized(w) // the copy is gone: the session is over
+			return
+		}
 		if err != nil {
 			fail(w, err)
 			return
@@ -554,6 +558,17 @@ func (a *API) demoAccess(w http.ResponseWriter, r *http.Request, keys bool, h ht
 	}
 	if venueID != p.DemoVenue {
 		writeJSON(w, 403, apiError{Code: "forbidden", Message: "no access to this venue"})
+		return
+	}
+	// the session ends with its copy (signed out, signed in again
+	// elsewhere, or cleared up): an old token must not reach or recreate it
+	pl, err := a.svc.Store.GetPlan(r.Context(), venueID)
+	if errors.Is(err, store.ErrNotFound) || err == nil && (pl.TrialEnds == nil || a.svc.Now().After(*pl.TrialEnds)) {
+		unauthorized(w)
+		return
+	}
+	if err != nil {
+		fail(w, err)
 		return
 	}
 	h(w, r)
