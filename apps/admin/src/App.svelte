@@ -531,7 +531,7 @@
 
 <div class="app">
   <header>
-    <h1>{!me ? brand.name : creating ? t('createVenue') : tab === 'settings' && connected ? t('tabSettings') : tab === 'guests' && connected ? t('tabGuests') : tab === 'team' && connected ? t('team') : tab === 'platform' && connected ? t('platformTab') : t('title')}</h1>
+    <p class="brand"><span class="mark" aria-hidden="true"></span>{brand.name}</p>
     {#if me && (me.venues.length > 1 || me.venues.length && !creating)}
       <label class="venuepick"><span class="sr">{t('venue')}</span>
         <select value={creating ? '+' : venueId} onchange={(e) => pickVenue(e.currentTarget.value)}>
@@ -542,17 +542,28 @@
     {/if}
     {#if connected && !creating}
       <nav class="tabs" aria-label="tabs">
-        <button class:active={tab === 'day'} aria-current={tab === 'day'} onclick={() => { tab = 'day'; load(); }}>{t('tabDay')}</button>
-        {#if canBook}<button class:active={tab === 'guests'} aria-current={tab === 'guests'} onclick={() => { guestQuery = ''; tab = 'guests'; }}>{t('tabGuests')}</button>{/if}
+        <button data-label={t('tabDay')} class:active={tab === 'day'} aria-current={tab === 'day'} onclick={() => { tab = 'day'; load(); }}>{t('tabDay')}</button>
+        {#if canBook}<button data-label={t('tabGuests')} class:active={tab === 'guests'} aria-current={tab === 'guests'} onclick={() => { guestQuery = ''; tab = 'guests'; }}>{t('tabGuests')}</button>{/if}
         {#if isAdmin}
-          <button class:active={tab === 'settings'} aria-current={tab === 'settings'} onclick={() => (tab = 'settings')}>{t('tabSettings')}</button>
-          <button class:active={tab === 'team'} aria-current={tab === 'team'} onclick={() => (tab = 'team')}>{t('team')}</button>
+          <button data-label={t('tabSettings')} class:active={tab === 'settings'} aria-current={tab === 'settings'} onclick={() => (tab = 'settings')}>{t('tabSettings')}</button>
+          <button data-label={t('team')} class:active={tab === 'team'} aria-current={tab === 'team'} onclick={() => (tab = 'team')}>{t('team')}</button>
         {/if}
         {#if me?.super}
-          <button class:active={tab === 'platform'} aria-current={tab === 'platform'} onclick={() => (tab = 'platform')}>{t('platformTab')}</button>
+          <button data-label={t('platformTab')} class:active={tab === 'platform'} aria-current={tab === 'platform'} onclick={() => (tab = 'platform')}>{t('platformTab')}</button>
         {/if}
       </nav>
     {/if}
+    <span class="grow"></span>
+    <label class="lang"><span class="sr">{t('language')}</span>
+      <select bind:value={lang}>{#each languages as l}<option value={l}>{l.toUpperCase()}</option>{/each}</select>
+    </label>
+    {#if me}
+      <span class="who" title={me.user.email || t('developer')}>{me.user.email || t('developer')}</span>
+      <button class="signout" onclick={signOut}>{t('signOut')}</button>
+    {/if}
+  </header>
+  {#if me}<div class="pagebar">
+    <h1>{creating ? t('createVenue') : tab === 'settings' && connected ? t('tabSettings') : tab === 'guests' && connected ? t('tabGuests') : tab === 'team' && connected ? t('team') : tab === 'platform' && connected ? t('platformTab') : t('title')}</h1>
     {#if connected && !creating && tab === 'day'}
       <div class="nav">
         <button onclick={() => shift(-1)} aria-label={t('prev')}>‹</button>
@@ -570,14 +581,7 @@
         <p class="viewonly" title={t('viewOnlyHint')}>{t('viewOnly')}</p>
       {/if}
     {/if}
-    <label class="lang"><span class="sr">{t('language')}</span>
-      <select bind:value={lang}>{#each languages as l}<option value={l}>{l.toUpperCase()}</option>{/each}</select>
-    </label>
-    {#if me}
-      <span class="who" title={me.user.email || t('developer')}>{me.user.email || t('developer')}</span>
-      <button class="signout" onclick={signOut}>{t('signOut')}</button>
-    {/if}
-  </header>
+  </div>{/if}
   {#if me && myVenue && myVenue.plan !== 'paid'}
     <p class="trialbar" role="note">{trialText(myVenue)}</p>
   {/if}
@@ -941,13 +945,19 @@
   .trialbar { background: #fff6d6; border-radius: 10px; padding: 8px 14px; margin: 10px 0 0; font-size: 0.9rem; }
   :global(body) { margin: 0; font: 400 16px/1.5 var(--sans); color: var(--ink); background: var(--paper); }
   .app { max-width: var(--wrap); margin: 0 auto; padding: 28px 32px 56px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding-bottom: 20px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
-  h1 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.015em; margin: 0 12px 0 0; }
+  /* the bar stays put on every tab; the page's title and tools sit under it */
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+  .brand { display: inline-flex; align-items: center; gap: 10px; margin: 0 10px 0 0; font-weight: 700; font-size: 1.3rem; letter-spacing: -0.02em; }
+  .brand .mark { width: 14px; height: 14px; border-radius: 3px; background: var(--primary); box-shadow: 4px 4px 0 var(--accent); margin-bottom: 4px; }
+  .grow { flex: 1; }
+  .pagebar { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; min-height: 48px; margin: 24px 0 8px; }
+  h1 { font-size: 1.9rem; font-weight: 600; letter-spacing: -0.015em; margin: 0 12px 0 0; }
   h2 { font-size: 1.1rem; margin: 0 0 12px; }
   .nav, .actions { display: flex; gap: 6px; align-items: center; }
   .nav :global(.di-input) { height: 40px; box-sizing: border-box; }
   .tabs { display: flex; gap: 2px; background: var(--paper-2); border-radius: 10px; padding: 4px; }
   .tabs button { border: 0; background: none; border-radius: 8px; min-height: 34px; padding: 6px 14px; color: var(--muted); }
+  .tabs button::after { content: attr(data-label); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; } /* bold or not, the same width */
   .tabs button.active { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(28,27,34,0.08); }
   .actions, .viewonly { margin-left: auto; }
   .viewonly { margin-top: 0; margin-bottom: 0; font-size: .85rem; color: #555; border: 1px solid #ccc; border-radius: 999px; padding: 2px 10px; }
@@ -993,8 +1003,13 @@
     .app { padding: 14px 14px 40px; }
     header { gap: 6px; }
     .signout { padding: 7px 9px; }
-    h1 { font-size: 1.1rem; margin-right: 4px; }
-    .tabs { order: 1; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 85%, transparent); }
+    h1 { font-size: 1.4rem; margin-right: 4px; flex: 1 1 100%; }
+    .pagebar { margin: 16px 0 6px; gap: 8px; }
+    .brand { font-size: 1.1rem; margin-right: 4px; }
+    .grow { display: none; }
+    .venuepick { flex: 1 1 0; min-width: 0; }
+    .venuepick select { width: 100%; min-width: 0; }
+    .tabs { order: 5; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 85%, transparent); }
     .tabs:has(button:last-child.active) { mask-image: none; }
     .tabs button { flex: 0 0 auto; white-space: nowrap; }
     .nav { order: 2; flex: 1 1 100%; flex-wrap: wrap; }
