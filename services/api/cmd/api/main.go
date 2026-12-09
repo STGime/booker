@@ -89,6 +89,7 @@ func main() {
 		st = store.NewMemory()
 	}
 	svc := booking.New(st)
+	svc.Background = func(f func()) { go f() }
 	if env("SEED_FIXTURE", "") == "1" {
 		if err := httpapi.Seed(ctx, svc, fixture.Schwarzlicht()); err != nil {
 			log.Error("seed", "err", err)

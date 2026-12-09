@@ -38,6 +38,9 @@ type Service struct {
 	// EngineTTL: how long a venue config is cached before it is reloaded, so
 	// config changes made through another instance take effect.
 	EngineTTL time.Duration
+	// Background runs work that needn't hold up a request (e.g. a demo
+	// copy's sample bookings); nil runs it right away.
+	Background func(func())
 
 	mu      sync.Mutex
 	locks   map[string]*sync.Mutex
