@@ -90,6 +90,7 @@ type API struct {
 	askTrial *limiter
 	askAll   *limiter
 	imgLim   *limiter // email images per client address
+	imgUp    *limiter // email image uploads per venue
 	askIP    *limiter // questions per client address and day (per instance, like all limiters here)
 	chLim    *limiter // challenges per client address
 	// the waiting list: sign-ups and confirmations per address, emails per hour
@@ -107,7 +108,7 @@ func New(svc *booking.Service, cfg Config) *API {
 		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute), badKey: newLimiter(20, time.Minute),
 		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
 		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour),
-		askIP: newLimiter(30, 24*time.Hour), imgLim: newLimiter(300, time.Minute), chLim: newLimiter(30, time.Minute),
+		askIP: newLimiter(30, 24*time.Hour), imgLim: newLimiter(300, time.Minute), imgUp: newLimiter(EmailImagesPerHour, time.Hour), chLim: newLimiter(30, time.Minute),
 		wlJoin: newLimiter(5, 10*time.Minute), wlConfirm: newLimiter(20, 10*time.Minute), wlWide: newLimiter(30, time.Hour), wlMails: newLimiter(300, time.Hour)}
 	if a.cfg.Robot == nil {
 		key := make([]byte, 32)

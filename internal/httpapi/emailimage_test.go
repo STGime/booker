@@ -88,11 +88,35 @@ func TestEmailImage(t *testing.T) {
 		res.Header.Get("Cache-Control") != "public, max-age=31536000, immutable" || res.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("serve: %d %v", res.StatusCode, res.Header)
 	}
-	for _, bad := range []string{"other-venue/email-image/" + name, "schwarzlicht-insel/email-image/../x.png", "schwarzlicht-insel/email-image/" + name[:60] + ".png"} {
+	for _, bad := range []string{"other-venue/email-image/" + name, "x%2F..%2F..%2Fschwarzlicht-insel/email-image/" + name, "schwarzlicht-insel/email-image/../x.png", "schwarzlicht-insel/email-image/" + name[:60] + ".png"} {
 		res, _ := http.Get(ts.URL + "/v1/venues/" + bad)
 		if res.StatusCode != 404 {
 			t.Fatalf("%s: %d", bad, res.StatusCode)
 		}
 		res.Body.Close()
+	}
+}
+
+func TestEmailImageUploadLimits(t *testing.T) {
+	svc := booking.New(store.NewMemory())
+	if err := httpapi.Seed(context.Background(), svc, fixture.Schwarzlicht()); err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{AdminToken: "secret"}))
+	defer ts.Close()
+	up := ts.URL + "/v1/admin/venues/schwarzlicht-insel/email-image"
+	n := 0
+	for i := 1; i <= 25; i++ {
+		code, _ := put(t, up, "secret", pngOf(i, 10))
+		if code == 429 {
+			break
+		}
+		if code != 200 {
+			t.Fatalf("upload %d: %d", i, code)
+		}
+		n++
+	}
+	if n != httpapi.EmailImagesPerHour {
+		t.Fatalf("uploads before the brake: %d", n)
 	}
 }

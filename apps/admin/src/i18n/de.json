@@ -735,5 +735,7 @@
   "emailColour_headerFg": "Text oben",
   "emailColour_accent": "Buttons",
   "emailColour_background": "Um die E-Mail herum",
-  "emailLookInvalid": "Dieses Aussehen lässt sich noch nicht zeigen: Logo oder Banner brauchen ein Bild."
+  "emailLookInvalid": "Dieses Aussehen lässt sich noch nicht zeigen: Logo oder Banner brauchen ein Bild.",
+  "emailImageTooMany": "Diese Location hat die Höchstzahl an E-Mail-Bildern (50) erreicht. Bitte meldet euch bei uns.",
+  "emailImageWait": "Zu viele Bilder in kurzer Zeit. Bitte versucht es in einer Stunde noch einmal."
 }

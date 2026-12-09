@@ -5156,7 +5156,7 @@
       }
      }
     },
-    "description": "Access: admin. The body is the image (PNG, JPEG or GIF, at most 1 MB and 4000 × 4000 px). Put the returned name into emails.look.image. 413 too_large, 400 not_an_image / image_size.",
+    "description": "Access: admin. The body is the image (PNG, JPEG or GIF, at most 1 MB and 4000 × 4000 px). Put the returned name into emails.look.image. 413 too_large, 400 not_an_image / image_size, 429 after 20 uploads in an hour, 409 too_many_images at 50 images per venue.",
     "security": [
      {
       "admin": []
@@ -5485,6 +5485,7 @@
        "too_large",
        "not_an_image",
        "image_size",
+       "too_many_images",
        "unauthorized",
        "account_suspended",
        "email_not_confirmed",

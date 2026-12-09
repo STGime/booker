@@ -735,5 +735,7 @@
   "emailColour_headerFg": "Top text",
   "emailColour_accent": "Buttons",
   "emailColour_background": "Around the email",
-  "emailLookInvalid": "This look can't be shown yet: a logo or banner needs an image."
+  "emailLookInvalid": "This look can't be shown yet: a logo or banner needs an image.",
+  "emailImageTooMany": "This venue has reached its number of email images (50). Please get in touch with us.",
+  "emailImageWait": "Too many images in a short time. Please try again in an hour."
 }

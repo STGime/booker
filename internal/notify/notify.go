@@ -632,13 +632,19 @@ func sampleExtras(kind string, b store.Booking) Extras {
 }
 
 // Test sends kind for an example booking to one address.
-func (n *Notifier) Test(ctx context.Context, venueID, kind, lang, to string, t *engine.EmailTemplate) error {
+func (n *Notifier) Test(ctx context.Context, venueID, kind, lang, to string, t *engine.EmailTemplate, look *engine.EmailLook) error {
 	if !engine.ValidEmail(to) {
 		return fmt.Errorf("%w: no valid address to send the test to", booking.ErrInvalid)
 	}
 	e, v, err := n.withTemplate(ctx, venueID, kind, t)
 	if err != nil {
 		return err
+	}
+	if look != nil {
+		if err := look.Validate(); err != nil {
+			return fmt.Errorf("%w: %w", booking.ErrInvalid, err)
+		}
+		v.Emails.Look = *look
 	}
 	sb := Sample(e, lang, n.now())
 	r := RenderWith(v, e.Location(), sb, kind, lang, true, n.withImage(v, sampleExtras(kind, sb)))

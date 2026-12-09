@@ -25,7 +25,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "too_large", "not_an_image", "image_size", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -374,7 +374,7 @@ paths = {
     "/v1/admin/venues/{venue}/email-image": {"put": op("admin", "Upload a logo or banner for the venue's emails", [P_VENUE],
         {"required": True, "content": {"image/png": {"schema": {**S, "format": "binary"}}, "image/jpeg": {"schema": {**S, "format": "binary"}}, "image/gif": {"schema": {**S, "format": "binary"}}}},
         ok(obj({"image": S, "width": I, "height": I})), admin=True,
-        desc="The body is the image (PNG, JPEG or GIF, at most 1 MB and 4000 × 4000 px). Put the returned name into emails.look.image. 413 too_large, 400 not_an_image / image_size.")},
+        desc="The body is the image (PNG, JPEG or GIF, at most 1 MB and 4000 × 4000 px). Put the returned name into emails.look.image. 413 too_large, 400 not_an_image / image_size, 429 after 20 uploads in an hour, 409 too_many_images at 50 images per venue.")},
     "/v1/venues/{venue}/email-image/{name}": {"get": op("widget", "An email image (public, cached for good)", [P_VENUE, {"name": "name", "in": "path", "required": True, "schema": S}],
         resp={"200": {"description": "the image", "content": {"image/png": {"schema": {**S, "format": "binary"}}}}})},
     "/v1/admin/venues/{venue}/emails/test": {"post": op("admin", "Send a test email for an example booking to yourself", [P_VENUE],

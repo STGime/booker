@@ -11,13 +11,25 @@ import (
 	_ "image/png"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/store"
 )
 
 // MaxEmailImageBytes: the largest email image (logo or banner).
-const MaxEmailImageBytes = 1 << 20
+// EmailImagesPerHour and MaxEmailImages: uploads per venue and hour, and
+// images a venue keeps (old ones stay: emails already sent show them).
+const (
+	MaxEmailImageBytes = 1 << 20
+	EmailImagesPerHour = 20
+	MaxEmailImages     = 50
+)
+
+// safeVenue: a venue id that can be part of a storage key.
+func safeVenue(id string) bool {
+	return id != "" && !strings.ContainsAny(id, "/\\") && !strings.Contains(id, "..")
+}
 
 var emailImageExt = map[string]string{"png": "png", "jpeg": "jpg", "gif": "gif"}
 var emailImageType = map[string]string{"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif"}
@@ -31,8 +43,20 @@ func emailImageKey(venue, name string) string { return "email-images/" + venue +
 // (emails.look.image).
 func (a *API) uploadEmailImage(w http.ResponseWriter, r *http.Request) {
 	venueID := r.PathValue("venue")
+	if !safeVenue(venueID) {
+		http.NotFound(w, r)
+		return
+	}
 	if _, err := a.svc.Engine(r.Context(), venueID); err != nil {
 		fail(w, err)
+		return
+	}
+	if !a.imgUp.allow(venueID) {
+		writeJSON(w, 429, apiError{Code: "rate_limited", Message: "too many images uploaded, try again later"})
+		return
+	}
+	if files, err := a.svc.Store.ListFiles(r.Context(), "email-images/"+venueID+"/"); err == nil && len(files) >= MaxEmailImages {
+		writeJSON(w, 409, apiError{Code: "too_many_images", Message: "this venue has reached its number of email images"})
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxEmailImageBytes))
@@ -67,7 +91,7 @@ func (a *API) uploadEmailImage(w http.ResponseWriter, r *http.Request) {
 // emailImage serves an email image to anyone (email clients load it).
 func (a *API) emailImage(w http.ResponseWriter, r *http.Request) {
 	venueID, name := r.PathValue("venue"), r.PathValue("name")
-	if !engine.EmailImageName(name) {
+	if !safeVenue(venueID) || !engine.EmailImageName(name) {
 		http.NotFound(w, r)
 		return
 	}

@@ -309,7 +309,7 @@ func TestPreviewAndTest(t *testing.T) {
 	if _, err := n.Preview(ctx, "schwarzlicht-insel", "nope", "de", nil, nil); !errors.Is(err, booking.ErrInvalid) {
 		t.Fatalf("unknown kind: %v", err)
 	}
-	if err := n.Test(ctx, "schwarzlicht-insel", "reminder", "en", "me@example.com", nil); err != nil {
+	if err := n.Test(ctx, "schwarzlicht-insel", "reminder", "en", "me@example.com", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if m := capt.To("me@example.com"); len(m) != 1 || !strings.Contains(m[0].Text, "Test email") {
@@ -426,7 +426,7 @@ func TestTrialVenuesSendNoEmails(t *testing.T) {
 		t.Fatalf("trial sent: %s", capt.Sent()[0].Subject)
 	}
 	// a test to yourself still works, to see what guests will get
-	if err := n.Test(ctx, "schwarzlicht-insel", "confirmation", "en", "me@example.com", nil); err != nil {
+	if err := n.Test(ctx, "schwarzlicht-insel", "confirmation", "en", "me@example.com", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.SetPlan(ctx, "schwarzlicht-insel", store.PlanPaid, nil); err != nil {
@@ -685,5 +685,30 @@ func TestEmailLook(t *testing.T) {
 	r, _ = n.Preview(ctx, "schwarzlicht-insel", "confirmation", "en", nil, nil)
 	if strings.Contains(r.HTML, "<img") || !strings.Contains(r.HTML, "Schwarzlicht-Insel</td>") {
 		t.Fatal("no image without a public address")
+	}
+}
+
+func TestEmailLookExtremeImages(t *testing.T) {
+	img := strings.Repeat("cd", 32) + ".png"
+	n, _, _, _ := setup(t)
+	n.PublicURL = "https://book.example"
+	for _, c := range []struct {
+		look engine.EmailLook
+		bad  []string
+	}{
+		{engine.EmailLook{Header: "banner", Image: img, ImageW: 4000, ImageH: 1}, []string{`height="0"`}},
+		{engine.EmailLook{Header: "banner", Image: img, ImageW: 1, ImageH: 4000}, []string{`height="2240000"`}},
+		{engine.EmailLook{Header: "logo", Image: img, ImageW: 1, ImageH: 4000}, []string{`width="0"`}},
+		{engine.EmailLook{Header: "logo", Image: img, ImageW: 4000, ImageH: 1}, []string{`height="0"`}},
+	} {
+		r, err := n.Preview(ctx, "schwarzlicht-insel", "confirmation", "en", nil, &c.look)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, b := range c.bad {
+			if strings.Contains(r.HTML, b) {
+				t.Errorf("%+v: %s", c.look, b)
+			}
+		}
 	}
 }

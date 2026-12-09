@@ -19,6 +19,13 @@
   const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
   // ---- look: colours, header and image (venue emails) ----
+  // the unsaved look for previews and test emails, once it can be shown
+  // (a logo or banner needs its image first)
+  const shownLook = () => {
+    if (!venue) return undefined;
+    const l = $state.snapshot(emails.look) || {};
+    return (l.header === 'logo' || l.header === 'banner') && !l.image ? { ...l, header: undefined } : l;
+  };
   const LOOK_COLOURS = ['headerBg', 'headerFg', 'accent', 'background'];
   if (venue) emails.look ??= {};
   const look = $derived(emails.look || {});
@@ -46,7 +53,7 @@
       emails.look.imageW = r.width;
       emails.look.imageH = r.height;
     } catch (err) {
-      imageError = err.code === 'too_large' ? t('emailImageTooLarge') : err.code === 'image_size' ? t('emailImageSize') : t('emailImageType');
+      imageError = err.code === 'too_large' ? t('emailImageTooLarge') : err.code === 'image_size' ? t('emailImageSize') : err.code === 'too_many_images' ? t('emailImageTooMany') : err.status === 429 ? t('emailImageWait') : err.code === 'not_an_image' ? t('emailImageType') : err.message;
     } finally {
       uploading = false;
     }
@@ -169,7 +176,7 @@
   let seq = 0;
   $effect(() => {
     if (!open || !defs) return;
-    const draft = { kind: open, lang: elang, template: $state.snapshot(tpl(open)), look: venue ? $state.snapshot(emails.look) : undefined };
+    const draft = { kind: open, lang: elang, template: $state.snapshot(tpl(open)), look: shownLook() };
     const mine = ++seq;
     const timer = setTimeout(async () => {
       try {
@@ -186,7 +193,7 @@
     testing = true;
     testMsg = testError = '';
     try {
-      const draft = { kind: open, lang: elang, template: $state.snapshot(tpl(open)) };
+      const draft = { kind: open, lang: elang, template: $state.snapshot(tpl(open)), look: shownLook() };
       const r = await (venue ? client.emailTest(draft) : client.platformTest(draft));
       testMsg = t('emailTestSent', { to: r.to });
     } catch (e) {

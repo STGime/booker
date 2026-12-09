@@ -142,7 +142,7 @@ func (a *API) emailTest(w http.ResponseWriter, r *http.Request) {
 	if p.Dev {
 		to = d.To
 	}
-	err := n.Test(r.Context(), r.PathValue("venue"), d.Kind, notify.Lang(d.Lang, "en"), to, d.Template)
+	err := n.Test(r.Context(), r.PathValue("venue"), d.Kind, notify.Lang(d.Lang, "en"), to, d.Template, d.Look)
 	var se notify.SendError
 	if errors.As(err, &se) {
 		writeJSON(w, 502, apiError{Code: "email_failed", Message: notify.Redact(err.Error())})

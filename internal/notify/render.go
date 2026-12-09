@@ -682,7 +682,7 @@ func (w *view) header(c colours) string {
 	if src != "" && l.ImageW > 0 && l.ImageH > 0 {
 		switch l.Header {
 		case "banner":
-			h := l.ImageH * 560 / l.ImageW
+			h := clamp(l.ImageH*560/l.ImageW, 1, 400) // at most 400 px high
 			return fmt.Sprintf(`<tr><td style="background:%s;padding:0;line-height:0"><img src="%s" width="560" height="%d" alt="%s" style="display:block;width:100%%;max-width:560px;height:auto;border:0"></td></tr>`,
 				c.headBg, src, h, name)
 		case "logo":
@@ -694,6 +694,7 @@ func (w *view) header(c colours) string {
 			if wd > 240 {
 				wd, ht = 240, ht*240/wd
 			}
+			wd, ht = clamp(wd, 1, 240), clamp(ht, 1, 80)
 			return fmt.Sprintf(`<tr><td align="center" style="background:%s;color:%s;padding:24px 28px 18px;text-align:center"><img src="%s" width="%d" height="%d" alt="" style="display:block;margin:0 auto 10px;border:0;height:auto;max-width:100%%"><div style="font-size:18px;font-weight:700">%s</div></td></tr>`,
 				c.headBg, c.headFg, src, wd, ht, name)
 		}
@@ -729,3 +730,5 @@ func textOn(bg string) string {
 	}
 	return "#16151a"
 }
+
+func clamp(n, lo, hi int) int { return max(lo, min(n, hi)) }
