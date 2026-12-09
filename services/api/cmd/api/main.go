@@ -10,6 +10,8 @@
 //	ADMIN_TOKEN          bearer token for /v1/admin (admin disabled if empty)
 //	ALLOWED_ORIGINS      comma-separated CORS origins, * for any (default *)
 //	SEED_FIXTURE         1 = store the Schwarzlicht-Insel demo venue if missing
+//	SEED_BOOKINGS        n = fill the coming week and the three before it (n rounds, up to 5) of DEMO_VENUE (or the fixture) with sample bookings
+//	                     (memory store only; for local development and product screenshots)
 //	BACKFILL_GUEST_KEYS  venue ids: set guest keys on bookings written before them
 //	BACKUPS              1 = daily venue backups into the storage (default with STORE=eurobase)
 //	BACKUP_HOUR          venue-local hour after which the daily backup runs (default 3)
@@ -164,6 +166,17 @@ func main() {
 			log.Error("demo venue", "err", err)
 			os.Exit(1)
 		}
+	}
+	if n, _ := strconv.Atoi(env("SEED_BOOKINGS", "0")); n > 0 && env("STORE", "memory") == "memory" {
+		// the three weeks before too (as if booked then), so guests have visits
+		venue, real := env("DEMO_VENUE", fixture.Schwarzlicht().ID), svc.Now
+		for w := 3; w >= 0; w-- {
+			svc.Now = func() time.Time { return real().AddDate(0, 0, -7*w) }
+			for range min(n, 5) {
+				svc.FillSampleWeek(ctx, venue)
+			}
+		}
+		svc.Now = real
 	}
 	// Trying the app: confirmed waiting-list addresses get a password for
 	// their own copy of the demo venue (DEMO_ACCESS=0 turns it off).
