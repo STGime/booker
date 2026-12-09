@@ -58,6 +58,14 @@
       uploading = false;
     }
   }
+  // a typed colour: "#1200ff", "1200ff" or "#12f"; empty = default
+  function setHex(k, input) {
+    let v = input.value.trim().toLowerCase().replace(/^#?/, '#');
+    if (/^#[0-9a-f]{3}$/.test(v)) v = '#' + [...v.slice(1)].map((c) => c + c).join('');
+    if (v === '#') delete emails.look[k];
+    else if (/^#[0-9a-f]{6}$/.test(v)) emails.look[k] = v;
+    input.value = emails.look[k] || ''; // back to what applies
+  }
   function removeImage() {
     delete emails.look.image;
     delete emails.look.imageW;
@@ -277,10 +285,13 @@
       {/if}
       {#each LOOK_COLOURS as k}
         <div class="colrow">
-          <label>{t(`emailColour_${k}`)}
-            <input type="color" value={look[k] || colourDefault(k)} oninput={(e) => (look[k] = e.currentTarget.value)} />
-          </label>
-          {#if look[k]}<button class="link" aria-label={t('themeResetOne', { what: t(`emailColour_${k}`) })} onclick={() => delete look[k]}>{t('themeReset')}</button>{:else}<span class="hint">{t('themeDefault')}</span>{/if}
+          <span class="collabel" id="col-{k}">{t(`emailColour_${k}`)}</span>
+          <div class="colctl">
+            <input type="color" aria-labelledby="col-{k}" value={look[k] || colourDefault(k)} oninput={(e) => (emails.look[k] = e.currentTarget.value)} />
+            <input class="hex" aria-labelledby="col-{k}" maxlength="7" spellcheck="false" autocomplete="off" placeholder={colourDefault(k)}
+              value={look[k] || ''} onchange={(e) => setHex(k, e.currentTarget)} />
+            {#if look[k]}<button class="link" aria-label={t('themeResetOne', { what: t(`emailColour_${k}`) })} onclick={() => delete emails.look[k]}>{t('themeReset')}</button>{:else}<span class="hint">{t('themeDefault')}</span>{/if}
+          </div>
         </div>
       {/each}
     </div>
@@ -393,10 +404,10 @@
   .upload:focus-within .btn { outline: 2px solid #5b3df5; outline-offset: 2px; }
   .lookctl .check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; text-align: left; }
   .lookctl .check input { width: auto; margin: 0; }
-  .colrow { display: grid; grid-template-columns: 150px auto; align-items: end; gap: 10px; margin-top: 8px; }
-  .colrow label { display: grid; gap: 4px; }
-  .colrow > .hint, .colrow > .link { justify-self: start; padding-bottom: 8px; }
-  .colrow input[type='color'] { width: 56px; height: 34px; padding: 2px; border: 1px solid #d6d3e0; border-radius: 6px; background: #fff; }
+  .colrow { display: grid; gap: 4px; margin-top: 10px; }
+  .colctl { display: flex; align-items: center; gap: 8px; }
+  .colctl .hex { width: 7.5em; font-family: ui-monospace, monospace; }
+  .colctl input[type='color'] { width: 56px; height: 34px; padding: 2px; border: 1px solid #d6d3e0; border-radius: 6px; background: #fff; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 16px; }
   label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
   input:not([type=checkbox]), textarea { font: inherit; padding: 8px 10px; border: 1px solid #d4d1dc; border-radius: 8px; box-sizing: border-box; width: 100%; }
