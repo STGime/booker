@@ -93,5 +93,6 @@
   "askIncludes": "Includes:",
   "moreTimes": "More times ({n})",
   "prevDay": "Previous day",
-  "nextDay": "Next day"
+  "nextDay": "Next day",
+  "askToggle": "Search with AI"
 }
