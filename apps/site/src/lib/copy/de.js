@@ -130,6 +130,7 @@ export default {
       seeLabel: 'So funktioniert es',
       seeTitle: 'Von Ihren Bahnen zum vollen Samstag',
       see: [
+        { img: 'widget', h: 'Gäste buchen auf Ihrer Website', p: 'Das Widget zeigt Ihre Angebote und Pakete und nur die Startzeiten, die für die Gruppe wirklich gehen, mit Preis sofort. Keine Rückrufe, keine Doppelbuchungen.', alt: 'Das Buchungs-Widget: ein Paket für 6 Personen am Samstag mit den freien Startzeiten und dem Gesamtpreis' },
         { img: 'resources', h: 'Festlegen, was buchbar ist', p: 'Bahnen, Tische, Minigolf und Laser als Ressourcen. Jede Art bekommt ihr eigenes Startraster und ihre Kapazität, damit das Widget nur anbietet, was wirklich geht.', alt: 'Einstellungen: Bowlingbahnen und Partytische mit Einheiten und Kapazitäten' },
         { img: 'package', h: 'Zu Paketen kombinieren', p: 'Erst Bowling, dann Minigolf, dann Laser: ein Paket, ein Preis, eine Buchung. Alle Teile werden zusammen reserviert.', alt: 'Ein Paket aus Bowling, Minigolf und Laser mit Beginn und Dauer jedes Teils' },
         { img: 'dayplan', h: 'Den ganzen Tag auf einen Blick', p: 'Jede Bahn, jeder Tisch, jeder Parcours als Zeile, jede Buchung als Balken. Auf einen freien Platz klicken, um zu buchen, zum Verschieben ziehen.', alt: 'Der Tagesplan eines vollen Samstags mit Buchungen auf Bahnen, Tischen und Minigolf' },

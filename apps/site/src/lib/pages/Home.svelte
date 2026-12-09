@@ -8,7 +8,8 @@
   const h = $derived(c.pages.home);
   const p = (k) => path(k, lang);
   // product screenshots (static/shots, made from the demo venue): sizes
-  const SHOT = { resources: [1600, 1660], package: [1600, 1252], dayplan: [1600, 1000], guests: [1600, 1000] };
+  const size = (img) => (Array.isArray(SHOT[img]) ? SHOT[img] : SHOT[img][lang === 'de' ? 'de' : 'en']);
+  const SHOT = { widget: { en: [1120, 1372], de: [1120, 1454] }, resources: [1600, 1660], package: [1600, 1252], dayplan: [1600, 1000], guests: [1600, 1000] };
 </script>
 
 <section class="hero">
@@ -44,7 +45,7 @@
         <li class:flip={i % 2 === 1}>
           <div class="text"><span class="num" aria-hidden="true">0{i + 1}</span><h3>{s.h}</h3><p class="muted">{s.p}</p></div>
           <figure class="frame {s.img}">
-            <img src="/shots/{s.img}-{lang === 'de' ? 'de' : 'en'}.webp" alt={s.alt} width={SHOT[s.img][0]} height={SHOT[s.img][1]} loading="lazy" decoding="async" />
+            <img src="/shots/{s.img}-{lang === 'de' ? 'de' : 'en'}.webp" alt={s.alt} width={size(s.img)[0]} height={size(s.img)[1]} loading="lazy" decoding="async" />
           </figure>
         </li>
       {/each}
@@ -165,10 +166,17 @@
     aspect-ratio: 16 / 10; }
   .frame img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
   .frame.package img { object-position: bottom center; } /* the parts of the package */
+  /* the widget as guests see it: whole, upright, on a soft violet ground */
+  .frame.widget { aspect-ratio: 16 / 10; display: flex; align-items: center; justify-content: center; padding: 28px; box-sizing: border-box;
+    background: radial-gradient(120% 90% at 30% 20%, #ece9fb, #d9d2fb 60%, #c9bef8); }
+  .frame.widget img { width: auto; height: 100%; max-height: 520px; object-fit: contain; border-radius: 12px;
+    box-shadow: 0 18px 40px -12px rgb(28 27 34 / 0.35); background: #fff; }
   @media (max-width: 900px) {
     .shots { gap: 56px; }
     .shots li, .shots li.flip { grid-template-columns: 1fr; gap: 22px; }
     .shots li.flip .text { order: 0; }
     .frame { box-shadow: 0 16px 32px -16px rgb(58 34 196 / 0.28), 6px 6px 0 var(--accent); }
+    .frame.widget { aspect-ratio: auto; padding: 20px; }
+    .frame.widget img { height: auto; width: 100%; max-width: 420px; }
   }
 </style>

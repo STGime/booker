@@ -130,6 +130,7 @@ export default {
       seeLabel: 'How it works',
       seeTitle: 'From your lanes to a full Saturday',
       see: [
+        { img: 'widget', h: 'Guests book on your website', p: 'The widget shows your offers and packages and only the start times that really work for the group, with the price straight away. No calls, no double bookings.', alt: 'The booking widget: a package for 6 guests on Saturday with the free start times and the total price' },
         { img: 'resources', h: 'Set up what can be booked', p: 'Lanes, tables, minigolf and laser as resources. Each kind gets its own start grid and capacity, so the widget only offers what really works.', alt: 'Settings: bowling lanes and party tables with their units and capacities' },
         { img: 'package', h: 'Combine them into packages', p: 'Bowling, then minigolf, then laser, one after the other: one package, one price, one booking. Every part is reserved together.', alt: 'A package of bowling, minigolf and laser with start times and durations for each part' },
         { img: 'dayplan', h: 'See the whole day at a glance', p: 'Every lane, table and course as a row, every booking as a bar. Click a free spot to book, drag a booking to move it.', alt: 'The day plan of a busy Saturday with bookings on lanes, tables and minigolf' },
