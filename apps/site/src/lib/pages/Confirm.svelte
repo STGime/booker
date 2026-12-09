@@ -30,7 +30,7 @@
   {:else if state === 'ok'}
     <h1>{c.confirm.ok}</h1>
     <p class="lead">{c.confirm.okHint}</p>
-    <p><a class="btn" href={path('home', lang)}>{c.confirm.back}</a></p>
+    <p class="acts"><a class="btn" href="/app/">{c.confirm.openDemo}</a> <a href={path('home', lang)}>{c.confirm.back}</a></p>
   {:else}
     <h1>{c.confirm.bad}</h1>
     <p class="lead">{c.confirm.badHint}</p>
@@ -39,5 +39,6 @@
 </section>
 
 <style>
+  .acts { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
   .box { padding-top: 72px; padding-bottom: 96px; max-width: 820px; }
 </style>

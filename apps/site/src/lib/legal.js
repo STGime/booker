@@ -71,7 +71,7 @@ const en = {
   },
   privacy: {
     h1: 'Privacy policy',
-    updated: 'Last updated: 8 December 2026',
+    updated: 'Last updated: 9 December 2026',
     sections: [
       {
         h: '1. Who is responsible',
@@ -94,6 +94,15 @@ const en = {
           `We use this to confirm your address, to invite you to ${B}, and to write to you now and then about what is new (Art. 6(1)(a) GDPR, consent). You can withdraw your consent and leave the list at any time by replying to one of our emails or writing to ${c.dpo}; this does not affect what we did before.`,
           'Your address only counts once you have clicked the confirmation link we email you. Addresses not confirmed within 7 days are deleted automatically. Confirmed entries are kept until you leave the list, at most 24 months after you joined. Confirmation links are stored only in scrambled (hashed) form.',
           'To stop misuse of the form we count sign-ups per IP address for a short time, in memory only.',
+        ],
+      },
+      {
+        h: '3a. Trying the app',
+        blocks: [
+          'Once you have confirmed your address we email you a sign-in for the demo: your address and a simple password. We store the password only in scrambled (hashed) form, with the waiting-list entry, and delete it with it.',
+          'Each time you sign in you get your own copy of a demo venue with made-up bookings. Everything you change there is deleted when you sign out, at the latest 8 hours after you signed in. Your browser keeps the demo sign-in only in this tab (session storage).',
+          `If you send us a question with “Ask us!”, we store it with your email address, the part of the app you were in and your language, to answer you (Art. 6(1)(b) GDPR). Questions are deleted after one year, or earlier if you ask us at ${c.dpo}.`,
+          'To stop people guessing passwords we count sign-in attempts per address and per IP address for a short time, in memory only.',
         ],
       },
       {
@@ -277,7 +286,7 @@ const de = {
   },
   privacy: {
     h1: 'Datenschutzerklärung',
-    updated: 'Stand: 8. Dezember 2026',
+    updated: 'Stand: 9. Dezember 2026',
     sections: [
       {
         h: '1. Wer verantwortlich ist',
@@ -300,6 +309,15 @@ const de = {
           `Wir nutzen das, um Ihre Adresse zu bestätigen, Sie zu ${B} einzuladen und Ihnen ab und zu Neuigkeiten zu schreiben (Art. 6 Abs. 1 lit. a DSGVO, Einwilligung). Sie können Ihre Einwilligung jederzeit widerrufen und die Liste verlassen, indem Sie auf eine unserer E-Mails antworten oder an ${c.dpo} schreiben; das berührt nicht, was wir vorher getan haben.`,
           'Ihre Adresse zählt erst, wenn Sie den Bestätigungslink aus unserer E-Mail angeklickt haben. Nicht innerhalb von 7 Tagen bestätigte Adressen werden automatisch gelöscht. Bestätigte Einträge behalten wir, bis Sie die Liste verlassen, höchstens 24 Monate nach der Anmeldung. Bestätigungslinks speichern wir nur verschlüsselt (gehasht).',
           'Gegen Missbrauch des Formulars zählen wir Anmeldungen pro IP-Adresse für kurze Zeit, nur im Arbeitsspeicher.',
+        ],
+      },
+      {
+        h: '3a. Die App ausprobieren',
+        blocks: [
+          'Sobald Sie Ihre Adresse bestätigt haben, schicken wir Ihnen einen Zugang zur Demo: Ihre Adresse und ein einfaches Passwort. Das Passwort speichern wir nur verschlüsselt (gehasht) beim Eintrag in der Warteliste und löschen es mit ihm.',
+          'Bei jeder Anmeldung bekommen Sie Ihre eigene Kopie einer Demo-Location mit erfundenen Buchungen. Alles, was Sie dort ändern, wird beim Abmelden gelöscht, spätestens 8 Stunden nach der Anmeldung. Ihr Browser behält die Demo-Anmeldung nur in diesem Tab (Session Storage).',
+          `Wenn Sie uns mit „Fragt uns!“ eine Frage schicken, speichern wir sie mit Ihrer E-Mail-Adresse, dem Bereich der App, in dem Sie waren, und Ihrer Sprache, um Ihnen zu antworten (Art. 6 Abs. 1 lit. b DSGVO). Fragen löschen wir nach einem Jahr, oder früher, wenn Sie uns an ${c.dpo} darum bitten.`,
+          'Gegen das Erraten von Passwörtern zählen wir Anmeldeversuche pro Adresse und pro IP-Adresse für kurze Zeit, nur im Arbeitsspeicher.',
         ],
       },
       {

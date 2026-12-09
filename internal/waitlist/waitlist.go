@@ -32,7 +32,7 @@ import (
 
 // Consent is the version of the sign-up text people agree to; change it
 // when the wording next to the form changes.
-const Consent = "waitlist-v1"
+const Consent = "waitlist-v2"
 
 const (
 	// TokenTTL: how long a confirmation link works; unconfirmed entries
