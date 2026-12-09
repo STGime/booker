@@ -74,6 +74,8 @@
       </ul>
     </div>
   </div>
+  <!-- a quiet landscape to end the page on (generated artwork, art/prompts.json) -->
+  <div class="art" aria-hidden="true"><p class="big"><span class="mark"></span>{BRAND.name}</p></div>
 </footer>
 
 <LoginModal bind:open={loginOpen} {lang} {c} />
@@ -98,7 +100,17 @@
     nav.open { display: flex; }
     .top { position: relative; }
   }
-  .foot { border-top: 1px solid var(--line); background: var(--paper-2); padding: 56px 0 40px; margin-top: 0; }
+  .foot { border-top: 1px solid var(--line); background: var(--paper-2); padding: 56px 0 0; margin-top: 0; }
+  .art { position: relative; height: clamp(260px, 30vw, 460px); display: flex; align-items: flex-end; justify-content: center;
+    background: linear-gradient(var(--paper-2), rgb(241 239 233 / 0) 45%),
+      image-set(url('/footer-art.webp') type('image/webp'), url('/footer-art.jpg') type('image/jpeg')) center bottom / cover no-repeat; }
+  @media (max-width: 900px) {
+    .art { background: linear-gradient(var(--paper-2), rgb(241 239 233 / 0) 45%),
+      image-set(url('/footer-art-1200.webp') type('image/webp'), url('/footer-art-1200.jpg') type('image/jpeg')) center bottom / cover no-repeat; }
+  }
+  .big { display: inline-flex; align-items: center; gap: 0.35em; margin: 0 0 0.35em; color: #fff; font-weight: 700;
+    font-size: clamp(2.6rem, 9vw, 7.5rem); letter-spacing: -0.03em; line-height: 1; text-shadow: 0 2px 24px rgb(28 27 34 / 0.25); }
+  .big .mark { width: 0.42em; height: 0.42em; border-radius: 0.09em; background: #fff; box-shadow: 0.12em 0.12em 0 var(--accent); margin: 0; }
   .cols { display: grid; grid-template-columns: 2fr 1fr 1.3fr 1.3fr; gap: 32px; }
   .foot ul { list-style: none; padding: 0; margin: 8px 0 24px; }
   .foot li { margin: 6px 0; font-size: 0.95rem; }
