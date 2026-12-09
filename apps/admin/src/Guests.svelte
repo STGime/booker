@@ -88,12 +88,15 @@
     return () => clearTimeout(timer);
   });
 
+  let opening = $state(''); // the row being loaded, shown at once
   async function open(key) {
     const s = ++openSeq; // the last click wins
     msg = '';
+    opening = key;
     try {
       const d = await client.guest(key);
       if (s !== openSeq) return;
+      opening = '';
       sel = d;
       note = d.guest.note || '';
       rec = { ...blank(), ...(d.guest.profile || {}) };
@@ -101,7 +104,10 @@
       mergeQ = '';
       mergeList = [];
     } catch (e) {
-      if (s === openSeq) error = errText(e);
+      if (s === openSeq) {
+        opening = '';
+        error = errText(e);
+      }
     }
   }
 
@@ -237,7 +243,7 @@
         </thead>
         <tbody>
           {#each list as g (g.key)}
-            <tr class:sel={sel?.guest.key === g.key}>
+            <tr class:sel={(opening || sel?.guest.key) === g.key} class:opening={opening === g.key} aria-busy={opening === g.key}>
               <td><button class="link" onclick={() => open(g.key)}>{g.name || t('guestUnnamed')}</button>{#each g.tags || [] as tg}<span class="tag">{tg}</span>{/each}{#if g.company}<br /><small class="muted">{g.company}</small>{/if}</td>
               <td class="muted">{g.email || g.phone || '—'}</td>
               <td class="num">{g.visits}{#if g.upcoming} <small title={t('upcomingHint')}>· {t('upcomingN', { n: g.upcoming })}</small>{/if}</td>
@@ -369,6 +375,9 @@
   th { text-align: left; font-size: 0.75rem; color: #6b6878; font-weight: 600; padding: 6px; border-bottom: 1px solid #e4e2ea; }
   td { padding: 6px; border-bottom: 1px solid #f0eef4; }
   tr.sel td { background: #f3f0ff; }
+  tr.opening td { cursor: progress; animation: opening 0.9s ease-in-out infinite alternate; }
+  @keyframes opening { to { background: #e4ddff; } }
+  @media (prefers-reduced-motion: reduce) { tr.opening td { animation: none; } }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .muted { color: #6b6878; }
   .link { background: none; border: 0; padding: 0; color: #3a26c9; cursor: pointer; font: inherit; text-align: left; }
