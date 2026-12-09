@@ -78,6 +78,8 @@ type Extras struct {
 	// Invited: the guest got a calendar invitation for this booking (so a
 	// cancellation sends a calendar cancellation)
 	Invited bool
+	// ImageURL: the venue's logo or banner (see Notifier.withImage).
+	ImageURL string
 }
 
 // Rendered is a finished email.
@@ -357,16 +359,8 @@ func paragraphs(body string) []string {
 
 func (w *view) render(t Text, test bool) Rendered {
 	subject := strings.Join(strings.Fields(w.fill(t.Subject, func(s string) string { return s })), " ")
-	primary, onPrimary := w.v.Theme.Primary, w.v.Theme.OnPrimary
-	if primary == "" {
-		primary = brand.Get().Colors["primary"]
-	}
-	if primary == "" {
-		primary = "#5b3df5"
-	}
-	if onPrimary == "" {
-		onPrimary = "#ffffff"
-	}
+	c := w.colours()
+	primary, onPrimary := c.accent, c.onAccent // buttons
 	var txt, htm []string
 	if test {
 		txt = append(txt, w.l["test_banner"])
@@ -476,13 +470,13 @@ func (w *view) render(t Text, test bool) Rendered {
 	}
 	txt = append(txt, "--\n"+footer)
 	page := fmt.Sprintf(`<!doctype html><html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title></head>`+
-		`<body style="margin:0;padding:0;background:#f4f3f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">`+
-		`<table role="presentation" width="100%%" style="border-collapse:collapse"><tr><td align="center" style="padding:24px 12px">`+
+		`<body style="margin:0;padding:0;background:%s;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">`+
+		`<table role="presentation" width="100%%" style="border-collapse:collapse;background:%s"><tr><td align="center" style="padding:24px 12px">`+
 		`<table role="presentation" width="100%%" style="max-width:560px;border-collapse:separate;background:#ffffff;border-radius:12px;overflow:hidden">`+
-		`<tr><td style="background:%s;color:%s;padding:20px 28px;font-size:20px;font-weight:700">%s</td></tr>`+
+		`%s`+
 		`<tr><td style="padding:28px;color:#16151a;font-size:15px;line-height:1.55">%s</td></tr></table>`+
-		`<p style="color:#8a8794;font-size:12px;margin:16px 0 0">%s</p></td></tr></table></body></html>`,
-		w.lang, html.EscapeString(subject), primary, onPrimary, html.EscapeString(w.v.Name), strings.Join(htm, ""), html.EscapeString(footer))
+		`<p style="color:%s;font-size:12px;margin:16px 0 0">%s</p></td></tr></table></body></html>`,
+		w.lang, html.EscapeString(subject), c.page, c.page, w.header(c), strings.Join(htm, ""), c.pageMuted, html.EscapeString(footer))
 	return Rendered{Subject: subject, HTML: page, Text: strings.Join(txt, "\n\n") + "\n"}
 }
 
@@ -651,4 +645,87 @@ func (in Invite) Attachments() []Attachment {
 		out = append(out, Attachment{Filename: file, ContentType: "text/calendar; charset=utf-8; method=" + method, Content: one.ics()})
 	}
 	return out
+}
+
+// colours of an email: the venue's email look, else the widget's colours,
+// else the defaults; text colours on top of them follow their brightness.
+type colours struct{ headBg, headFg, accent, onAccent, page, pageMuted string }
+
+func (w *view) colours() colours {
+	l, th := w.v.Emails.Look, w.v.Theme
+	primary := firstOf(th.Primary, brand.Get().Colors["primary"], "#5b3df5")
+	c := colours{headBg: firstOf(l.HeaderBg, primary), accent: firstOf(l.Accent, primary), page: firstOf(l.Background, "#f4f3f8")}
+	onPrimary := firstOf(th.OnPrimary, "#ffffff")
+	c.headFg = l.HeaderFg
+	if c.headFg == "" {
+		c.headFg = onPrimary
+		if l.HeaderBg != "" {
+			c.headFg = textOn(l.HeaderBg)
+		}
+	}
+	c.onAccent = onPrimary
+	if l.Accent != "" {
+		c.onAccent = textOn(l.Accent)
+	}
+	c.pageMuted = "#8a8794"
+	if dark(c.page) {
+		c.pageMuted = "#c9c6d2"
+	}
+	return c
+}
+
+// header: the venue's name on the header colour, its logo above the name,
+// or a banner image across the top.
+func (w *view) header(c colours) string {
+	name := html.EscapeString(w.v.Name)
+	l, src := w.v.Emails.Look, html.EscapeString(w.x.ImageURL)
+	if src != "" && l.ImageW > 0 && l.ImageH > 0 {
+		switch l.Header {
+		case "banner":
+			h := l.ImageH * 560 / l.ImageW
+			return fmt.Sprintf(`<tr><td style="background:%s;padding:0;line-height:0"><img src="%s" width="560" height="%d" alt="%s" style="display:block;width:100%%;max-width:560px;height:auto;border:0"></td></tr>`,
+				c.headBg, src, h, name)
+		case "logo":
+			// at most 80 px high and 240 px wide, never enlarged
+			wd, ht := l.ImageW, l.ImageH
+			if ht > 80 {
+				wd, ht = wd*80/ht, 80
+			}
+			if wd > 240 {
+				wd, ht = 240, ht*240/wd
+			}
+			return fmt.Sprintf(`<tr><td align="center" style="background:%s;color:%s;padding:24px 28px 18px;text-align:center"><img src="%s" width="%d" height="%d" alt="" style="display:block;margin:0 auto 10px;border:0;height:auto;max-width:100%%"><div style="font-size:18px;font-weight:700">%s</div></td></tr>`,
+				c.headBg, c.headFg, src, wd, ht, name)
+		}
+	}
+	return fmt.Sprintf(`<tr><td style="background:%s;color:%s;padding:20px 28px;font-size:20px;font-weight:700">%s</td></tr>`, c.headBg, c.headFg, name)
+}
+
+func firstOf(s ...string) string {
+	for _, x := range s {
+		if x != "" {
+			return x
+		}
+	}
+	return ""
+}
+
+// dark: a "#rrggbb" colour on which white text reads better than black.
+func dark(hex string) bool {
+	if len(hex) != 7 || hex[0] != '#' {
+		return false
+	}
+	var r, g, b int
+	if _, err := fmt.Sscanf(hex[1:], "%02x%02x%02x", &r, &g, &b); err != nil {
+		return false
+	}
+	// relative brightness (ITU-R BT.601), 0..255
+	return (299*r+587*g+114*b)/1000 < 150
+}
+
+func textOn(bg string) string {
+	if dark(bg) {
+		return "#ffffff"
+	}
+	return "#16151a"
 }

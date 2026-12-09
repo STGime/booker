@@ -7,7 +7,7 @@
 
   // mode "platform": the superusers' platform emails (no sending options;
   // texts saved by the platform area).
-  let { emails, client, t, defaultLang = 'en', timeFormat = '24h', plan = 'paid', trialEnds = null, mode = 'venue' } = $props();
+  let { emails, client, t, defaultLang = 'en', timeFormat = '24h', plan = 'paid', trialEnds = null, mode = 'venue', theme = {} } = $props();
   const venue = mode === 'venue';
   const PLATFORM = ['platform_welcome', 'platform_trial_ending', 'platform_member_added', 'platform_message'];
   const groups = venue ? null : [['platformEmails', PLATFORM]];
@@ -17,6 +17,64 @@
   const STAFF = ['staff_new', 'staff_changed', 'staff_cancelled', 'staff_daily'];
   const BLOCKS = ['details', 'manage', 'refund', 'review', 'dates', 'bookings', 'message', 'button'];
   const HOURS = Array.from({ length: 24 }, (_, h) => h);
+
+  // ---- look: colours, header and image (venue emails) ----
+  const LOOK_COLOURS = ['headerBg', 'headerFg', 'accent', 'background'];
+  if (venue) emails.look ??= {};
+  const look = $derived(emails.look || {});
+  // what an unset colour shows: the widget's colours, else the defaults
+  const colourDefault = (k) => ({ headerBg: theme.primary || '#5b3df5', headerFg: theme.onPrimary || '#ffffff', accent: theme.primary || '#5b3df5', background: '#f4f3f8' })[k];
+  let uploading = $state(false);
+  let imageError = $state('');
+  function setHeader(h) {
+    if (h === 'name') delete emails.look.header;
+    else emails.look.header = h;
+  }
+  async function upload(e) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (!file) return;
+    imageError = '';
+    if (file.size > 1024 * 1024) {
+      imageError = t('emailImageTooLarge');
+      return;
+    }
+    uploading = true;
+    try {
+      const r = await client.uploadEmailImage(file);
+      emails.look.image = r.image;
+      emails.look.imageW = r.width;
+      emails.look.imageH = r.height;
+    } catch (err) {
+      imageError = err.code === 'too_large' ? t('emailImageTooLarge') : err.code === 'image_size' ? t('emailImageSize') : t('emailImageType');
+    } finally {
+      uploading = false;
+    }
+  }
+  function removeImage() {
+    delete emails.look.image;
+    delete emails.look.imageW;
+    delete emails.look.imageH;
+    delete emails.look.header;
+  }
+  // a live preview of the confirmation email with the look as it is now
+  let lookPreview = $state(null);
+  let lookError = $state('');
+  let lookSeq = 0;
+  $effect(() => {
+    if (!venue) return;
+    const draft = { kind: 'confirmation', lang: elang, look: $state.snapshot(emails.look) };
+    const mine = ++lookSeq;
+    const timer = setTimeout(async () => {
+      try {
+        const r = await client.emailPreview(draft);
+        if (mine === lookSeq) { lookPreview = r; lookError = ''; }
+      } catch (e) {
+        if (mine === lookSeq) lookError = e.code === 'invalid_config' ? t('emailLookInvalid') : e.message;
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  });
 
   let defs = $state(null);
   let loadError = $state('');
@@ -111,7 +169,7 @@
   let seq = 0;
   $effect(() => {
     if (!open || !defs) return;
-    const draft = { kind: open, lang: elang, template: $state.snapshot(tpl(open)) };
+    const draft = { kind: open, lang: elang, template: $state.snapshot(tpl(open)), look: venue ? $state.snapshot(emails.look) : undefined };
     const mine = ++seq;
     const timer = setTimeout(async () => {
       try {
@@ -183,6 +241,52 @@
       </select>
       <span class="hint">{t('summaryHourHint')}</span>
     </label>
+  </div>
+</section>
+
+<section>
+  <h3>{t('emailLook')}</h3>
+  <p class="hint">{t('emailLookHint')}</p>
+  <div class="lookgrid">
+    <div class="lookctl">
+      <fieldset>
+        <legend>{t('emailHeader')}</legend>
+        {#each ['name', 'logo', 'banner'] as h}
+          <label class="check"><input type="radio" name="emailHeader" value={h} checked={(look.header || 'name') === h} onchange={() => setHeader(h)} /> {t(`emailHeader_${h}`)}</label>
+        {/each}
+      </fieldset>
+      {#if look.header === 'logo' || look.header === 'banner'}
+        <div class="imgrow">
+          {#if look.image}<img class="thumb" src={client.emailImageURL(look.image)} alt="" />{/if}
+          <label class="upload">
+            <span class="btn">{look.image ? t('emailImageReplace') : t('emailImageUpload')}</span>
+            <input type="file" accept="image/png,image/jpeg,image/gif" onchange={upload} disabled={uploading} />
+          </label>
+          {#if look.image}<button class="link" onclick={removeImage}>{t('emailImageRemove')}</button>{/if}
+        </div>
+        <p class="hint">{t(look.header === 'logo' ? 'emailImageHintLogo' : 'emailImageHintBanner')}</p>
+        {#if uploading}<p class="muted" role="status">{t('loading')}</p>{/if}
+        {#if imageError}<p class="error" role="alert">{imageError}</p>{/if}
+      {/if}
+      {#each LOOK_COLOURS as k}
+        <div class="colrow">
+          <label>{t(`emailColour_${k}`)}
+            <input type="color" value={look[k] || colourDefault(k)} oninput={(e) => (look[k] = e.currentTarget.value)} />
+          </label>
+          {#if look[k]}<button class="link" aria-label={t('themeResetOne', { what: t(`emailColour_${k}`) })} onclick={() => delete look[k]}>{t('themeReset')}</button>{:else}<span class="hint">{t('themeDefault')}</span>{/if}
+        </div>
+      {/each}
+    </div>
+    <div class="preview">
+      <span class="hint">{t('emailPreview')}</span>
+      {#if lookError}
+        <p class="error">{lookError}</p>
+      {:else if lookPreview}
+        <iframe title={t('emailPreview')} sandbox="" srcdoc={lookPreview.html}></iframe>
+      {:else}
+        <p class="muted">{t('loading')}</p>
+      {/if}
+    </div>
   </div>
 </section>
 
@@ -271,6 +375,21 @@
   .panelhead { margin: 18px 0 4px; }
   .panelhead h2 { font-size: 1.45rem; margin: 0 0 4px; }
   .panelhead p { margin: 0; color: #6b6878; max-width: 760px; }
+  .lookgrid { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(300px, 1.4fr); gap: 18px; align-items: start; }
+  @media (max-width: 860px) { .lookgrid { grid-template-columns: 1fr; } }
+  .lookctl fieldset { border: 0; padding: 0; margin: 0 0 10px; display: grid; gap: 4px; }
+  .lookctl legend { font-weight: 600; margin-bottom: 4px; }
+  .imgrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 2px; }
+  .thumb { max-height: 56px; max-width: 160px; border-radius: 6px; border: 1px solid #e4e2ea; background: #f6f5f9; }
+  .upload input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .upload .btn { display: inline-block; border: 1px solid #d6d3e0; border-radius: 8px; padding: 6px 12px; cursor: pointer; background: #fff; }
+  .upload:focus-within .btn { outline: 2px solid #5b3df5; outline-offset: 2px; }
+  .lookctl .check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; text-align: left; }
+  .lookctl .check input { width: auto; margin: 0; }
+  .colrow { display: grid; grid-template-columns: 150px auto; align-items: end; gap: 10px; margin-top: 8px; }
+  .colrow label { display: grid; gap: 4px; }
+  .colrow > .hint, .colrow > .link { justify-self: start; padding-bottom: 8px; }
+  .colrow input[type='color'] { width: 56px; height: 34px; padding: 2px; border: 1px solid #d6d3e0; border-radius: 6px; background: #fff; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 16px; }
   label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
   input:not([type=checkbox]), textarea { font: inherit; padding: 8px 10px; border: 1px solid #d4d1dc; border-radius: 8px; box-sizing: border-box; width: 100%; }
@@ -288,6 +407,7 @@
   .desc { flex-basis: 100%; color: #6b6878; font-size: 0.85rem; }
   .badge { font-size: 0.72rem; background: #ece8ff; color: #3a26c9; border-radius: 999px; padding: 1px 8px; }
   .badge.off { background: #eee; color: #6b6878; }
+  .check { display: flex; align-items: center; gap: 6px; }
   .link { background: none; border: 0; color: #3a26c9; cursor: pointer; font: inherit; }
   .switch input { width: 18px; height: 18px; accent-color: #5b3df5; }
   .switch.hidden { visibility: hidden; }

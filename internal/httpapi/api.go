@@ -89,6 +89,7 @@ type API struct {
 	askDay   *limiter
 	askTrial *limiter
 	askAll   *limiter
+	imgLim   *limiter // email images per client address
 	askIP    *limiter // questions per client address and day (per instance, like all limiters here)
 	chLim    *limiter // challenges per client address
 	// the waiting list: sign-ups and confirmations per address, emails per hour
@@ -106,7 +107,7 @@ func New(svc *booking.Service, cfg Config) *API {
 		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute), badKey: newLimiter(20, time.Minute),
 		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
 		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour),
-		askIP: newLimiter(30, 24*time.Hour), chLim: newLimiter(30, time.Minute),
+		askIP: newLimiter(30, 24*time.Hour), imgLim: newLimiter(300, time.Minute), chLim: newLimiter(30, time.Minute),
 		wlJoin: newLimiter(5, 10*time.Minute), wlConfirm: newLimiter(20, 10*time.Minute), wlWide: newLimiter(30, time.Hour), wlMails: newLimiter(300, time.Hour)}
 	if a.cfg.Robot == nil {
 		key := make([]byte, 32)
@@ -209,6 +210,8 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/platform/emails/test", a.super(a.platformTest))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/emails/defaults", a.book(a.emailDefaults))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/emails/preview", a.admin(a.emailPreview))
+	m.HandleFunc("PUT /v1/admin/venues/{venue}/email-image", a.admin(a.uploadEmailImage))
+	m.HandleFunc("GET /v1/venues/{venue}/email-image/{name}", a.limitedBy(a.imgLim, a.emailImage))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/emails/test", a.person(a.emailTest))
 	m.HandleFunc("GET /v1/admin/bookings/{id}/emails", a.view(a.bookingEmails))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/emails", a.book(a.resendEmail))

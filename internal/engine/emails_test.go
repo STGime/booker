@@ -37,6 +37,14 @@ func TestValidateEmailSettings(t *testing.T) {
 		{"unknown kind", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"spam": {}}}, "email_kind"},
 		{"unknown lang", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"confirmation": {Subject: engine.I18n{"fr": "x"}}}}, "email_template"},
 		{"subject newline", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"confirmation": {Subject: engine.I18n{"en": "a\nb"}}}}, "email_template"},
+		{"look", engine.EmailSettings{Look: engine.EmailLook{Header: "logo", Image: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png", ImageW: 400, ImageH: 200,
+			HeaderBg: "#111111", HeaderFg: "#ffd23f", Accent: "#e4002b", Background: "#f0f0f0"}}, ""},
+		{"look banner", engine.EmailSettings{Look: engine.EmailLook{Header: "banner", Image: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg", ImageW: 1120, ImageH: 300}}, ""},
+		{"look header kind", engine.EmailSettings{Look: engine.EmailLook{Header: "video"}}, "email_look"},
+		{"look colour", engine.EmailSettings{Look: engine.EmailLook{HeaderBg: "red;background:url(x)"}}, "email_look"},
+		{"look image name", engine.EmailSettings{Look: engine.EmailLook{Header: "logo", Image: "../x.png", ImageW: 1, ImageH: 1}}, "email_look"},
+		{"look image needed", engine.EmailSettings{Look: engine.EmailLook{Header: "banner"}}, "email_look"},
+		{"look image size", engine.EmailSettings{Look: engine.EmailLook{Header: "logo", Image: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png"}}, "email_look"},
 		{"body too long", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"confirmation": {Body: engine.I18n{"en": long}}}}, "email_template"},
 	}
 	for _, c := range cases {

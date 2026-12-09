@@ -45,6 +45,7 @@
     c.emails.replyTo ??= '';
     c.emails.staffTo ??= [];
     c.emails.manageUrl ??= '';
+    c.emails.look ??= {};
     c.emails.reminderHours ??= 0;
     c.emails.thankYouHours ??= 0;
     c.emails.reviewUrl ??= '';
@@ -689,7 +690,7 @@
 
     {/if}
     {#if sub === 'emails'}
-      {#key cfg}<Emails emails={cfg.emails} {client} {t} defaultLang={cfg.defaultLang} timeFormat={cfg.timeFormat} {plan} {trialEnds} />{/key}
+      {#key cfg}<Emails emails={cfg.emails} {client} {t} defaultLang={cfg.defaultLang} timeFormat={cfg.timeFormat} {plan} {trialEnds} theme={cfg.theme} />{/key}
     {/if}
     {#if sub === 'backups'}
     <Backups {client} {lang} {t} tz={cfg.timeZone} {fmt} venueName={original?.name || cfg.name} onRestored={() => { load(); onSaved(); }} />
