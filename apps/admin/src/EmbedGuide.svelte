@@ -85,21 +85,21 @@
 </section>
 
 <style>
-  .guide { background: #fff; border-radius: 12px; padding: 16px 18px; margin-top: 14px; }
+  .guide { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 26px 30px 28px; margin-top: 28px; }
   .guide h3 { margin: 0 0 4px; }
   .steps { margin: 14px 0 0; padding-left: 1.4em; display: grid; gap: 14px; }
   .steps h4 { margin: 0 0 4px; font-size: 0.98rem; }
   .steps p { margin: 0 0 6px; }
   .offers { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-  .code { white-space: pre-wrap; word-break: break-all; background: #f6f5f9; border-radius: 8px; padding: 10px; font-size: 0.82rem; margin: 0 0 8px; }
-  details { border: 1px solid #e4e2ea; border-radius: 8px; padding: 6px 10px; margin-bottom: 6px; }
+  .code { white-space: pre-wrap; word-break: break-all; background: var(--paper); border-radius: 8px; padding: 10px; font-size: 0.82rem; margin: 0 0 8px; }
+  details { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin-bottom: 6px; }
   details[open] summary { margin-bottom: 4px; }
   summary { cursor: pointer; font-weight: 600; }
   details p { margin: 0; line-height: 1.5; }
   .ok { color: #1d7a3a; word-break: break-all; }
   .dev { margin-top: 14px; }
   .dev dl { margin: 6px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; align-items: baseline; }
-  .dev dt code { background: #f6f5f9; border-radius: 4px; padding: 1px 5px; font-size: 0.8rem; }
+  .dev dt code { background: var(--paper); border-radius: 4px; padding: 1px 5px; font-size: 0.8rem; }
   .dev dd { margin: 0; }
   @media (max-width: 720px) { .dev dl { grid-template-columns: 1fr; } .dev dd { margin-bottom: 6px; } }
 </style>

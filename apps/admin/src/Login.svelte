@@ -108,15 +108,15 @@
 </form>
 
 <style>
-  .login { max-width: 360px; margin-top: 24px; display: flex; flex-direction: column; gap: 10px; background: #fff; padding: 20px; border-radius: 12px; }
+  .login { max-width: 400px; margin: 64px auto 0; display: flex; flex-direction: column; gap: 10px; background: var(--card); border: 1px solid var(--line); padding: 26px 28px; border-radius: 14px; }
   .login h2 { margin: 0 0 4px; font-size: 1.1rem; }
-  label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: #6b6878; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
   .switch { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .link { background: none; border: 0; padding: 0; color: #3a26c9; cursor: pointer; font: inherit; font-size: 0.85rem; }
-  .hint { color: #6b6878; font-size: 0.8rem; margin: 0; }
-  .error { color: #c62828; margin: 0; }
+  .link { background: none; border: 0; padding: 0; color: var(--primary-ink); cursor: pointer; font: inherit; font-size: 0.85rem; }
+  .hint { color: var(--muted); font-size: 0.8rem; margin: 0; }
+  .error { color: var(--bad); margin: 0; }
   .ok { color: #1b7a3a; margin: 0; }
-  details { margin-top: 8px; font-size: 0.8rem; color: #6b6878; display: flex; flex-direction: column; gap: 8px; }
+  details { margin-top: 8px; font-size: 0.8rem; color: var(--muted); display: flex; flex-direction: column; gap: 8px; }
   details[open] { display: flex; }
   summary { cursor: pointer; }
 </style>

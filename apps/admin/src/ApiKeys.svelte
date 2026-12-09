@@ -131,12 +131,12 @@
   .secret .copyfail { color: #a33; }
   .secret code { font-size: 0.85rem; word-break: break-all; background: #fff; padding: 4px 6px; border-radius: 4px; flex: 1 1 260px; }
   .new { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 12px; }
-  .new label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: #6b6878; }
+  .new label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
   table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #f0eef4; vertical-align: top; }
-  th { font-size: 0.75rem; color: #6b6878; font-weight: 600; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  th { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
   tr.revoked td { color: #9a97a6; }
-  .hint { color: #6b6878; font-size: 0.85rem; margin-top: 12px; }
-  .muted { color: #6b6878; }
-  .error { color: #c62828; }
+  .hint { color: var(--muted); font-size: 0.85rem; margin-top: 12px; }
+  .muted { color: var(--muted); }
+  .error { color: var(--bad); }
 </style>

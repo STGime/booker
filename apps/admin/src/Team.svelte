@@ -87,18 +87,18 @@
 </section>
 
 <style>
-  .card { max-width: 640px; margin-top: 16px; display: flex; flex-direction: column; gap: 10px; background: #fff; padding: 20px; border-radius: 12px; }
+  .card { max-width: 640px; margin-top: 16px; display: flex; flex-direction: column; gap: 10px; background: var(--card); border: 1px solid var(--line); padding: 26px 28px; border-radius: 14px; }
   .card h2 { margin: 0; font-size: 1.1rem; }
   table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-  th { text-align: left; font-size: 0.75rem; color: #6b6878; padding: 4px 6px; border-bottom: 1px solid #e4e2ea; }
-  td { padding: 4px 6px; border-bottom: 1px solid #f0eef4; }
+  th { text-align: left; font-size: 0.75rem; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 4px 6px; border-bottom: 1px solid var(--line-soft); }
   .r { text-align: right; }
-  .you { color: #6b6878; }
+  .you { color: var(--muted); }
   .add { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
-  label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: #6b6878; }
-  .link { background: none; border: 0; padding: 0; color: #3a26c9; cursor: pointer; font: inherit; }
-  .danger { color: #c62828; }
-  .hint { color: #6b6878; font-size: 0.85rem; margin: 0; }
-  .error { color: #c62828; margin: 0; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+  .link { background: none; border: 0; padding: 0; color: var(--primary-ink); cursor: pointer; font: inherit; }
+  .danger { color: var(--bad); }
+  .hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
+  .error { color: var(--bad); margin: 0; }
   .ok { color: #1b7a3a; margin: 0; }
 </style>
