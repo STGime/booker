@@ -114,6 +114,9 @@ func (s *Service) MyVenues(ctx context.Context, userID string, super bool) ([]My
 			return nil, err
 		}
 		for _, id := range ids {
+			if store.IsSandbox(id) { // someone's demo session
+				continue
+			}
 			if v, err := s.Store.GetVenue(ctx, id); err == nil {
 				out = append(out, s.myVenue(ctx, v, RoleAdmin))
 			}
@@ -240,7 +243,7 @@ var reservedIDs = map[string]bool{"schwarzlicht-insel": true, "admin": true, "ap
 	"support": true, "help": true, "status": true, "billing": true, "platform": true, "demo": true, "test": true}
 
 func (s *Service) createVenue(ctx context.Context, id, userID, email, name, tz, lang string, su fixture.Setup) (engine.Venue, error) {
-	if reservedIDs[id] {
+	if reservedIDs[id] || store.IsSandbox(id) {
 		return engine.Venue{}, errTaken
 	}
 	if _, err := s.Store.GetVenue(ctx, id); err == nil {
@@ -301,6 +304,9 @@ func slug(name string) string {
 	s := strings.Trim(b.String(), "-")
 	if len(s) < 3 {
 		s = "venue-" + newID()[:6]
+	}
+	if store.IsSandbox(s) || s == "sbx" {
+		s = "venue-" + s // demo copies are sbx-…, and are deleted
 	}
 	return s
 }
@@ -446,4 +452,14 @@ func lastOwner(ms []store.Membership, userID string) bool {
 		}
 	}
 	return isOwner && owners == 1
+}
+
+// VenueAs: one venue as the venue list shows it, with the given role (a
+// demo session's copy).
+func (s *Service) VenueAs(ctx context.Context, venueID, role string) (MyVenue, error) {
+	v, err := s.Store.GetVenue(ctx, venueID)
+	if err != nil {
+		return MyVenue{}, err
+	}
+	return s.myVenue(ctx, v, role), nil
 }

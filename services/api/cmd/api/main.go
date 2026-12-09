@@ -13,6 +13,8 @@
 //	BACKFILL_GUEST_KEYS  venue ids: set guest keys on bookings written before them
 //	BACKUPS              1 = daily venue backups into the storage (default with STORE=eurobase)
 //	BACKUP_HOUR          venue-local hour after which the daily backup runs (default 3)
+//	QUESTIONS_TO         where "Ask us!" questions from the demo are emailed (optional; they are listed in the platform area)
+//	DEMO_ACCESS          1 (default) = confirmed waiting-list addresses get a demo login (needs DEMO_VENUE, APP_URL)
 //	ROBOT_KEY            key for the robot check (default: derived from EUROBASE_API_KEY and PROXY_SECRET)
 //	CRON_SECRET          enables scheduled jobs by HTTP (POST / {"job","secret"}), for
 //	                     servers that scale to zero; then set BACKUPS=0
@@ -162,6 +164,13 @@ func main() {
 			os.Exit(1)
 		}
 	}
+	// Trying the app: confirmed waiting-list addresses get a password for
+	// their own copy of the demo venue (DEMO_ACCESS=0 turns it off).
+	if cfg.Waitlist != nil && cfg.DemoVenue != "" && env("DEMO_ACCESS", "1") == "1" && os.Getenv("APP_URL") != "" {
+		cfg.Waitlist.Demo, cfg.Waitlist.AppURL = true, os.Getenv("APP_URL")
+		cfg.QuestionsTo = os.Getenv("QUESTIONS_TO")
+		log.Info("demo access for the waiting list", "app", cfg.Waitlist.AppURL)
+	}
 	// The free-text search in the widget: the model only reads the text;
 	// times and prices come from the engine. Production: Mistral via
 	// Scaleway (EU); development: via fal.ai, with fixture data only.
@@ -179,6 +188,9 @@ func main() {
 	// ROBOT_KEY, else derived from the secrets every instance has. Used
 	// answers are kept in the store, so each works once on any instance.
 	if k := os.Getenv("ROBOT_KEY") + "\x00" + os.Getenv("EUROBASE_API_KEY") + "\x00" + os.Getenv("PROXY_SECRET"); k != "\x00\x00" {
+		// demo sessions are signed with a key from the same secrets
+		ses := sha256.Sum256([]byte("booker demo session\x00" + k))
+		cfg.SessionKey = ses[:]
 		sum := sha256.Sum256([]byte("booker robot check\x00" + k))
 		cfg.Robot = &pow.Issuer{Secret: hex.EncodeToString(sum[:]), Claim: st.ClaimOnce}
 	} else if env("STORE", "memory") != "memory" {

@@ -91,6 +91,19 @@ func (a *API) Housekeeping(ctx context.Context) []error {
 			slog.Info("waitlist: purged unconfirmed", "n", n)
 		}
 	}
+	// questions from the demo are kept for a year
+	if qs, err := a.svc.Store.Questions(ctx); err == nil {
+		for _, q := range qs {
+			if a.svc.Now().Sub(q.CreatedAt) > 365*24*time.Hour {
+				_ = a.svc.Store.DeleteQuestion(ctx, q.ID)
+			}
+		}
+	}
+	if n, err := a.svc.PurgeSandboxes(ctx); err != nil {
+		errs = append(errs, err)
+	} else if n > 0 {
+		slog.Info("demo: ended sessions cleared", "n", n)
+	}
 	if n, err := a.svc.Store.PurgeClaims(ctx, a.svc.Now()); err != nil {
 		errs = append(errs, err)
 	} else if n > 0 {

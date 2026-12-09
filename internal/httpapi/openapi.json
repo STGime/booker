@@ -4246,6 +4246,304 @@
     ]
    }
   },
+  "/v1/demo/login": {
+   "post": {
+    "tags": [
+     "site"
+    ],
+    "summary": "Sign in to try the app (confirmed waiting-list address and the emailed password)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "token": {
+           "type": "string",
+           "description": "bearer token for this session"
+          },
+          "venue": {
+           "type": "string",
+           "description": "the session's own copy of the demo venue"
+          },
+          "expiresAt": {
+           "type": "string",
+           "format": "date-time"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "email": {
+          "type": "string"
+         },
+         "password": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "email",
+         "password"
+        ]
+       }
+      }
+     }
+    },
+    "description": "Each sign-in gets a fresh copy of the demo venue (the previous one is deleted). The token reaches only that venue, as its admin, and not the team, API keys, backups or GDPR routes. 401 wrong email or password, 429 too many tries, 503 busy."
+   }
+  },
+  "/v1/demo/logout": {
+   "post": {
+    "tags": [
+     "site"
+    ],
+    "summary": "End a demo session: its copy of the demo venue is deleted",
+    "responses": {
+     "204": {
+      "description": "done"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/demo/question": {
+   "post": {
+    "tags": [
+     "site"
+    ],
+    "summary": "Ask us! A question from someone trying the app (demo session only)",
+    "responses": {
+     "202": {
+      "description": "received"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "message": {
+          "type": "string",
+          "maxLength": 2000
+         },
+         "page": {
+          "type": "string",
+          "description": "where in the app (route)"
+         },
+         "lang": {
+          "type": "string",
+          "enum": [
+           "en",
+           "de"
+          ]
+         }
+        },
+        "required": [
+         "message"
+        ]
+       }
+      }
+     }
+    },
+    "description": "At most 5 per hour. Kept for the platform's superusers (and emailed to QUESTIONS_TO if set), deleted after a year.",
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/platform/questions": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Questions from people trying the app, newest first (superusers)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "questions": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "email": {
+              "type": "string"
+             },
+             "message": {
+              "type": "string"
+             },
+             "page": {
+              "type": "string"
+             },
+             "lang": {
+              "type": "string"
+             },
+             "created_at": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "answered_at": {
+              "type": "string",
+              "format": "date-time"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/platform/questions/{id}/answered": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Mark a question answered (superusers)",
+    "responses": {
+     "204": {
+      "description": "done"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
+  "/v1/platform/questions/{id}": {
+   "delete": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Delete a question (superusers)",
+    "responses": {
+     "204": {
+      "description": "done"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ]
+   }
+  },
   "/v1/waitlist": {
    "post": {
     "tags": [
@@ -5486,6 +5784,7 @@
        "not_an_image",
        "image_size",
        "too_many_images",
+       "demo",
        "unauthorized",
        "account_suspended",
        "email_not_confirmed",

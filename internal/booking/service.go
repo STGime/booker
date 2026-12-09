@@ -161,6 +161,8 @@ func (s *Service) UpdateVenue(ctx context.Context, v engine.Venue, force bool) (
 		}
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return nil, err
+	} else if store.IsSandbox(v.ID) {
+		return nil, err // a demo copy that was deleted stays deleted
 	}
 	now := s.Now()
 	as, err := s.Store.Allocations(ctx, v.ID, now, now.AddDate(2, 0, 0))

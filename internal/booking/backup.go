@@ -493,6 +493,9 @@ func (s *Service) DailyBackups(ctx context.Context, at int) []error {
 	}
 	var errs []error
 	for _, id := range ids {
+		if store.IsSandbox(id) { // demo sessions: gone in hours anyway
+			continue
+		}
 		if err := s.dailyBackup(ctx, id, at); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", id, err))
 		}

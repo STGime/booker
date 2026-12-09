@@ -137,9 +137,12 @@ func (s *Eurobase) schema() map[string][]col {
 		s.t("api_keys"): {id, txt("venue_id"), txt("name"), txt("prefix"), txt("scope"), txt("created_by"), ts("created_at"),
 			tsN("last_used_at"), tsN("revoked_at"), owner},
 		s.t("waitlist"): {id, txt("email"), txt("lang"), txt("kind"), txt("source"), txt("consent"), txt("token_hash"),
-			txt("prev_token_hash"), {Name: "sends", Type: "bigint", Nullable: true}, tsN("sends_since"), tsN("token_sent_at"), tsN("confirmed_at"), ts("created_at"), owner},
-		s.t("claims"):   {id, ts("expires_at"), owner},
-		s.t("settings"): {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
+			txt("prev_token_hash"), {Name: "sends", Type: "bigint", Nullable: true}, tsN("sends_since"), tsN("token_sent_at"), tsN("confirmed_at"), ts("created_at"),
+			{Name: "demo_hash", Type: "text", Nullable: true, Added: true}, {Name: "demo_prev_hash", Type: "text", Nullable: true, Added: true},
+			{Name: "demo_venue", Type: "text", Nullable: true, Added: true}, owner},
+		s.t("claims"):    {id, ts("expires_at"), owner},
+		s.t("questions"): {id, txt("email"), txt("message"), txt("page"), txt("lang"), ts("created_at"), tsN("answered_at"), owner},
+		s.t("settings"):  {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
 		s.t("emails"): {id, txt("venue_id"), txt("booking_id"), txt("kind"), txt("status"), num("attempts"),
 			txt("error"), txt("provider_id"), ts("created_at"), tsN("sent_at"), owner},
 		s.t("locks"): {id, txt("token"), ts("expires_at"), owner,
@@ -1045,6 +1048,12 @@ func (s *Eurobase) UpdateWaitlist(ctx context.Context, e WaitlistEntry, fields .
 			patch[f] = e.SendsSince
 		case "confirmed_at":
 			patch[f] = e.ConfirmedAt
+		case "demo_hash":
+			patch[f] = e.DemoHash
+		case "demo_prev_hash":
+			patch[f] = e.DemoPrevHash
+		case "demo_venue":
+			patch[f] = e.DemoVenue
 		case "lang":
 			patch[f] = e.Lang
 		case "kind":
@@ -1104,4 +1113,74 @@ func (s *Eurobase) PurgeClaims(ctx context.Context, now time.Time) (int, error) 
 		n += len(ids)
 	}
 	return n, nil
+}
+
+func (s *Eurobase) DeleteVenue(ctx context.Context, venueID string) error {
+	if err := s.DeleteVenueData(ctx, venueID); err != nil {
+		return err
+	}
+	ms, err := s.VenueMembers(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	for _, m := range ms {
+		if err := s.DeleteMembership(ctx, venueID, m.UserID); err != nil {
+			return err
+		}
+	}
+	// rows that DeleteVenueData keeps (the venue lives on there)
+	for _, table := range []string{"emails", "api_keys", "erasures"} {
+		type row struct {
+			ID string `json:"id"`
+		}
+		rs, err := list[row](ctx, s, s.t(table), url.Values{"venue_id": eq(venueID)})
+		if err != nil {
+			return err
+		}
+		ids := make([]string, len(rs))
+		for i, r := range rs {
+			ids[i] = r.ID
+		}
+		if err := s.bulkDelete(ctx, table, ids); err != nil {
+			return err
+		}
+	}
+	for _, table := range []string{"plans", "venues"} {
+		err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t(table)+"/"+url.PathEscape(venueID), nil, nil, nil)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Eurobase) InsertQuestion(ctx context.Context, q Question) error {
+	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("questions"), nil, q, nil)
+}
+
+func (s *Eurobase) Questions(ctx context.Context) ([]Question, error) {
+	qs, err := list[Question](ctx, s, s.t("questions"), url.Values{})
+	sortQuestions(qs)
+	return qs, err
+}
+
+func (s *Eurobase) UpdateQuestion(ctx context.Context, q Question, fields ...string) error {
+	patch := map[string]any{}
+	for _, f := range fields {
+		switch f {
+		case "answered_at":
+			patch[f] = q.AnsweredAt
+		default:
+			return fmt.Errorf("store: unknown question field %q", f)
+		}
+	}
+	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("questions")+"/"+url.PathEscape(q.ID), nil, patch, nil)
+}
+
+func (s *Eurobase) DeleteQuestion(ctx context.Context, id string) error {
+	err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("questions")+"/"+url.PathEscape(id), nil, nil, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
 }

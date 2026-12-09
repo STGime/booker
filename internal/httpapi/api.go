@@ -70,6 +70,12 @@ type Config struct {
 	// Its bookings are cancelled again an hour after they were made (the
 	// emails job); it is on trial, so it sends no emails.
 	DemoVenue string
+	// QuestionsTo: where "Ask us!" questions are emailed ("" = only kept
+	// for the platform area).
+	QuestionsTo string
+	// SessionKey signs demo sessions (demo.go); the same on every instance.
+	// nil = a random one (fine for one instance).
+	SessionKey []byte
 	// Robot: the proof-of-work check (ALTCHA) in front of the assistant.
 	// Its secret must be the same on every instance; nil makes one with a
 	// random secret (fine for one instance).
@@ -78,21 +84,25 @@ type Config struct {
 
 // API is the HTTP handler.
 type API struct {
-	svc      *booking.Service
-	cfg      Config
-	mux      *http.ServeMux
-	lim      *limiter
-	quoteLim *limiter
-	roles    roleCache
-	mails    sync.WaitGroup
-	askLim   *limiter
-	askDay   *limiter
-	askTrial *limiter
-	askAll   *limiter
-	imgLim   *limiter // email images per client address
-	imgUp    *limiter // email image uploads per venue
-	askIP    *limiter // questions per client address and day (per instance, like all limiters here)
-	chLim    *limiter // challenges per client address
+	svc        *booking.Service
+	cfg        Config
+	mux        *http.ServeMux
+	lim        *limiter
+	quoteLim   *limiter
+	roles      roleCache
+	mails      sync.WaitGroup
+	askLim     *limiter
+	askDay     *limiter
+	askTrial   *limiter
+	askAll     *limiter
+	imgLim     *limiter // email images per client address
+	imgUp      *limiter // email image uploads per venue
+	demoIP     *limiter // demo sign-ins per client address
+	demoMail   *limiter // demo sign-ins per address
+	questLim   *limiter // questions per demo session
+	sessionKey []byte
+	askIP      *limiter // questions per client address and day (per instance, like all limiters here)
+	chLim      *limiter // challenges per client address
 	// the waiting list: sign-ups and confirmations per address, emails per hour
 	wlJoin, wlConfirm, wlWide, wlMails *limiter
 	keyLim                             *limiter // per API key
@@ -108,8 +118,13 @@ func New(svc *booking.Service, cfg Config) *API {
 		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute), badKey: newLimiter(20, time.Minute),
 		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
 		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour),
-		askIP: newLimiter(30, 24*time.Hour), imgLim: newLimiter(300, time.Minute), imgUp: newLimiter(EmailImagesPerHour, time.Hour), chLim: newLimiter(30, time.Minute),
+		askIP: newLimiter(30, 24*time.Hour), imgLim: newLimiter(300, time.Minute), imgUp: newLimiter(EmailImagesPerHour, time.Hour), demoIP: newLimiter(20, 10*time.Minute), demoMail: newLimiter(10, time.Hour), questLim: newLimiter(QuestionsPerHour, time.Hour), chLim: newLimiter(30, time.Minute),
 		wlJoin: newLimiter(5, 10*time.Minute), wlConfirm: newLimiter(20, 10*time.Minute), wlWide: newLimiter(30, time.Hour), wlMails: newLimiter(300, time.Hour)}
+	a.sessionKey = a.cfg.SessionKey
+	if len(a.sessionKey) == 0 {
+		a.sessionKey = make([]byte, 32)
+		_, _ = rand.Read(a.sessionKey)
+	}
 	if a.cfg.Robot == nil {
 		key := make([]byte, 32)
 		_, _ = rand.Read(key)
@@ -157,6 +172,12 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("DELETE /v1/platform/waitlist/{id}", a.super(a.deleteWaitlist))
 	m.HandleFunc("GET /v1/auth/config", a.authConfig)
 	m.HandleFunc("GET /v1/me", a.signedIn(a.me))
+	m.HandleFunc("POST /v1/demo/login", a.limitedBy(a.demoIP, a.demoLogin))
+	m.HandleFunc("POST /v1/demo/logout", a.demoLogout)
+	m.HandleFunc("POST /v1/demo/question", a.signedIn(a.demoQuestion))
+	m.HandleFunc("GET /v1/platform/questions", a.super(a.platformQuestions))
+	m.HandleFunc("POST /v1/platform/questions/{id}/answered", a.super(a.answerQuestion))
+	m.HandleFunc("DELETE /v1/platform/questions/{id}", a.super(a.deleteQuestion))
 	m.HandleFunc("POST /v1/me/venues", a.signedIn(a.createVenue))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/members", a.person(a.members))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/api-keys", a.person(a.apiKeys))
@@ -389,6 +410,15 @@ func (l *limiter) full(key string) bool {
 		}
 	}
 	return n >= l.n
+}
+
+// undo takes back key's latest hit (a reserved try that turned out fine).
+func (l *limiter) undo(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if h := l.hits[key]; len(h) > 0 {
+		l.hits[key] = h[:len(h)-1]
+	}
 }
 
 func (l *limiter) allow(key string) bool {
