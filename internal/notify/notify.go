@@ -50,7 +50,7 @@ type Notifier struct {
 	// AppURL: the admin app, for buttons in platform emails ("" = none).
 	AppURL string
 	// PublicURL: where the API is reached from outside (e.g.
-	// https://tobelo.app), for the images in emails. "" = no images, the
+	// https://<brand domain>), for the images in emails. "" = no images, the
 	// venue's name instead.
 	PublicURL string
 }
