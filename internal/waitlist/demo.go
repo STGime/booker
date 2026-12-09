@@ -65,23 +65,32 @@ func newPassword() string {
 // can't take the memory of the instance.
 var hashing = make(chan struct{}, 4)
 
-func argonKey(pw string, salt []byte) []byte {
-	hashing <- struct{}{}
+// argonKey waits for a slot (nil when ctx ends first).
+func argonKey(ctx context.Context, pw string, salt []byte) []byte {
+	select {
+	case hashing <- struct{}{}:
+	case <-ctx.Done():
+		return nil
+	}
 	defer func() { <-hashing }()
 	return argon2.IDKey([]byte(pw), salt, 2, 19*1024, 1, 32)
 }
 
-func hashPassword(pw string) string {
+func hashPassword(ctx context.Context, pw string) (string, error) {
 	salt := make([]byte, 16)
 	_, _ = rand.Read(salt)
-	return "argon2id$" + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(argonKey(pw, salt))
+	k := argonKey(ctx, pw, salt)
+	if k == nil {
+		return "", ctx.Err()
+	}
+	return "argon2id$" + base64.RawStdEncoding.EncodeToString(salt) + "$" + base64.RawStdEncoding.EncodeToString(k), nil
 }
 
 // dummyHash: compared against when there is no password to check, so a
 // wrong address takes as long as a wrong password.
-var dummyHash = hashPassword("not a password")
+var dummyHash, _ = hashPassword(context.Background(), "not a password")
 
-func checkPassword(hash, pw string) bool {
+func checkPassword(ctx context.Context, hash, pw string) bool {
 	parts := strings.Split(hash, "$")
 	if len(parts) != 3 || parts[0] != "argon2id" {
 		return false
@@ -91,14 +100,18 @@ func checkPassword(hash, pw string) bool {
 	if err1 != nil || err2 != nil || len(want) != 32 {
 		return false
 	}
-	return subtle.ConstantTimeCompare(argonKey(pw, salt), want) == 1
+	got := argonKey(ctx, pw, salt)
+	return got != nil && subtle.ConstantTimeCompare(got, want) == 1
 }
 
 // grantDemo gives a confirmed address a new demo password and emails it;
 // the one sent before keeps working.
 func (s *Service) grantDemo(ctx context.Context, e store.WaitlistEntry) error {
 	pw := newPassword()
-	h := hashPassword(pw)
+	h, err := hashPassword(ctx, pw)
+	if err != nil {
+		return err
+	}
 	e.DemoPrevHash, e.DemoHash = e.DemoHash, &h
 	if err := s.Store.UpdateWaitlist(ctx, e, "demo_hash", "demo_prev_hash"); err != nil {
 		return err
@@ -140,17 +153,22 @@ func (s *Service) DemoLogin(ctx context.Context, email, password string) (store.
 		return store.WaitlistEntry{}, err
 	}
 	password = strings.TrimSpace(password)
-	if err != nil || e.ConfirmedAt == nil || e.DemoHash == nil {
-		checkPassword(dummyHash, password)
-		return store.WaitlistEntry{}, ErrLogin
+	// always two compares (this password and the one before), so the
+	// time doesn't tell whether the address is on the list
+	cur, prev := dummyHash, dummyHash
+	known := err == nil && e.ConfirmedAt != nil && e.DemoHash != nil
+	if known {
+		cur = *e.DemoHash
+		if e.DemoPrevHash != nil {
+			prev = *e.DemoPrevHash
+		}
 	}
-	ok := checkPassword(*e.DemoHash, password)
-	if e.DemoPrevHash != nil {
-		ok = checkPassword(*e.DemoPrevHash, password) || ok
-	} else {
-		checkPassword(dummyHash, password) // the same time either way
+	ok1 := checkPassword(ctx, cur, password)
+	ok2 := checkPassword(ctx, prev, password)
+	if ctx.Err() != nil {
+		return store.WaitlistEntry{}, ctx.Err()
 	}
-	if !ok {
+	if !known || !ok1 && !(ok2 && e.DemoPrevHash != nil) {
 		return store.WaitlistEntry{}, ErrLogin
 	}
 	return e, nil

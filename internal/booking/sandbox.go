@@ -118,11 +118,13 @@ func (s *Service) DeleteSandbox(ctx context.Context, id string) error {
 // PurgeSandboxes deletes the copies whose session has ended, and copies
 // left without a plan (a crash while creating one); it returns how many.
 func (s *Service) PurgeSandboxes(ctx context.Context) (int, error) {
-	ps, err := s.Store.Plans(ctx)
+	// venues first: a copy gets its plan before its venue, so one created
+	// in between still has its plan in the second read
+	ids, err := s.Store.VenueIDs(ctx)
 	if err != nil {
 		return 0, err
 	}
-	ids, err := s.Store.VenueIDs(ctx)
+	ps, err := s.Store.Plans(ctx)
 	if err != nil {
 		return 0, err
 	}

@@ -412,6 +412,15 @@ func (l *limiter) full(key string) bool {
 	return n >= l.n
 }
 
+// undo takes back key's latest hit (a reserved try that turned out fine).
+func (l *limiter) undo(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if h := l.hits[key]; len(h) > 0 {
+		l.hits[key] = h[:len(h)-1]
+	}
+}
+
 func (l *limiter) allow(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()

@@ -84,14 +84,18 @@ func (a *API) demoLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	// guesses: wrong passwords per address (signing in again and again
 	// with the right one is fine), and all tries per client address
+	// (each try takes a slot first, so tries sent at once count too; a
+	// right password gives it back)
 	addr := waitlist.CleanEmail(in.Email)
-	if a.demoMail.full(addr) {
+	if !a.demoMail.allow(addr) {
 		writeJSON(w, 429, apiError{Code: "rate_limited", Message: "too many tries, wait a bit"})
 		return
 	}
 	e, err := a.cfg.Waitlist.DemoLogin(r.Context(), in.Email, in.Password)
+	if err == nil {
+		a.demoMail.undo(addr)
+	}
 	if errors.Is(err, waitlist.ErrLogin) {
-		a.demoMail.allow(addr)
 		writeJSON(w, 401, apiError{Code: "unauthorized", Message: "email or password not right"})
 		return
 	}
