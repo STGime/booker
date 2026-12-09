@@ -1,6 +1,7 @@
 <script>
   import { ApiError } from './lib/api.js';
   import TimeInput from './TimeInput.svelte';
+  import EmbedGuide from './EmbedGuide.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import Widget from '../../widget/src/Widget.svelte';
   import Backups from './Backups.svelte';
@@ -113,14 +114,6 @@
     `${tag('script')} src="${attr(api.replace(/\/$/, ''))}/widget.js" defer></${'script'}>\n` +
       `${tag(brand.widgetTag)} api="${attr(api)}" venue="${attr(venueId)}"${previewOffers.length ? ` offers="${attr(previewOffers.join(','))}"` : ''}></${brand.widgetTag}>`,
   );
-  let copied = $state(false);
-  async function copyEmbed() {
-    try {
-      await navigator.clipboard.writeText(embed);
-      copied = true;
-      setTimeout(() => (copied = false), 2000);
-    } catch {}
-  }
 
   // What goes to the API: combination groups still being picked (under 2
   // tables) are left out, without touching the form.
@@ -409,6 +402,7 @@
     {/if}
     {#if sub === 'widget'}
     <header class="panelhead"><h2>{t('widgetTab')}</h2><p>{t('widgetIntro')}</p></header>
+    <EmbedGuide {t} {lang} {embed} {api} offers={cfg.offers} bind:selected={previewOffers} manageUrl={cfg.emails?.manageUrl} onEmails={() => (sub = 'emails')} />
     <section>
       <h3>{t('assistantTitle')}</h3>
       <label class="check"><input type="checkbox" checked={!cfg.assistantOff} onchange={(e) => (cfg.assistantOff = !e.currentTarget.checked)} /> {t('assistantOn')}</label>
@@ -442,19 +436,6 @@
               {#each Object.keys(FONTS) as f}<option value={f}>{t(`themeFont_${f}`)}</option>{/each}
             </select>
           </label>
-          <fieldset>
-            <legend>{t('embedOffers')}</legend>
-            <p class="hint">{t('embedOffersHint')}</p>
-            {#each cfg.offers as o (o.id)}
-              <label class="check"><input type="checkbox" value={o.id} bind:group={previewOffers} /> {o.name?.[lang] || o.name?.en || o.id}</label>
-            {/each}
-          </fieldset>
-          <div class="embed">
-            <span class="label">{t('embedCode')}</span>
-            <pre>{embed}</pre>
-            <button onclick={copyEmbed}>{t('copyCode')}</button> <span aria-live="polite" class="hint">{copied ? t('copied') : ''}</span>
-            <p class="hint">{t('embedHint')}</p>
-          </div>
         </div>
         <div class="look-preview" style={previewStyle} role="region" aria-label={t('preview')}>
           <span class="label">{t('preview')}{#if dirty} · {t('previewUnsaved')}{/if}</span>
