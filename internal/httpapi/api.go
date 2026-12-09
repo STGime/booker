@@ -17,6 +17,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"regexp"
 	"sort"
 	"strconv"
@@ -1244,6 +1245,19 @@ func (a *API) mergeGuest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) guestExport(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("format") == "xlsx" {
+		// for sending to the guest: an Excel file in their language
+		data, name, err := a.svc.ExportGuestXLSX(r.Context(), r.PathValue("venue"), r.PathValue("key"), r.URL.Query().Get("lang"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+		w.Header().Set("Content-Disposition", `attachment; filename="guest-export.xlsx"; filename*=UTF-8''`+url.PathEscape(name))
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(data)
+		return
+	}
 	ex, err := a.svc.ExportGuest(r.Context(), r.PathValue("venue"), r.PathValue("key"))
 	if err != nil {
 		fail(w, err)

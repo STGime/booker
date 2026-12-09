@@ -524,6 +524,18 @@ func TestGuestEndpoints(t *testing.T) {
 		t.Fatalf("export: %v %v", err, res)
 	}
 	res.Body.Close()
+	// the same as an Excel file, for sending to the guest
+	req, _ = http.NewRequest("GET", g+"/export?format=xlsx&lang=de", nil)
+	req.Header.Set("Authorization", "Bearer secret")
+	res, err = http.DefaultClient.Do(req)
+	if err != nil || res.StatusCode != 200 || res.Header.Get("Content-Type") != "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+		!strings.Contains(res.Header.Get("Content-Disposition"), `filename*=UTF-8''Schwarzlicht-Insel-Daten-Anna.xlsx`) {
+		t.Fatalf("xlsx export: %v %v", err, res)
+	}
+	if body, _ := io.ReadAll(res.Body); !bytes.HasPrefix(body, []byte("PK")) {
+		t.Fatal("not a zip")
+	}
+	res.Body.Close()
 	// a cancelled booking that hasn't happened yet still blocks deletion
 	if code := call(t, "DELETE", g, "secret", nil, &e); code != 409 {
 		t.Fatalf("forget with a cancelled future booking: %d", code)

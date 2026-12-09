@@ -3329,7 +3329,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "Everything stored about a guest (GDPR)",
+    "summary": "Everything stored about a guest (GDPR): JSON, or with format=xlsx an Excel file to send to the guest",
     "responses": {
      "200": {
       "description": "OK",
@@ -3369,6 +3369,32 @@
        "type": "string"
       },
       "description": "guest key from the guest list"
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "json",
+        "xlsx"
+       ]
+      },
+      "description": "xlsx: an Excel file (guest details, bookings, files) in lang"
+     },
+     {
+      "name": "lang",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "en",
+        "de"
+       ]
+      },
+      "description": "language of the Excel file (default: the venue's)"
      }
     ],
     "security": [
