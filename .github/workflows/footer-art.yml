@@ -1,0 +1,37 @@
+# One-off: footer artwork for the website, made with fal.ai (repo secret
+# FAL_AI_KEY). Runs on pushes to chore/footer-art and commits the images
+# to that branch; removed before merging.
+name: footer-art
+on:
+  push:
+    branches: [chore/footer-art]
+    paths: [apps/site/art/prompts.json]
+permissions:
+  contents: write
+jobs:
+  art:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: generate
+        env:
+          FAL_AI_KEY: ${{ secrets.FAL_AI_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$FAL_AI_KEY" || { echo "secret FAL_AI_KEY is missing"; exit 1; }
+          mkdir -p apps/site/art/out
+          n=$(jq length apps/site/art/prompts.json)
+          for i in $(seq 0 $((n-1))); do
+            body=$(jq -c ".[$i] | {prompt, aspect_ratio: \"21:9\", num_images: 1, output_format: \"jpeg\", enable_safety_checker: true, raw: false}" apps/site/art/prompts.json)
+            name=$(jq -r ".[$i].name" apps/site/art/prompts.json)
+            url=$(curl -sS --fail-with-body -X POST https://fal.run/fal-ai/flux-pro/v1.1-ultra \
+              -H "Authorization: Key $FAL_AI_KEY" -H 'Content-Type: application/json' -d "$body" | jq -r '.images[0].url')
+            curl -sS --fail -o "apps/site/art/out/$name.jpg" "$url"
+            echo "$name ok"
+          done
+      - name: commit
+        run: |
+          git config user.name "footer-art"
+          git config user.email "footer-art@users.noreply.github.com"
+          git add apps/site/art/out
+          git commit -m "chore: footer artwork from fal.ai [skip ci]" && git push
