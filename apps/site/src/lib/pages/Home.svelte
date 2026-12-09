@@ -12,7 +12,7 @@
 <section class="hero">
   <div class="wrap grid">
     <div class="text">
-      <p class="label">{h.eyebrow}</p>
+      <p class="audience">{h.eyebrow}</p>
       <h1>{h.h1}</h1>
       <p class="lead">{h.lead}</p>
       <ul class="points">
@@ -109,7 +109,10 @@
   .benefits dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 22px 32px; }
   .benefits dt { font-weight: 600; margin-bottom: 4px; }
   .benefits dd { margin: 0; color: var(--muted); font-size: 0.95rem; }
-  .text h1 { margin-top: 12px; max-width: 16ch; }
+  /* who it is for: the first thing to read */
+  .audience { display: inline-block; margin: 0; padding: 8px 16px; border-radius: 14px; background: color-mix(in srgb, var(--primary) 10%, transparent);
+    border: 2px solid var(--primary); color: var(--primary); font-weight: 700; font-size: clamp(1.05rem, 1.7vw, 1.35rem); line-height: 1.3; }
+  .text h1 { margin-top: 20px; max-width: 16ch; }
   .points { list-style: none; padding: 0; margin: 24px 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
   .points li { font-weight: 500; padding-left: 18px; position: relative; }
   .points li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 8px; height: 8px; background: var(--accent); }
