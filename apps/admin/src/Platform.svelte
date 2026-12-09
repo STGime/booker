@@ -9,7 +9,7 @@
   let { client, t, lang, errText, sub: initial = '', onOpenVenue } = $props();
 
   // sub-tabs, each with its own address (#platform/users …)
-  const TAB_LABEL = { overview: 'platformOverview', users: 'platformUsers', emails: 'platformEmailsTab', waitlist: 'waitlistTab' };
+  const TAB_LABEL = { overview: 'platformOverview', users: 'platformUsers', emails: 'platformEmailsTab', waitlist: 'waitlistTab', questions: 'questionsTab' };
   let sub = $state(PLATFORM_TABS.includes(initial) ? initial : 'overview');
   $effect(() => showRoute({ tab: 'platform', sub }));
 
@@ -149,7 +149,40 @@
     'data:text/csv;charset=utf-8,' + encodeURIComponent(toCSV(['email', 'lang', 'kind', 'source', 'confirmed_at'], (waitlist || []).map((e) => [e.email, e.lang, e.kind, e.source, e.confirmed_at]))),
   );
 
+  // ---- questions from people trying the app ("Ask us!") ----
+  let questions = $state(null);
+  let questionsMsg = $state('');
+  async function loadQuestions() {
+    questionsMsg = '';
+    try {
+      questions = await client.platformQuestions();
+    } catch (e) {
+      questions = [];
+      questionsMsg = errText(e);
+    }
+  }
+  async function answered(q) {
+    try {
+      await client.answerQuestion(q.id);
+      q.answered_at = new Date().toISOString();
+    } catch (e) {
+      questionsMsg = errText(e);
+    }
+  }
+  async function removeQuestion(q) {
+    if (!confirm(t('questionDeleteConfirm'))) return;
+    try {
+      await client.deleteQuestion(q.id);
+      questions = questions.filter((x) => x.id !== q.id);
+    } catch (e) {
+      questionsMsg = errText(e);
+    }
+  }
+  const replyLink = (q) => `mailto:${encodeURIComponent(q.email)}?subject=${encodeURIComponent(t('questionReplySubject'))}&body=${encodeURIComponent('\n\n> ' + q.message.replace(/\n/g, '\n> '))}`;
+  const fmtWhen = (iso) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+
   $effect(() => {
+    if (sub === 'questions' && questions === null) loadQuestions();
     if (sub === 'waitlist' && waitlist === null) loadWaitlist();
     if (sub === 'overview' && venues === null) loadVenues();
     if (sub === 'users' && users === null) loadUsers();
@@ -284,6 +317,33 @@
     </section>
   {/if}
 
+  {#if sub === 'questions'}
+    <section>
+      {#if questionsMsg}<p class="note" role="alert">{questionsMsg}</p>{/if}
+      {#if questions === null}
+        <p class="muted">{t('loading')}</p>
+      {:else if !questions.length}
+        <p class="muted">{t('questionsNone')}</p>
+      {:else}
+        <p class="muted">{t('questionsHint')}</p>
+        <ul class="questions">
+          {#each questions as q (q.id)}
+            <li class:done={q.answered_at}>
+              <p class="qhead"><strong>{q.email}</strong> · {fmtWhen(q.created_at)} · {q.lang.toUpperCase()}{#if q.page} · #{q.page}{/if}
+                {#if q.answered_at}<span class="badge">{t('questionAnswered')}</span>{/if}</p>
+              <p class="qtext">{q.message}</p>
+              <p class="qacts">
+                <a href={replyLink(q)}>{t('questionReply')}</a>
+                {#if !q.answered_at}<button class="linkish" onclick={() => answered(q)}>{t('questionMarkAnswered')}</button>{/if}
+                <button class="linkish danger" onclick={() => removeQuestion(q)}>{t('remove')}</button>
+              </p>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+  {/if}
+
   {#if msg}
     <div class="overlay" role="dialog" aria-modal="true" aria-label={msg.label}>
       <form class="dialog" onsubmit={sendMessage}>
@@ -305,6 +365,14 @@
 </div>
 
 <style>
+  .questions { list-style: none; margin: 0; padding: 0; }
+  .questions li { border-top: 1px solid var(--line-soft); padding: 14px 0; }
+  .questions li.done { opacity: 0.6; }
+  .qhead { margin: 0 0 6px; font-size: 0.9rem; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .qhead strong { color: var(--ink); }
+  .qtext { margin: 0 0 8px; white-space: pre-wrap; }
+  .qacts { margin: 0; display: flex; gap: 16px; align-items: center; font-size: 0.9rem; }
+  .badge { background: var(--paper-2); border-radius: 999px; padding: 1px 8px; font-size: 0.8rem; }
   .platform { max-width: 1120px; }
   .panelhead { margin: 18px 0 4px; }
   .panelhead h2 { font-size: 1.45rem; margin: 0 0 4px; }

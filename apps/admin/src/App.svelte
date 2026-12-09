@@ -8,6 +8,8 @@
   import Login from './Login.svelte';
   import CreateVenue from './CreateVenue.svelte';
   import Team from './Team.svelte';
+  import AskUs from './AskUs.svelte';
+  import Tour from './Tour.svelte';
   import { createSession } from './lib/session.js';
   import brand from '../../../packages/brand/brand.json';
   import TimeInput from './TimeInput.svelte';
@@ -52,6 +54,30 @@
   const role = $derived(normRole(myVenue?.role));
   const isAdmin = $derived(role === 'admin');
   const canBook = $derived(roleLevel(role) >= 2); // view only sees the day plan
+  // trying the app (waiting list): an own copy of the demo venue, without
+  // team, API keys, backups and GDPR tools; changes go with the session
+  const demo = $derived(!!me?.demo);
+  const demoEnds = $derived(demo && myVenue?.trialEnds ? new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(myVenue.trialEnds)) : '');
+  const TOUR_KEY = 'admin.tourDone';
+  let touring = $state(false);
+  const tourSteps = [
+    { target: '[data-tour="day"]', title: 'tourDayTitle', text: 'tourDay' },
+    { target: '[data-tour="guests"]', title: 'tourGuestsTitle', text: 'tourGuests' },
+    { target: '[data-tour="settings"]', title: 'tourSettingsTitle', text: 'tourSettings' },
+    { target: '.askus .fab', title: 'tourAskTitle', text: 'tourAsk' },
+  ];
+  function endTour() {
+    touring = false;
+    try { localStorage.setItem(TOUR_KEY, '1'); } catch {}
+  }
+  $effect(() => {
+    // the first time someone opens the demo
+    if (demo && connected) {
+      let done = false;
+      try { done = !!localStorage.getItem(TOUR_KEY); } catch {}
+      if (!done) setTimeout(() => (touring = true), 400);
+    }
+  });
 
   // after sign-in (or on start with a kept session): who am I, which venues
   async function start() {
@@ -536,17 +562,17 @@
       <label class="venuepick"><span class="sr">{t('venue')}</span>
         <select value={creating ? '+' : venueId} onchange={(e) => pickVenue(e.currentTarget.value)}>
           {#each me.venues as v (v.id)}<option value={v.id}>{v.name}</option>{/each}
-          {#if !me.dev}<option value="+">+ {t('createVenue')}</option>{/if}
+          {#if !me.dev && !me.demo}<option value="+">+ {t('createVenue')}</option>{/if}
         </select>
       </label>
     {/if}
     {#if connected && !creating}
       <nav class="tabs" aria-label="tabs">
-        <button data-label={t('tabDay')} class:active={tab === 'day'} aria-current={tab === 'day'} onclick={() => { tab = 'day'; load(); }}>{t('tabDay')}</button>
-        {#if canBook}<button data-label={t('tabGuests')} class:active={tab === 'guests'} aria-current={tab === 'guests'} onclick={() => { guestQuery = ''; tab = 'guests'; }}>{t('tabGuests')}</button>{/if}
+        <button data-tour="day" data-label={t('tabDay')} class:active={tab === 'day'} aria-current={tab === 'day'} onclick={() => { tab = 'day'; load(); }}>{t('tabDay')}</button>
+        {#if canBook}<button data-tour="guests" data-label={t('tabGuests')} class:active={tab === 'guests'} aria-current={tab === 'guests'} onclick={() => { guestQuery = ''; tab = 'guests'; }}>{t('tabGuests')}</button>{/if}
         {#if isAdmin}
-          <button data-label={t('tabSettings')} class:active={tab === 'settings'} aria-current={tab === 'settings'} onclick={() => (tab = 'settings')}>{t('tabSettings')}</button>
-          <button data-label={t('team')} class:active={tab === 'team'} aria-current={tab === 'team'} onclick={() => (tab = 'team')}>{t('team')}</button>
+          <button data-tour="settings" data-label={t('tabSettings')} class:active={tab === 'settings'} aria-current={tab === 'settings'} onclick={() => (tab = 'settings')}>{t('tabSettings')}</button>
+          {#if !demo}<button data-label={t('team')} class:active={tab === 'team'} aria-current={tab === 'team'} onclick={() => (tab = 'team')}>{t('team')}</button>{/if}
         {/if}
         {#if me?.super}
           <button data-label={t('platformTab')} class:active={tab === 'platform'} aria-current={tab === 'platform'} onclick={() => (tab = 'platform')}>{t('platformTab')}</button>
@@ -582,7 +608,9 @@
       {/if}
     {/if}
   </div>{/if}
-  {#if me && myVenue && myVenue.plan !== 'paid'}
+  {#if demo}
+    <p class="trialbar demobar" role="note">{t('demoBanner', { time: demoEnds })} <button class="linkish" onclick={() => (touring = true)}>{t('tourAgain')}</button></p>
+  {:else if me && myVenue && myVenue.plan !== 'paid'}
     <p class="trialbar" role="note">{trialText(myVenue)}</p>
   {/if}
 
@@ -596,13 +624,13 @@
     {#if status}<p class="status">{status}</p>{/if}
   {:else if tab === 'guests' && canBook}
     {#key guestQuery}
-      <Guests client={c} {lang} {t} {tz} {tf} {errText} canGdpr={isAdmin} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
+      <Guests client={c} {lang} {t} {tz} {tf} {errText} canGdpr={isAdmin && !demo} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
     {/key}
   {:else if tab === 'settings' && isAdmin}
-    <Settings client={c} {lang} {t} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} />
+    <Settings client={c} {lang} {t} {demo} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} />
   {:else if tab === 'platform' && me.super}
     <Platform client={c} {t} {lang} {errText} sub={platformSub} onOpenVenue={(id) => { pickVenue(id); tab = 'day'; }} />
-  {:else if tab === 'team' && isAdmin}
+  {:else if tab === 'team' && isAdmin && !demo}
     {#key venueId}<Team client={c} {t} me={me.user.id} />{/key}
   {:else if day && rng}
     <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{canBook ? t(touch ? 'hintTouch' : 'hint') : t('viewOnlyHint')}</span></p>
@@ -939,9 +967,15 @@
       {/if}
     </aside>
   {/if}
+  {#if demo && connected}
+    <AskUs client={c} {t} {lang} {errText} />
+    {#if touring}<Tour {t} steps={tourSteps} onDone={endTour} />{/if}
+  {/if}
 </div>
 
 <style>
+  .demobar { background: var(--primary-soft); display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .demobar .linkish { background: none; border: 0; padding: 0; min-height: 0; color: var(--primary-ink); text-decoration: underline; cursor: pointer; font: inherit; }
   .trialbar { background: #fff6d6; border-radius: 10px; padding: 8px 14px; margin: 10px 0 0; font-size: 0.9rem; }
   :global(body) { margin: 0; font: 400 16px/1.5 var(--sans); color: var(--ink); background: var(--paper); }
   .app { max-width: var(--wrap); margin: 0 auto; padding: 28px 32px 56px; }

@@ -1,20 +1,31 @@
 // Sign-in for the admin app: Eurobase Auth (email + password, email
 // confirmation, password reset), with the session kept in this browser.
-// The developer admin token is a session too ({ dev: '…' }).
+// The developer admin token is a session too ({ dev: '…' }), and so is a
+// demo session from the waiting list ({ demo: 'dm1.…', exp }), which signs
+// in with the password from the demo email.
 
 const KEY = 'admin.session';
 const DEV = 'admin.dev'; // the developer token stays in this tab only
+const DEMO = 'admin.demo'; // so does a demo session: it ends with the tab
+
+// demo passwords are a word and six digits ("comet-482193")
+export const looksLikeDemoPassword = (pw) => /^[a-z]+-\d{6}$/.test(pw.trim());
 
 function read(storage, tab) {
   try {
     const dev = tab?.getItem(DEV);
-    return dev ? { dev } : JSON.parse(storage.getItem(KEY) || 'null');
+    if (dev) return { dev };
+    const demo = JSON.parse(tab?.getItem(DEMO) || 'null');
+    if (demo?.demo) return demo;
+    return JSON.parse(storage.getItem(KEY) || 'null');
   } catch { return null; }
 }
 function write(storage, tab, s) {
   try {
     tab?.removeItem(DEV);
+    tab?.removeItem(DEMO);
     if (s?.dev) { tab?.setItem(DEV, s.dev); return; } // the account session (other tabs) stays
+    if (s?.demo) { tab?.setItem(DEMO, JSON.stringify(s)); return; }
     s ? storage.setItem(KEY, JSON.stringify(s)) : storage.removeItem(KEY);
   } catch {}
 }
@@ -56,6 +67,7 @@ function expiresIn(jwt, now) {
 export function createSession({ apiUrl, storage = globalThis.localStorage, tab = globalThis.sessionStorage, fetchImpl = globalThis.fetch.bind(globalThis), now = Date.now } = {}) {
   let cfg = null;
   let refreshing = null;
+  const api = apiUrl.replace(/\/$/, '');
   const listeners = new Set();
   const changed = () => listeners.forEach((f) => f(current()));
   const current = () => read(storage, tab);
@@ -106,7 +118,28 @@ export function createSession({ apiUrl, storage = globalThis.localStorage, tab =
     config,
     current,
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
-    async signIn(email, password) { keep(await eb('/v1/auth/signin', { email, password })); },
+    async signIn(email, password) {
+      // a demo password: try the demo sign-in first (an account may still
+      // have a password like it, so a refusal falls through)
+      if (looksLikeDemoPassword(password)) {
+        const res = await fetchImpl(`${api}/v1/demo/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password: password.trim() }),
+        }).catch(() => null);
+        if (res?.ok) {
+          const d = await res.json();
+          write(storage, tab, { demo: d.token, venue: d.venue, exp: Date.parse(d.expiresAt) });
+          changed();
+          return;
+        }
+        if (res?.status === 429 || res?.status === 503) {
+          const data = await res.json().catch(() => ({}));
+          throw new AuthError(res.status, { ...data, code: res.status === 429 ? 'rate_limited' : 'demo_busy' });
+        }
+      }
+      keep(await eb('/v1/auth/signin', { email, password }));
+    },
     // true when the user must confirm the email first
     async signUp(email, password, locale) {
       const d = await eb('/v1/auth/signup', { email, password, email_redirect_to: back('verify'), locale });
@@ -121,6 +154,8 @@ export function createSession({ apiUrl, storage = globalThis.localStorage, tab =
       const s = current();
       write(storage, tab, null);
       changed();
+      // the demo copy goes with the session
+      if (s?.demo) fetchImpl(`${api}/v1/demo/logout`, { method: 'POST', keepalive: true, headers: { Authorization: `Bearer ${s.demo}` } }).catch(() => {});
       if (s?.refresh) eb('/v1/auth/signout', { refresh_token: s.refresh }).catch(() => {});
     },
     // a valid access token, refreshed shortly before it expires
@@ -128,6 +163,12 @@ export function createSession({ apiUrl, storage = globalThis.localStorage, tab =
       const s = current();
       if (!s) return '';
       if (s.dev) return s.dev;
+      if (s.demo) {
+        if (s.exp > now()) return s.demo;
+        write(storage, tab, null); // the demo session has run out
+        changed();
+        return '';
+      }
       if (!force && expiresIn(s.access, now) > 300) return s.access;
       refreshing ||= eb('/v1/auth/refresh', { refresh_token: s.refresh })
         .then((d) => keep(d))
