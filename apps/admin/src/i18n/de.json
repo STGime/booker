@@ -347,6 +347,7 @@
   "viewOnly": "Nur ansehen",
   "viewOnlyHint": "Du siehst Tagesplan und Buchungen. Zum Buchen oder Ändern bitte einen Admin um die Stufe Buchen.",
   "err_no_account": "Dieses Konto kann nicht hinzugefügt werden.",
+  "soleAdminHint": "Der einzige Admin kann weder entfernt werden noch eine andere Rolle bekommen. Mache zuerst jemand anderen zum Admin.",
   "err_last_owner": "Eine Location braucht mindestens einen Admin.",
   "err_too_many_venues": "Du hast schon die maximale Zahl an Locations für ein Konto. Melde dich bei uns für mehr.",
   "err_account_suspended": "Dieses Konto ist gesperrt.",

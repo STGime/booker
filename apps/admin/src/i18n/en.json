@@ -347,6 +347,7 @@
   "viewOnly": "View only",
   "viewOnlyHint": "You can see the day plan and bookings. To book or change bookings, ask an admin for the Book level.",
   "err_no_account": "This account can't be added.",
+  "soleAdminHint": "The only admin can't be removed or given another role. Make someone else admin first.",
   "err_last_owner": "A venue needs at least one admin.",
   "err_too_many_venues": "You already have the most venues one account can create. Contact us for more.",
   "err_account_suspended": "This account is suspended.",
