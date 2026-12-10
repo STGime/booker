@@ -35,6 +35,7 @@ type Memory struct {
 	hookLog   map[string]Delivery
 	plans     map[string]Plan
 	payments  map[string]BillingPayment
+	invoices  map[string]Invoice
 	settings  map[string][]byte
 	members   map[string]Membership
 	files     map[string]memFile
@@ -45,7 +46,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, audit: map[string]AuditEntry{}, push: map[string]PushSub{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, invites: map[string]Invite{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, payments: map[string]BillingPayment{}, settings: map[string][]byte{}, members: map[string]Membership{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, audit: map[string]AuditEntry{}, push: map[string]PushSub{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, invites: map[string]Invite{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, payments: map[string]BillingPayment{}, invoices: map[string]Invoice{}, settings: map[string][]byte{}, members: map[string]Membership{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -740,6 +741,62 @@ func (m *Memory) VenueBillingPayments(_ context.Context, venueID string) ([]Bill
 		}
 		return out[i].ID < out[j].ID
 	})
+	return out, nil
+}
+
+func (m *Memory) InsertInvoice(_ context.Context, inv Invoice) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, dup := m.invoices[inv.ID]; dup {
+		return ErrConflict
+	}
+	m.invoices[inv.ID] = inv
+	return nil
+}
+
+func (m *Memory) UpdateInvoice(_ context.Context, inv Invoice) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	old, ok := m.invoices[inv.ID]
+	if !ok {
+		return ErrNotFound
+	}
+	old.Status, old.MailedAt = inv.Status, inv.MailedAt
+	m.invoices[inv.ID] = old
+	return nil
+}
+
+func (m *Memory) LastInvoiceNumber(_ context.Context) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var n int64
+	for _, inv := range m.invoices {
+		n = max(n, inv.Number)
+	}
+	return n, nil
+}
+
+func (m *Memory) InvoiceByPayment(_ context.Context, paymentID string) (Invoice, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, inv := range m.invoices {
+		if inv.PaymentID == paymentID {
+			return inv, nil
+		}
+	}
+	return Invoice{}, ErrNotFound
+}
+
+func (m *Memory) VenueInvoices(_ context.Context, venueID string) ([]Invoice, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []Invoice{}
+	for _, inv := range m.invoices {
+		if inv.VenueID == venueID {
+			out = append(out, inv)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Number > out[j].Number })
 	return out, nil
 }
 

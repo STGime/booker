@@ -115,6 +115,10 @@
     "platform_payment_failed": {
       "subject": "Payment for {venue} failed",
       "body": "Hello,\n\nthe charge for {venue} didn't go through (or your bank took it back). Please pay the amount due or add a new payment method by {lock_date}, otherwise {venue} is locked after that.\n\n{button}\n\nThe {brand} team"
+    },
+    "platform_invoice": {
+      "subject": "Your invoice {invoice_no} for {venue}",
+      "body": "Hello,\n\nthank you for your payment of {amount} for {venue}. Your invoice {invoice_no} is ready to download in the app under Settings → Plan & billing.\n\n{button}\n\nThe {brand} team"
     }
   },
   "labels": {

@@ -20,12 +20,12 @@ import (
 // Platform emails come from the product itself (not from a venue): to
 // venue owners and staff. They are sent on any plan; superusers edit their
 // texts (stored as the "platform-emails" setting).
-var PlatformKinds = []string{"platform_welcome", "platform_trial_ending", "platform_trial_ended", "platform_payment_failed", "platform_payment_overdue", "platform_locked",
+var PlatformKinds = []string{"platform_welcome", "platform_trial_ending", "platform_trial_ended", "platform_payment_failed", "platform_payment_overdue", "platform_invoice", "platform_locked",
 	"platform_plan_ended", "platform_member_added", "platform_invite", "platform_message"}
 
 // PlatformPlaceholders can be used in platform emails. button is a block:
 // a button that opens the admin app.
-var PlatformPlaceholders = []string{"venue", "role", "days", "trial_end", "lock_date", "subject", "message", "button", "brand", "email", "by"}
+var PlatformPlaceholders = []string{"venue", "role", "days", "trial_end", "lock_date", "invoice_no", "amount", "subject", "message", "button", "brand", "email", "by"}
 
 const platformSetting = "platform-emails"
 
@@ -116,6 +116,8 @@ type PlatformData struct {
 	Days      int            // platform_invite: days the invite is valid
 	Path      string         // the button's link: the app's address plus this (e.g. "?a=signup&email=…")
 	LockAt    *time.Time     // platform_payment_overdue: when the venue locks
+	InvoiceNo string         // platform_invoice
+	Amount    string         // platform_invoice: the amount, formatted
 }
 
 // PlatformDailyLimit: automatic platform emails about one venue per day.
@@ -170,7 +172,7 @@ func (n *Notifier) RenderPlatform(ts map[string]engine.EmailTemplate, kind, lang
 		lockDate = w.date(d.LockAt.In(loc))
 	}
 	role := l["role_"+store.NormRole(d.Role)]
-	values := map[string]string{"venue": d.Venue, "role": role, "days": days, "trial_end": trialEnd, "lock_date": lockDate,
+	values := map[string]string{"venue": d.Venue, "role": role, "days": days, "trial_end": trialEnd, "lock_date": lockDate, "invoice_no": d.InvoiceNo, "amount": d.Amount,
 		"subject": d.Subject, "message": d.Message, "brand": br.Name, "button": "", "email": d.Email, "by": d.By}
 	if d.Days > 0 {
 		values["days"] = fmt.Sprint(d.Days)

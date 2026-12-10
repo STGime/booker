@@ -28,6 +28,17 @@
   };
   const tierName = (x) => t(`tier_${x}`);
 
+  async function invoice(inv) {
+    try {
+      const blob = await client.invoicePdf(inv.number);
+      const url = URL.createObjectURL(blob);
+      Object.assign(document.createElement('a'), { href: url, download: `${inv.no}.pdf` }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      err = errText(e);
+    }
+  }
+
   async function go(fn) {
     busy = true;
     err = msg = '';
@@ -97,7 +108,7 @@
     {#if info.payments.length}
       <h4>{t('billingPayments')}</h4>
       <table class="pays">
-        <thead><tr><th>{t('date')}</th><th>{t('billingWhat')}</th><th class="num">{t('billingAmount')}</th><th>{t('billingStatus')}</th></tr></thead>
+        <thead><tr><th>{t('date')}</th><th>{t('billingWhat')}</th><th class="num">{t('billingAmount')}</th><th>{t('billingStatus')}</th><th>{t('billingInvoice')}</th></tr></thead>
         <tbody>
           {#each info.payments as p (p.id)}
             <tr>
@@ -105,6 +116,7 @@
               <td>{tierName(p.tier)}</td>
               <td class="num">{money(p.amount, p.currency)}</td>
               <td class:bad={p.status === 'failed' || p.status === 'charged_back'}>{t(`payStatus_${p.status}`)}</td>
+              <td>{#if p.invoice}<button class="link" onclick={() => invoice(p.invoice)}>{p.invoice.no}</button>{:else}–{/if}</td>
             </tr>
           {/each}
         </tbody>

@@ -151,6 +151,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	if b := a.cfg.Billing; b != nil {
 		b.Changed = a.access.forget
 		b.Notify = a.billingNotify
+		b.Paid = a.invoicePaid
 	}
 	if w := cfg.Waitlist; w != nil {
 		// the overall email budget, and sending after the answer
@@ -184,6 +185,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/cancel", a.person(a.billingCancel))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/resume", a.person(a.billingResume))
 	m.HandleFunc("POST /v1/billing/mollie", a.mollieWebhook)
+	m.HandleFunc("GET /v1/admin/venues/{venue}/billing/invoices/{number}", a.person(a.invoicePDF))
 	m.HandleFunc("GET /v1/venues/{venue}/suggest", a.open(a.suggest))
 	m.HandleFunc("POST /v1/venues/{venue}/bookings", a.limited(a.open(a.createBooking)))
 	m.HandleFunc("POST /v1/venues/{venue}/quote", a.limitedBy(a.quoteLim, a.open(a.quote)))

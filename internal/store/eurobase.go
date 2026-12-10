@@ -153,6 +153,9 @@ func (s *Eurobase) schema() map[string][]col {
 			{Name: "mollie_mandate", Type: "text", Nullable: true, Added: true}, owner},
 		s.t("billing_payments"): {id, txt("venue_id"), txt("purpose"), txt("tier"), num("amount"), txt("currency"), txt("status"),
 			ts("created_at"), tsN("paid_at"), tsN("period_start"), tsN("period_end"), txt("venue_name"), txt("payer_email"), owner},
+		s.t("invoices"): {id, num("number"), txt("payment_id"), txt("venue_id"), txt("buyer_name"), txt("buyer_email"), txt("buyer_street"),
+			txt("buyer_city"), txt("buyer_country"), txt("description"), ts("period_from"), ts("period_to"), num("amount"), txt("currency"),
+			ts("issued_at"), ts("paid_at"), txt("status"), tsN("mailed_at"), owner},
 		s.t("api_keys"): {id, txt("venue_id"), txt("name"), txt("prefix"), txt("scope"), txt("created_by"), ts("created_at"),
 			tsN("last_used_at"), tsN("revoked_at"), owner},
 		s.t("waitlist"): {id, txt("email"), txt("lang"), txt("kind"), txt("source"), txt("consent"), txt("token_hash"),
@@ -1001,6 +1004,42 @@ func (s *Eurobase) GetBillingPayment(ctx context.Context, id string) (BillingPay
 
 func (s *Eurobase) VenueBillingPayments(ctx context.Context, venueID string) ([]BillingPayment, error) {
 	return list[BillingPayment](ctx, s, s.t("billing_payments"), url.Values{"venue_id": eq(venueID), "order": {"created_at.desc"}})
+}
+
+func (s *Eurobase) InsertInvoice(ctx context.Context, inv Invoice) error {
+	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("invoices"), nil, inv, nil)
+}
+
+func (s *Eurobase) UpdateInvoice(ctx context.Context, inv Invoice) error {
+	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("invoices")+"/"+url.PathEscape(inv.ID), nil,
+		map[string]any{"status": inv.Status, "mailed_at": inv.MailedAt}, nil)
+}
+
+func (s *Eurobase) LastInvoiceNumber(ctx context.Context) (int64, error) {
+	var p page[Invoice]
+	q := url.Values{"order": {"id.desc"}, "limit": {"1"}}
+	if err := s.do(ctx, http.MethodGet, "/v1/db/"+s.t("invoices"), q, nil, &p); err != nil {
+		return 0, err
+	}
+	if len(p.Data) == 0 {
+		return 0, nil
+	}
+	return p.Data[0].Number, nil
+}
+
+func (s *Eurobase) InvoiceByPayment(ctx context.Context, paymentID string) (Invoice, error) {
+	rows, err := list[Invoice](ctx, s, s.t("invoices"), url.Values{"payment_id": eq(paymentID)})
+	if err != nil {
+		return Invoice{}, err
+	}
+	if len(rows) == 0 {
+		return Invoice{}, ErrNotFound
+	}
+	return rows[0], nil
+}
+
+func (s *Eurobase) VenueInvoices(ctx context.Context, venueID string) ([]Invoice, error) {
+	return list[Invoice](ctx, s, s.t("invoices"), url.Values{"venue_id": eq(venueID), "order": {"number.desc"}})
 }
 
 func (s *Eurobase) Plans(ctx context.Context) ([]Plan, error) {

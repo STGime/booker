@@ -3886,6 +3886,63 @@
     "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
+  "/v1/admin/venues/{venue}/billing/invoices/{number}": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "One of the venue's invoices as a PDF (its number; the billing view lists them with their payments).",
+    "responses": {
+     "200": {
+      "description": "PDF",
+      "content": {
+       "application/pdf": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
   "/v1/billing/mollie": {
    "post": {
     "tags": [

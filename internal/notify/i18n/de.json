@@ -115,6 +115,10 @@
     "platform_payment_failed": {
       "subject": "Zahlung für {venue} fehlgeschlagen",
       "body": "Hallo,\n\ndie Abbuchung für {venue} hat nicht geklappt (oder wurde von deiner Bank zurückgeholt). Bitte bezahle den offenen Betrag oder hinterlege eine neue Zahlungsart bis {lock_date}, sonst wird {venue} danach gesperrt.\n\n{button}\n\nDein {brand}-Team"
+    },
+    "platform_invoice": {
+      "subject": "Deine Rechnung {invoice_no} für {venue}",
+      "body": "Hallo,\n\nvielen Dank für deine Zahlung von {amount} für {venue}. Deine Rechnung {invoice_no} liegt in der App unter Einstellungen → Tarif & Abrechnung zum Herunterladen bereit.\n\n{button}\n\nDein {brand}-Team"
     }
   },
   "labels": {

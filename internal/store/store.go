@@ -326,6 +326,15 @@ type Store interface {
 	GetBillingPayment(ctx context.Context, id string) (BillingPayment, error)
 	VenueBillingPayments(ctx context.Context, venueID string) ([]BillingPayment, error)
 
+	// Invoices: one register, numbered without gaps. InsertInvoice answers
+	// ErrConflict when the number is taken (take the next one);
+	// LastInvoiceNumber is 0 without any.
+	InsertInvoice(ctx context.Context, inv Invoice) error
+	UpdateInvoice(ctx context.Context, inv Invoice) error // status, mailed_at
+	LastInvoiceNumber(ctx context.Context) (int64, error)
+	InvoiceByPayment(ctx context.Context, paymentID string) (Invoice, error)
+	VenueInvoices(ctx context.Context, venueID string) ([]Invoice, error)
+
 	// Settings: platform-wide JSON values by key (e.g. the platform's email
 	// texts); GetSetting answers ErrNotFound for a missing key.
 	GetSetting(ctx context.Context, key string) ([]byte, error)
@@ -650,6 +659,34 @@ type BillingPayment struct {
 	VenueName  string `json:"venue_name"`
 	PayerEmail string `json:"payer_email"`
 }
+
+// Invoice is an invoice for a billing payment. The register outlives the
+// venue (accounting), and an invoice never changes but its status.
+type Invoice struct {
+	// ID: the number, zero-padded (the key keeps numbers unique).
+	ID           string    `json:"id"`
+	Number       int64     `json:"number"`
+	PaymentID    string    `json:"payment_id"`
+	VenueID      string    `json:"venue_id"`
+	BuyerName    string    `json:"buyer_name"`
+	BuyerEmail   string    `json:"buyer_email"`
+	BuyerStreet  string    `json:"buyer_street"`
+	BuyerCity    string    `json:"buyer_city"` // zip and city
+	BuyerCountry string    `json:"buyer_country"`
+	Description  string    `json:"description"`
+	PeriodFrom   time.Time `json:"period_from"`
+	PeriodTo     time.Time `json:"period_to"`
+	Amount       int       `json:"amount"` // cents
+	Currency     string    `json:"currency"`
+	IssuedAt     time.Time `json:"issued_at"`
+	PaidAt       time.Time `json:"paid_at"`
+	// Status: paid, charged_back, refunded.
+	Status   string     `json:"status"`
+	MailedAt *time.Time `json:"mailed_at,omitempty"`
+}
+
+// InvoiceID: the key of invoice number n.
+func InvoiceID(n int64) string { return fmt.Sprintf("%012d", n) }
 
 // FileInfo describes a stored file.
 type FileInfo struct {

@@ -1255,3 +1255,48 @@ func TestStoreBillingPayments(t *testing.T) {
 		})
 	}
 }
+
+// The invoice register: numbers are unique (a taken number is a
+// conflict), the last number is found, invoices outlive the venue.
+func TestStoreInvoices(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			if n, err := s.LastInvoiceNumber(ctx); err != nil || n != 0 {
+				t.Fatalf("empty: %d %v", n, err)
+			}
+			now := time.Now().UTC().Truncate(time.Second)
+			inv := func(n int64, pay string) store.Invoice {
+				return store.Invoice{ID: store.InvoiceID(n), Number: n, PaymentID: pay, VenueID: "iv", BuyerName: "Kegel & Co", BuyerEmail: "o@x.test",
+					Description: "Basic", PeriodFrom: now, PeriodTo: now.AddDate(0, 1, 0), Amount: 2900, Currency: "EUR", IssuedAt: now, PaidAt: now, Status: "paid"}
+			}
+			for i, x := range []store.Invoice{inv(1, "tr_a"), inv(2, "tr_b"), inv(10, "tr_c")} {
+				if err := s.InsertInvoice(ctx, x); err != nil {
+					t.Fatal(i, err)
+				}
+			}
+			if err := s.InsertInvoice(ctx, inv(2, "tr_d")); !errors.Is(err, store.ErrConflict) {
+				t.Fatalf("taken number: %v", err)
+			}
+			if n, _ := s.LastInvoiceNumber(ctx); n != 10 {
+				t.Fatalf("last: %d", n)
+			}
+			got, err := s.InvoiceByPayment(ctx, "tr_b")
+			if err != nil || got.Number != 2 || got.BuyerName != "Kegel & Co" || !got.PeriodTo.Equal(now.AddDate(0, 1, 0)) {
+				t.Fatalf("by payment: %+v %v", got, err)
+			}
+			got.Status, got.MailedAt = "charged_back", &now
+			if err := s.UpdateInvoice(ctx, got); err != nil {
+				t.Fatal(err)
+			}
+			list, _ := s.VenueInvoices(ctx, "iv")
+			if len(list) != 3 || list[0].Number != 10 || list[2].Number != 1 || list[1].Status != "charged_back" || list[1].MailedAt == nil {
+				t.Fatalf("list: %+v", list)
+			}
+			s.DeleteVenue(ctx, "iv")
+			if list, _ := s.VenueInvoices(ctx, "iv"); len(list) != 3 {
+				t.Fatal("deleted with the venue")
+			}
+		})
+	}
+}

@@ -599,6 +599,9 @@ func (s *Service) chargeback(ctx context.Context, p store.Plan, rec store.Billin
 	if err := s.Svc.Store.PutBillingPayment(ctx, rec); err != nil {
 		return err
 	}
+	if err := s.MarkInvoice(ctx, pay.ID, "charged_back"); err != nil {
+		return err
+	}
 	if refunded || !current {
 		slog.Error("billing: chargeback of a payment that doesn't pay for the running plan, check by hand", "venue", p.ID, "payment", pay.ID, "refunded", refunded)
 		return nil
