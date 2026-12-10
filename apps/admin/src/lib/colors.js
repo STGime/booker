@@ -28,13 +28,3 @@ export function barBackground(colors) {
   const stops = colors.map((c, i) => `${c} ${(i * step).toFixed(2)}% ${((i + 1) * step).toFixed(2)}%`);
   return `linear-gradient(to bottom, ${stops.join(', ')})`;
 }
-
-// dark text on light colours, white otherwise (by the lightest band)
-export function barInk(colors) {
-  const lum = (h) => {
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
-      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  return colors.length && Math.max(...colors.map(lum)) > 0.45 ? '#1c1b22' : '#fff';
-}

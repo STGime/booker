@@ -15,7 +15,7 @@
   import TimeInput from './TimeInput.svelte';
   import WeekStrip from './WeekStrip.svelte';
   import GuestSearch from './GuestSearch.svelte';
-  import { bookingColors, barBackground, barInk } from './lib/colors.js';
+  import { bookingColors, barBackground } from './lib/colors.js';
   import FieldInputs from './FieldInputs.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
@@ -165,7 +165,7 @@
     const fallback = /^#[0-9a-fA-F]{6}$/.test(primary) ? primary : brand.colors.primary;
     for (const [id, ts] of Object.entries(byBooking)) {
       const cs = bookingColors(ts, venue.resourceTypes || [], fallback);
-      if (cs.length) out[id] = { bg: barBackground(cs), ink: barInk(cs) };
+      if (cs.length) out[id] = { bg: barBackground(cs) };
     }
     return out;
   });
@@ -715,7 +715,7 @@
             {#each labels as l}<span class="grid" style:left="{l.left}%"></span>{/each}
             {#each barList.filter((b) => b.resourceId === r.id) as b (b.id)}
               <button class="bar {b.kind} {b.booking?.status} {b.booking?.stage || ''}" class:dragging={drag?.active && drag.bar.booking?.id === b.booking?.id && drag.bar.id === b.id}
-                style:left="{b.left}%" style:width="{b.width}%" style:background={plainBooking(b) ? barColors[b.booking.id]?.bg : undefined} style:color={plainBooking(b) ? barColors[b.booking.id]?.ink : undefined} onclick={() => openBar(b)}
+                style:left="{b.left}%" style:width="{b.width}%" style:background={plainBooking(b) ? barColors[b.booking.id]?.bg : undefined} class:colored={plainBooking(b) && !!barColors[b.booking.id]} onclick={() => openBar(b)}
                 onpointerdown={(e) => dragStart(e, b)} onpointermove={dragMove} onpointerup={dragEnd} onpointercancel={cancelDrag} onlostpointercapture={() => drag && !drag.active && (drag = null)}
                 title={b.kind === 'block' ? b.block.reason : `${b.booking.name} · ${t('guestsCount', { n: b.booking.guests })}`}>
                 {#if b.kind === 'block'}{b.block.reason || t('blocked')}{:else}{b.booking.name}{#if r.type.pool}{` (${b.units})`}{:else}{` · ${b.booking.guests}`}{/if}{/if}
@@ -1145,6 +1145,8 @@
     .hint { display: block; margin: 4px 0 0; }
   }
   .bar.dragging { opacity: 0.35; cursor: grabbing; }
+  /* coloured bars: white text with a dark outline, readable on any colour mix */
+  .bar.colored { color: #fff; font-weight: 600; text-shadow: -1px -1px 0 rgba(0,0,0,0.55), 1px -1px 0 rgba(0,0,0,0.55), -1px 1px 0 rgba(0,0,0,0.55), 1px 1px 0 rgba(0,0,0,0.55), 0 0 3px rgba(0,0,0,0.5); }
   .known { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 10px; background: var(--primary-soft); font-size: 0.85rem; color: var(--ink); }
   .known .kt { font-weight: 600; color: var(--primary-ink); }
   .known .warn { color: var(--bad); }
