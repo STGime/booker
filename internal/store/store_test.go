@@ -33,10 +33,16 @@ func stores(t *testing.T) map[string]store.Store {
 	_, _ = rand.Read(b[:])
 	eb := store.NewEurobase(project, key, "zt"+hex.EncodeToString(b[:])+"_")
 	ctx := context.Background()
+	// set up before the tables exist, so a migration that fails half-way
+	// drops what it made too; a failed drop is reported, not ignored
+	t.Cleanup(func() {
+		if err := eb.DropAll(context.Background()); err != nil {
+			t.Errorf("drop the test tables %s*: %v", eb.Prefix, err)
+		}
+	})
 	if err := eb.Migrate(ctx); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
-	t.Cleanup(func() { _ = eb.DropAll(context.Background()) })
 	out["eurobase"] = eb
 	return out
 }
