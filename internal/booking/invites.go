@@ -133,7 +133,10 @@ func (s *Service) Invites(ctx context.Context, venueID string) ([]store.Invite, 
 	out := []store.Invite{}
 	for _, i := range is {
 		if !s.Now().Before(i.ExpiresAt) {
-			_ = s.Store.DeleteInvite(ctx, venueID, i.ID)
+			// kept a while after: their emails still count against the limits
+			if s.Now().Sub(i.CreatedAt) > 48*time.Hour {
+				_ = s.Store.DeleteInvite(ctx, venueID, i.ID)
+			}
 			continue
 		}
 		out = append(out, i)
@@ -141,9 +144,20 @@ func (s *Service) Invites(ctx context.Context, venueID string) ([]store.Invite, 
 	return out, nil
 }
 
-// WithdrawInvite removes an invite.
+// WithdrawInvite ends an invite. The row stays (expired) for a while, so
+// withdrawing and inviting again can't get around the email limits.
 func (s *Service) WithdrawInvite(ctx context.Context, venueID, id string) error {
-	return s.Store.DeleteInvite(ctx, venueID, id)
+	is, err := s.Store.VenueInvites(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	for _, i := range is {
+		if i.ID == id && s.Now().Before(i.ExpiresAt) {
+			i.ExpiresAt = s.Now().UTC()
+			return s.Store.PutInvite(ctx, i)
+		}
+	}
+	return store.ErrNotFound
 }
 
 // AcceptInvites makes the user a member of every venue that invited

@@ -101,3 +101,29 @@ func TestInvitesOfRemovedAdminsGo(t *testing.T) {
 		t.Fatalf("after demotion: %+v", is)
 	}
 }
+
+func TestWithdrawDoesNotResetLimits(t *testing.T) {
+	s, _, _ := setup(t)
+	const venue = "schwarzlicht-insel"
+	sent := 0
+	for i := 0; i < 15; i++ {
+		inv, send, err := s.Invite(ctx, venue, "v"+strconv.Itoa(i%3)+"@x.test", "view", "o@x.test")
+		if err != nil && !errors.Is(err, booking.ErrInviteLimit) {
+			t.Fatal(err)
+		}
+		if send {
+			sent++
+		}
+		if err == nil {
+			if err := s.WithdrawInvite(ctx, venue, inv.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if sent != 3 {
+		t.Fatalf("emails after withdraw and re-invite: %d (want one per address)", sent)
+	}
+	if is, _ := s.Invites(ctx, venue); len(is) != 0 {
+		t.Fatalf("withdrawn listed: %+v", is)
+	}
+}

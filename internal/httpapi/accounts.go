@@ -628,7 +628,9 @@ func (a *API) inviteMember(w http.ResponseWriter, r *http.Request, email, role s
 				by = v.Name // the admin token has no person
 			}
 			path := url.Values{"a": {"signup"}, "email": {inv.Email}}.Encode()
-			err := n.SendPlatform(r.Context(), "platform_invite", v.DefaultLang, inv.Email, v.ID, "", notify.PlatformData{Venue: v.Name, Role: inv.Role,
+			sctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+			defer cancel()
+			err := n.SendPlatform(sctx, "platform_invite", v.DefaultLang, inv.Email, v.ID, "", notify.PlatformData{Venue: v.Name, Role: inv.Role,
 				Loc: e.Location(), Email: inv.Email, By: by, Days: int(booking.InviteTTL / (24 * time.Hour)), Path: path})
 			emailed = err == nil
 			if err != nil && !errors.Is(err, notify.ErrSkipped) && !errors.Is(err, notify.ErrLimit) {
