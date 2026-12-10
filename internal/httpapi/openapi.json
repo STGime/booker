@@ -4263,6 +4263,102 @@
     "description": "Access: book."
    }
   },
+  "/v1/admin/venues/{venue}/bookings/export": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "All bookings (or a period) as an Excel file, one row per booking with its resources, in time order (venue admins, not API keys)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "example": "2026-12-05"
+      },
+      "description": "first date (default: no limit)"
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "example": "2026-12-05"
+      },
+      "description": "last date, included (default: no limit)"
+     },
+     {
+      "name": "cancelled",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "1"
+       ]
+      },
+      "description": "1: include cancelled bookings"
+     },
+     {
+      "name": "lang",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "en",
+        "de"
+       ]
+      },
+      "description": "language of the file (default: the venue's)"
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
   "/v1/admin/venues/{venue}/guests/{key}/export": {
    "get": {
     "tags": [

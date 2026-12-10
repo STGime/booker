@@ -154,6 +154,16 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
       const m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
       return { blob: await res.blob(), name: m ? decodeURIComponent(m[1]) : 'export.xlsx' };
     },
+    // all bookings (or a period) as an Excel file: { blob, name }
+    bookingsExport: async ({ from = '', to = '', cancelled = false, lang = '' } = {}) => {
+      const q = new URLSearchParams({ from, to, lang });
+      if (cancelled) q.set('cancelled', '1');
+      const res = await authed(`${v}/bookings/export?${q}`);
+      if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
+      const cd = res.headers.get('Content-Disposition') || '';
+      const m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+      return { blob: await res.blob(), name: m ? decodeURIComponent(m[1]) : 'bookings.xlsx' };
+    },
     resendNewsletter: (key) => req('POST', `${v}/guests/${encodeURIComponent(key)}/newsletter/resend`),
     withdrawNewsletter: (key) => req('POST', `${v}/guests/${encodeURIComponent(key)}/newsletter/withdraw`),
     // the confirmed newsletter subscribers as a CSV file (admin)

@@ -994,3 +994,36 @@ func TestDayLoads(t *testing.T) {
 		t.Fatalf("no auth: %d", code)
 	}
 }
+
+// the team downloads all bookings as an Excel file
+func TestBookingsExport(t *testing.T) {
+	ts, _ := server(t)
+	adm := ts.URL + "/v1/admin/venues/schwarzlicht-insel"
+	body := map[string]any{"offer": "bowling", "guests": 4, "date": "2026-12-05", "duration": 60,
+		"start": time.Date(2026, 12, 5, 16, 0, 0, 0, berlin), "name": "Anna", "email": "anna@example.com"}
+	if code := call(t, "POST", adm+"/bookings", "secret", body, nil); code != 201 {
+		t.Fatalf("book: %d", code)
+	}
+	get := func(q string) *http.Response {
+		req, _ := http.NewRequest("GET", adm+"/bookings/export"+q, nil)
+		req.Header.Set("Authorization", "Bearer secret")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	res := get("?lang=de")
+	data, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 200 || !strings.Contains(res.Header.Get("Content-Type"), "spreadsheetml") ||
+		!strings.Contains(res.Header.Get("Content-Disposition"), ".xlsx") || res.Header.Get("Cache-Control") != "no-store" || len(data) < 100 || string(data[:2]) != "PK" {
+		t.Fatalf("export: %d %v", res.StatusCode, res.Header)
+	}
+	if res := get("?from=2026-12-06&to=2026-12-05"); res.StatusCode != 400 {
+		t.Fatalf("bad period: %d", res.StatusCode)
+	}
+	if code := call(t, "GET", adm+"/bookings/export", "", nil, nil); code != 401 {
+		t.Fatalf("no auth: %d", code)
+	}
+}

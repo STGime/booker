@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/STGime/booker/internal/engine"
@@ -128,5 +129,22 @@ func TestOfferOnlineOff(t *testing.T) {
 	var ce *engine.ConfigError
 	if err := v.Validate(); !errors.As(err, &ce) || ce.Code != "online_off_date" {
 		t.Fatalf("bad date: %v", err)
+	}
+}
+
+func TestTypeColor(t *testing.T) {
+	for _, c := range []string{"", "#3b82f6", "#ABCDEF"} {
+		v := fixture.Schwarzlicht()
+		v.ResourceTypes[0].Color = c
+		if err := v.Validate(); err != nil {
+			t.Fatalf("%q: %v", c, err)
+		}
+	}
+	for _, c := range []string{"blue", "#12345", "#1234567", "url(x)", "#12g456"} {
+		v := fixture.Schwarzlicht()
+		v.ResourceTypes[0].Color = c
+		if err := v.Validate(); err == nil || !strings.Contains(err.Error(), "type_color") {
+			t.Fatalf("%q accepted: %v", c, err)
+		}
 	}
 }

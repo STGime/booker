@@ -160,6 +160,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/docs", a.docs)
 	m.HandleFunc("GET /v1/docs/{file}", a.docsAsset)
 	m.HandleFunc("GET /v1/admin/venues/{venue}/bookings", a.view(a.listBookings))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/bookings/export", a.person(a.bookingsExport))
 	m.HandleFunc("GET /v1/venues/{venue}/suggest", a.suggest)
 	m.HandleFunc("POST /v1/venues/{venue}/bookings", a.limited(a.createBooking))
 	m.HandleFunc("POST /v1/venues/{venue}/quote", a.limitedBy(a.quoteLim, a.quote))
@@ -1317,6 +1318,20 @@ func (a *API) guestExport(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="guest-`+r.PathValue("key")+`.json"`)
 	writeJSON(w, 200, ex)
+}
+
+// bookingsExport: all bookings (or a period) as an Excel file.
+func (a *API) bookingsExport(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	data, name, err := a.svc.ExportBookingsXLSX(r.Context(), r.PathValue("venue"), q.Get("from"), q.Get("to"), q.Get("cancelled") == "1", q.Get("lang"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", `attachment; filename="bookings.xlsx"; filename*=UTF-8''`+url.PathEscape(name))
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
 }
 
 func (a *API) forgetGuest(w http.ResponseWriter, r *http.Request) {

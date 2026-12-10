@@ -49,6 +49,9 @@ type ResourceType struct {
 	// OnlineOff takes the whole type out of online booking (staff can still
 	// book it), e.g. the terrace when it rains.
 	OnlineOff *OnlineOff `json:"onlineOff,omitempty"`
+	// Color (#rrggbb, optional) shows the type's bookings in the day plan;
+	// a package is shown in the colours of all its types.
+	Color string `json:"color,omitempty"`
 }
 
 // OnlineOff: not bookable online, open-ended or until and including a date
@@ -476,7 +479,7 @@ func (e *ConfigError) Error() string {
 }
 
 // ConfigErrorCodes lists every code Validate can return.
-var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "exception_date", "type_rule", "duplicate_type",
+var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "exception_date", "type_rule", "type_color", "duplicate_type",
 	"duplicate_resource", "resource_unknown_type", "pool_capacity", "duplicate_offer", "no_durations", "bad_duration",
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
@@ -553,6 +556,9 @@ func (v *Venue) Validate() error {
 	for _, t := range v.ResourceTypes {
 		if t.Rule.StartEvery <= 0 || t.Rule.Unit <= 0 || t.Rule.StartEvery%5 != 0 {
 			return cfgErr("type_rule", A{"type": t.ID})
+		}
+		if t.Color != "" && !hexColor(t.Color) {
+			return cfgErr("type_color", A{"type": t.ID})
 		}
 		if _, dup := types[t.ID]; dup {
 			return cfgErr("duplicate_type", A{"type": t.ID})

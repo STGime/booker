@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"strings"
@@ -95,4 +96,67 @@ func TestExportTextsComplete(t *testing.T) {
 		}
 	}
 	_ = booking.ExportLangs
+}
+
+// UC: the team exports all bookings (or a period) to Excel, one row each,
+// with the resources taken; cancelled ones only when asked.
+func TestExportBookingsXLSX(t *testing.T) {
+	s, _, _ := setup(t)
+	a, _ := s.Book(ctx, "schwarzlicht-insel", staffReq("Anna", "anna@example.com", "0301", at(14, 0)))
+	party, err := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(16, 0)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := staffReq("Bert", "bert@example.com", "0302", at(15, 0).AddDate(0, 0, 3))
+	_, _ = s.Book(ctx, "schwarzlicht-insel", later)
+	gone, _ := s.Book(ctx, "schwarzlicht-insel", staffReq("Cleo", "cleo@example.com", "0303", at(18, 0)))
+	if _, err := s.Cancel(ctx, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	rows := func(all string) int { return strings.Count(all, "<row ") - 1 } // minus the heading
+	// everything (no period), German
+	data, name, err := s.ExportBookingsXLSX(ctx, "schwarzlicht-insel", "", "", false, "de")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := unzipAll(t, data)
+	if !strings.HasSuffix(name, ".xlsx") || strings.ContainsAny(name, `/\" `) {
+		t.Fatalf("file name %q", name)
+	}
+	for _, w := range []string{"Datum", "Ressourcen", "Anna", "Bert", "anna@example.com", "05.12.2026", "14:00", "Bestätigt", "Bowlingbahn"} {
+		if !strings.Contains(all, w) {
+			t.Fatalf("%q missing", w)
+		}
+	}
+	if strings.Contains(all, "Cleo") || rows(all) != 3 {
+		t.Fatalf("cancelled exported or rows wrong: %d", rows(all))
+	}
+	if strings.Contains(all, a.ManageToken) || strings.Contains(all, party.ManageToken) {
+		t.Fatal("manage token in the export")
+	}
+	// the package lists all its resources (tables and lanes) on one row
+	if !strings.Contains(all, "Partytisch") {
+		t.Fatal("package resources missing")
+	}
+	// with cancelled ones
+	data, _, _ = s.ExportBookingsXLSX(ctx, "schwarzlicht-insel", "", "", true, "en")
+	if all := unzipAll(t, data); !strings.Contains(all, "Cleo") || !strings.Contains(all, "Cancelled") || rows(all) != 4 {
+		t.Fatalf("with cancelled: %d", rows(all))
+	}
+	// a period: only Saturday
+	data, _, _ = s.ExportBookingsXLSX(ctx, "schwarzlicht-insel", "2026-12-05", "2026-12-05", false, "en")
+	if all := unzipAll(t, data); strings.Contains(all, "Bert") || rows(all) != 2 {
+		t.Fatalf("period: %d", rows(all))
+	}
+	// rows come in time order
+	data, _, _ = s.ExportBookingsXLSX(ctx, "schwarzlicht-insel", "", "", false, "en")
+	all = unzipAll(t, data)
+	if i, j := strings.Index(all, "Anna"), strings.Index(all, "Bert"); i < 0 || j < i {
+		t.Fatal("not in time order")
+	}
+	for _, bad := range [][2]string{{"2026-12-06", "2026-12-05"}, {"05.12.2026", ""}, {"", "x"}} {
+		if _, _, err := s.ExportBookingsXLSX(ctx, "schwarzlicht-insel", bad[0], bad[1], false, "en"); !errors.Is(err, booking.ErrInvalid) {
+			t.Fatalf("%v: %v", bad, err)
+		}
+	}
 }

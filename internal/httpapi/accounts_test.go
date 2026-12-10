@@ -181,7 +181,7 @@ func TestAccountsAndRoles(t *testing.T) {
 	if code := call(t, "POST", base+"/v1/admin/bookings/"+b.ID+"/cancel", "tok-other", nil, nil); code != 403 {
 		t.Fatalf("stranger cancels via booking route: %d", code)
 	}
-	for _, x := range [][2]string{{"PUT", "/config"}, {"GET", "/backups"}, {"POST", "/backups"}, {"GET", "/members"}, {"DELETE", "/guests/" + b.GuestKey}, {"GET", "/guests/" + b.GuestKey + "/export"}} {
+	for _, x := range [][2]string{{"PUT", "/config"}, {"GET", "/backups"}, {"POST", "/backups"}, {"GET", "/members"}, {"DELETE", "/guests/" + b.GuestKey}, {"GET", "/guests/" + b.GuestKey + "/export"}, {"GET", "/bookings/export"}} {
 		if code := call(t, x[0], vb+x[1], "tok-staff", map[string]any{}, nil); code != 403 {
 			t.Errorf("staff %s %s: %d", x[0], x[1], code)
 		}

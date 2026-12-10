@@ -6,6 +6,8 @@
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import Widget from '../../widget/src/Widget.svelte';
   import Backups from './Backups.svelte';
+  import BookingsExport from './BookingsExport.svelte';
+  import { PALETTE } from './lib/colors.js';
   import ApiKeys from './ApiKeys.svelte';
   import Webhooks from './Webhooks.svelte';
   import Emails from './Emails.svelte';
@@ -634,7 +636,7 @@
     <section>
       {#each cfg.resourceTypes as type (type.id)}
         <div class="card">
-          <h3 class="cardtitle">{name(type.name) || t('newType')}
+          <h3 class="cardtitle">{#if type.color}<span class="dot" style:background={type.color} aria-hidden="true"></span>{/if}{name(type.name) || t('newType')}
             <span class="meta">{type.pool ? t('poolSummary', { n: cfg.resources.filter((r) => r.typeId === type.id).reduce((a, r) => a + (+r.capacity || 0), 0) }) : (cfg.resources.filter((r) => r.typeId === type.id).length === 1 ? t('unitsSummaryOne') : t('unitsSummary', { n: cfg.resources.filter((r) => r.typeId === type.id).length }))} · {t('everyMinutes', { n: type.rule.startEvery })}</span>
             <OnlineSwitch on={!type.onlineOff} label={t('onlineBookable')} onLabel={t('onlineOn')} offLabel={t('onlineOffLabel')}
               onchange={(on) => (type.onlineOff = on ? undefined : { until: '', note: '' })} />
@@ -649,6 +651,16 @@
             <label>{t('unit')}
               <select bind:value={type.rule.unit}>{#each STEP_CHOICES as m}<option value={m}>{t('minutes', { n: m })}</option>{/each}</select>
             </label>
+          </div>
+          <div class="colors" role="radiogroup" aria-label={t('typeColor')}>
+            <span class="label">{t('typeColor')}</span>
+            <div class="swatches">
+              <button class="swatch none" role="radio" aria-checked={!type.color} title={t('typeColorNone')} aria-label={t('typeColorNone')} onclick={() => (type.color = undefined)}></button>
+              {#each PALETTE as c}
+                <button class="swatch" role="radio" aria-checked={type.color === c} style:background={c} title={c} aria-label={c} onclick={() => (type.color = c)}></button>
+              {/each}
+            </div>
+            <p class="hint">{t('typeColorHint')}</p>
           </div>
           {#if type.onlineOff}
           <div class="online">
@@ -829,6 +841,7 @@
     {/if}
     {#if sub === 'backups'}
     <Backups {client} {lang} {t} tz={cfg.timeZone} {fmt} venueName={original?.name || cfg.name} onRestored={() => { load(); onSaved(); }} />
+    <BookingsExport {client} {lang} {t} today={todayLocal} />
     {/if}
     {#if sub === 'api'}
     <ApiKeys {client} {lang} {t} tz={cfg.timeZone} {fmt} venueId={cfg.id} />
@@ -870,6 +883,14 @@
   .online .hint { flex-basis: 100%; margin: 0 0 6px; }
   .online .until { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); }
   .online > .check { align-self: center; }
+  .cardtitle .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: 1px; }
+  .colors { margin: 14px 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
+  .colors > .label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+  .swatch { width: 30px; height: 30px; padding: 0; border-radius: 8px; border: 2px solid transparent; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08); }
+  .swatch[aria-checked='true'] { border-color: var(--ink); box-shadow: inset 0 0 0 2px #fff; }
+  .swatch.none { background: repeating-linear-gradient(135deg, #fff, #fff 5px, var(--line) 5px, var(--line) 7px); }
+  .colors .hint { margin: 8px 0 0; font-size: 0.85rem; }
   .online + .hint { margin-top: 10px; }
   .grid3 + .hint { margin-top: 8px; }
   .on-off { font-size: 0.75rem; min-height: 28px; padding: 2px 8px; }
