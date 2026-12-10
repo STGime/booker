@@ -71,6 +71,7 @@ func TestAPIKeys(t *testing.T) {
 		// admin: settings too, but never team, keys, backups or GDPR
 		{"GET", adm + "/backups", admin, nil, 403},
 		{"GET", adm + "/guests/x/export", admin, nil, 403},
+		{"GET", adm + "/bookings/export", admin, nil, 403},
 		{"DELETE", adm + "/guests/x", admin, nil, 403},
 		{"POST", adm + "/config/validate", admin, map[string]any{}, 400},
 		{"GET", adm + "/members", admin, nil, 403},

@@ -48,5 +48,10 @@
  "nl_pending": "Asked on {date}, not confirmed",
  "nl_confirmed": "Subscribed since {date}",
  "nl_unsubscribed": "Unsubscribed on {date}",
- "nl_text": "Consent text"
+ "nl_text": "Consent text",
+ "sheetAll": "Bookings",
+ "resources": "Resources",
+ "bookingId": "Booking ID",
+ "allFileName": "{venue}-bookings-{range}",
+ "allRange": "all"
 }

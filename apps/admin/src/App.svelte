@@ -14,6 +14,7 @@
   import brand from '../../../packages/brand/brand.json';
   import TimeInput from './TimeInput.svelte';
   import WeekStrip from './WeekStrip.svelte';
+  import { bookingColors, barBackground, barInk } from './lib/colors.js';
   import FieldInputs from './FieldInputs.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
@@ -151,6 +152,23 @@
   const rng = $derived(venue ? range(venue, date) : null);
   const resourceRows = $derived(venue ? rows(venue) : []);
   const barList = $derived(day && rng ? bars(day, tz, rng) : []);
+  // each booking's colours: of all the resource types it takes (a package
+  // with lanes and a table shows both, on every one of its bars)
+  const barColors = $derived.by(() => {
+    const out = {};
+    if (!venue) return out;
+    const typeOf = Object.fromEntries((venue.resources || []).map((r) => [r.id, r.typeId]));
+    const byBooking = {};
+    for (const a of day?.allocations || []) if (a.booking_id) (byBooking[a.booking_id] ||= []).push(typeOf[a.resource_id]);
+    const fallback = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#5b3df5';
+    for (const [id, ts] of Object.entries(byBooking)) {
+      const cs = bookingColors(ts, venue.resourceTypes || [], fallback);
+      if (cs.length) out[id] = { bg: barBackground(cs), ink: barInk(cs) };
+    }
+    return out;
+  });
+  // colours only for plain bookings: requests, unpaid and no-shows keep their look
+  const plainBooking = (b) => b.kind === 'booking' && b.booking.status === 'confirmed' && !b.booking.stage;
   const fmt = $derived(venue?.timeFormat === '12h' ? '12h' : '24h');
   const labels = $derived(rng ? hoursLabels(rng, fmt) : []);
   const tf = (min) => formatMinutes(min, fmt);
@@ -686,7 +704,7 @@
             {#each labels as l}<span class="grid" style:left="{l.left}%"></span>{/each}
             {#each barList.filter((b) => b.resourceId === r.id) as b (b.id)}
               <button class="bar {b.kind} {b.booking?.status} {b.booking?.stage || ''}" class:dragging={drag?.active && drag.bar.booking?.id === b.booking?.id && drag.bar.id === b.id}
-                style:left="{b.left}%" style:width="{b.width}%" onclick={() => openBar(b)}
+                style:left="{b.left}%" style:width="{b.width}%" style:background={plainBooking(b) ? barColors[b.booking.id]?.bg : undefined} style:color={plainBooking(b) ? barColors[b.booking.id]?.ink : undefined} onclick={() => openBar(b)}
                 onpointerdown={(e) => dragStart(e, b)} onpointermove={dragMove} onpointerup={dragEnd} onpointercancel={cancelDrag} onlostpointercapture={() => drag && !drag.active && (drag = null)}
                 title={b.kind === 'block' ? b.block.reason : `${b.booking.name} · ${t('guestsCount', { n: b.booking.guests })}`}>
                 {#if b.kind === 'block'}{b.block.reason || t('blocked')}{:else}{b.booking.name}{#if r.type.pool}{` (${b.units})`}{:else}{` · ${b.booking.guests}`}{/if}{/if}

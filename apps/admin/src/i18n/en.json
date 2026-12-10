@@ -910,5 +910,19 @@
   "loadBusy": "busy",
   "loadClosed": "Closed",
   "loadTitle": "{pct}% booked (fullest area) · {n} bookings · {g} guests",
-  "loadType": "{name}: {pct}%"
+  "loadType": "{name}: {pct}%",
+  "cfg_type_color": "{type}: the colour must be like #3b82f6.",
+  "typeColor": "Colour in the day plan",
+  "typeColorNone": "No colour",
+  "typeColorHint": "Bookings of this type show in this colour. A package shows the colours of all its parts as stripes.",
+  "exportTitle": "Export bookings",
+  "exportIntro": "All bookings in the chosen period as an Excel file, one row per booking. It holds guests' personal data: store it safely and delete it when you no longer need it.",
+  "exportFrom": "From",
+  "exportTo": "To",
+  "exportAll": "All bookings",
+  "exportRange": "Period",
+  "exportCancelled": "Include cancelled bookings",
+  "exportGo": "Download",
+  "exportBusy": "Preparing …",
+  "exportPick": "Choose a period"
 }

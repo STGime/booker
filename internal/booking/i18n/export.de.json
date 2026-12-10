@@ -48,5 +48,10 @@
  "nl_pending": "Angefragt am {date}, nicht bestätigt",
  "nl_confirmed": "Angemeldet seit {date}",
  "nl_unsubscribed": "Abgemeldet am {date}",
- "nl_text": "Einwilligungstext"
+ "nl_text": "Einwilligungstext",
+ "sheetAll": "Buchungen",
+ "resources": "Ressourcen",
+ "bookingId": "Buchungs-ID",
+ "allFileName": "{venue}-buchungen-{range}",
+ "allRange": "alle"
 }

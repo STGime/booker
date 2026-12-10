@@ -910,5 +910,19 @@
   "loadBusy": "stark gebucht",
   "loadClosed": "Geschlossen",
   "loadTitle": "{pct} % belegt (vollster Bereich) · {n} Buchungen · {g} Gäste",
-  "loadType": "{name}: {pct} %"
+  "loadType": "{name}: {pct} %",
+  "cfg_type_color": "{type}: Die Farbe muss wie #3b82f6 aussehen.",
+  "typeColor": "Farbe im Tagesplan",
+  "typeColorNone": "Keine Farbe",
+  "typeColorHint": "Buchungen dieser Art erscheinen in dieser Farbe. Ein Paket zeigt die Farben all seiner Teile als Streifen.",
+  "exportTitle": "Buchungen exportieren",
+  "exportIntro": "Alle Buchungen im gewählten Zeitraum als Excel-Datei, eine Zeile pro Buchung. Sie enthält persönliche Daten der Gäste: sicher aufbewahren und löschen, wenn ihr sie nicht mehr braucht.",
+  "exportFrom": "Von",
+  "exportTo": "Bis",
+  "exportAll": "Alle Buchungen",
+  "exportRange": "Zeitraum",
+  "exportCancelled": "Stornierte Buchungen mitnehmen",
+  "exportGo": "Herunterladen",
+  "exportBusy": "Wird erstellt …",
+  "exportPick": "Zeitraum wählen"
 }
