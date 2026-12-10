@@ -145,6 +145,13 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
       const m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
       return { blob: await res.blob(), name: m ? decodeURIComponent(m[1]) : 'export.xlsx' };
     },
+    withdrawNewsletter: (key) => req('POST', `${v}/guests/${encodeURIComponent(key)}/newsletter/withdraw`),
+    // the confirmed newsletter subscribers as a CSV file (admin)
+    newsletterCsv: async () => {
+      const res = await authed(`${v}/newsletter/subscribers?format=csv`);
+      if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
+      return res.blob();
+    },
     forgetGuest: (key) => req('DELETE', `${v}/guests/${encodeURIComponent(key)}`),
   };
 }

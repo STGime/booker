@@ -43,5 +43,10 @@
  "fileSize": "Größe (KB)",
  "fileAdded": "Hinzugefügt am",
  "fileName": "{venue}-Daten-{name}",
- "yes": "Ja"
+ "yes": "Ja",
+ "newsletter": "Newsletter",
+ "nl_pending": "Angefragt am {date}, nicht bestätigt",
+ "nl_confirmed": "Angemeldet seit {date}",
+ "nl_unsubscribed": "Abgemeldet am {date}",
+ "nl_text": "Einwilligungstext"
 }

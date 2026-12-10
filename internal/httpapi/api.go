@@ -165,6 +165,8 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/bookings/{id}/cancel", a.cancelBooking)
 	m.HandleFunc("PATCH /v1/bookings/{id}", a.limited(a.changeBooking))
 	m.HandleFunc("POST /v1/bookings/{id}/pay", a.simulatePay)
+	m.HandleFunc("GET /v1/newsletter/{id}", a.limited(a.newsletterPage))
+	m.HandleFunc("POST /v1/newsletter/{id}", a.limited(a.newsletterPage))
 
 	m.HandleFunc("POST /{$}", a.cron)
 	m.HandleFunc("POST /v1/waitlist", a.limitedBy(a.wlJoin, a.joinWaitlist))
@@ -207,6 +209,8 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/profile", a.book(a.guestProfile))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/guests/{key}/merge", a.book(a.mergeGuest))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/tags", a.book(a.guestTags))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/guests/{key}/newsletter/withdraw", a.book(a.withdrawNewsletter))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/newsletter/subscribers", a.person(a.newsletterSubscribers))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guest-tags", a.book(a.venueTags))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}/export", a.person(a.guestExport))
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/guests/{key}", a.person(a.forgetGuest))
@@ -459,6 +463,9 @@ type PublicVenue struct {
 	Description engine.I18n    `json:"description,omitempty"`
 	// Assistant: the widget may offer the free-text search.
 	Assistant bool `json:"assistant"`
+	// Newsletter: the consent text by language when the widget offers the
+	// venue's newsletter; absent otherwise.
+	Newsletter engine.I18n `json:"newsletter,omitempty"`
 }
 
 func (a *API) venue(w http.ResponseWriter, r *http.Request) {
@@ -469,7 +476,16 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 	}
 	v := e.Venue()
 	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: v.Offers, Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
-		Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff})
+		Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff, Newsletter: a.newsletterOffer(v)})
+}
+
+// newsletterOffer: the consent texts if the widget offers the newsletter
+// (only when confirmation emails can link back here).
+func (a *API) newsletterOffer(v engine.Venue) engine.I18n {
+	if !v.NewsletterOn() || a.cfg.Notifier == nil || a.cfg.Notifier.PublicURL == "" {
+		return nil
+	}
+	return engine.I18n{"en": v.NewsletterText("en"), "de": v.NewsletterText("de")}
 }
 
 func parseQuery(r *http.Request) (engine.Query, error) {

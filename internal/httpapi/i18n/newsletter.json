@@ -1,0 +1,28 @@
+{
+  "en": {
+    "title": "Newsletter from {venue}",
+    "title_plain": "Newsletter",
+    "ask_confirm": "Please confirm that you'd like to get the newsletter from {venue} at {email}.",
+    "confirm": "Confirm subscription",
+    "confirmed": "Thank you – you're subscribed to the newsletter from {venue}.",
+    "ask_unsubscribe": "Do you want to unsubscribe {email} from the newsletter from {venue}?",
+    "unsubscribe": "Unsubscribe",
+    "unsubscribe_hint": "Changed your mind? You can unsubscribe at any time.",
+    "unsubscribed": "You're unsubscribed. You won't get the newsletter from {venue} any more.",
+    "invalid": "This link is no longer valid. If you booked again, please use the link in the latest email.",
+    "error": "Something went wrong. Please try again in a few minutes."
+  },
+  "de": {
+    "title": "Newsletter von {venue}",
+    "title_plain": "Newsletter",
+    "ask_confirm": "Bitte bestätige, dass du den Newsletter von {venue} an {email} erhalten möchtest.",
+    "confirm": "Anmeldung bestätigen",
+    "confirmed": "Danke – du bist für den Newsletter von {venue} angemeldet.",
+    "ask_unsubscribe": "Möchtest du {email} vom Newsletter von {venue} abmelden?",
+    "unsubscribe": "Abmelden",
+    "unsubscribe_hint": "Anders überlegt? Du kannst dich jederzeit abmelden.",
+    "unsubscribed": "Du bist abgemeldet und bekommst den Newsletter von {venue} nicht mehr.",
+    "invalid": "Dieser Link ist nicht mehr gültig. Falls du noch einmal gebucht hast, nutze bitte den Link aus der neuesten E-Mail.",
+    "error": "Da ist etwas schiefgelaufen. Bitte versuche es in ein paar Minuten noch einmal."
+  }
+}

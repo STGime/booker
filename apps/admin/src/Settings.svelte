@@ -356,6 +356,16 @@
     if (text.trim()) d[l] = text; else delete d[l];
     cfg.description = Object.keys(d).length ? d : undefined;
   }
+  // newsletter consent text per language; empty = the default text
+  function setNewsletter(on) {
+    cfg.newsletter = { ...(cfg.newsletter || {}), on };
+    if (!on && !Object.keys(cfg.newsletter.text || {}).length) cfg.newsletter = undefined;
+  }
+  function setNewsletterText(l, text) {
+    const d = { ...(cfg.newsletter?.text || {}) };
+    if (text.trim()) d[l] = text; else delete d[l];
+    cfg.newsletter = { ...(cfg.newsletter || {}), text: Object.keys(d).length ? d : undefined };
+  }
   const posInt = (v) => {
     const n = Math.floor(Number(v));
     return n > 0 ? n : undefined;
@@ -444,6 +454,20 @@
       <h3>{t('assistantTitle')}</h3>
       <label class="check"><input type="checkbox" checked={!cfg.assistantOff} onchange={(e) => (cfg.assistantOff = !e.currentTarget.checked)} /> {t('assistantOn')}</label>
       <p class="hint">{t('assistantHint')}</p>
+    </section>
+    <section>
+      <h3>{t('newsletterTitle')}</h3>
+      <label class="check"><input type="checkbox" checked={!!cfg.newsletter?.on} onchange={(e) => setNewsletter(e.currentTarget.checked)} /> {t('newsletterOn')}</label>
+      <p class="hint">{t('newsletterHint')}</p>
+      {#if cfg.newsletter?.on}
+        <div class="grid2">
+          {#each ['en', 'de'] as l}
+            <label>{t('newsletterTextIn', { lang: l === 'de' ? 'Deutsch' : 'English' })}
+              <textarea rows="3" maxlength="500" value={cfg.newsletter?.text?.[l] || ''} oninput={(e) => setNewsletterText(l, e.currentTarget.value)} placeholder={t('newsletterTextHint')}></textarea>
+            </label>
+          {/each}
+        </div>
+      {/if}
     </section>
     <section>
       <h3>{t('widgetLook')}</h3>

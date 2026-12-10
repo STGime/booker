@@ -650,7 +650,7 @@
     {#if status}<p class="status">{status}</p>{/if}
   {:else if tab === 'guests' && canBook}
     {#key guestQuery}
-      <Guests client={c} {lang} {t} {tz} {tf} {errText} fields={venue?.fields || []} canGdpr={isAdmin && !demo} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
+      <Guests client={c} {lang} {t} {tz} {tf} {errText} fields={venue?.fields || []} newsletter={!!venue?.newsletter?.on} canGdpr={isAdmin && !demo} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
     {/key}
   {:else if tab === 'settings' && isAdmin}
     <Settings client={c} {lang} {t} {demo} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} />

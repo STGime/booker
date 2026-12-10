@@ -821,5 +821,22 @@
   "cfg_field_option": "{field}: every answer needs a name.",
   "cfg_field_name": "{field}: the field needs a name.",
   "cfg_field_online": "{field}: only booking fields can be asked online.",
-  "err_invalid_fields": "Please check the extra fields."
+  "err_invalid_fields": "Please check the extra fields.",
+  "newsletterTitle": "Newsletter",
+  "newsletterOn": "Offer guests the newsletter in the booking widget",
+  "newsletterHint": "Guests tick a box when they book and then confirm by email (double opt-in). Only confirmed guests count as subscribers; you download them in Guests. You send the newsletter with your own newsletter tool.",
+  "newsletterTextIn": "Consent text ({lang})",
+  "newsletterTextHint": "Leave empty for the default text",
+  "cfg_newsletter_text": "The newsletter consent text can have at most {max} characters.",
+  "email_kind_newsletter_confirm": "Newsletter confirmation",
+  "email_desc_newsletter_confirm": "Sent when a guest ticks the newsletter box; their subscription only counts once they click the button.",
+  "newsletter_pending": "Newsletter: asked on {date}, not confirmed yet",
+  "newsletter_confirmed": "Newsletter: subscribed since {date}",
+  "newsletter_unsubscribed": "Newsletter: unsubscribed on {date}",
+  "newsletterWithdraw": "Unsubscribe",
+  "confirmNewsletterWithdraw": "Unsubscribe this guest from the newsletter? Only the guest can subscribe again.",
+  "newsletterWithdrawn": "Unsubscribed from the newsletter.",
+  "newsletterCsv": "Subscribers (CSV)",
+  "newsletterCsvHint": "Guests who confirmed the newsletter, for your newsletter tool",
+  "newsletterExported": "Subscriber list downloaded."
 }

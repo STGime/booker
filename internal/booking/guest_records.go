@@ -44,6 +44,7 @@ func cleanProfile(p store.GuestProfile) (store.GuestProfile, error) {
 		return p, err
 	}
 	p.Tags = tags
+	p.Newsletter = nil // only the guest gives or confirms consent
 	if !salutations[p.Salutation] {
 		return p, fmt.Errorf("%w: unknown salutation", ErrInvalid)
 	}
@@ -171,6 +172,9 @@ func (s *Service) SetGuestProfile(ctx context.Context, venueID, key string, p st
 	if n.Profile != nil && keepFields {
 		p.Fields = n.Profile.Fields // fields not given: kept
 	}
+	if n.Profile != nil {
+		p.Newsletter = n.Profile.Newsletter // changed by the guest (or withdrawn on its own)
+	}
 	old := n.Profile
 	n.VenueID, n.Key, n.Profile, n.UpdatedAt = venueID, key, &p, s.Now()
 	if p.Manual && p.Name == "" && p.Company == "" {
@@ -282,6 +286,12 @@ func (s *Service) MergeGuests(ctx context.Context, venueID, keep, drop string) (
 		}
 		p.Manual = kn.Profile != nil && kn.Profile.Manual // keep's key decides
 		p.Tags = joinTags(p.Tags, d.Tags)
+		if p.Fields == nil {
+			p.Fields = d.Fields
+		}
+		if p.Newsletter == nil || d.Newsletter != nil && d.Newsletter.AskedAt.After(p.Newsletter.AskedAt) {
+			p.Newsletter = d.Newsletter // the latest consent
+		}
 		kn.Profile = &p
 	}
 	if !resume && dn.Note != "" && !strings.Contains(kn.Note, dn.Note) {
