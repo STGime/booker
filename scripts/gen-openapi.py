@@ -25,7 +25,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unconfirmed_account", "too_soon", "unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_seating", "invalid_fields", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -355,6 +355,13 @@ paths = {
     "/v1/admin/venues/{venue}/restore": {"post": op("admin", "Restore an uploaded backup file", [P_VENUE],
         {"required": True, "content": {"multipart/form-data": {"schema": obj({"file": {"type": "string", "format": "binary"}}, ["file"])}}},
         ok(obj({"restored": B, "safetyBackup": ref("BackupInfo")})), admin=True, desc="400 invalid_backup when the file is not a backup of this venue.")},
+    "/v1/admin/venues/{venue}/guests/import": {"post": op("admin", "Import guests from a CentralPlanner contacts export (.xlsx): creates guests and fills empty fields of known ones (never overwrites; newsletter consent is not taken over)", [P_VENUE,
+        q("dry", {**S, "enum": ["1"]}, desc="1: only count what an import would do, with the first contacts as preview")],
+        {"required": True, "content": {"multipart/form-data": {"schema": obj({"file": {"type": "string", "format": "binary"}}, ["file"])}}},
+        ok(obj({"result": obj({"contacts": I, "created": I, "updated": I, "unchanged": I, "newsletter": I,
+            "problems": arr(obj({"row": I, "code": {**S, "enum": ["invalid_email", "invalid_phone", "too_long", "too_many_tags", "no_name", "invalid", "erased"]}, "value": S}))}),
+            "preview": arr({"type": "object"})})), admin=True,
+        desc="400 file_type when the file is not an .xlsx, not_contact_export when it has no name or company columns; 413 too_large above 10 MB; 409 busy while another import runs.")},
     "/v1/admin/venues/{venue}/guests": {"get": op("admin", "Guests (grouped by email or phone, plus guests created by hand)", [P_VENUE, q("q", S),
         q("tag", {**S, "description": "only guests with this tag (any case)"}), q("limit", {**I, "maximum": 500, "default": 200}), q("cursor", S, desc="nextCursor of the previous page"),
         q("order", {**S, "enum": ["visit", "key"], "default": "visit"}, desc="visit: next or last visit first (as in the admin; pages can shift while bookings change). key: by guest key, stable for paging through all guests")],

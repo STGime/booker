@@ -1,5 +1,6 @@
 <script>
   import FieldInputs from './FieldInputs.svelte';
+  import GuestImport from './GuestImport.svelte';
   // Guests: everyone who booked, grouped by email/phone, with their history,
   // a staff note, GDPR export and deletion, and restoring cancelled bookings.
   import { minuteOf } from './lib/timeline.js';
@@ -22,6 +23,7 @@
   const guestFields = $derived(fields.filter((f) => f.for === 'guest'));
   let rec = $state(blank());
   let creating = $state(false);
+  let importing = $state(false);
   let newNote = $state('');
   let mergeQ = $state('');
   let mergeList = $state([]);
@@ -191,6 +193,7 @@
 
   function startCreate() {
     sel = null;
+    importing = false;
     creating = true;
     rec = blank();
     newNote = '';
@@ -259,6 +262,7 @@
     <div class="bar">
       <input type="search" bind:value={q} placeholder={t('searchGuests')} aria-label={t('searchGuests')} />
       <button onclick={startCreate}>+ {t('newGuest')}</button>
+      {#if canGdpr}<button class="secondary" onclick={() => { sel = null; creating = false; importing = true; }}>{t('importGuests')}</button>{/if}
       {#if canGdpr && newsletter}<button class="secondary" onclick={subscribersCsv} title={t('newsletterCsvHint')}>{t('newsletterCsv')}</button>{/if}
     </div>
     {#if shownTags.length}
@@ -317,7 +321,9 @@
     </div>
   {/snippet}
 
-  {#if creating}
+  {#if importing}
+    <GuestImport {client} {t} {errText} onClose={() => (importing = false)} onDone={() => Promise.all([search(), loadTags()])} />
+  {:else if creating}
     <aside class="detail" aria-label={t('newGuest')}>
       <h2>{t('newGuest')}</h2>
       <p class="hint">{t('newGuestHint')}</p>
