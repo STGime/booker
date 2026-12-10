@@ -21,10 +21,10 @@ func Schwarzlicht() engine.Venue {
 		TimeZone:    "Europe/Berlin",
 		DefaultLang: "de",
 		ResourceTypes: []engine.ResourceType{
-			{ID: "lane", Name: engine.I18n{"en": "Bowling lane", "de": "Bowlingbahn"}, Rule: engine.SlotRule{StartEvery: 60, Unit: 60}},
-			{ID: "table", Name: engine.I18n{"en": "Party table", "de": "Partytisch"}, Rule: engine.SlotRule{StartEvery: 60, Unit: 60}},
-			{ID: "minigolf", Name: engine.I18n{"en": "Blacklight minigolf", "de": "Schwarzlicht-Minigolf"}, Rule: engine.SlotRule{StartEvery: 15, Unit: 15}, Pool: true},
-			{ID: "laser", Name: engine.I18n{"en": "Laser mission", "de": "Laser-Mission"}, Rule: engine.SlotRule{StartEvery: 15, Unit: 15}, Pool: true},
+			{ID: "lane", Name: engine.I18n{"en": "Bowling lane", "de": "Bowlingbahn"}, Rule: engine.SlotRule{StartEvery: 60, Unit: 60}, Color: "#3b82f6"},
+			{ID: "table", Name: engine.I18n{"en": "Party table", "de": "Partytisch"}, Rule: engine.SlotRule{StartEvery: 60, Unit: 60}, Color: "#2e9e5b"},
+			{ID: "minigolf", Name: engine.I18n{"en": "Blacklight minigolf", "de": "Schwarzlicht-Minigolf"}, Rule: engine.SlotRule{StartEvery: 15, Unit: 15}, Pool: true, Color: "#f0a33a"},
+			{ID: "laser", Name: engine.I18n{"en": "Laser mission", "de": "Laser-Mission"}, Rule: engine.SlotRule{StartEvery: 15, Unit: 15}, Pool: true, Color: "#6d4bb8"},
 		},
 		Hours: map[time.Weekday][]engine.Window{
 			time.Monday:    {{From: h(14), To: h(22)}},
