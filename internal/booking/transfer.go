@@ -107,7 +107,7 @@ func (s *Service) ChooseTransfer(ctx context.Context, bookingID string) (store.B
 	}
 	n := 0
 	for _, o := range open {
-		if o.GuestKey == b.GuestKey || strings.EqualFold(o.Email, b.Email) {
+		if o.GuestKey == b.GuestKey || b.Email != "" && strings.EqualFold(o.Email, b.Email) {
 			n++
 		}
 	}

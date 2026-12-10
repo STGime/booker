@@ -211,6 +211,17 @@ func TestTransferLimits(t *testing.T) {
 	if _, err := s.Change(ctx, open.ID, booking.ChangeRequest{Start: open.Start.Add(time.Hour), Channel: engine.Staff}); err != nil {
 		t.Fatalf("change: %v", err)
 	}
+	// the guest can't move it to before the transfer is due (staff can)
+	cur, _ := s.Store.GetBooking(ctx, open.ID)
+	early := cur.TransferDue.Add(-24 * time.Hour)
+	early = time.Date(early.Year(), early.Month(), early.Day(), 16, 0, 0, 0, berlin)
+	if _, err := s.Change(ctx, open.ID, booking.ChangeRequest{Start: early, Date: early.Format("2006-01-02"), Channel: engine.Online}); !errors.Is(err, booking.ErrTooLate) {
+		t.Fatalf("guest moved before the due date: %v", err)
+	}
+	later := cur.Start.AddDate(0, 0, 7)
+	if _, err := s.Change(ctx, open.ID, booking.ChangeRequest{Start: later, Date: later.Format("2006-01-02"), Channel: engine.Online}); err != nil {
+		t.Fatalf("guest moved later: %v", err)
+	}
 	// the account can't be removed while transfers are waiting
 	e, _ := s.Engine(ctx, "schwarzlicht-insel")
 	v := e.Venue()

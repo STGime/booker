@@ -900,6 +900,12 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	if start.IsZero() {
 		start = b.Start
 	}
+	// a guest waiting to pay by transfer can't move the booking before the
+	// transfer is due, or beyond the year the transfer covers
+	if r.Channel != engine.Staff && b.Status == store.PendingPayment && b.PayMethod == store.PayTransfer && b.TransferDue != nil &&
+		(!start.After(*b.TransferDue) || start.After(b.CreatedAt.AddDate(0, 0, engine.MaxTransferAheadDays))) {
+		return b, fmt.Errorf("%w: while the transfer is outstanding, the booking can only move to after %s", ErrTooLate, b.TransferDue.Format("2006-01-02"))
+	}
 	if dur == 0 {
 		dur = b.Duration
 	}
