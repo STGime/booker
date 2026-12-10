@@ -4970,6 +4970,142 @@
     }
    }
   },
+  "/v1/platform/venues/{venue}/access": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Superusers: open a venue they don't belong to, with a reason (5 to 300 characters). Logged for the venue (who, when, why) and valid for 2 hours; until then the venue's routes answer 403 access_reason_required. Not needed for the demo venue, demo sessions or a superuser on the venue's team.",
+    "responses": {
+     "201": {
+      "description": "logged",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "reason": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "reason"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/admin/venues/{venue}/access-log": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Who of the platform opened the venue's data, when, why and until when (newest first, the last 200).",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "entries": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "venue_id": {
+              "type": "string"
+             },
+             "email": {
+              "type": "string"
+             },
+             "reason": {
+              "type": "string"
+             },
+             "at": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "until": {
+              "type": "string",
+              "format": "date-time"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
   "/v1/billing/mollie": {
    "post": {
     "tags": [
@@ -9596,6 +9732,7 @@
        "invalid_vat_id",
        "announcement",
        "too_many_threads",
+       "access_reason_required",
        "no_account",
        "too_large",
        "not_an_image",

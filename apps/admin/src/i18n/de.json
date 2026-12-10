@@ -1256,6 +1256,16 @@
   "email_desc_platform_inbox_venue": "An die Superuser, wenn ein Betrieb schreibt.",
   "err_too_many_threads": "Sie haben 10 Unterhaltungen, die auf unsere Antwort warten – bitte schreiben Sie in einer davon.",
   "err_announcement": "Auf Neuigkeiten kann man nicht antworten – schreiben Sie stattdessen eine neue Nachricht.",
+  "accessReasonTitle": "{venue} öffnen",
+  "accessReasonLead": "Sie gehören nicht zum Team dieses Betriebs. Geben Sie an, warum Sie seine Daten öffnen: Der Grund wird protokolliert, die Admins des Betriebs sehen ihn, und der Zugriff gilt zwei Stunden.",
+  "accessReason": "Grund",
+  "accessReasonOpen": "Betrieb öffnen",
+  "accessLogTitle": "Zugriffe durch das Plattform-Team",
+  "accessLogLead": "Jedes Mal, wenn jemand aus dem {product}-Team die Daten Ihres Betriebs öffnet, wird vorher der Grund festgehalten. Das ist das Protokoll.",
+  "accessLogNone": "Niemand aus dem Plattform-Team hat die Daten Ihres Betriebs geöffnet.",
+  "accessLogWhen": "Wann",
+  "accessLogWho": "Wer",
+  "accessLogWhy": "Warum",
   "email_kind_manage_link": "Link zur Buchung (Buchung finden)",
   "email_desc_manage_link": "Wenn ein Gast im Widget den Link zu seiner Buchung noch einmal anfordert (braucht die eingestellte Verwaltungsseite)."
 }

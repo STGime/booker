@@ -282,7 +282,7 @@ const en = {
       {
         h: '5. Confidentiality',
         blocks: [
-          'Everyone at our company who can access your data is bound to confidentiality. Our staff look at a venue’s guest data only for support you asked for, to keep the service running and secure, or where the law requires it.',
+          'Everyone at our company who can access your data is bound to confidentiality. Our staff look at a venue’s guest data only for support you asked for, to keep the service running and secure, or where the law requires it. Each time, they first record why; your admins see this log (who, when, why) in the app under Settings → Data protection.',
         ],
       },
       {
@@ -337,7 +337,7 @@ const en = {
               'Encryption: every connection is encrypted (TLS), including between our servers and the database.',
               'Separation: every record belongs to one venue, and every request is checked against the venues the user belongs to. The database tables can only be read and written with the service’s secret key.',
               'Access control: personal logins, roles per venue that your admins assign, API keys per venue with a limited scope, stored only as hashes and revocable at any time.',
-              'Our staff: access to the platform is limited to a few named administrators.',
+              'Our staff: access to the platform is limited to a few named administrators. Opening a venue’s data requires a reason, is logged and lasts two hours; the venue’s admins can see the log.',
               'Data minimisation: contact details are removed from free-text searches before the AI model sees them; confirmation links and keys are stored only as hashes; server logs are kept for at most 30 days.',
               'Integrity: changes to bookings are logged with who made them and when.',
               'Availability: every venue is backed up every night; backups are kept for 30 days and can be restored by the venue.',
@@ -621,7 +621,7 @@ const de = {
       {
         h: '5. Vertraulichkeit',
         blocks: [
-          'Alle in unserem Unternehmen, die auf Ihre Daten zugreifen können, sind zur Vertraulichkeit verpflichtet. Wir sehen uns Gästedaten eines Betriebs nur für Support an, um den Sie gebeten haben, um den Dienst lauffähig und sicher zu halten, oder wo das Gesetz es verlangt.',
+          'Alle in unserem Unternehmen, die auf Ihre Daten zugreifen können, sind zur Vertraulichkeit verpflichtet. Wir sehen uns Gästedaten eines Betriebs nur für Support an, um den Sie gebeten haben, um den Dienst lauffähig und sicher zu halten, oder wo das Gesetz es verlangt. Jedes Mal halten wir vorher den Grund fest; Ihre Admins sehen dieses Protokoll (wer, wann, warum) in der App unter Einstellungen → Datenschutz.',
         ],
       },
       {
@@ -676,7 +676,7 @@ const de = {
               'Verschlüsselung: Jede Verbindung ist verschlüsselt (TLS), auch zwischen unseren Servern und der Datenbank.',
               'Trennung: Jeder Datensatz gehört zu genau einem Betrieb, und jede Anfrage wird gegen die Betriebe geprüft, zu denen die Person gehört. Die Datenbanktabellen sind nur mit dem geheimen Schlüssel des Dienstes les- und schreibbar.',
               'Zugriffskontrolle: persönliche Logins, Rollen pro Betrieb, die Ihre Admins vergeben, API-Schlüssel pro Betrieb mit begrenzten Rechten, nur als Hash gespeichert und jederzeit widerrufbar.',
-              'Unser Personal: Zugriff auf die Plattform haben nur wenige namentlich bestimmte Administratoren.',
+              'Unser Personal: Zugriff auf die Plattform haben nur wenige namentlich bestimmte Administratoren. Das Öffnen der Daten eines Betriebs erfordert einen Grund, wird protokolliert und gilt zwei Stunden; die Admins des Betriebs können das Protokoll einsehen.',
               'Datenminimierung: Kontaktdaten werden aus Freitextsuchen entfernt, bevor das KI-Modell sie sieht; Bestätigungslinks und Schlüssel werden nur als Hash gespeichert; Server-Logs werden höchstens 30 Tage aufbewahrt.',
               'Integrität: Änderungen an Buchungen werden mit Person und Zeitpunkt protokolliert.',
               'Verfügbarkeit: Jeder Betrieb wird jede Nacht gesichert; Sicherungen werden 30 Tage aufbewahrt und können vom Betrieb wiederhergestellt werden.',

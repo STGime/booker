@@ -67,6 +67,8 @@ var closedOK = map[string]bool{
 	"GET /v1/admin/venues/{venue}/backups/{name}":      true,
 	"GET /v1/admin/venues/{venue}/members":             true,
 	"DELETE /v1/admin/venues/{venue}/members/{user}":   true,
+	// who of the platform opened their data
+	"GET /v1/admin/venues/{venue}/access-log": true,
 	// talking to us (support) while closed
 	"GET /v1/admin/venues/{venue}/messages":           true,
 	"POST /v1/admin/venues/{venue}/messages":          true,

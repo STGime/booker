@@ -357,6 +357,11 @@ type Store interface {
 	PutThreadRead(ctx context.Context, r ThreadRead) error
 	ThreadReads(ctx context.Context, party string) (map[string]time.Time, error)
 
+	// Access log: a superuser opening a venue they don't belong to says
+	// why; the venue's admins see the log. VenueAccessLog: newest first.
+	InsertAccessLog(ctx context.Context, e AccessLogEntry) error
+	VenueAccessLog(ctx context.Context, venueID string) ([]AccessLogEntry, error)
+
 	// Settings: platform-wide JSON values by key (e.g. the platform's email
 	// texts); GetSetting answers ErrNotFound for a missing key.
 	GetSetting(ctx context.Context, key string) ([]byte, error)
@@ -932,3 +937,15 @@ const PlatformParty = "_platform"
 
 // ThreadReadID: the key of a party's read mark on a thread.
 func ThreadReadID(thread, party string) string { return thread + "|" + party }
+
+// AccessLogEntry: a superuser's access to a venue's data, with the reason;
+// it lasts until Until.
+type AccessLogEntry struct {
+	ID      string    `json:"id"`
+	VenueID string    `json:"venue_id"`
+	UserID  string    `json:"actor_id"` // not user_id: that column is the RLS owner
+	Email   string    `json:"email"`
+	Reason  string    `json:"reason"`
+	At      time.Time `json:"at"`
+	Until   time.Time `json:"until"`
+}

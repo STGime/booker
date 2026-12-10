@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -260,6 +261,19 @@ func TestAccountsAndRoles(t *testing.T) {
 	if !me.Super || len(me.Venues) < 2 {
 		t.Fatalf("superuser: %+v", me)
 	}
+	// a venue they don't belong to: first say why (logged for the venue)
+	var e struct {
+		Code string `json:"error"`
+	}
+	if code := call(t, "GET", base+"/v1/admin/venues/schwarzlicht-insel/backups", "tok-boss", nil, &e); code != 403 || e.Code != "access_reason_required" {
+		t.Fatalf("superuser without a reason: %d %+v", code, e)
+	}
+	if code := call(t, "POST", base+"/v1/platform/venues/schwarzlicht-insel/access", "tok-boss", map[string]string{"reason": "ok"}, nil); code != 400 {
+		t.Fatalf("too short: %d", code)
+	}
+	if code := call(t, "POST", base+"/v1/platform/venues/schwarzlicht-insel/access", "tok-boss", map[string]string{"reason": "Support-Anfrage #12"}, nil); code != 201 {
+		t.Fatalf("grant: %d", code)
+	}
 	if code := call(t, "GET", base+"/v1/admin/venues/schwarzlicht-insel/backups", "tok-boss", nil, nil); code != 200 {
 		t.Fatalf("superuser access: %d", code)
 	}
@@ -380,5 +394,51 @@ func TestSignupWizardHours(t *testing.T) {
 		if w := cfg.Hours[time.Friday]; len(w) != 1 || w[0].From != c.from || w[0].To != c.to {
 			t.Errorf("%s: Friday %v", c.name, w)
 		}
+	}
+}
+
+// The venue's admins see who of the platform opened their data and why.
+func TestAccessLogForVenue(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, berlin)
+	fa := adminAuth{fakeAuth: fakeAuth{users: map[string]*auth.User{
+		"owner": {ID: "owner", Email: "owner@x.test", EmailConfirmedAt: &now},
+		"boss":  {ID: "boss", Email: "boss@x.test", EmailConfirmedAt: &now},
+	}}, mu: &sync.Mutex{}}
+	svc := booking.New(store.NewMemory())
+	clock := now
+	svc.Now = func() time.Time { return clock }
+	ctx := context.Background()
+	httpapi.Seed(ctx, svc, fixture.Schwarzlicht())
+	svc.Store.PutMembership(ctx, store.Membership{VenueID: "schwarzlicht-insel", UserID: "owner", Email: "owner@x.test", Role: booking.RoleAdmin, CreatedAt: now})
+	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{Auth: fa, Superusers: []string{"boss@x.test"}}))
+	defer ts.Close()
+	day := ts.URL + "/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-12"
+	if code := call(t, "GET", day, "tok-boss", nil, nil); code != 403 {
+		t.Fatalf("no reason: %d", code)
+	}
+	call(t, "POST", ts.URL+"/v1/platform/venues/schwarzlicht-insel/access", "tok-boss", map[string]string{"reason": "Frage zum Widget"}, nil)
+	if code := call(t, "GET", day, "tok-boss", nil, nil); code != 200 {
+		t.Fatalf("with reason: %d", code)
+	}
+	var l httpapi.AccessLogView
+	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/access-log", "tok-owner", nil, &l); code != 200 || len(l.Entries) != 1 ||
+		l.Entries[0].Email != "boss@x.test" || l.Entries[0].Reason != "Frage zum Widget" || l.Entries[0].UserID != "" || !l.Entries[0].Until.Equal(now.Add(httpapi.AccessGrant)) {
+		t.Fatalf("log: %d %+v", code, l)
+	}
+	// after the grant: a reason again
+	clock = clock.Add(httpapi.AccessGrant + time.Minute)
+	if code := call(t, "GET", day, "tok-boss", nil, nil); code != 403 {
+		t.Fatalf("expired: %d", code)
+	}
+	// a superuser on the team as a viewer: the day plan, nothing more
+	// without a logged reason
+	svc.Store.PutMembership(ctx, store.Membership{VenueID: "schwarzlicht-insel", UserID: "boss", Email: "boss@x.test", Role: "view", CreatedAt: now})
+	ts2 := httptest.NewServer(httpapi.New(svc, httpapi.Config{Auth: fa, Superusers: []string{"boss@x.test"}}))
+	defer ts2.Close()
+	if code := call(t, "GET", ts2.URL+"/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-12", "tok-boss", nil, nil); code != 200 {
+		t.Fatalf("team member: %d", code)
+	}
+	if code := call(t, "GET", ts2.URL+"/v1/admin/venues/schwarzlicht-insel/backups", "tok-boss", nil, nil); code != 403 {
+		t.Fatalf("viewer's role applies: %d", code)
 	}
 }

@@ -231,6 +231,21 @@
 
   let loadSeq = 0;
   let loadVersion = $state(0); // bumps the week strip after each refresh
+  // superusers: the venue whose data needs a logged reason first
+  let needReason = $state('');
+  let reason = $state('');
+  async function giveReason(e) {
+    e.preventDefault();
+    try {
+      await c.grantAccess(venueId, reason);
+      reason = '';
+      needReason = '';
+      load();
+    } catch (x) {
+      status = errText(x);
+    }
+  }
+
   async function load() {
     if (closed) { status = ''; return; }
     const seq = ++loadSeq;
@@ -239,6 +254,7 @@
       const d = await c.day(date);
       if (seq !== loadSeq) return; // a newer request (another date) wins
       day = d;
+      needReason = '';
       loadVersion++;
       drag = null; // the dragged bar may be gone after a refresh
       connected = true;
@@ -246,6 +262,8 @@
     } catch (e) {
       if (seq !== loadSeq) return;
       if (e instanceof ApiError && e.status === 402) { start(); return; } // closed meanwhile: the paywall
+      // a superuser opening a venue they don't belong to: first say why
+      if (e instanceof ApiError && e.code === 'access_reason_required') { needReason = venueId; connected = true; status = ''; return; }
       status = e instanceof ApiError && e.status === 401 ? t('unauthorized') : t('error');
       if (e instanceof ApiError && e.status === 401) { connected = false; start(); }
     }
@@ -764,6 +782,14 @@
       onCreated={async (v) => { venueId = v.id; save('admin.venue', v.id); tab = 'settings'; await start(); }} />
   {:else if !connected}
     {#if status}<p class="status">{status}</p>{/if}
+  {:else if needReason === venueId && me.super && tab !== 'platform'}
+    <form class="reason" onsubmit={giveReason}>
+      <h2>{t('accessReasonTitle', { venue: myVenue?.name || venueId })}</h2>
+      <p>{t('accessReasonLead')}</p>
+      <label>{t('accessReason')} <input bind:value={reason} minlength="5" maxlength="300" required /></label>
+      <button class="primary" disabled={reason.trim().length < 5}>{t('accessReasonOpen')}</button>
+      {#if status}<p class="status">{status}</p>{/if}
+    </form>
   {:else if tab === 'guests' && canBook}
     {#key guestQuery}
       <Guests client={c} {lang} {t} {tz} {tf} {errText} fields={venue?.fields || []} newsletter={!!venue?.newsletter?.on} canGdpr={isAdmin && !demo} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
@@ -1299,6 +1325,8 @@
   .upload { display: inline-flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
   .hint-text { margin: 0 0 6px; font-size: 0.8rem; color: var(--muted); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .reason { max-width: 520px; margin: 48px auto; display: flex; flex-direction: column; gap: 12px; }
+  .reason label { display: flex; flex-direction: column; gap: 4px; }
   .nbadge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 0.72rem; line-height: 18px; text-align: center; }
   .paywall-msgs { max-width: 760px; margin: 24px auto; }
 </style>

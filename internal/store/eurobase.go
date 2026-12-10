@@ -181,6 +181,7 @@ func (s *Eurobase) schema() map[string][]col {
 		s.t("thread_messages"): {id, txt("thread_id"), txt("venue_id"), txt("from_side"), txt("author"), txt("body"),
 			{Name: "internal", Type: "boolean", Nullable: true}, ts("created_at"), owner},
 		s.t("thread_reads"): {id, txt("thread_id"), txt("party"), ts("read_at"), owner},
+		s.t("access_log"):   {id, txt("venue_id"), txt("actor_id"), txt("email"), txt("reason"), ts("at"), ts("until"), owner},
 		s.t("questions"):    {id, txt("email"), txt("message"), txt("page"), txt("lang"), ts("created_at"), tsN("answered_at"), owner},
 		s.t("settings"):     {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
 		s.t("emails"): {id, txt("venue_id"), txt("booking_id"), txt("kind"), txt("status"), num("attempts"),
@@ -1542,4 +1543,14 @@ func (s *Eurobase) ThreadReads(ctx context.Context, party string) (map[string]ti
 		out[r.ThreadID] = r.ReadAt
 	}
 	return out, err
+}
+
+func (s *Eurobase) InsertAccessLog(ctx context.Context, e AccessLogEntry) error {
+	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("access_log"), nil, e, nil)
+}
+
+func (s *Eurobase) VenueAccessLog(ctx context.Context, venueID string) ([]AccessLogEntry, error) {
+	es, err := list[AccessLogEntry](ctx, s, s.t("access_log"), url.Values{"venue_id": eq(venueID)})
+	sortAccessLog(es)
+	return es, err
 }
