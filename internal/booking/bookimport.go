@@ -505,6 +505,10 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 	if err != nil {
 		return res, err
 	}
+	_, merged, err := s.guestNotes(ctx, venueID) // read once, not per booking
+	if err != nil {
+		return res, err
+	}
 	loc := e.Location()
 	cc := CountryCode(e.Venue().TimeZone)
 	now := s.Now()
@@ -610,7 +614,7 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 		if b.Lang != "de" {
 			b.Lang = "en"
 		}
-		b.GuestKey = s.resolveGuest(ctx, venueID, GuestKey(b, cc))
+		b.GuestKey = follow(merged, GuestKey(b, cc))
 		if anyErased(erased, guestKeys(b, cc)) {
 			failed(ib, "erased")
 			continue
@@ -803,23 +807,25 @@ func (s *Service) writeImported(ctx context.Context, p planned) error {
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
+	var ids []string
 	if len(p.allocs) > 0 {
 		stamp := s.Now()
 		as := make([]store.Allocation, len(p.allocs))
 		for i, a := range p.allocs {
 			as[i] = store.Allocation{ID: newID(), VenueID: p.b.VenueID, BookingID: p.b.ID, ResourceID: a.ResourceID,
 				Start: a.Start, End: a.End, Units: a.Units, CreatedAt: stamp}
+			ids = append(ids, as[i].ID)
 		}
 		if err := s.Store.InsertAllocations(ctx, as); err != nil {
 			return err
 		}
 	}
 	err := s.Store.InsertBooking(ctx, p.b)
+	if err != nil && len(ids) > 0 { // only ours: the booking may be another import's
+		_ = s.Store.DeleteAllocations(context.WithoutCancel(ctx), ids)
+	}
 	if errors.Is(err, store.ErrConflict) {
 		return errImported
-	}
-	if err != nil && len(p.allocs) > 0 {
-		_ = s.Store.DeleteBookingAllocations(context.WithoutCancel(ctx), p.b.ID)
 	}
 	return err
 }
