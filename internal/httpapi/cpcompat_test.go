@@ -130,7 +130,13 @@ func TestCentralPlannerAPI(t *testing.T) {
 	if code := cp(t, "POST", api+"/reservations", book, dep, &e); code != 422 || !strings.Contains(e["description"], "deposit") {
 		t.Fatalf("deposit offer: %d %v", code, e)
 	}
-	var avk struct{ Days []struct{ Slots []struct{ AreaID string `json:"area_id"` } } }
+	var avk struct {
+		Days []struct {
+			Slots []struct {
+				AreaID string `json:"area_id"`
+			}
+		}
+	}
 	cp(t, "GET", api+"/availabilities?people_count=9&date=2026-12-05", view, nil, &avk)
 	for _, d := range avk.Days {
 		for _, sl := range d.Slots {
