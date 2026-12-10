@@ -2,8 +2,8 @@
 // two overlapping rounded squares in the brand's colours, like the logo.
 export function brandIcon(colors) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
-    `<rect x="8" y="8" width="18" height="18" rx="3" fill="${colors.accent}"/>` +
-    `<rect x="4" y="4" width="18" height="18" rx="3" fill="${colors.primary}"/></svg>`;
+    `<rect x="9" y="9" width="23" height="23" rx="4" fill="${colors.accent}"/>` +
+    `<rect x="0" y="0" width="23" height="23" rx="4" fill="${colors.primary}"/></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
