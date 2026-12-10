@@ -4,9 +4,11 @@ import (
 	"archive/zip"
 	"bytes"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/STGime/booker/internal/xlsx"
 )
@@ -96,5 +98,37 @@ func TestReadRejects(t *testing.T) {
 	big := `<worksheet ` + ns + `><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>` + strings.Repeat("a", xlsx.MaxPartSize+1) + `</t></is></c></row></sheetData></worksheet>`
 	if _, err := xlsx.Read(zipOf(t, map[string]string{"xl/worksheets/sheet1.xml": big})); !errors.Is(err, xlsx.ErrTooLarge) {
 		t.Fatalf("bomb: %v", err)
+	}
+}
+
+// Small files that would unpack into huge data: one long shared string
+// used by every cell (cut per cell), and sparse wide rows (a cell budget).
+func TestReadAmplification(t *testing.T) {
+	var sb strings.Builder
+	sb.WriteString(`<worksheet ` + ns + `><sheetData>`)
+	for r := 1; r <= 200; r++ {
+		fmt.Fprintf(&sb, `<row r="%d"><c r="A%d" t="s"><v>0</v></c></row>`, r, r)
+	}
+	sb.WriteString(`</sheetData></worksheet>`)
+	data := zipOf(t, map[string]string{
+		"xl/sharedStrings.xml":     `<sst ` + ns + `><si><t>` + strings.Repeat("ä", 4<<20) + `</t></si></sst>`,
+		"xl/worksheets/sheet1.xml": sb.String(),
+	})
+	rows, err := xlsx.Read(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := rows[199][0]; len(s) > xlsx.MaxCellLen || !utf8.ValidString(s) || len(s) < xlsx.MaxCellLen-1 {
+		t.Fatalf("cell of %d bytes", len(s))
+	}
+
+	sb.Reset()
+	sb.WriteString(`<worksheet ` + ns + `><sheetData>`)
+	for r := 1; r <= 3000; r++ { // 3000 rows × 500 columns > MaxCells
+		fmt.Fprintf(&sb, `<row r="%d"><c r="SF%d" t="inlineStr"><is><t>x</t></is></c></row>`, r, r)
+	}
+	sb.WriteString(`</sheetData></worksheet>`)
+	if _, err := xlsx.Read(zipOf(t, map[string]string{"xl/worksheets/sheet1.xml": sb.String()})); !errors.Is(err, xlsx.ErrTooLarge) {
+		t.Fatalf("sparse wide rows: %v", err)
 	}
 }

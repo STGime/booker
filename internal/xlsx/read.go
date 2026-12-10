@@ -10,14 +10,18 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Limits of Read: files come from uploads, so a part that unpacks to more
 // (a zip bomb) or a sheet larger than any real export is refused.
 const (
-	MaxPartSize = 64 << 20 // bytes of one unpacked part
+	MaxPartSize = 64 << 20 // bytes of one unpacked sheet or string table
 	MaxRows     = 100000
 	MaxCols     = 500
+	MaxCells    = 1 << 20  // cells kept (rows are padded up to their last cell), and shared strings
+	MaxCellLen  = 32 << 10 // bytes of one cell's text; longer text is cut
+	maxMetaSize = 1 << 20  // bytes of the workbook and its relationships
 )
 
 var (
@@ -51,17 +55,17 @@ func Read(data []byte) ([][]string, error) {
 	return readSheet(sheet, shared)
 }
 
-func open(f *zip.File) ([]byte, error) {
+func open(f *zip.File, max int) ([]byte, error) {
 	rc, err := f.Open()
 	if err != nil {
 		return nil, ErrNotXLSX
 	}
 	defer rc.Close()
-	b, err := io.ReadAll(io.LimitReader(rc, MaxPartSize+1))
+	b, err := io.ReadAll(io.LimitReader(rc, int64(max)+1))
 	if err != nil {
 		return nil, ErrNotXLSX
 	}
-	if len(b) > MaxPartSize {
+	if len(b) > max {
 		return nil, ErrTooLarge
 	}
 	return b, nil
@@ -83,8 +87,8 @@ func firstSheet(files map[string]*zip.File) *zip.File {
 				Target string `xml:"Target,attr"`
 			} `xml:"Relationship"`
 		}
-		b1, err1 := open(wb)
-		b2, err2 := open(rels)
+		b1, err1 := open(wb, maxMetaSize)
+		b2, err2 := open(rels, maxMetaSize)
 		if err1 == nil && err2 == nil && xml.Unmarshal(b1, &w) == nil && xml.Unmarshal(b2, &r) == nil && len(w.Sheets) > 0 {
 			for _, rel := range r.Rel {
 				if rel.ID != w.Sheets[0].ID {
@@ -106,7 +110,8 @@ func firstSheet(files map[string]*zip.File) *zip.File {
 }
 
 // text collects the <t> elements inside the current element (plain or rich
-// text runs; phonetic hints <rPh> are skipped) up to its end.
+// text runs; phonetic hints <rPh> are skipped) up to its end, cut to
+// MaxCellLen.
 func text(d *xml.Decoder) (string, error) {
 	var sb strings.Builder
 	depth, inT, skip := 1, false, 0
@@ -129,19 +134,24 @@ func text(d *xml.Decoder) (string, error) {
 			}
 			inT = false
 		case xml.CharData:
-			if inT {
-				sb.Write(e)
-				if sb.Len() > MaxPartSize {
-					return "", ErrTooLarge
-				}
+			if inT && sb.Len() < MaxCellLen {
+				sb.Write(e[:min(len(e), MaxCellLen-sb.Len())])
 			}
 		}
 	}
-	return sb.String(), nil
+	return validPrefix(sb.String()), nil
+}
+
+// validPrefix drops a rune cut in half at the end.
+func validPrefix(s string) string {
+	for !utf8.ValidString(s) && len(s) > 0 {
+		s = s[:len(s)-1]
+	}
+	return s
 }
 
 func sharedStrings(f *zip.File) ([]string, error) {
-	b, err := open(f)
+	b, err := open(f, MaxPartSize)
 	if err != nil {
 		return nil, err
 	}
@@ -156,6 +166,9 @@ func sharedStrings(f *zip.File) ([]string, error) {
 			return nil, ErrNotXLSX
 		}
 		if e, ok := tok.(xml.StartElement); ok && e.Name.Local == "si" {
+			if len(out) == MaxCells {
+				return nil, ErrTooLarge
+			}
 			s, err := text(d)
 			if err != nil {
 				return nil, err
@@ -192,13 +205,13 @@ func attr(e xml.StartElement, name string) string {
 }
 
 func readSheet(f *zip.File, shared []string) ([][]string, error) {
-	b, err := open(f)
+	b, err := open(f, MaxPartSize)
 	if err != nil {
 		return nil, err
 	}
 	d := xml.NewDecoder(bytes.NewReader(b))
 	var rows [][]string
-	rowNum, col := 0, 0
+	rowNum, col, cells := 0, 0, 0
 	for {
 		tok, err := d.Token()
 		if err == io.EOF {
@@ -246,6 +259,11 @@ func readSheet(f *zip.File, shared []string) ([][]string, error) {
 			}
 			row := rows[rowNum-1]
 			if v != "" {
+				if col >= len(row) {
+					if cells += col + 1 - len(row); cells > MaxCells {
+						return nil, ErrTooLarge
+					}
+				}
 				for len(row) <= col {
 					row = append(row, "")
 				}
@@ -275,7 +293,7 @@ func cellValue(d *xml.Decoder, typ string, shared []string) (string, error) {
 				if err := d.DecodeElement(&s, &e); err != nil {
 					return "", ErrNotXLSX
 				}
-				v = s
+				v = validPrefix(s[:min(len(s), MaxCellLen)])
 			case "is":
 				if inline, err = text(d); err != nil {
 					return "", err

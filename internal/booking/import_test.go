@@ -70,6 +70,11 @@ func TestParseCentralPlanner(t *testing.T) {
 			t.Fatalf("%q: %v", rows, err)
 		}
 	}
+	// a long broken email is reported once; tags beyond the limit are reported as such
+	many := [][]string{{"Vorname", "E-Mail", "Schlagworte"}, {"Al", strings.Repeat("x", 100) + "@", "a,b,c,d,e,f,g,h,i,j,k"}}
+	if _, probs, _ := booking.ParseCentralPlanner(many); len(probs) != 2 || probs[0].Code != "invalid_email" || probs[1].Code != "too_many_tags" || len([]rune(probs[0].Value)) > 41 {
+		t.Fatalf("problems: %+v", probs)
+	}
 	// over-long values are cut and reported
 	long := [][]string{{"Vorname", "Stadt", "Bemerkung"}, {"Al", strings.Repeat("x", 300), strings.Repeat("y", booking.MaxGuestNote+5)}}
 	cs, probs, _ = booking.ParseCentralPlanner(long)
@@ -145,6 +150,22 @@ func TestImportGuests(t *testing.T) {
 	}
 	if g, _, _ := s.GuestDetail(ctx, venue, b.GuestKey); g.Note != "kommt oft" {
 		t.Fatalf("note repeated: %q", g.Note)
+	}
+	// a guest whose data was deleted (GDPR) is not brought back by an old export
+	bowie, _ := s.Guests(ctx, venue, "bowie", 0)
+	if _, err := s.ForgetGuest(ctx, venue, bowie[0].Key); err == nil {
+		t.Fatal("bowie has an upcoming booking")
+	}
+	ohne, _ := s.Guests(ctx, venue, "ohne kontakt", 0)
+	if _, err := s.ForgetGuest(ctx, venue, ohne[0].Key); err != nil {
+		t.Fatal(err)
+	}
+	r, err = s.ImportGuests(ctx, venue, cs, false)
+	if err != nil || r.Created != 0 || len(r.Problems) != 1 || r.Problems[0].Code != "erased" || r.Problems[0].Row != 4 {
+		t.Fatalf("erased: %+v %v", r, err)
+	}
+	if gs, _ := s.Guests(ctx, venue, "ohne kontakt", 0); len(gs) != 0 {
+		t.Fatalf("brought back: %+v", gs)
 	}
 	if _, err := s.ImportGuests(ctx, venue, make([]booking.ImportContact, booking.MaxImportContacts+1), true); !errors.Is(err, booking.ErrInvalid) {
 		t.Fatalf("too many: %v", err)

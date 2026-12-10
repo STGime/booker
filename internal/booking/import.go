@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -39,7 +38,8 @@ type ImportContact struct {
 
 // ImportProblem: something in a row that wasn't imported as it was.
 // Codes: invalid_email, invalid_phone (left out), too_long (cut),
-// no_name (row skipped).
+// too_many_tags (the rest left out), no_name, invalid (row skipped),
+// erased (the guest's data was deleted: not brought back).
 type ImportProblem struct {
 	Row   int    `json:"row"`
 	Code  string `json:"code"`
@@ -111,15 +111,16 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 	var probs []ImportProblem
 	for i, r := range rows[1:] {
 		rowNum := i + 2
-		get := func(f string) string {
+		raw := func(f string) string {
 			if c, ok := col[f]; ok && c < len(r) {
-				return engine.CleanLine(r[c])
+				return clip(r[c])
 			}
 			return ""
 		}
+		get := func(f string) string { return engine.CleanLine(raw(f)) }
 		cut := func(s string, max int) string {
 			if utf8.RuneCountInString(s) > max {
-				probs = append(probs, ImportProblem{Row: rowNum, Code: "too_long", Value: string([]rune(s)[:40]) + "…"})
+				probs = append(probs, ImportProblem{Row: rowNum, Code: "too_long", Value: short(s)})
 				return string([]rune(s)[:max])
 			}
 			return s
@@ -153,7 +154,7 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 			if engine.ValidEmail(e) && utf8.RuneCountInString(e) <= MaxProfileField {
 				p.Email = e
 			} else {
-				probs = append(probs, ImportProblem{Row: rowNum, Code: "invalid_email", Value: cut(e, 60)})
+				probs = append(probs, ImportProblem{Row: rowNum, Code: "invalid_email", Value: short(e)})
 			}
 		}
 		for _, ph := range []struct {
@@ -164,7 +165,7 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 				if engine.ValidPhone(v) {
 					*ph.dst = v
 				} else {
-					probs = append(probs, ImportProblem{Row: rowNum, Code: "invalid_phone", Value: cut(v, 60)})
+					probs = append(probs, ImportProblem{Row: rowNum, Code: "invalid_phone", Value: short(v)})
 				}
 			}
 		}
@@ -176,9 +177,7 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 		}
 		p.Street, p.Zip = cut(get("street"), MaxProfileField), cut(get("zip"), MaxProfileField)
 		p.City, p.Country = cut(get("city"), MaxProfileField), cut(get("country"), MaxProfileField)
-		if n, ok := col["note"]; ok && n < len(r) {
-			c.Note = cut(engine.CleanText(r[n]), MaxGuestNote)
-		}
+		c.Note = cut(engine.CleanText(raw("note")), MaxGuestNote)
 		seen := map[string]bool{}
 		for _, t := range strings.FieldsFunc(get("tags"), func(r rune) bool { return r == ',' || r == ';' || r == '|' }) {
 			t = strings.TrimSpace(strings.ReplaceAll(t, "#", ""))
@@ -187,7 +186,7 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 			}
 			seen[strings.ToLower(t)] = true
 			if len(p.Tags) == MaxGuestTags {
-				probs = append(probs, ImportProblem{Row: rowNum, Code: "too_long", Value: t})
+				probs = append(probs, ImportProblem{Row: rowNum, Code: "too_many_tags", Value: short(t)})
 				break
 			}
 			p.Tags = append(p.Tags, cut(t, MaxTagLen))
@@ -199,11 +198,35 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 	return out, probs, nil
 }
 
+// clip: a cell's text, at most maxCellBytes (no field keeps more; longer
+// cells are cut before any other work on them).
+func clip(s string) string {
+	const maxCellBytes = 8 << 10
+	if len(s) <= maxCellBytes {
+		return s
+	}
+	s = s[:maxCellBytes]
+	for !utf8.ValidString(s) {
+		s = s[:len(s)-1]
+	}
+	return s
+}
+
+// short: a value as shown in a problem.
+func short(s string) string {
+	if r := []rune(s); len(r) > 40 {
+		return string(r[:40]) + "…"
+	}
+	return s
+}
+
 // importKey: the guest key a contact gets (see the package comment above).
+// A contact without email, phone and CentralPlanner id gets a key of its
+// own (two people of the same name stay two guests).
 func importKey(c ImportContact, cc string) string {
 	id := "cp:" + c.SourceID
-	if c.SourceID == "" { // not from CentralPlanner: name and company
-		id = "import:" + strings.ToLower(c.Profile.Name+"\x00"+c.Profile.Company)
+	if c.SourceID == "" {
+		id = "import:" + newID()
 	}
 	return GuestKey(store.Booking{ID: id, Email: c.Profile.Email, Phone: c.Profile.Phone}, cc)
 }
@@ -221,7 +244,7 @@ func fillProfile(p *store.GuestProfile, add store.GuestProfile) bool {
 			*f.dst, changed = *f.src, true
 		}
 	}
-	if tags := joinTags(p.Tags, add.Tags); !reflect.DeepEqual(tags, p.Tags) && len(tags) > len(p.Tags) {
+	if tags := joinTags(p.Tags, add.Tags); len(tags) > len(p.Tags) {
 		p.Tags, changed = tags, true
 	}
 	return changed
@@ -242,127 +265,214 @@ func addNote(note, add string) string {
 	return note
 }
 
-// ImportGuests stores the contacts as guest records; with dry, it only
-// counts what an import would do.
-func (s *Service) ImportGuests(ctx context.Context, venueID string, cs []ImportContact, dry bool) (ImportResult, error) {
-	if len(cs) > MaxImportContacts {
-		return ImportResult{}, fmt.Errorf("%w: at most %d contacts per import", ErrInvalid, MaxImportContacts)
+// importGuest is what the file says about one guest (contacts that are one
+// person joined: the first value of each field wins).
+type importGuest struct {
+	key     string
+	row     int
+	profile store.GuestProfile
+	note    string
+}
+
+// apply adds g to the record n (fill empty fields, add tags and note);
+// true if n changed. A new record (Profile nil) is created as manual when
+// manual is set (no bookings: email and phone come from the record).
+func (g *importGuest) apply(n *store.GuestNote, manual bool) bool {
+	if n.Profile == nil {
+		n.Profile = &store.GuestProfile{Manual: manual}
+	} else {
+		p := n.Profile.Clone()
+		n.Profile = &p
 	}
-	if !dry {
-		endWrite, err := s.beginWrite(ctx, venueID)
-		if err != nil {
-			return ImportResult{}, err
-		}
-		defer endWrite()
-		unlock := s.lock(venueID)
-		defer unlock()
+	changed := fillProfile(n.Profile, g.profile)
+	if note := addNote(n.Note, g.note); note != n.Note {
+		n.Note, changed = note, true
+	}
+	return changed
+}
+
+// importBatch: guests written per write lease (it is taken again for each
+// batch, so a long import neither outlives it nor keeps a restore waiting
+// long), and how many are written at a time.
+const (
+	importBatch    = 100
+	importParallel = 8
+)
+
+// ImportGuests stores the contacts as guest records; with dry, it only
+// counts what an import would do (from the records as they are now).
+// Records are read again right before each is written, so changes made
+// meanwhile (a newsletter confirmation, a staff edit) stay; guests whose
+// data was deleted (GDPR) are not brought back.
+func (s *Service) ImportGuests(ctx context.Context, venueID string, cs []ImportContact, dry bool) (ImportResult, error) {
+	res := ImportResult{Contacts: len(cs), Problems: []ImportProblem{}}
+	if len(cs) > MaxImportContacts {
+		return res, fmt.Errorf("%w: at most %d contacts per import", ErrInvalid, MaxImportContacts)
 	}
 	e, err := s.Engine(ctx, venueID)
 	if err != nil {
-		return ImportResult{}, err
+		return res, err
 	}
 	cc := CountryCode(e.Venue().TimeZone)
 	notes, merged, err := s.guestNotes(ctx, venueID)
 	if err != nil {
-		return ImportResult{}, err
+		return res, err
 	}
-	// guests known from bookings (the recent ones the guest list shows;
-	// for older ones the record is simply added to their key)
-	booked := map[string]bool{}
-	bs, err := s.recentBookings(ctx, venueID)
+	erased, err := s.erasedKeys(ctx, venueID)
 	if err != nil {
-		return ImportResult{}, err
+		return res, err
 	}
-	for _, b := range bs {
-		if b.GuestKey != "" {
-			booked[follow(merged, b.GuestKey)] = true
+	problem := func(row int, code string) {
+		if len(res.Problems) < maxImportProblems {
+			res.Problems = append(res.Problems, ImportProblem{Row: row, Code: code})
 		}
 	}
 
-	res := ImportResult{Contacts: len(cs), Problems: []ImportProblem{}}
-	type pending struct {
-		n       store.GuestNote
-		created bool
-	}
-	byKey := map[string]*pending{}
-	var order []string
+	byKey := map[string]*importGuest{}
+	var guests []*importGuest
 	for _, c := range cs {
 		p, err := cleanProfile(c.Profile)
 		if err != nil {
-			res.Problems = append(res.Problems, ImportProblem{Row: c.Row, Code: "invalid"})
+			problem(c.Row, "invalid")
 			continue
 		}
 		if p.Name == "" && p.Company == "" {
-			res.Problems = append(res.Problems, ImportProblem{Row: c.Row, Code: "no_name"})
+			problem(c.Row, "no_name")
 			continue
 		}
 		p.Fields = nil
 		if c.Newsletter {
 			res.Newsletter++
 		}
-		c.Profile = p
 		key := follow(merged, importKey(c, cc))
-		w := byKey[key]
-		if w == nil {
-			n, ok := notes[key]
-			w = &pending{n: n, created: !ok && !booked[key]}
-			if ok && n.Profile != nil {
-				cp := n.Profile.Clone()
-				w.n.Profile = &cp
-			}
-			w.n.VenueID, w.n.Key = venueID, key
-			byKey[key] = w
-			order = append(order, key)
+		if erased[key] {
+			problem(c.Row, "erased")
+			continue
 		}
-		if w.n.Profile == nil {
-			w.n.Profile = &store.GuestProfile{Manual: w.created}
+		g := byKey[key]
+		if g == nil {
+			g = &importGuest{key: key, row: c.Row}
+			byKey[key] = g
+			guests = append(guests, g)
 		}
-		fillProfile(w.n.Profile, p)
-		w.n.Note = addNote(w.n.Note, engine.CleanText(c.Note))
+		fillProfile(&g.profile, p)
+		g.note = addNote(g.note, engine.CleanText(c.Note))
 	}
 
-	var writes []store.GuestNote
-	for _, k := range order {
-		w := byKey[k]
-		old, had := notes[k]
-		switch {
-		case w.created:
-			res.Created++
-		case had && old.Note == w.n.Note && reflect.DeepEqual(old.Profile, w.n.Profile):
-			res.Unchanged++
-			continue
-		default:
-			res.Updated++
+	if dry {
+		// new guests count as new; known from bookings or not, that is
+		// decided when writing
+		for _, g := range guests {
+			n, had := notes[g.key]
+			switch {
+			case !had:
+				res.Created++
+			case g.apply(&n, false):
+				res.Updated++
+			default:
+				res.Unchanged++
+			}
 		}
-		w.n.UpdatedAt = s.Now()
-		writes = append(writes, w.n)
-	}
-	if len(res.Problems) > 200 {
-		res.Problems = res.Problems[:200]
-	}
-	if dry || len(writes) == 0 {
 		return res, nil
 	}
-	// a few writes at a time: thousands of contacts one by one take long
-	var wg sync.WaitGroup
-	var mu sync.Mutex
-	var firstErr error
-	sem := make(chan struct{}, 6)
-	for _, n := range writes {
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(n store.GuestNote) {
-			defer func() { <-sem; wg.Done() }()
-			if err := s.Store.PutGuestNote(ctx, n); err != nil {
-				mu.Lock()
-				if firstErr == nil {
-					firstErr = err
-				}
-				mu.Unlock()
-			}
-		}(n)
+
+	if _, running := s.importing.LoadOrStore(venueID, true); running {
+		return res, ErrBusy
 	}
-	wg.Wait()
-	s.guestsChanged(venueID)
-	return res, firstErr
+	defer s.importing.Delete(venueID)
+	defer s.guestsChanged(venueID)
+	// the import goes on if the browser goes away (a half import would
+	// look finished in the list); each write still has its own limits
+	ctx = context.WithoutCancel(ctx)
+	var mu sync.Mutex
+	for start := 0; start < len(guests); start += importBatch {
+		batch := guests[start:min(start+importBatch, len(guests))]
+		endWrite, err := s.beginWrite(ctx, venueID)
+		if err != nil {
+			return res, err
+		}
+		if erased, err = s.erasedKeys(ctx, venueID); err != nil {
+			endWrite()
+			return res, err
+		}
+		var wg sync.WaitGroup
+		var firstErr error
+		sem := make(chan struct{}, importParallel)
+		for _, g := range batch {
+			if erased[g.key] {
+				problem(g.row, "erased")
+				continue
+			}
+			wg.Add(1)
+			sem <- struct{}{}
+			go func(g *importGuest) {
+				defer func() { <-sem; wg.Done() }()
+				outcome, err := s.importOne(ctx, venueID, g)
+				mu.Lock()
+				defer mu.Unlock()
+				switch {
+				case err != nil:
+					if firstErr == nil {
+						firstErr = err
+					}
+				case outcome == "created":
+					res.Created++
+				case outcome == "updated":
+					res.Updated++
+				default:
+					res.Unchanged++
+				}
+			}(g)
+		}
+		wg.Wait()
+		endWrite()
+		if firstErr != nil {
+			return res, firstErr
+		}
+	}
+	return res, nil
+}
+
+const maxImportProblems = 200
+
+// erasedKeys: the guest keys whose data was deleted (GDPR).
+func (s *Service) erasedKeys(ctx context.Context, venueID string) (map[string]bool, error) {
+	es, err := s.Store.Erasures(ctx, venueID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(es))
+	for _, e := range es {
+		out[e.Key] = true
+	}
+	return out, nil
+}
+
+// importOne writes one guest: the record as it is now, completed.
+func (s *Service) importOne(ctx context.Context, venueID string, g *importGuest) (string, error) {
+	n, err := s.Store.GetGuestNote(ctx, venueID, g.key)
+	had := err == nil
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return "", err
+	}
+	if n.MergedInto != "" { // merged since the import started
+		return "unchanged", nil
+	}
+	outcome, manual := "updated", false
+	if !had {
+		bs, err := s.Store.GuestBookings(ctx, venueID, g.key)
+		if err != nil {
+			return "", err
+		}
+		outcome, manual = "created", len(bs) == 0
+		if !manual {
+			outcome = "updated" // a guest known from bookings gets their record
+		}
+		n = store.GuestNote{VenueID: venueID, Key: g.key}
+	}
+	if !g.apply(&n, manual) {
+		return "unchanged", nil
+	}
+	n.UpdatedAt = s.Now()
+	return outcome, s.Store.PutGuestNote(ctx, n)
 }

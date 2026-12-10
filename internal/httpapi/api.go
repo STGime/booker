@@ -301,9 +301,9 @@ func uploadRoute(r *http.Request) bool {
 		return false
 	}
 	p := strings.Split(strings.TrimPrefix(r.URL.Path, "/v1/admin/"), "/")
-	return strings.HasPrefix(r.URL.Path, "/v1/admin/") && len(p) == 3 &&
-		(p[0] == "bookings" && p[2] == "attachments" || p[0] == "venues" && p[2] == "restore") ||
-		len(p) == 4 && p[0] == "venues" && p[2] == "guests" && p[3] == "import"
+	return strings.HasPrefix(r.URL.Path, "/v1/admin/") &&
+		(len(p) == 3 && (p[0] == "bookings" && p[2] == "attachments" || p[0] == "venues" && p[2] == "restore") ||
+			len(p) == 4 && p[0] == "venues" && p[2] == "guests" && p[3] == "import")
 }
 
 var idRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)

@@ -3535,8 +3535,10 @@
                  "invalid_email",
                  "invalid_phone",
                  "too_long",
+                 "too_many_tags",
                  "no_name",
-                 "invalid"
+                 "invalid",
+                 "erased"
                 ]
                },
                "value": {
@@ -3610,7 +3612,7 @@
       }
      }
     },
-    "description": "Access: admin, signed-in person only (API keys cannot). 400 file_type when the file is not an .xlsx, not_contact_export when it has no name or company columns; 413 too_large above 10 MB.",
+    "description": "Access: admin, signed-in person only (API keys cannot). 400 file_type when the file is not an .xlsx, not_contact_export when it has no name or company columns; 413 too_large above 10 MB; 409 busy while another import runs.",
     "security": [
      {
       "admin": []

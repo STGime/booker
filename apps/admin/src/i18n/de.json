@@ -362,6 +362,8 @@
   "importProblem_invalid_email": "E-Mail-Adresse ungültig, weggelassen",
   "importProblem_invalid_phone": "Telefonnummer ungültig, weggelassen",
   "importProblem_too_long": "zu lang, gekürzt",
+  "importProblem_too_many_tags": "zu viele Schlagworte, weggelassen",
+  "importProblem_erased": "Gastdaten wurden auf Wunsch gelöscht, nicht erneut importiert",
   "importProblem_no_name": "weder Name noch Firma, übersprungen",
   "importProblem_invalid": "nicht lesbar, übersprungen",
   "importNotXlsx": "Bitte wähle die Excel-Datei (.xlsx) aus dem Kontakte-Export von CentralPlanner.",

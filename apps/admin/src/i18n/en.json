@@ -362,6 +362,8 @@
   "importProblem_invalid_email": "email address not valid, left out",
   "importProblem_invalid_phone": "phone number not valid, left out",
   "importProblem_too_long": "too long, shortened",
+  "importProblem_too_many_tags": "too many tags, left out",
+  "importProblem_erased": "guest data was deleted on request, not imported again",
   "importProblem_no_name": "no name and no company, skipped",
   "importProblem_invalid": "could not be read, skipped",
   "importNotXlsx": "Please choose the Excel file (.xlsx) from CentralPlanner's contacts export.",

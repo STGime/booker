@@ -15,10 +15,21 @@ import (
 // MaxImportFile: bytes of an uploaded contacts export.
 const MaxImportFile = 10 << 20
 
+// importSlots: imports read at the same time (each can hold some 100 MB
+// while reading a large file); more answer busy.
+var importSlots = make(chan struct{}, 2)
+
 // importGuests takes CentralPlanner's contacts export (.xlsx, multipart
 // field "file") and creates or completes guest records. With ?dry=1 it
 // only says what an import would do, with the first contacts as a preview.
 func (a *API) importGuests(w http.ResponseWriter, r *http.Request) {
+	select {
+	case importSlots <- struct{}{}:
+		defer func() { <-importSlots }()
+	default:
+		fail(w, booking.ErrBusy)
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, MaxImportFile+1<<20)
 	if err := r.ParseMultipartForm(1 << 20); err == nil {
 		defer r.MultipartForm.RemoveAll()

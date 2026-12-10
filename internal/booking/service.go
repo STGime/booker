@@ -47,6 +47,8 @@ type Service struct {
 	engines map[string]cachedEngine
 	// guestCache: per venue, the bookings the guest list is built from
 	guestCache sync.Map
+	// importing: venues with a guest import running on this instance
+	importing sync.Map
 	// keyCache: API key hash -> keyCacheEntry (apikeys.go)
 	keyCache sync.Map
 	// keyRevoked: ids of keys revoked on this instance (never trusted again here)
