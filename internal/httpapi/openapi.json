@@ -3489,6 +3489,137 @@
     "x-person-only": true
    }
   },
+  "/v1/admin/venues/{venue}/guests/import": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Import guests from a CentralPlanner contacts export (.xlsx): creates guests and fills empty fields of known ones (never overwrites; newsletter consent is not taken over)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "result": {
+           "type": "object",
+           "properties": {
+            "contacts": {
+             "type": "integer"
+            },
+            "created": {
+             "type": "integer"
+            },
+            "updated": {
+             "type": "integer"
+            },
+            "unchanged": {
+             "type": "integer"
+            },
+            "newsletter": {
+             "type": "integer"
+            },
+            "problems": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "row": {
+                "type": "integer"
+               },
+               "code": {
+                "type": "string",
+                "enum": [
+                 "invalid_email",
+                 "invalid_phone",
+                 "too_long",
+                 "no_name",
+                 "invalid"
+                ]
+               },
+               "value": {
+                "type": "string"
+               }
+              }
+             }
+            }
+           }
+          },
+          "preview": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "dry",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "1"
+       ]
+      },
+      "description": "1: only count what an import would do, with the first contacts as preview"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "file": {
+          "type": "string",
+          "format": "binary"
+         }
+        },
+        "required": [
+         "file"
+        ]
+       }
+      }
+     }
+    },
+    "description": "Access: admin, signed-in person only (API keys cannot). 400 file_type when the file is not an .xlsx, not_contact_export when it has no name or company columns; 413 too_large above 10 MB.",
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true
+   }
+  },
   "/v1/admin/venues/{venue}/guests": {
    "get": {
     "tags": [
@@ -7851,6 +7982,7 @@
        "last_owner",
        "too_many_venues",
        "guest_exists",
+       "not_contact_export",
        "no_account",
        "too_large",
        "not_an_image",

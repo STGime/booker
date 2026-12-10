@@ -226,6 +226,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}", a.book(a.guest))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/note", a.book(a.guestNote))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/guests", a.book(a.createGuest))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/guests/import", a.person(a.importGuests))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/profile", a.book(a.guestProfile))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/guests/{key}/merge", a.book(a.mergeGuest))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/tags", a.book(a.guestTags))
@@ -301,7 +302,8 @@ func uploadRoute(r *http.Request) bool {
 	}
 	p := strings.Split(strings.TrimPrefix(r.URL.Path, "/v1/admin/"), "/")
 	return strings.HasPrefix(r.URL.Path, "/v1/admin/") && len(p) == 3 &&
-		(p[0] == "bookings" && p[2] == "attachments" || p[0] == "venues" && p[2] == "restore")
+		(p[0] == "bookings" && p[2] == "attachments" || p[0] == "venues" && p[2] == "restore") ||
+		len(p) == 4 && p[0] == "venues" && p[2] == "guests" && p[3] == "import"
 }
 
 var idRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)

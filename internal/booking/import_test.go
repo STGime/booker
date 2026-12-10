@@ -1,0 +1,152 @@
+package booking_test
+
+import (
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/store"
+)
+
+// The columns of CentralPlanner's contacts export ("Kontakte"), in its order.
+var cpHead = []string{"CentralPlanner Kontakt ID", "Offizielle Anrede", "Formelle Anrede", "Informelle Anrede", "Anrede", "Titel",
+	"Vorname", "Nachname", "Telefon", "Telefon (alternativ)", "E-Mail", "Firmenname", "Straße & Hausnummer", "Postleitzahl",
+	"Stadt", "Land", "Bemerkung", "Geschlecht", "Schlagworte", "Newsletter", "Anzahl der Buchungen", "Erstellzeitpunkt", "Letzte Reservierung"}
+
+// cpRow builds a row from column name → value.
+func cpRow(v map[string]string) []string {
+	r := make([]string, len(cpHead))
+	for i, h := range cpHead {
+		r[i] = v[h]
+	}
+	return r
+}
+
+func TestParseCentralPlanner(t *testing.T) {
+	rows := [][]string{cpHead,
+		cpRow(map[string]string{"CentralPlanner Kontakt ID": "1", "Anrede": "Herr", "Titel": "Dr.", "Vorname": "David", "Nachname": "Bowie",
+			"Telefon": "030 1234567", "Telefon (alternativ)": "0171 555 66", "E-Mail": " David@Example.com ", "Firmenname": "Kegelclub Nord",
+			"Straße & Hausnummer": "Hauptstr. 1", "Postleitzahl": "10115", "Stadt": "Berlin", "Land": "Deutschland",
+			"Bemerkung": "mag Bahn 3", "Geschlecht": "male", "Schlagworte": "VIP, Stammgast; #Firma, vip", "Newsletter": "Newsletter"}),
+		cpRow(map[string]string{"CentralPlanner Kontakt ID": "2", "Vorname": "Anna", "Geschlecht": "female", "E-Mail": "kaputt@", "Telefon": "abc", "Newsletter": "Kein Newsletter"}),
+		cpRow(map[string]string{"CentralPlanner Kontakt ID": "3", "Stadt": "Berlin"}), // neither name nor company
+		{}, // an empty row at the end
+		cpRow(map[string]string{"CentralPlanner Kontakt ID": "4", "Firmenname": "Schule am See", "Geschlecht": "unknown"}),
+	}
+	cs, probs, err := booking.ParseCentralPlanner(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cs) != 3 {
+		t.Fatalf("contacts: %+v", cs)
+	}
+	want := store.GuestProfile{Salutation: "mr", Name: "Dr. David Bowie", Company: "Kegelclub Nord", Street: "Hauptstr. 1", Zip: "10115",
+		City: "Berlin", Country: "Deutschland", Email: "David@Example.com", Phone: "030 1234567", Phone2: "0171 555 66", Tags: []string{"VIP", "Stammgast", "Firma"}}
+	if c := cs[0]; !reflect.DeepEqual(c.Profile, want) || c.Note != "mag Bahn 3" || c.Row != 2 || c.SourceID != "1" || !c.Newsletter {
+		t.Fatalf("first: %+v", c)
+	}
+	// a broken email or phone is left out (and reported), the rest imported
+	if c := cs[1]; c.Profile.Name != "Anna" || c.Profile.Salutation != "ms" || c.Profile.Email != "" || c.Profile.Phone != "" || c.Newsletter {
+		t.Fatalf("second: %+v", c)
+	}
+	if c := cs[2]; c.Profile.Company != "Schule am See" || c.Profile.Name != "" || c.Profile.Salutation != "" || c.Row != 6 {
+		t.Fatalf("company: %+v", c)
+	}
+	wantProbs := []booking.ImportProblem{{Row: 3, Code: "invalid_email", Value: "kaputt@"}, {Row: 3, Code: "invalid_phone", Value: "abc"}, {Row: 4, Code: "no_name"}}
+	if !reflect.DeepEqual(probs, wantProbs) {
+		t.Fatalf("problems: %+v", probs)
+	}
+
+	// columns in another order are found by their headings
+	swapped := [][]string{{"Nachname", "Vorname", "E-Mail"}, {"Bowie", "David", "d@example.com"}}
+	if cs, _, err := booking.ParseCentralPlanner(swapped); err != nil || len(cs) != 1 || cs[0].Profile.Name != "David Bowie" {
+		t.Fatalf("swapped: %+v %v", cs, err)
+	}
+	// anything else is refused
+	for _, rows := range [][][]string{nil, {{"Name", "Email"}, {"x", "y"}}} {
+		if _, _, err := booking.ParseCentralPlanner(rows); !errors.Is(err, booking.ErrNotContactExport) {
+			t.Fatalf("%q: %v", rows, err)
+		}
+	}
+	// over-long values are cut and reported
+	long := [][]string{{"Vorname", "Stadt", "Bemerkung"}, {"Al", strings.Repeat("x", 300), strings.Repeat("y", booking.MaxGuestNote+5)}}
+	cs, probs, _ = booking.ParseCentralPlanner(long)
+	if len([]rune(cs[0].Profile.City)) != booking.MaxProfileField || len([]rune(cs[0].Note)) != booking.MaxGuestNote || len(probs) != 2 || probs[0].Code != "too_long" {
+		t.Fatalf("long: %+v %+v", cs, probs)
+	}
+}
+
+func TestImportGuests(t *testing.T) {
+	s, _, _ := setup(t)
+	// a guest known from a booking, with a record staff keep
+	b, _ := s.Book(ctx, venue, req("bowling", 4, 60, at(16, 0))) // stefan@example.com
+	if _, err := s.SetGuestProfile(ctx, venue, b.GuestKey, store.GuestProfile{City: "Potsdam"}); err != nil {
+		t.Fatal(err)
+	}
+	cs, _, err := booking.ParseCentralPlanner([][]string{cpHead,
+		cpRow(map[string]string{"CentralPlanner Kontakt ID": "1", "Vorname": "Stefan", "Nachname": "G", "E-Mail": "STEFAN@example.com",
+			"Firmenname": "Eurobase", "Stadt": "Berlin", "Schlagworte": "Stammgast", "Bemerkung": "kommt oft"}),
+		cpRow(map[string]string{"CentralPlanner Kontakt ID": "2", "Vorname": "David", "Nachname": "Bowie", "Telefon": "030 1234567"}),
+		cpRow(map[string]string{"CentralPlanner Kontakt ID": "3", "Vorname": "Ohne", "Nachname": "Kontakt"}),
+		// the same person twice in the export: one guest
+		cpRow(map[string]string{"CentralPlanner Kontakt ID": "4", "Vorname": "David", "Nachname": "Bowie", "Telefon": "+49 30 1234567", "Stadt": "London"}),
+		cpRow(map[string]string{"CentralPlanner Kontakt ID": "5", "Vorname": "Newsletter", "E-Mail": "n@example.com", "Newsletter": "Newsletter"}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// a dry run counts and writes nothing
+	r, err := s.ImportGuests(ctx, venue, cs, true)
+	if err != nil || r.Created != 3 || r.Updated != 1 || r.Unchanged != 0 || r.Newsletter != 1 {
+		t.Fatalf("dry run: %+v %v", r, err)
+	}
+	if gs, _ := s.Guests(ctx, venue, "bowie", 0); len(gs) != 0 {
+		t.Fatalf("dry run wrote: %+v", gs)
+	}
+
+	r, err = s.ImportGuests(ctx, venue, cs, false)
+	if err != nil || r.Created != 3 || r.Updated != 1 || r.Unchanged != 0 {
+		t.Fatalf("import: %+v %v", r, err)
+	}
+	// the guest from bookings keeps what staff entered and gets what was missing
+	g, _, _ := s.GuestDetail(ctx, venue, b.GuestKey)
+	if g.Profile.City != "Potsdam" || g.Company != "Eurobase" || g.Name != "Stefan G" || !reflect.DeepEqual(g.Tags, []string{"Stammgast"}) || g.Note != "kommt oft" || g.Profile.Manual {
+		t.Fatalf("existing guest: %+v %+v", g, g.Profile)
+	}
+	// new guests are found like ones created by hand, and join their bookings later
+	gs, _ := s.Guests(ctx, venue, "bowie", 0)
+	if len(gs) != 1 || gs[0].Phone != "030 1234567" || gs[0].Profile.City != "London" || !gs[0].Profile.Manual {
+		t.Fatalf("bowie: %+v", gs)
+	}
+	rq := staffReq("David", "", "+49 30 1234567", at(18, 0))
+	if nb, err := s.Book(ctx, venue, rq); err != nil {
+		t.Fatalf("booking: %v", err)
+	} else if nb.GuestKey != gs[0].Key {
+		t.Fatalf("booking key %s, guest %s", nb.GuestKey, gs[0].Key)
+	}
+	if gs, _ := s.Guests(ctx, venue, "ohne kontakt", 0); len(gs) != 1 {
+		t.Fatalf("without contact: %+v", gs)
+	}
+	// newsletter consent is not taken over: guests confirm it themselves
+	if gs, _ := s.Guests(ctx, venue, "newsletter", 0); len(gs) != 1 || gs[0].Profile.Newsletter != nil {
+		t.Fatalf("newsletter: %+v", gs)
+	}
+
+	// importing the same file again changes nothing, and creates no twins
+	r, err = s.ImportGuests(ctx, venue, cs, false)
+	if err != nil || r.Created != 0 || r.Updated != 0 || r.Unchanged != 4 {
+		t.Fatalf("again: %+v %v", r, err)
+	}
+	if gs, _ := s.Guests(ctx, venue, "ohne kontakt", 0); len(gs) != 1 {
+		t.Fatalf("twin: %+v", gs)
+	}
+	if g, _, _ := s.GuestDetail(ctx, venue, b.GuestKey); g.Note != "kommt oft" {
+		t.Fatalf("note repeated: %q", g.Note)
+	}
+	if _, err := s.ImportGuests(ctx, venue, make([]booking.ImportContact, booking.MaxImportContacts+1), true); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("too many: %v", err)
+	}
+}

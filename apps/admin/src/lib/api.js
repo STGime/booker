@@ -141,6 +141,15 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
       return data;
     },
     restore: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/restore`),
+    // CentralPlanner's contacts export; dry: only what an import would do
+    importGuests: async (file, dry) => {
+      const fd = new FormData();
+      fd.append('file', file, file.name);
+      const res = await authed(`${v}/guests/import${dry ? '?dry=1' : ''}`, { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(res.status, data);
+      return data;
+    },
     guests: (q = '', tag = '') => req('GET', `${v}/guests?q=${encodeURIComponent(q)}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}`).then((d) => d.guests),
     // a few known guests for a search while booking
     findGuests: (q, limit = 8) => req('GET', `${v}/guests?q=${encodeURIComponent(q)}&limit=${limit}`).then((d) => d.guests),
