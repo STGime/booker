@@ -21,6 +21,7 @@ func emailGuest(r *http.Request) bool { return r.URL.Query().Get("notify") != "0
 func (a *API) notify(ctx context.Context, ev notify.Event, b store.Booking, by engine.Channel, before store.Status, guest bool) {
 	a.fireHooks(ctx, b.VenueID, hookEvent(ev, before), b.ID)
 	a.audit(ctx, auditAction(ev, b, by, before), actor(ctx, by), b)
+	a.pushTeam(ctx, notify.PushKind(notify.Kinds(ev, b, by, before, true), b), b)
 	n := a.cfg.Notifier
 	if n == nil {
 		return

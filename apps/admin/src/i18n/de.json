@@ -986,5 +986,19 @@
   "audit_transfer_missed": "Storniert: Überweisung fehlt",
   "audit_fields": "Eigene Felder geändert",
   "audit_no_show": "Als nicht erschienen markiert",
-  "audit_no_show_undone": "„Nicht erschienen“ zurückgenommen"
+  "audit_no_show_undone": "„Nicht erschienen“ zurückgenommen",
+  "appMenu": "Benachrichtigungen und App",
+  "pushTitle": "Benachrichtigungen auf diesem Gerät",
+  "pushIntro": "Bei neuen Online-Buchungen und Stornierungen durch Gäste eine Benachrichtigung auf diesem Gerät bekommen, auch wenn die App geschlossen ist.",
+  "pushIsOn": "Dieses Gerät bekommt eine Benachrichtigung bei neuen Online-Buchungen und Stornierungen durch Gäste für diesen Standort.",
+  "pushTurnOn": "Benachrichtigungen einschalten",
+  "pushTurnOff": "Ausschalten",
+  "pushOnDone": "Benachrichtigungen sind an.",
+  "pushOffDone": "Benachrichtigungen sind auf diesem Gerät aus.",
+  "pushDenied": "Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Website-Einstellungen des Browsers und versuche es noch einmal.",
+  "pushUnsupported": "Dieser Browser kann keine Benachrichtigungen empfangen. Nutze Chrome, Edge, Firefox oder Safari oder installiere die App.",
+  "pushIosInstall": "Auf iPhone und iPad: Auf „Teilen“ tippen, dann „Zum Home-Bildschirm“, und die App von dort öffnen. Dann kannst du hier Benachrichtigungen einschalten.",
+  "installTitle": "Als App installieren",
+  "installIntro": "Öffnet sich wie eine App vom Home-Bildschirm oder Dock, ohne Browserleiste.",
+  "installApp": "App installieren"
 }

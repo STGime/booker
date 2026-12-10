@@ -144,7 +144,11 @@
     "bank_bic": "BIC",
     "bank_name": "Bank",
     "bank_amount": "Amount",
-    "bank_due": "Pay by"
+    "bank_due": "Pay by",
+    "push_new": "New booking",
+    "push_request": "New request",
+    "push_transfer": "New booking (transfer outstanding)",
+    "push_cancelled": "Cancelled by the guest"
   },
   "weekdays": [
     "Sun",

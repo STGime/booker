@@ -396,6 +396,12 @@ paths = {
     "/v1/admin/bookings/{id}/cancel": {"post": op("admin", "Cancel (staff)", [P_ID, NOTIFY, q("scope", {**S, "enum": ["following"]}, desc="this and all following dates of a series")],
         resp=ok({"oneOf": [ref("Booking"), ref("SeriesResult")]}, desc="the booking; with scope=following a SeriesResult"), admin=True)},
     "/v1/admin/bookings/{id}/confirm": {"post": op("admin", "Confirm a requested booking", [P_ID, NOTIFY], resp=ok(ref("Booking")), admin=True)},
+    "/v1/push/key": {"get": op("public", "The VAPID public key browsers subscribe to push notifications with", [], resp=ok(obj({"publicKey": S})))},
+    "/v1/admin/venues/{venue}/push": {
+        "post": op("admin", "Get push notifications on this device for the venue's new online bookings and guests' cancellations (signed-in team members, not API keys)", [P_VENUE],
+            json_body(obj({"endpoint": {**S, "description": "the PushSubscription's endpoint; only known push services"}, "p256dh": S, "auth": S, "lang": {**S, "enum": ["en", "de"]}})),
+            ok(obj({"subscribed": B}), "201"), admin=True),
+        "delete": op("admin", "Stop push notifications on this device", [P_VENUE], json_body(obj({"endpoint": S})), resp={"204": {"description": "stopped"}}, admin=True)},
     "/v1/admin/bookings/{id}/history": {"get": op("admin", "Who did what on a booking, oldest first", [P_ID],
         resp=ok(obj({"history": arr(obj({"id": S, "at": DT, "actor": {**S, "description": "the person's email, \"API key …\", \"guest\", \"demo\" or \"system\""},
             "action": {**S, "enum": ["created", "booked_online", "changed", "cancelled", "declined", "confirmed", "paid", "transfer_chosen", "transfer_received", "transfer_missed", "fields", "no_show", "no_show_undone"]},
@@ -542,11 +548,11 @@ spec = {
 import re
 api_go = open(os.path.join(os.path.dirname(__file__), "..", "internal", "httpapi", "api.go")).read()
 LEVEL = {"view": "view", "book": "book", "admin": "admin", "person": "admin, signed-in person only (API keys cannot)",
-         "bookPerson": "book, signed-in person only (API keys cannot)"}
+         "bookPerson": "book, signed-in person only (API keys cannot)", "viewPerson": "view, signed-in person only (API keys cannot)"}
 admin_routes = re.findall(r'HandleFunc\("\w+ /v1/admin/[^"]+"', api_go)
-levelled = re.findall(r'HandleFunc\("(\w+) (/v1/admin/[^"]+)", a\.(view|book|admin|person|bookPerson)\(', api_go)
+levelled = re.findall(r'HandleFunc\("(\w+) (/v1/admin/[^"]+)", a\.(view|book|admin|person|bookPerson|viewPerson)\(', api_go)
 if len(levelled) != len(admin_routes):
-    raise SystemExit("every /v1/admin route needs a.view, a.book, a.admin, a.person or a.bookPerson")
+    raise SystemExit("every /v1/admin route needs a.view, a.book, a.admin, a.person, a.bookPerson or a.viewPerson")
 for method, path, wrap in levelled:
     o = paths.get(path, {}).get(method.lower())
     if o is None:

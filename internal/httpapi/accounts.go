@@ -176,6 +176,12 @@ func (a *API) bookPerson(h http.HandlerFunc) http.HandlerFunc {
 	return a.venueAccess(booking.RoleBook, false, h)
 }
 
+// viewPerson: view access for signed-in people only (their own devices'
+// notifications).
+func (a *API) viewPerson(h http.HandlerFunc) http.HandlerFunc {
+	return a.venueAccess(booking.RoleView, false, h)
+}
+
 func (a *API) person(h http.HandlerFunc) http.HandlerFunc {
 	return a.venueAccess(booking.RoleAdmin, false, h)
 }

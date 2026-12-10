@@ -986,5 +986,19 @@
   "audit_transfer_missed": "Cancelled: transfer missing",
   "audit_fields": "Own fields changed",
   "audit_no_show": "Marked as no-show",
-  "audit_no_show_undone": "No-show undone"
+  "audit_no_show_undone": "No-show undone",
+  "appMenu": "Notifications and app",
+  "pushTitle": "Notifications on this device",
+  "pushIntro": "Get a notification on this device for new online bookings and cancellations by guests, even when the app is closed.",
+  "pushIsOn": "This device gets a notification for new online bookings and cancellations by guests at this venue.",
+  "pushTurnOn": "Turn on notifications",
+  "pushTurnOff": "Turn off",
+  "pushOnDone": "Notifications are on.",
+  "pushOffDone": "Notifications are off on this device.",
+  "pushDenied": "Notifications are blocked for this site. Allow them in the browser's site settings, then try again.",
+  "pushUnsupported": "This browser can't receive notifications. Use Chrome, Edge, Firefox or Safari, or install the app.",
+  "pushIosInstall": "On iPhone and iPad: tap Share, then “Add to Home Screen”, and open the app from there. Then you can turn on notifications here.",
+  "installTitle": "Install as an app",
+  "installIntro": "Opens like an app from your home screen or dock, without the browser bar.",
+  "installApp": "Install app"
 }

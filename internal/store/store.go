@@ -229,6 +229,11 @@ type Store interface {
 	DeleteInvite(ctx context.Context, venueID, id string) error
 	VenueInvites(ctx context.Context, venueID string) ([]Invite, error)
 	EmailInvites(ctx context.Context, email string) ([]Invite, error)
+	// PutPushSub stores (or replaces) a device's push subscription for a
+	// venue; PushSubs lists a venue's; DeletePushSub removes one.
+	PutPushSub(ctx context.Context, p PushSub) error
+	PushSubs(ctx context.Context, venueID string) ([]PushSub, error)
+	DeletePushSub(ctx context.Context, id string) error
 	// InsertAudit records who did what on a booking; BookingAudit lists a
 	// booking's entries, oldest first. Kept through restores, deleted with
 	// the venue.
@@ -707,4 +712,23 @@ type AuditEntry struct {
 	Actor     string    `json:"actor"`
 	Action    string    `json:"action"`
 	Detail    string    `json:"detail"`
+}
+
+// PushSub: one device of a team member that gets push notifications for a
+// venue's new online bookings. ID: PushSubID(venue, endpoint).
+type PushSub struct {
+	ID        string    `json:"id"`
+	VenueID   string    `json:"venue_id"`
+	UserID    string    `json:"member_id"`
+	Endpoint  string    `json:"endpoint"`
+	P256dh    string    `json:"p256dh"`
+	Auth      string    `json:"auth"`
+	Lang      string    `json:"lang"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// PushSubID: one subscription per venue and device (endpoint).
+func PushSubID(venueID, endpoint string) string {
+	sum := sha256.Sum256([]byte(venueID + "\x00" + endpoint))
+	return hex.EncodeToString(sum[:16])
 }

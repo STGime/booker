@@ -44,6 +44,9 @@ type Config struct {
 	// SimulatePayments enables POST /v1/bookings/{id}/pay for development
 	// until the Mollie integration lands.
 	SimulatePayments bool
+	// Pusher sends push notifications (nil: Web Push with the platform's
+	// VAPID keys).
+	Pusher Pusher
 	// BookingsPerMinute per client IP (0 = 20).
 	BookingsPerMinute int
 	// Auth checks signed-in venue staff (Eurobase Auth); nil = only the
@@ -90,6 +93,7 @@ type Config struct {
 type API struct {
 	svc        *booking.Service
 	cfg        Config
+	push       pushKeys
 	mux        *http.ServeMux
 	lim        *limiter
 	quoteLim   *limiter
@@ -242,6 +246,9 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/bookings/{id}/confirm", a.book(a.adminConfirm))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/transfer-received", a.book(a.transferReceived))
 	m.HandleFunc("GET /v1/admin/bookings/{id}/history", a.view(a.bookingHistory))
+	m.HandleFunc("GET /v1/push/key", a.pushKey)
+	m.HandleFunc("POST /v1/admin/venues/{venue}/push", a.viewPerson(a.pushSubscribe))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/push", a.viewPerson(a.pushUnsubscribe))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/decline", a.book(a.adminDecline))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/stage", a.book(a.adminStage))
 	m.HandleFunc("PUT /v1/admin/bookings/{id}/fields", a.book(a.adminFields))

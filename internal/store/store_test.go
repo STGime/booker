@@ -1161,3 +1161,37 @@ func TestAuditLog(t *testing.T) {
 		})
 	}
 }
+
+// UC #29: a team member's devices get push notifications
+func TestPushSubs(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			t.Cleanup(func() { _ = s.DeleteVenue(ctx, "pu") })
+			now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+			p := store.PushSub{ID: store.PushSubID("pu", "https://fcm.googleapis.com/x"), VenueID: "pu", UserID: "u1",
+				Endpoint: "https://fcm.googleapis.com/x", P256dh: "k1", Auth: "a1", Lang: "de", CreatedAt: now}
+			if err := s.PutPushSub(ctx, p); err != nil {
+				t.Fatal(err)
+			}
+			// the same device again (new keys): replaced, not doubled
+			p.P256dh, p.UserID = "k2", "u2"
+			if err := s.PutPushSub(ctx, p); err != nil {
+				t.Fatal(err)
+			}
+			ps, err := s.PushSubs(ctx, "pu")
+			if err != nil || len(ps) != 1 || ps[0].P256dh != "k2" || ps[0].UserID != "u2" || ps[0].Endpoint != p.Endpoint {
+				t.Fatalf("%v %+v", err, ps)
+			}
+			if store.PushSubID("other", p.Endpoint) == p.ID {
+				t.Fatal("id not per venue")
+			}
+			if err := s.DeletePushSub(ctx, p.ID); err != nil {
+				t.Fatal(err)
+			}
+			if ps, _ := s.PushSubs(ctx, "pu"); len(ps) != 0 {
+				t.Fatalf("after delete: %+v", ps)
+			}
+		})
+	}
+}
