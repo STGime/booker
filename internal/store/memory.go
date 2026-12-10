@@ -27,6 +27,8 @@ type Memory struct {
 	claims    map[string]time.Time
 	questions map[string]Question
 	emails    map[string]Email
+	hooks     map[string]Webhook
+	hookLog   map[string]Delivery
 	plans     map[string]Plan
 	settings  map[string][]byte
 	members   map[string]Membership
@@ -38,7 +40,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -894,6 +896,16 @@ func (m *Memory) DeleteVenue(ctx context.Context, venueID string) error {
 			delete(m.erasures, k)
 		}
 	}
+	for k, x := range m.hooks {
+		if x.VenueID == venueID {
+			delete(m.hooks, k)
+		}
+	}
+	for k, x := range m.hookLog {
+		if x.VenueID == venueID {
+			delete(m.hookLog, k)
+		}
+	}
 	return nil
 }
 
@@ -951,4 +963,109 @@ func sortQuestions(qs []Question) {
 		}
 		return qs[i].ID < qs[j].ID
 	})
+}
+
+func (m *Memory) Webhooks(_ context.Context, venueID string) ([]Webhook, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []Webhook{}
+	for _, w := range m.hooks {
+		if w.VenueID == venueID {
+			w.Events = append([]string(nil), w.Events...)
+			out = append(out, w)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].CreatedAt.Before(out[j].CreatedAt)
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
+
+func (m *Memory) PutWebhook(_ context.Context, w Webhook) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if old, ok := m.hooks[w.ID]; ok && old.VenueID != w.VenueID {
+		return ErrConflict
+	}
+	w.Events = append([]string(nil), w.Events...)
+	m.hooks[w.ID] = w
+	return nil
+}
+
+func (m *Memory) DeleteWebhook(_ context.Context, venueID, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if w, ok := m.hooks[id]; !ok || w.VenueID != venueID {
+		return ErrNotFound
+	}
+	delete(m.hooks, id)
+	return nil
+}
+
+func (m *Memory) InsertDelivery(_ context.Context, d Delivery) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.hookLog[d.ID]; ok {
+		return ErrConflict
+	}
+	m.hookLog[d.ID] = d
+	return nil
+}
+
+func (m *Memory) UpdateDelivery(_ context.Context, d Delivery) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	old, ok := m.hookLog[d.ID]
+	if !ok {
+		return ErrNotFound
+	}
+	old.Status, old.Attempts, old.Code, old.Error, old.TriedAt, old.SentAt = d.Status, d.Attempts, d.Code, d.Error, d.TriedAt, d.SentAt
+	m.hookLog[d.ID] = old
+	return nil
+}
+
+func (m *Memory) deliveriesWhere(keep func(Delivery) bool, newest bool) []Delivery {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []Delivery{}
+	for _, d := range m.hookLog {
+		if keep(d) {
+			out = append(out, d)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if newest {
+			a, b = b, a
+		}
+		if !a.CreatedAt.Equal(b.CreatedAt) {
+			return a.CreatedAt.Before(b.CreatedAt)
+		}
+		return a.ID < b.ID
+	})
+	return out
+}
+
+func (m *Memory) OpenDeliveries(_ context.Context, venueID string) ([]Delivery, error) {
+	return m.deliveriesWhere(func(d Delivery) bool {
+		return d.VenueID == venueID && (d.Status == EmailPending || d.Status == EmailFailed)
+	}, false), nil
+}
+
+func (m *Memory) WebhookDeliveries(_ context.Context, venueID, webhookID string) ([]Delivery, error) {
+	return m.deliveriesWhere(func(d Delivery) bool { return d.VenueID == venueID && d.WebhookID == webhookID }, true), nil
+}
+
+func (m *Memory) DeleteDeliveries(_ context.Context, venueID string, before time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for k, d := range m.hookLog {
+		if d.VenueID == venueID && d.CreatedAt.Before(before) {
+			delete(m.hookLog, k)
+		}
+	}
+	return nil
 }

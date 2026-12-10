@@ -19,6 +19,7 @@ func emailGuest(r *http.Request) bool { return r.URL.Query().Get("notify") != "0
 // doesn't wait for the email provider. Failures are logged on the booking
 // and retried by the emails cron job.
 func (a *API) notify(ctx context.Context, ev notify.Event, b store.Booking, by engine.Channel, before store.Status, guest bool) {
+	a.fireHooks(ctx, b.VenueID, hookEvent(ev, before), b.ID)
 	n := a.cfg.Notifier
 	if n == nil {
 		return
@@ -33,6 +34,7 @@ func (a *API) notify(ctx context.Context, ev notify.Event, b store.Booking, by e
 // notifySeries sends the one email about a recurring booking, about its
 // first date that worked.
 func (a *API) notifySeries(r *http.Request, ev notify.Event, res booking.SeriesResult, id string) {
+	a.seriesHooks(r.Context(), ev, res)
 	var only []string
 	if ev == notify.SeriesCancelled {
 		only = res.CancelledIDs()

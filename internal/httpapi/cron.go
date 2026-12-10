@@ -84,6 +84,7 @@ func (a *API) cron(w http.ResponseWriter, r *http.Request) {
 // loop in the process when there is no cron).
 func (a *API) Housekeeping(ctx context.Context) []error {
 	var errs []error
+	errs = append(errs, a.cfg.Webhooks.Retry(ctx)...) // failed webhook deliveries
 	if a.cfg.Waitlist != nil {
 		if n, err := a.cfg.Waitlist.Purge(ctx); err != nil {
 			errs = append(errs, err)

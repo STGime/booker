@@ -951,3 +951,93 @@ func TestStoreQuestions(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreWebhooks(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			w1 := store.Webhook{ID: "wh1", VenueID: "wa", URL: "https://a.example/hook", Events: []string{"booking.created"}, Secret: "whsec_x", CreatedAt: now.Add(-time.Hour)}
+			w2 := store.Webhook{ID: "wh2", VenueID: "wa", URL: "https://b.example/hook", Events: []string{"booking.created", "booking.cancelled"}, CreatedAt: now}
+			w3 := store.Webhook{ID: "wh3", VenueID: "wb", URL: "https://c.example/hook", CreatedAt: now}
+			for _, w := range []store.Webhook{w1, w2, w3} {
+				if err := s.PutWebhook(ctx, w); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ws, err := s.Webhooks(ctx, "wa")
+			if err != nil || len(ws) != 2 || ws[0].ID != "wh1" || ws[1].Events[1] != "booking.cancelled" || ws[0].Secret != "whsec_x" {
+				t.Fatalf("list: %+v %v", ws, err)
+			}
+			// replace by id, keeping its venue
+			w1.Disabled, w1.Events, w1.URL = true, []string{"booking.paid"}, "https://a.example/new"
+			if err := s.PutWebhook(ctx, w1); err != nil {
+				t.Fatal(err)
+			}
+			ws, _ = s.Webhooks(ctx, "wa")
+			if !ws[0].Disabled || ws[0].Events[0] != "booking.paid" || ws[0].URL != "https://a.example/new" {
+				t.Fatalf("updated: %+v", ws[0])
+			}
+			// another venue can't take or delete it
+			if err := s.PutWebhook(ctx, store.Webhook{ID: "wh1", VenueID: "wb", URL: "https://evil.example"}); !errors.Is(err, store.ErrConflict) {
+				t.Fatalf("taken over: %v", err)
+			}
+			if err := s.DeleteWebhook(ctx, "wb", "wh1"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("deleted by another venue: %v", err)
+			}
+
+			mk := func(id, hook, status string, age time.Duration) store.Delivery {
+				return store.Delivery{ID: id, VenueID: "wa", WebhookID: hook, Event: "booking.created", BookingID: "b1", Status: status, CreatedAt: now.Add(-age)}
+			}
+			for _, d := range []store.Delivery{mk("ev1", "wh1", store.EmailSent, 48*time.Hour), mk("ev2", "wh1", store.EmailFailed, time.Hour),
+				mk("ev3", "wh2", store.EmailPending, 0)} {
+				if err := s.InsertDelivery(ctx, d); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := s.InsertDelivery(ctx, mk("ev1", "wh1", store.EmailPending, 0)); !errors.Is(err, store.ErrConflict) {
+				t.Fatalf("duplicate: %v", err)
+			}
+			open, err := s.OpenDeliveries(ctx, "wa")
+			if err != nil || len(open) != 2 || open[0].ID != "ev2" || open[1].ID != "ev3" {
+				t.Fatalf("open: %+v %v", open, err)
+			}
+			tried := now.Add(time.Minute)
+			d := open[0]
+			d.Status, d.Attempts, d.Code, d.Error, d.TriedAt, d.SentAt = store.EmailSent, 3, 204, "", &tried, &tried
+			if err := s.UpdateDelivery(ctx, d); err != nil {
+				t.Fatal(err)
+			}
+			ds, err := s.WebhookDeliveries(ctx, "wa", "wh1")
+			if err != nil || len(ds) != 2 || ds[0].ID != "ev2" || ds[0].Code != 204 || ds[0].Attempts != 3 || ds[0].SentAt == nil {
+				t.Fatalf("log: %+v %v", ds, err)
+			}
+			if err := s.DeleteDeliveries(ctx, "wa", now.Add(-24*time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+			if ds, _ := s.WebhookDeliveries(ctx, "wa", "wh1"); len(ds) != 1 {
+				t.Fatalf("pruned: %+v", ds)
+			}
+			// kept when the venue's data is wiped (restores), gone with the venue
+			_ = s.DeleteVenueData(ctx, "wa")
+			if ws, _ := s.Webhooks(ctx, "wa"); len(ws) != 2 {
+				t.Fatalf("after wipe: %+v", ws)
+			}
+			if err := s.DeleteWebhook(ctx, "wa", "wh2"); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.DeleteVenue(ctx, "wa"); err != nil {
+				t.Fatal(err)
+			}
+			if ws, _ := s.Webhooks(ctx, "wa"); len(ws) != 0 {
+				t.Fatalf("after delete: %+v", ws)
+			}
+			if ds, _ := s.WebhookDeliveries(ctx, "wa", "wh1"); len(ds) != 0 {
+				t.Fatalf("log after delete: %+v", ds)
+			}
+			if ws, _ := s.Webhooks(ctx, "wb"); len(ws) != 1 {
+				t.Fatalf("other venue: %+v", ws)
+			}
+		})
+	}
+}

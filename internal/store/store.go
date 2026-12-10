@@ -265,6 +265,23 @@ type Store interface {
 	// CountEmails counts a venue's emails recorded since a time (send caps).
 	CountEmails(ctx context.Context, venueID string, since time.Time) (int, error)
 
+	// Webhooks: the venue's endpoints (kept when a venue's data is wiped,
+	// left out of backups: they hold secrets). PutWebhook inserts or
+	// replaces by id.
+	Webhooks(ctx context.Context, venueID string) ([]Webhook, error)
+	PutWebhook(ctx context.Context, w Webhook) error
+	DeleteWebhook(ctx context.Context, venueID, id string) error
+	// Webhook deliveries: the log, like emails. InsertDelivery answers
+	// ErrConflict for an existing id.
+	InsertDelivery(ctx context.Context, d Delivery) error
+	UpdateDelivery(ctx context.Context, d Delivery) error
+	// OpenDeliveries: a venue's pending and failed deliveries, oldest first.
+	OpenDeliveries(ctx context.Context, venueID string) ([]Delivery, error)
+	// WebhookDeliveries: one endpoint's deliveries, newest first.
+	WebhookDeliveries(ctx context.Context, venueID, webhookID string) ([]Delivery, error)
+	// DeleteDeliveries removes a venue's deliveries created before a time.
+	DeleteDeliveries(ctx context.Context, venueID string, before time.Time) error
+
 	// Plans: GetPlan answers ErrNotFound for a venue without one.
 	GetPlan(ctx context.Context, venueID string) (Plan, error)
 	PutPlan(ctx context.Context, p Plan) error
@@ -463,6 +480,40 @@ type Email struct {
 	ProviderID string     `json:"provider_id"`
 	CreatedAt  time.Time  `json:"created_at"`
 	SentAt     *time.Time `json:"sent_at"`
+}
+
+// Webhook is an endpoint a venue's bookings are reported to.
+type Webhook struct {
+	ID      string `json:"id"`
+	VenueID string `json:"venue_id"`
+	URL     string `json:"url"`
+	// Events: the booking events it gets (webhook.Events).
+	Events      []string `json:"events"`
+	Description string   `json:"description"`
+	// Secret signs the deliveries ("whsec_" + base64); shown once.
+	Secret    string    `json:"secret"`
+	Disabled  bool      `json:"disabled"`
+	CreatedBy string    `json:"created_by"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// Delivery is the log of one event sent to one webhook. It holds no
+// booking data (the payload is built from the booking when sent), so
+// erasing a guest needs no change here.
+type Delivery struct {
+	ID        string `json:"id"` // the event id the receiver sees
+	VenueID   string `json:"venue_id"`
+	WebhookID string `json:"webhook_id"`
+	Event     string `json:"event"`
+	BookingID string `json:"booking_id"`
+	Status    string `json:"status"` // EmailPending, EmailSent, EmailFailed, EmailGaveUp
+	Attempts  int    `json:"attempts"`
+	// Code: the receiver's last HTTP status (0: no answer).
+	Code      int        `json:"code"`
+	Error     string     `json:"error"`
+	CreatedAt time.Time  `json:"created_at"`
+	TriedAt   *time.Time `json:"tried_at"`
+	SentAt    *time.Time `json:"sent_at"`
 }
 
 // Plans of a venue account.
