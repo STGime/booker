@@ -127,6 +127,10 @@
     "platform_inbox_venue": {
       "subject": "Nachricht von {venue}: {subject}",
       "body": "{venue} schreibt:\n\n{message}\n\nAntworten Sie im Posteingang der Plattform:\n\n{button}"
+    },
+    "manage_link": {
+      "subject": "Deine Buchung bei {venue}: {date}, {time}",
+      "body": "Hallo {name},\n\nhier ist, wie gewünscht, der Link zu deiner Buchung:\n\n{details}\n\n{manage}\n\nWenn du diese E-Mail nicht angefordert hast, kannst du sie ignorieren.\n\nBis bald,\n{venue}"
     }
   },
   "labels": {

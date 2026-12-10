@@ -1359,7 +1359,7 @@
     "tags": [
      "widget"
     ],
-    "summary": "Robot check for one free-text question (ALTCHA v2, PBKDF2/SHA-256)",
+    "summary": "Robot check for one free-text question, or with for=find for one Find my booking request (ALTCHA v2, PBKDF2/SHA-256)",
     "responses": {
      "200": {
       "description": "OK",
@@ -1398,6 +1398,17 @@
       "required": true,
       "schema": {
        "type": "string"
+      }
+     },
+     {
+      "name": "for",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "find"
+       ]
       }
      }
     ],
@@ -4885,6 +4896,73 @@
         },
         "required": [
          "replies"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/venues/{venue}/find-booking": {
+   "post": {
+    "tags": [
+     "widget"
+    ],
+    "summary": "Find my booking: a guest who lost the link gives their email address; each of their upcoming bookings at the venue (at most 10) is emailed to that address with its manage link, once a day per booking. The answer is always 202 and never says whether there are bookings. Needs a robot check from GET …/challenge?for=find; 10 per client address and hour, 3 per address and day. 403 venue_paused while the venue is closed.",
+    "responses": {
+     "202": {
+      "description": "sent if found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "status": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "email": {
+          "type": "string"
+         },
+         "proof": {
+          "type": "object"
+         }
+        },
+        "required": [
+         "email",
+         "proof"
         ]
        }
       }

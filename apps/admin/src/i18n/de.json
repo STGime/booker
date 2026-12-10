@@ -1265,5 +1265,7 @@
   "accessLogNone": "Niemand aus dem Plattform-Team hat die Daten Ihres Betriebs geöffnet.",
   "accessLogWhen": "Wann",
   "accessLogWho": "Wer",
-  "accessLogWhy": "Warum"
+  "accessLogWhy": "Warum",
+  "email_kind_manage_link": "Link zur Buchung (Buchung finden)",
+  "email_desc_manage_link": "Wenn ein Gast im Widget den Link zu seiner Buchung noch einmal anfordert (braucht die eingestellte Verwaltungsseite)."
 }

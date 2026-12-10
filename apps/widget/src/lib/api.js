@@ -31,6 +31,8 @@ export function client(base, venue, fetchImpl = globalThis.fetch.bind(globalThis
     book: (body) => req('POST', `${v}/bookings`, body),
     quote: (body) => req('POST', `${v}/quote`, body),
     challenge: () => req('GET', `${v}/challenge`),
+    findChallenge: () => req('GET', `${v}/challenge?for=find`),
+    findBooking: (email, proof) => req('POST', `${v}/find-booking`, { email, proof }),
     ask: (text, lang, offers, proof) => req('POST', `${v}/ask`, { text, lang, offers, proof }),
     booking: (id, token) => req('GET', `${root}/v1/bookings/${encodeURIComponent(id)}`, undefined, token),
     change: (id, token, body) => req('PATCH', `${root}/v1/bookings/${encodeURIComponent(id)}`, body, token),

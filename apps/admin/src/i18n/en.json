@@ -1265,5 +1265,7 @@
   "accessLogNone": "Nobody of the platform team has opened your venue's data.",
   "accessLogWhen": "When",
   "accessLogWho": "Who",
-  "accessLogWhy": "Why"
+  "accessLogWhy": "Why",
+  "email_kind_manage_link": "Link to the booking (Find my booking)",
+  "email_desc_manage_link": "When a guest asks for their booking's link again in the widget (needs the manage page set)."
 }

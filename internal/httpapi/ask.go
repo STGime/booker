@@ -79,11 +79,14 @@ func (a *API) challenge(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	if a.cfg.Assistant == nil || e.Venue().AssistantOff {
+	scope := venueID
+	if r.URL.Query().Get("for") == "find" { // Find my booking (findBooking)
+		scope = venueID + "/find"
+	} else if a.cfg.Assistant == nil || e.Venue().AssistantOff {
 		writeJSON(w, 404, apiError{Code: "assistant_off", Message: "the assistant is not available here"})
 		return
 	}
-	ch, err := a.cfg.Robot.New(venueID)
+	ch, err := a.cfg.Robot.New(scope)
 	if err != nil {
 		slog.Error("robot check: challenge", "err", err)
 		writeJSON(w, 500, apiError{Code: "internal", Message: "could not create a challenge"})

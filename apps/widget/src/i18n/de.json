@@ -114,5 +114,12 @@
   "status_awaiting_transfer": "Wartet auf deine Überweisung",
   "phoneInvalid": "Bitte prüfe deine Telefonnummer (nur Ziffern, Leerzeichen und + ( ) - /).",
   "paused": "Online-Buchung ist gerade nicht möglich.",
-  "pausedContact": "Zum Buchen melde dich bitte direkt:"
+  "pausedContact": "Zum Buchen melde dich bitte direkt:",
+  "findTitle": "Buchung finden",
+  "findLead": "Link zu deiner Buchung verloren? Gib die E-Mail-Adresse ein, mit der du gebucht hast, und wir schicken ihn dir noch einmal.",
+  "findButton": "Link senden",
+  "findBusy": "Wird gesendet…",
+  "findSent": "Wenn es kommende Buchungen für {email} gibt, sind die Links unterwegs. Schau bitte in dein Postfach.",
+  "findLimit": "Zu viele Anfragen – bitte versuch es später noch einmal.",
+  "findInvalid": "Bitte gib eine gültige E-Mail-Adresse ein."
 }

@@ -114,5 +114,12 @@
   "status_awaiting_transfer": "Waiting for your transfer",
   "phoneInvalid": "Please check your phone number (digits, spaces and + ( ) - / only).",
   "paused": "Online booking isn't available at the moment.",
-  "pausedContact": "To book, please get in touch:"
+  "pausedContact": "To book, please get in touch:",
+  "findTitle": "Find my booking",
+  "findLead": "Lost the link to your booking? Enter the email address you booked with and we'll send it again.",
+  "findButton": "Send link",
+  "findBusy": "Sending…",
+  "findSent": "If there are upcoming bookings for {email}, the links are on their way. Please check your inbox.",
+  "findLimit": "Too many requests – please try again later.",
+  "findInvalid": "Please enter a valid email address."
 }
