@@ -64,11 +64,11 @@ func Defaults() map[string]map[string]Text {
 // blocks: alone in a paragraph they render as a table, a button and a
 // sentence (and the paragraph is dropped when empty).
 var Placeholders = []string{"name", "venue", "offer", "date", "time", "end", "guests", "total", "deposit",
-	"reference", "details", "manage", "refund", "review", "dates", "count", "bookings", "email", "phone", "notes",
+	"reference", "details", "manage", "refund", "review", "newsletter", "dates", "count", "bookings", "email", "phone", "notes",
 	"venue_address", "venue_phone", "venue_email", "venue_website"}
 
 // blocks render as more than text when alone in a paragraph.
-var blocks = map[string]bool{"details": true, "manage": true, "refund": true, "review": true, "dates": true, "bookings": true}
+var blocks = map[string]bool{"details": true, "manage": true, "refund": true, "review": true, "newsletter": true, "dates": true, "bookings": true}
 
 // Extras: what some emails show besides one booking.
 type Extras struct {
@@ -80,6 +80,8 @@ type Extras struct {
 	Invited bool
 	// ImageURL: the venue's logo or banner (see Notifier.withImage).
 	ImageURL string
+	// NewsletterURL: the guest's link to confirm the newsletter.
+	NewsletterURL string
 }
 
 // Rendered is a finished email.
@@ -153,8 +155,11 @@ func newView(v engine.Venue, loc *time.Location, b store.Booking, kind, lang str
 		"end": w.clock(end), "guests": fmt.Sprint(b.Guests), "total": w.money(b.Price), "deposit": w.money(b.Deposit),
 		"reference": Reference(b.ID), "email": dash(b.Email), "phone": dash(b.Phone), "notes": dash(b.Notes),
 		"refund": refund, "manage": manage, "details": w.detailsText(),
-		"count": fmt.Sprint(len(x.Series)), "dates": strings.Join(w.dateLines(), "\n"), "review": "",
+		"count": fmt.Sprint(len(x.Series)), "dates": strings.Join(w.dateLines(), "\n"), "review": "", "newsletter": "",
 		"venue_address": v.Contact.Address(), "venue_phone": v.Contact.Phone, "venue_email": v.Contact.Email, "venue_website": v.Contact.Website,
+	}
+	if x.NewsletterURL != "" {
+		w.values["newsletter"] = strings.ReplaceAll(w.l["newsletter_text"], "{link}", x.NewsletterURL)
 	}
 	if w.review != "" {
 		w.values["review"] = strings.ReplaceAll(w.l["review_text"], "{link}", w.review)
@@ -399,6 +404,14 @@ func (w *view) render(t Text, test bool) Rendered {
 			txt = append(txt, w.values["review"])
 			htm = append(htm, fmt.Sprintf(`<p style="margin:0 0 18px"><a href="%s" style="display:inline-block;background:%s;color:%s;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">%s</a></p>`,
 				html.EscapeString(w.review), primary, onPrimary, html.EscapeString(w.l["review"])))
+			continue
+		case "{newsletter}":
+			if w.x.NewsletterURL == "" {
+				continue
+			}
+			txt = append(txt, w.values["newsletter"])
+			htm = append(htm, fmt.Sprintf(`<p style="margin:0 0 18px"><a href="%s" style="display:inline-block;background:%s;color:%s;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">%s</a></p>`,
+				html.EscapeString(w.x.NewsletterURL), primary, onPrimary, html.EscapeString(w.l["newsletter"])))
 			continue
 		case "{dates}":
 			txt = append(txt, w.values["dates"])

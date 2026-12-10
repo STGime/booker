@@ -44,6 +44,10 @@
       "subject": "Thank you for your visit to {venue}!",
       "body": "Hi {name},\n\nthank you for visiting us on {date} – we hope you had a great time!\n\n{review}\n\nWe would love to see you again soon.\n{venue}"
     },
+    "newsletter_confirm": {
+      "subject": "Please confirm your newsletter subscription – {venue}",
+      "body": "Hi {name},\n\nyou asked to get the newsletter from {venue}. Please confirm that this is your email address:\n\n{newsletter}\n\nIf you didn't ask for it, just ignore this email – you won't get any newsletter.\n{venue}"
+    },
     "series_confirmation": {
       "subject": "Your recurring booking at {venue}: {count} dates",
       "body": "Hi {name},\n\nthank you – your recurring booking is confirmed: {offer} for {guests} guests, {time}–{end}, on these dates:\n\n{dates}\n\n{manage}\n\nSee you soon,\n{venue}"
@@ -101,6 +105,8 @@
     "sample_notes": "Birthday party",
     "review": "Leave a review",
     "review_text": "Leave a review: {link}",
+    "newsletter": "Confirm subscription",
+    "newsletter_text": "Confirm your subscription: {link}",
     "no_bookings": "No bookings today.",
     "requested_short": "request",
     "guests_short": "{n} guests",

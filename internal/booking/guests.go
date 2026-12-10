@@ -455,6 +455,8 @@ func (s *Service) SetGuestNote(ctx context.Context, venueID, key, note string) e
 		return err
 	}
 	defer endWrite()
+	unlock := s.lock(venueID) // the guest's own consent changes may run meanwhile
+	defer unlock()
 	note = strings.TrimSpace(note)
 	if !guestKeyOK(key) {
 		return store.ErrNotFound
@@ -476,6 +478,9 @@ func (s *Service) SetGuestNote(ctx context.Context, venueID, key, note string) e
 		return fmt.Errorf("%w: note longer than %d characters", ErrInvalid, MaxGuestNote)
 	}
 	cur.VenueID, cur.Key, cur.Note, cur.UpdatedAt = venueID, key, note, s.Now()
+	if cur.Profile != nil {
+		cur.Profile.Newsletter = s.latestConsent(ctx, venueID, key, cur.Profile.Newsletter)
+	}
 	defer s.guestsChanged(venueID)
 	return s.Store.PutGuestNote(ctx, cur)
 }

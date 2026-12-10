@@ -192,6 +192,33 @@ func (n *Notifier) Notify(ctx context.Context, ev Event, b store.Booking, by eng
 			slog.Warn("email", "kind", k, "booking", b.ID, "err", err)
 		}
 	}
+	if ev == Booked && by == engine.Online && guest {
+		n.newsletter(ctx, b)
+	}
+}
+
+// newsletter sends the email that confirms a newsletter consent asked with
+// this booking (double opt-in), once.
+func (n *Notifier) newsletter(ctx context.Context, b store.Booking) {
+	if n.PublicURL == "" {
+		return
+	}
+	if ok, err := n.Svc.NewsletterPending(ctx, b); err != nil || !ok {
+		return
+	}
+	if _, err := n.Send(ctx, b, "newsletter_confirm", "nl-"+b.ID); err != nil &&
+		!errors.Is(err, ErrSkipped) && !errors.Is(err, ErrNotPaid) && !errors.Is(err, store.ErrConflict) {
+		slog.Warn("email", "kind", "newsletter_confirm", "booking", b.ID, "err", err)
+	}
+}
+
+// newsletterURL: the guest's page to confirm (or withdraw) the newsletter.
+func (n *Notifier) newsletterURL(ctx context.Context, b store.Booking) (string, error) {
+	t, err := n.Svc.NewsletterToken(ctx, b)
+	if err != nil || n.PublicURL == "" || t == "" {
+		return "", err
+	}
+	return strings.TrimRight(n.PublicURL, "/") + "/v1/newsletter/" + url.PathEscape(b.ID) + "?" + url.Values{"t": {t}, "lang": {Lang(b.Lang, "")}}.Encode(), nil
 }
 
 // NotifySeries sends the one email about a recurring booking. first: the
@@ -374,6 +401,13 @@ func (n *Notifier) message(ctx context.Context, e *engine.Engine, b store.Bookin
 // extras loads what a kind shows besides its booking: a recurring
 // booking's dates from b on (the cancelled ones for series_cancelled).
 func (n *Notifier) extras(ctx context.Context, kind string, b store.Booking) (Extras, error) {
+	if kind == "newsletter_confirm" {
+		u, err := n.newsletterURL(ctx, b)
+		if err == nil && u == "" {
+			err = ErrSkipped // no link: nothing to confirm with
+		}
+		return Extras{NewsletterURL: u}, err
+	}
 	if kind == "cancelled" {
 		es, err := n.Svc.Store.BookingEmails(ctx, b.VenueID, b.ID)
 		if err != nil {
@@ -483,6 +517,8 @@ func stillTrue(kind string, b store.Booking, now time.Time) bool {
 		return b.Status != store.Cancelled
 	case "thank_you":
 		return b.Status == store.Confirmed && !now.Before(b.End)
+	case "newsletter_confirm":
+		return b.ManageToken != "" // the consent itself is checked by the retry
 	}
 	return false
 }
@@ -561,6 +597,15 @@ func (n *Notifier) retryVenue(ctx context.Context, venueID string) error {
 			rec.Status, rec.Error = store.EmailGaveUp, "outdated"
 			_ = n.Svc.Store.UpdateEmail(ctx, rec)
 			continue
+		}
+		if rec.Kind == "newsletter_confirm" {
+			if ok, err := n.Svc.NewsletterPending(ctx, b); err != nil {
+				return err
+			} else if !ok {
+				rec.Status, rec.Error = store.EmailGaveUp, "outdated"
+				_ = n.Svc.Store.UpdateEmail(ctx, rec)
+				continue
+			}
 		}
 		if !Enabled(e.Venue(), rec.Kind) {
 			rec.Status, rec.Error = store.EmailGaveUp, "switched off"
@@ -665,6 +710,9 @@ func sampleExtras(kind string, b store.Booking) Extras {
 	}
 	if kind == "staff_daily" {
 		x.Day, x.Date = []store.Booking{b}, b.Start
+	}
+	if kind == "newsletter_confirm" {
+		x.NewsletterURL = "https://example.com/newsletter" // a sample: goes nowhere
 	}
 	return x
 }

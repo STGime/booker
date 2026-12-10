@@ -821,5 +821,22 @@
   "cfg_field_option": "{field}: Jede Antwort braucht einen Namen.",
   "cfg_field_name": "{field}: Das Feld braucht einen Namen.",
   "cfg_field_online": "{field}: Nur Buchungsfelder können online abgefragt werden.",
-  "err_invalid_fields": "Bitte prüft die zusätzlichen Felder."
+  "err_invalid_fields": "Bitte prüft die zusätzlichen Felder.",
+  "newsletterTitle": "Newsletter",
+  "newsletterOn": "Gästen im Buchungs-Widget den Newsletter anbieten",
+  "newsletterHint": "Gäste setzen beim Buchen ein Häkchen und bestätigen dann per E-Mail (Double-Opt-in). Nur bestätigte Gäste zählen als Abonnenten; ihr ladet sie unter Gäste herunter. Den Newsletter verschickt ihr mit eurem eigenen Newsletter-Tool.",
+  "newsletterTextIn": "Einwilligungstext ({lang})",
+  "newsletterTextHint": "Leer lassen für den Standardtext",
+  "cfg_newsletter_text": "Der Einwilligungstext für den Newsletter darf höchstens {max} Zeichen haben.",
+  "email_kind_newsletter_confirm": "Newsletter-Bestätigung",
+  "email_desc_newsletter_confirm": "Geht raus, wenn ein Gast das Newsletter-Häkchen setzt; die Anmeldung zählt erst, wenn er auf den Button klickt.",
+  "newsletter_pending": "Newsletter: angefragt am {date}, noch nicht bestätigt",
+  "newsletter_confirmed": "Newsletter: angemeldet seit {date}",
+  "newsletter_unsubscribed": "Newsletter: abgemeldet am {date}",
+  "newsletterWithdraw": "Abmelden",
+  "confirmNewsletterWithdraw": "Diesen Gast vom Newsletter abmelden? Neu anmelden kann sich nur der Gast selbst.",
+  "newsletterWithdrawn": "Vom Newsletter abgemeldet.",
+  "newsletterCsv": "Abonnenten (CSV)",
+  "newsletterCsvHint": "Gäste, die den Newsletter bestätigt haben, für euer Newsletter-Tool",
+  "newsletterExported": "Abonnentenliste heruntergeladen."
 }

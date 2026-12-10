@@ -55,6 +55,9 @@ type Service struct {
 	// notesCache: per venue, the guest records for the list (same TTL)
 	notesCache     sync.Map
 	keysBackfilled sync.Map
+	// nlKey: the platform's newsletter link key (newsletter.go)
+	nlMu  sync.Mutex
+	nlKey []byte
 }
 
 type cachedEngine struct {
@@ -300,8 +303,11 @@ type Request struct {
 	Seating string `json:"seating"`
 	// Fields: answers to the venue's booking fields (online: those asked
 	// in the widget).
-	Fields  map[string]string `json:"fields"`
-	Channel engine.Channel    `json:"-"`
+	Fields map[string]string `json:"fields"`
+	// Newsletter: the guest ticked the newsletter box (online only; they
+	// confirm by email before they are subscribed).
+	Newsletter bool           `json:"newsletter,omitempty"`
+	Channel    engine.Channel `json:"-"`
 	// prefer: resources to try first (recurring bookings keep their lanes).
 	prefer   []string
 	seriesID string
@@ -445,6 +451,12 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	if err := s.writeAllocations(ctx, e, b.VenueID, b.ID, "", opt.Allocations, expires, from, to); err != nil {
 		s.rollback(ctx, b)
 		return store.Booking{}, err
+	}
+	if r.Newsletter && r.Channel == engine.Online {
+		// the booking stands even if this fails (the guest can ask again)
+		if err := s.askNewsletter(ctx, e, b); err != nil {
+			slog.Warn("newsletter consent", "booking", b.ID, "err", err)
+		}
 	}
 	return b, nil
 }

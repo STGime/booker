@@ -309,6 +309,8 @@ type Venue struct {
 	Offers        []Offer        `json:"offers"`
 	// Fields: the venue's own fields on bookings and guests.
 	Fields []Field `json:"fields,omitempty"`
+	// Newsletter: the widget offers the venue's newsletter (double opt-in).
+	Newsletter *Newsletter `json:"newsletter,omitempty"`
 	// Hours per weekday (time.Sunday = 0).
 	Hours map[time.Weekday][]Window `json:"hours"`
 	// Exceptions override Hours for a date ("2026-12-24"); empty = closed.
@@ -479,7 +481,7 @@ var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "e
 	"theme_mode", "theme_color", "theme_radius", "theme_font",
 	"email_address", "email_look", "manage_url", "reminder_hours", "email_kind", "email_template",
 	"thank_you_hours", "summary_hour", "review_url", "contact", "website",
-	"seats_missing", "seats_too_few", "max_guests_at_once", "seats_range", "seats_pool", "count_mixed", "combo_invalid", "combo_table", "seats_too_few_combo", "industry", "description"}
+	"seats_missing", "seats_too_few", "max_guests_at_once", "seats_range", "seats_pool", "count_mixed", "combo_invalid", "combo_table", "seats_too_few_combo", "industry", "description", "newsletter_text"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
 
@@ -510,6 +512,9 @@ func (v *Venue) Validate() error {
 		}
 	}
 	if err := v.validateFields(); err != nil {
+		return err
+	}
+	if err := v.Newsletter.validate(); err != nil {
 		return err
 	}
 	if v.TimeFormat != "" && v.TimeFormat != "24h" && v.TimeFormat != "12h" {

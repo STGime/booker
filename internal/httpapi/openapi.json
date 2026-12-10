@@ -1317,6 +1317,147 @@
     "description": "Only when the server runs with SIMULATE_PAYMENTS; real payments will go through Mollie."
    }
   },
+  "/v1/newsletter/{id}": {
+   "get": {
+    "tags": [
+     "guest"
+    ],
+    "summary": "The guest's newsletter page (the link in the confirmation email); changes nothing",
+    "responses": {
+     "200": {
+      "description": "HTML page",
+      "content": {
+       "text/html": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "t",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "the link's secret"
+     },
+     {
+      "name": "a",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "unsubscribe"
+       ]
+      },
+      "description": "ask to unsubscribe instead"
+     },
+     {
+      "name": "lang",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "en",
+        "de"
+       ]
+      }
+     }
+    ]
+   },
+   "post": {
+    "tags": [
+     "guest"
+    ],
+    "summary": "Confirm or withdraw the newsletter (the page's button; form-encoded t, a = confirm|unsubscribe, lang)",
+    "responses": {
+     "200": {
+      "description": "HTML page",
+      "content": {
+       "text/html": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/x-www-form-urlencoded": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "t": {
+          "type": "string"
+         },
+         "a": {
+          "type": "string",
+          "enum": [
+           "confirm",
+           "unsubscribe"
+          ]
+         },
+         "lang": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "t",
+         "a"
+        ]
+       }
+      }
+     }
+    },
+    "description": "404 page when the link is wrong or no longer fits the consent."
+   }
+  },
   "/": {
    "post": {
     "tags": [
@@ -3274,6 +3415,130 @@
     ],
     "x-access": "book",
     "description": "Access: book."
+   }
+  },
+  "/v1/admin/venues/{venue}/guests/{key}/newsletter/withdraw": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Record that the guest no longer wants the newsletter (staff can't subscribe anyone)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Guest"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "guest key from the guest list"
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "book",
+    "description": "Access: book."
+   }
+  },
+  "/v1/admin/venues/{venue}/newsletter/subscribers": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Guests who confirmed the newsletter (admin only), newest first: JSON, or with format=csv a file for a newsletter tool",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "subscribers": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Subscriber"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "json",
+        "csv"
+       ]
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
   "/v1/admin/venues/{venue}/guests/{key}/merge": {
@@ -6425,6 +6690,39 @@
       "type": "boolean",
       "description": "hide the free-text search in the widget"
      },
+     "newsletter": {
+      "description": "config: {on, text} (the widget offers the newsletter; text = consent text by language, empty = default, at most 500 characters). Public venue: the consent text by language, only when offered",
+      "oneOf": [
+       {
+        "type": "object",
+        "properties": {
+         "on": {
+          "type": "boolean"
+         },
+         "text": {
+          "type": "object",
+          "additionalProperties": {
+           "type": "string"
+          },
+          "example": {
+           "en": "Bowling lane",
+           "de": "Bowlingbahn"
+          }
+         }
+        }
+       },
+       {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        },
+        "example": {
+         "en": "Bowling lane",
+         "de": "Bowlingbahn"
+        }
+       }
+      ]
+     },
      "industry": {
       "type": "string",
       "enum": [
@@ -6603,6 +6901,10 @@
      "fields": {
       "$ref": "#/components/schemas/FieldValues",
       "description": "answers to the venue's booking fields (online: only those asked online; required ones needed)"
+     },
+     "newsletter": {
+      "type": "boolean",
+      "description": "online only, when the venue offers it: the guest ticked the newsletter box; they get an email to confirm (double opt-in)"
      },
      "resources": {
       "type": "array",
@@ -7514,9 +7816,80 @@
      "fields": {
       "$ref": "#/components/schemas/FieldValues",
       "description": "the venue's guest fields; left out, the guest keeps theirs"
+     },
+     "newsletter": {
+      "$ref": "#/components/schemas/Consent",
+      "description": "read-only: only the guest gives consent (staff can withdraw it)"
      }
     },
     "description": "what staff keep about a guest beyond the bookings; one line of at most 200 characters per field"
+   },
+   "Consent": {
+    "type": "object",
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "confirmed",
+       "unsubscribed"
+      ]
+     },
+     "email": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "bookingId": {
+      "type": "string"
+     },
+     "lang": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string",
+      "description": "the consent text the guest ticked"
+     },
+     "nonce": {
+      "type": "string",
+      "description": "internal: part of the email link (useless without the server key)"
+     },
+     "askedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "confirmedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "unsubscribedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "description": "a guest's newsletter consent and its proof"
+   },
+   "Subscriber": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "lang": {
+      "type": "string"
+     },
+     "confirmedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
    },
    "APIKey": {
     "type": "object",

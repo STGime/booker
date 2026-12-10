@@ -62,6 +62,9 @@
   let form = $state({ name: '', email: '', phone: '', notes: '' });
   // answers to the venue's own questions (fields asked online)
   let answers = $state({});
+  // the guest ticked the venue's newsletter (they confirm by email)
+  let newsletter = $state(false);
+  let askedNewsletter = $state(false);
   let formError = $state('');
   let submitting = $state(false);
   let result = $state(null);
@@ -389,7 +392,8 @@
     submitting = true;
     try {
       const fields = Object.fromEntries(Object.entries(answers).filter(([, x]) => String(x).trim() !== ''));
-      result = await c.book({ ...params(), start: chosen.start, ...form, lang: currentLang, selection: selection(), ...(Object.keys(fields).length ? { fields } : {}) });
+      result = await c.book({ ...params(), start: chosen.start, ...form, lang: currentLang, selection: selection(), ...(Object.keys(fields).length ? { fields } : {}), ...(newsletter && v.newsletter ? { newsletter: true } : {}) });
+      askedNewsletter = newsletter && !!v.newsletter;
       step = 'done';
     } catch (err) {
       if (err instanceof ApiError && err.code === 'unavailable') {
@@ -427,6 +431,8 @@
     if (!offerId) startBooking();
     form = { name: '', email: '', phone: '', notes: '' };
     answers = {};
+    newsletter = false;
+    askedNewsletter = false;
     step = 'pick';
     refresh();
   }
@@ -762,6 +768,9 @@
             {/if}
           {/each}
           <label class="field"><span class="label">{t('notes')}</span><textarea rows="2" bind:value={form.notes}></textarea></label>
+          {#if v.newsletter}
+            <label class="field check newsletter"><input type="checkbox" bind:checked={newsletter} /> <span>{name(v.newsletter)}</span></label>
+          {/if}
           {#if formError}<p class="error" role="alert">{formError}</p>{/if}
           <div class="actions">
             <button type="button" class="ghost" onclick={() => (step = 'pick')}>{t('back')}</button>
@@ -783,6 +792,7 @@
           <h3>{t('confirmedTitle')}</h3>
           <p>{t('confirmedText', { email: result.email })}</p>
         {/if}
+        {#if askedNewsletter}<p class="muted">{t('newsletterCheckInbox')}</p>{/if}
         <p class="summary">{t('summary', { offer: name(offer.name), guests: result.guests, date: day(result.start, v.timeZone, currentLang), start: time(result.start, v.timeZone, currentLang, v.timeFormat), end: time(result.end, v.timeZone, currentLang, v.timeFormat) })}</p>
         {#if result.manageToken && manageLink(result, result.manageToken)}
           {@const link = manageLink(result, result.manageToken)}
@@ -969,6 +979,9 @@
   .addons { display: flex; flex-direction: column; gap: 6px; }
   .addon { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--_surface); border-radius: var(--_radius); padding: 6px 10px; font-size: 0.92rem; }
   .check { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; }
+  .field.check { flex-direction: row; align-items: flex-start; gap: 8px; }
+  .field.check input { min-height: 0; padding: 0; margin: 2px 0 0; flex: none; width: 16px; height: 16px; accent-color: var(--_primary); }
+  .newsletter span { font-size: 0.85rem; color: var(--_muted); }
   .lines { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 6px; }
   .lines td { padding: 3px 0; border-bottom: 1px dashed var(--_line); }
   .lines .num { text-align: right; font-variant-numeric: tabular-nums; }

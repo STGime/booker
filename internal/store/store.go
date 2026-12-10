@@ -343,6 +343,60 @@ type GuestProfile struct {
 	Tags []string `json:"tags,omitempty"`
 	// Fields: the venue's own guest fields (engine.Field).
 	Fields map[string]string `json:"fields,omitempty"`
+	// Newsletter: the guest's newsletter consent (set by the guest only:
+	// asked in the widget, confirmed by email; staff can only withdraw it).
+	Newsletter *Consent `json:"newsletter,omitempty"`
+}
+
+// Clone: a copy that shares nothing with p.
+func (p *GuestProfile) Clone() GuestProfile {
+	c := *p
+	c.Tags = append([]string(nil), p.Tags...)
+	if p.Fields != nil {
+		c.Fields = make(map[string]string, len(p.Fields))
+		for k, v := range p.Fields {
+			c.Fields[k] = v
+		}
+	}
+	if p.Newsletter != nil {
+		n := *p.Newsletter
+		c.Newsletter = &n
+	}
+	return c
+}
+
+// NewsletterConsent: the record's consent, or nil.
+func (p *GuestProfile) NewsletterConsent() *Consent {
+	if p == nil {
+		return nil
+	}
+	return p.Newsletter
+}
+
+// Consent states of a newsletter consent.
+const (
+	ConsentPending      = "pending"      // asked online, not confirmed yet
+	ConsentConfirmed    = "confirmed"    // confirmed by the link in the email
+	ConsentUnsubscribed = "unsubscribed" // withdrawn by the guest or staff
+)
+
+// Consent records a guest's newsletter consent and its proof: when it was
+// asked, with which text, and when it was confirmed.
+type Consent struct {
+	Status string `json:"status"`
+	Email  string `json:"email"`
+	Name   string `json:"name,omitempty"` // as given with the booking
+	// BookingID: the online booking it was asked with; its email holds
+	// the confirmation link.
+	BookingID string `json:"bookingId"`
+	Lang      string `json:"lang,omitempty"`
+	Text      string `json:"text"` // the consent text the guest ticked
+	// Nonce: with the server's newsletter key it gives the link's secret
+	// (booking.Service.NewsletterToken); useless without that key.
+	Nonce          string     `json:"nonce,omitempty"`
+	AskedAt        time.Time  `json:"askedAt"`
+	ConfirmedAt    *time.Time `json:"confirmedAt,omitempty"`
+	UnsubscribedAt *time.Time `json:"unsubscribedAt,omitempty"`
 }
 
 // Empty: nothing recorded.
@@ -350,7 +404,7 @@ func (p *GuestProfile) Empty() bool {
 	if p == nil {
 		return true
 	}
-	return len(p.Tags) == 0 && len(p.Fields) == 0 && !p.Manual && p.Salutation == "" && p.Name == "" && p.Company == "" && p.Street == "" &&
+	return len(p.Tags) == 0 && len(p.Fields) == 0 && p.Newsletter == nil && !p.Manual && p.Salutation == "" && p.Name == "" && p.Company == "" && p.Street == "" &&
 		p.Zip == "" && p.City == "" && p.Country == "" && p.Email == "" && p.Phone == "" && p.Phone2 == ""
 }
 

@@ -12,10 +12,10 @@
   const PLATFORM = ['platform_welcome', 'platform_trial_ending', 'platform_member_added', 'platform_message'];
   const groups = venue ? null : [['platformEmails', PLATFORM]];
 
-  const GUEST = ['confirmation', 'request_received', 'request_accepted', 'request_declined', 'changed', 'cancelled', 'reminder', 'thank_you'];
+  const GUEST = ['confirmation', 'request_received', 'request_accepted', 'request_declined', 'changed', 'cancelled', 'reminder', 'thank_you', 'newsletter_confirm'];
   const SERIES = ['series_confirmation', 'series_changed', 'series_cancelled'];
   const STAFF = ['staff_new', 'staff_changed', 'staff_cancelled', 'staff_daily'];
-  const BLOCKS = ['details', 'manage', 'refund', 'review', 'dates', 'bookings', 'message', 'button'];
+  const BLOCKS = ['details', 'manage', 'refund', 'review', 'newsletter', 'dates', 'bookings', 'message', 'button'];
   const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
   // ---- look: colours, header and image (venue emails) ----
@@ -357,7 +357,7 @@
                     {/each}
                   </div>
                   <p class="hint">{t(venue ? 'emailPlaceholdersHint' : 'platformPlaceholdersHint')}</p>
-                  {#if venue && !emails.manageUrl && !k.startsWith('staff_') && k !== 'thank_you'}<p class="hint">{t('emailNoManageUrl')}</p>{/if}
+                  {#if venue && !emails.manageUrl && !k.startsWith('staff_') && k !== 'thank_you' && k !== 'newsletter_confirm'}<p class="hint">{t('emailNoManageUrl')}</p>{/if}
                   {#if venue && k === 'thank_you' && !emails.reviewUrl}<p class="hint">{t('emailNoReviewUrl')}</p>{/if}
                   <div class="actions">
                     <button disabled={!custom(k, elang)} onclick={() => confirm(t('emailResetConfirm')) && reset(k, elang)}>{t('emailReset')}</button>

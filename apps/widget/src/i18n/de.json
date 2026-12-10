@@ -96,5 +96,6 @@
   "nextDay": "Nächster Tag",
   "seating": "Wo möchtest du sitzen?",
   "seatingAny": "Egal",
-  "optionalMark": "(optional)"
+  "optionalMark": "(optional)",
+  "newsletterCheckInbox": "Wir haben dir eine E-Mail geschickt, um den Newsletter zu bestätigen – du bekommst ihn erst, wenn du auf den Button darin klickst."
 }

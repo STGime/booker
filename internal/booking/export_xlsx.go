@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/internal/xlsx"
 )
 
@@ -142,6 +143,17 @@ func (s *Service) ExportGuestXLSX(ctx context.Context, venueID, key, lang string
 			}
 		}
 		return val
+	}
+	// newsletter consent, with the text the guest agreed to
+	if c := g.Profile.NewsletterConsent(); c != nil {
+		st := t("nl_pending", "{date}", day(c.AskedAt))
+		switch {
+		case c.Status == store.ConsentConfirmed && c.ConfirmedAt != nil:
+			st = t("nl_confirmed", "{date}", day(*c.ConfirmedAt))
+		case c.Status == store.ConsentUnsubscribed && c.UnsubscribedAt != nil:
+			st = t("nl_unsubscribed", "{date}", day(*c.UnsubscribedAt))
+		}
+		guest = append(guest, row(t("newsletter"), st), row(t("nl_text"), c.Text))
 	}
 	var bookingFields []engine.Field
 	for _, f := range v.Fields {

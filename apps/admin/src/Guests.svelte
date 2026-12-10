@@ -5,7 +5,7 @@
   import { minuteOf } from './lib/timeline.js';
   import { shownStatus } from './lib/config.js';
 
-  let { client, lang, t, tz, tf, fields = [], canGdpr = true, query = '', errText = (e) => e.message, onOpenDay = () => {} } = $props();
+  let { client, lang, t, tz, tf, fields = [], newsletter = false, canGdpr = true, query = '', errText = (e) => e.message, onOpenDay = () => {} } = $props();
 
   let q = $state(query);
   let list = $state(null);
@@ -154,6 +154,19 @@
     }, t('exportedExcel'));
   }
 
+  // the guest's newsletter consent: only they give it, staff can withdraw it
+  const consent = $derived(sel?.guest?.profile?.newsletter || null);
+  function withdrawNewsletter() {
+    if (!confirm(t('confirmNewsletterWithdraw'))) return;
+    act(async () => {
+      const g = await client.withdrawNewsletter(sel.guest.key);
+      sel = { ...sel, guest: g };
+    }, t('newsletterWithdrawn'));
+  }
+  async function subscribersCsv() {
+    await act(async () => download(await client.newsletterCsv(), 'newsletter-subscribers.csv'), t('newsletterExported'));
+  }
+
   async function exportData() {
     await act(async () => {
       const data = await client.guestExport(sel.guest.key);
@@ -243,6 +256,7 @@
     <div class="bar">
       <input type="search" bind:value={q} placeholder={t('searchGuests')} aria-label={t('searchGuests')} />
       <button onclick={startCreate}>+ {t('newGuest')}</button>
+      {#if canGdpr && newsletter}<button class="secondary" onclick={subscribersCsv} title={t('newsletterCsvHint')}>{t('newsletterCsv')}</button>{/if}
     </div>
     {#if shownTags.length}
       <div class="filters" role="group" aria-label={t('filterByTag')}>
@@ -328,6 +342,12 @@
           </form>
         {/if}
       </div>
+      {#if consent}
+        <p class="consent" class:on={consent.status === 'confirmed'}>
+          {t(`newsletter_${consent.status}`, { date: instant((consent.status === 'unsubscribed' && consent.unsubscribedAt) || (consent.status === 'confirmed' && consent.confirmedAt) || consent.askedAt) })}
+          {#if consent.status !== 'unsubscribed'}<button class="link" disabled={busy} onclick={withdrawNewsletter}>{t('newsletterWithdraw')}</button>{/if}
+        </p>
+      {/if}
       <label>{t('guestNote')}
         <textarea rows="3" bind:value={note} maxlength="2000" placeholder={t('guestNoteHint')}></textarea>
       </label>
@@ -378,6 +398,9 @@
   .filters button { padding: 3px 10px; min-height: 28px; font-size: 0.8rem; border-radius: 14px; }
   .filters button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
   .tag { display: inline-flex; align-items: center; gap: 2px; background: #efecfd; color: var(--primary-ink); border-radius: 10px; padding: 1px 8px; font-size: 0.75rem; margin-left: 6px; }
+  .consent { margin: 0 0 10px; font-size: 0.9rem; color: var(--muted, #6b6878); }
+  .consent.on { color: var(--ok, #1f7a44); }
+  .consent .link { margin-left: 6px; }
   .tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; }
   .tags .tag { margin: 0; font-size: 0.85rem; padding: 2px 4px 2px 10px; }
   .tag .x { border: 0; background: none; color: inherit; padding: 0 4px; min-height: 0; cursor: pointer; }
