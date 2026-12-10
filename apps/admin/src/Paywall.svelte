@@ -3,6 +3,7 @@
   // the grace days): its team sees only this. Admins choose a plan or pay;
   // the others are asked to tell an admin. Data and bookings are kept.
   import brand from '../../../packages/brand/brand.json';
+  import BookingsExport from './BookingsExport.svelte';
 
   let { client, t, lang, venue, isAdmin, errText = (e) => e.message, onPaid = () => {}, onSignOut = () => {} } = $props();
 
@@ -64,6 +65,13 @@
     <p class="hint">{t('paywallVat')}</p>
   {/if}
   {#if err}<p class="error" role="alert">{err}</p>{/if}
+  {#if isAdmin}
+    <details class="data">
+      <summary>{t('paywallData')}</summary>
+      <p class="hint">{t('paywallDataHint')}</p>
+      <BookingsExport {client} {lang} {t} today={new Date().toISOString().slice(0, 10)} />
+    </details>
+  {/if}
   <p><button class="link" onclick={onSignOut}>{t('signOut')}</button></p>
 </section>
 
@@ -78,4 +86,5 @@
   .price { font-size: 1.4rem; font-weight: 600; margin: 0; }
   .tier button { margin-top: auto; }
   .buttons { margin: 16px 0 8px; }
+  .data { margin: 18px 0 8px; }
 </style>

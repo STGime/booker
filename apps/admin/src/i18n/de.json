@@ -1121,5 +1121,7 @@
   "paywallVat": "Monatlich, jederzeit kündbar. Abgerechnet von der Eurobase OÜ (Estland), nicht umsatzsteuerpflichtig: Es kommt keine MwSt. hinzu.",
   "perMonth": "pro Monat",
   "tierLead_basic": "Für einen Betrieb mit Onlinebuchung.",
-  "tierLead_pro": "Mit KI-Suche, API und mehr Personen."
+  "tierLead_pro": "Mit KI-Suche, API und mehr Personen.",
+  "paywallData": "Deine Daten herunterladen",
+  "paywallDataHint": "Hier kannst du deine Buchungen herunterladen. Auskunfts- und Löschanfragen von Gästen und Datensicherungen funktionieren weiter über die API; schreib uns, wenn du Hilfe brauchst."
 }

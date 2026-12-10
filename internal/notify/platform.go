@@ -359,6 +359,9 @@ func (n *Notifier) billingNotices(ctx context.Context) error {
 	now := n.now()
 	day := 24 * time.Hour
 	for _, p := range ps {
+		if store.IsSandbox(p.ID) {
+			continue
+		}
 		a := booking.AccessOf(p, now)
 		var kind, id string
 		d := PlatformData{TrialEnds: p.TrialEnds, LockAt: a.LockAt}

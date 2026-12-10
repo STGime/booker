@@ -68,6 +68,16 @@ func TestClosedVenue(t *testing.T) {
 	if code := call(t, "GET", adminURL+"/billing", "tok-owner", nil, &bv); code != 200 || bv.Access.Reason != "trial_ended" || len(bv.Tiers) != 2 || bv.Online {
 		t.Fatalf("billing: %d %+v", code, bv)
 	}
+	// what a closed venue still needs: guests' GDPR requests, getting its
+	// data out, its team
+	for _, u := range []string{"/guests", "/bookings/export?from=2026-12-01&to=2026-12-31", "/backups", "/members"} {
+		if code := call(t, "GET", adminURL+u, "tok-owner", nil, nil); code == 402 {
+			t.Fatalf("%s behind the paywall", u)
+		}
+	}
+	if code := call(t, "GET", adminURL+"/billingx", "tok-owner", nil, nil); code != 402 && code != 404 {
+		t.Fatalf("billingx: %d", code)
+	}
 	// the platform still gets in
 	if code := call(t, "GET", adminURL+"/bookings?from=2026-12-12&to=2026-12-13", "tok-boss", nil, nil); code != 200 {
 		t.Fatalf("superuser: %d", code)

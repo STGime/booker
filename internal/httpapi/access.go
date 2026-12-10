@@ -53,11 +53,28 @@ func (c *accessCache) forget(venueID string) {
 	c.mu.Unlock()
 }
 
+// closedOK: what a closed venue's admins can still do: pay, and meet
+// their duties to guests and to themselves (a guest's GDPR export and
+// erasure, getting their bookings and backups out, their team).
+var closedOK = map[string]bool{
+	"GET /v1/admin/venues/{venue}/guests":              true,
+	"GET /v1/admin/venues/{venue}/guests/{key}":        true,
+	"GET /v1/admin/venues/{venue}/guests/{key}/export": true,
+	"DELETE /v1/admin/venues/{venue}/guests/{key}":     true,
+	"GET /v1/admin/venues/{venue}/bookings/export":     true,
+	"GET /v1/admin/venues/{venue}/backups":             true,
+	"POST /v1/admin/venues/{venue}/backups":            true,
+	"GET /v1/admin/venues/{venue}/backups/{name}":      true,
+	"GET /v1/admin/venues/{venue}/members":             true,
+	"DELETE /v1/admin/venues/{venue}/members/{user}":   true,
+}
+
 // paywalled: whether an admin request to a frozen or locked venue is
-// refused (402 payment_required). Billing stays reachable, so the venue's
-// admins can pay.
+// refused (402 payment_required). Billing and the routes in closedOK stay
+// reachable.
 func (a *API) paywalled(w http.ResponseWriter, r *http.Request, venueID string) bool {
-	if strings.HasPrefix(r.URL.Path, "/v1/admin/venues/"+venueID+"/billing") {
+	billing := "/v1/admin/venues/" + venueID + "/billing"
+	if r.URL.Path == billing || strings.HasPrefix(r.URL.Path, billing+"/") || closedOK[r.Pattern] {
 		return false
 	}
 	acc, err := a.accessOf(r.Context(), venueID)
@@ -111,6 +128,11 @@ func (a *API) paused(w http.ResponseWriter, r *http.Request, venueID string) boo
 // sessions' copies are never closed (their trial dates mean something else).
 func (a *API) accessOf(ctx context.Context, venueID string) (booking.Access, error) {
 	if venueID == a.cfg.DemoVenue && venueID != "" || store.IsSandbox(venueID) {
+		return booking.Access{State: booking.AccessOK}, nil
+	}
+	if _, err := a.svc.Engine(ctx, venueID); err != nil {
+		// no such venue: the route answers that (and made-up ids don't
+		// fill the cache)
 		return booking.Access{State: booking.AccessOK}, nil
 	}
 	return a.access.get(ctx, a.svc, venueID)

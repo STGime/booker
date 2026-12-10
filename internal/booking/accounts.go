@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/STGime/booker/internal/engine"
@@ -103,6 +104,23 @@ func AccessOf(p store.Plan, now time.Time) Access {
 	return Access{State: AccessOK}
 }
 
+// LockPlan serialises changes of a venue's plan in this process (the
+// platform's and the payment provider's).
+func (s *Service) LockPlan(venueID string) func() {
+	s.planMu.Lock()
+	if s.planLocks == nil {
+		s.planLocks = map[string]*sync.Mutex{}
+	}
+	l := s.planLocks[venueID]
+	if l == nil {
+		l = &sync.Mutex{}
+		s.planLocks[venueID] = l
+	}
+	s.planMu.Unlock()
+	l.Lock()
+	return l.Unlock
+}
+
 // VenueAccess is AccessOf for a venue's plan now.
 func (s *Service) VenueAccess(ctx context.Context, venueID string) (Access, error) {
 	p, err := s.Plan(ctx, venueID)
@@ -136,9 +154,13 @@ func (s *Service) SetPlan(ctx context.Context, venueID, plan string, trialEnds *
 	if _, err := s.Store.GetVenue(ctx, venueID); err != nil {
 		return store.Plan{}, err
 	}
+	defer s.LockPlan(venueID)()
 	old, err := s.Plan(ctx, venueID)
 	if err != nil {
 		return store.Plan{}, err
+	}
+	if plan == store.PlanTrial && old.MollieSubscription != "" && old.CanceledAt == nil {
+		return store.Plan{}, fmt.Errorf("%w: the venue pays by subscription; it has to be cancelled first", ErrWrongState)
 	}
 	// the billing fields stay; setting paid (or a new trial end) by hand
 	// also opens a frozen or locked venue again

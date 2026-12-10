@@ -1121,5 +1121,7 @@
   "paywallVat": "Monthly, cancel any time. Billed by Eurobase OÜ (Estonia), not VAT registered: no VAT is added.",
   "perMonth": "per month",
   "tierLead_basic": "For one venue with online booking.",
-  "tierLead_pro": "With AI search, API and more people."
+  "tierLead_pro": "With AI search, API and more people.",
+  "paywallData": "Get your data",
+  "paywallDataHint": "Download your bookings here. Guests' data requests (export or erasure) and backups still work through the API; write to us if you need help."
 }
