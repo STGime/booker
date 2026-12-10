@@ -185,7 +185,14 @@ func (n *Notifier) RenderPlatform(ts map[string]engine.EmailTemplate, kind, lang
 			if n.AppURL == "" {
 				continue
 			}
-			link := n.AppURL + d.Path
+			link := n.AppURL
+			if d.Path != "" {
+				sep := "?"
+				if strings.Contains(link, "?") {
+					sep = "&"
+				}
+				link += sep + strings.TrimPrefix(d.Path, "?")
+			}
 			txt = append(txt, button+": "+link)
 			htm = append(htm, fmt.Sprintf(`<p style="margin:0 0 18px"><a href="%s" style="display:inline-block;background:%s;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">%s</a></p>`,
 				html.EscapeString(link), primary, html.EscapeString(button)))

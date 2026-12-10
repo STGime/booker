@@ -891,12 +891,15 @@
   "withdrawInvite": "Zurückziehen",
   "inviteWithdrawn": "Einladung zurückgezogen.",
   "inviteAgain": "Erneut senden",
-  "inviteAgainHint": "Sendet die Einladung noch einmal; sie gilt dann wieder 30 Tage.",
+  "inviteAgainHint": "Sendet die Einladung noch einmal (höchstens einmal am Tag); sie gilt dann wieder 30 Tage.",
   "memberSince": "Dabei seit",
   "roleMost": "die meisten im Team",
   "roleDesc_view": "Sieht Tagesplan und Buchungen. Ändert nichts.",
   "roleDesc_book": "Bucht, ändert und storniert, sperrt Zeiten, pflegt Gästedaten.",
   "roleDesc_admin": "Zusätzlich Einstellungen, Team, API-Schlüssel, Datensicherungen sowie Export und Löschung von Gästedaten.",
   "email_kind_platform_invite": "Einladung ins Team",
-  "email_desc_platform_invite": "An jemanden, der ins Team einer Location eingeladen wurde und noch kein Konto hat."
+  "email_desc_platform_invite": "An jemanden, der ins Team einer Location eingeladen wurde und noch kein Konto hat.",
+  "inviteSaved": "Einladung für {email} gespeichert. Diesmal ohne E-Mail: pro Adresse geht höchstens eine am Tag raus, oder E-Mails sind aus.",
+  "err_unconfirmed_account": "Zu dieser Adresse gibt es ein Konto, das noch nicht bestätigt ist. Die Person soll zuerst ihre E-Mail bestätigen, dann könnt ihr sie hinzufügen.",
+  "err_rate_limited": "Zu viele auf einmal – bitte später noch einmal."
 }

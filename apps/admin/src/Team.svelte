@@ -54,7 +54,7 @@
       const r = await client.addMember(who, role);
       email = '';
       return r;
-    }, (r) => (r?.invite ? t('inviteSent', { email: r.invite.email }) : t('memberAdded')));
+    }, (r) => (r?.invite ? t(r.emailed ? 'inviteSent' : 'inviteSaved', { email: r.invite.email }) : t('memberAdded')));
   };
 </script>
 
@@ -119,7 +119,7 @@
               <td class="muted">{day(i.expires_at)}</td>
               <td class="r">
                 <button class="ghost" disabled={busy} title={t('inviteAgainHint')}
-                  onclick={() => run(() => client.addMember(i.email, normRole(i.role)), t('inviteSent', { email: i.email }))}>{t('inviteAgain')}</button>
+                  onclick={() => run(() => client.addMember(i.email, normRole(i.role)), (r) => t(r?.emailed ? 'inviteSent' : 'inviteSaved', { email: i.email }))}>{t('inviteAgain')}</button>
                 <button class="ghost danger" disabled={busy}
                   onclick={() => run(() => client.withdrawInvite(i.id), t('inviteWithdrawn'))}>{t('withdrawInvite')}</button>
               </td>

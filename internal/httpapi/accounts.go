@@ -32,7 +32,10 @@ type Authenticator interface {
 type principal struct {
 	UserID, Email string
 	Super         bool
-	Dev           bool // ADMIN_TOKEN: everything, no user
+	// TokenIssued, EmailConfirmed: when the sign-in token was made and the
+	// address confirmed (invites are only taken with a token from after).
+	TokenIssued, EmailConfirmed time.Time
+	Dev                         bool // ADMIN_TOKEN: everything, no user
 	// Key: an integrator's API key (one venue, read or write); never a
 	// person, so it only reaches the venue's staff routes.
 	Key *store.APIKey
@@ -125,11 +128,13 @@ func (a *API) authenticate(w http.ResponseWriter, r *http.Request) (principal, b
 		writeJSON(w, 403, apiError{Code: "email_not_confirmed", Message: "please confirm your email first"})
 		return principal{}, false
 	}
-	email := strings.ToLower(u.Email)
-	super := slices.ContainsFunc(a.cfg.Superusers, func(s string) bool {
-		return strings.EqualFold(strings.TrimSpace(s), email)
+	// ASCII case only: a look-alike Unicode address (Kelvin sign for k)
+	// must never match someone else's
+	email := booking.ASCIILower(u.Email)
+	super := booking.IsASCII(email) && slices.ContainsFunc(a.cfg.Superusers, func(s string) bool {
+		return booking.ASCIILower(strings.TrimSpace(s)) == email
 	})
-	return principal{UserID: u.ID, Email: email, Super: super}, true
+	return principal{UserID: u.ID, Email: email, Super: super, TokenIssued: c.IssuedAt, EmailConfirmed: *u.EmailConfirmedAt}, true
 }
 
 // signedIn: a person (or the admin token). API keys only reach the venue
@@ -289,8 +294,13 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"user": map[string]string{"id": p.UserID, "email": p.Email}, "demo": true, "venues": []booking.MyVenue{v}})
 		return
 	}
-	// invites to this (confirmed) address become memberships now
-	if joined, err := a.svc.AcceptInvites(r.Context(), p.UserID, p.Email); err != nil {
+	// invites to this (confirmed) address become memberships now, with a
+	// sign-in made after the confirmation (not a token someone kept from
+	// before it)
+	fresh := p.TokenIssued.IsZero() || !p.TokenIssued.Before(p.EmailConfirmed.Truncate(time.Second))
+	if !fresh {
+		// nothing: the next sign-in takes them
+	} else if joined, err := a.svc.AcceptInvites(r.Context(), p.UserID, p.Email); err != nil {
 		slog.Warn("invites", "err", err)
 	} else if len(joined) > 0 {
 		a.roles.forget(p.UserID)
@@ -402,9 +412,14 @@ func (a *API) addMember(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, apiError{Code: "no_account", Message: "this account can't be added"})
 		return
 	}
-	if errors.Is(err, auth.ErrNoUser) || u.EmailConfirmedAt == nil {
-		// no (confirmed) account yet: invite the address; they join when
-		// they first sign in with it
+	if err == nil && u.EmailConfirmedAt == nil {
+		// an account nobody confirmed may not be its address's owner's
+		writeJSON(w, 409, apiError{Code: "unconfirmed_account", Message: "there is an account with this address that isn't confirmed yet: ask them to confirm it first"})
+		return
+	}
+	if errors.Is(err, auth.ErrNoUser) {
+		// no account yet: invite the address; they join when they first
+		// sign in with it
 		a.inviteMember(w, r, in.Email, in.Role)
 		return
 	}
@@ -595,22 +610,33 @@ func (a *API) demoAccess(w http.ResponseWriter, r *http.Request, keys bool, h ht
 	h(w, r)
 }
 
-// inviteMember records an invite and emails it.
+// inviteMember records an invite and emails it (at most once a day per
+// address; the answer says whether an email went out).
 func (a *API) inviteMember(w http.ResponseWriter, r *http.Request, email, role string) {
 	venueID := r.PathValue("venue")
 	by := who(r).Email
-	inv, err := a.svc.Invite(r.Context(), venueID, email, role, by)
+	inv, send, err := a.svc.Invite(r.Context(), venueID, email, role, by)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	if e, err := a.svc.Engine(r.Context(), venueID); err == nil {
-		v := e.Venue()
-		path := "?" + url.Values{"a": {"signup"}, "email": {inv.Email}}.Encode()
-		a.sendPlatform(r.Context(), "platform_invite", v.DefaultLang, inv.Email, v.ID, notify.PlatformData{Venue: v.Name, Role: inv.Role,
-			Loc: e.Location(), Email: inv.Email, By: by, Days: int(booking.InviteTTL / (24 * time.Hour)), Path: path})
+	emailed := false
+	if n := a.cfg.Notifier; n != nil && send {
+		if e, err := a.svc.Engine(r.Context(), venueID); err == nil {
+			v := e.Venue()
+			if by == "" {
+				by = v.Name // the admin token has no person
+			}
+			path := url.Values{"a": {"signup"}, "email": {inv.Email}}.Encode()
+			err := n.SendPlatform(r.Context(), "platform_invite", v.DefaultLang, inv.Email, v.ID, "", notify.PlatformData{Venue: v.Name, Role: inv.Role,
+				Loc: e.Location(), Email: inv.Email, By: by, Days: int(booking.InviteTTL / (24 * time.Hour)), Path: path})
+			emailed = err == nil
+			if err != nil && !errors.Is(err, notify.ErrSkipped) && !errors.Is(err, notify.ErrLimit) {
+				slog.Warn("invite email", "venue", venueID, "err", err)
+			}
+		}
 	}
-	writeJSON(w, 202, map[string]any{"invite": inv})
+	writeJSON(w, 202, map[string]any{"invite": inv, "emailed": emailed})
 }
 
 func (a *API) withdrawInvite(w http.ResponseWriter, r *http.Request) {

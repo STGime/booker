@@ -891,12 +891,15 @@
   "withdrawInvite": "Withdraw",
   "inviteWithdrawn": "Invitation withdrawn.",
   "inviteAgain": "Send again",
-  "inviteAgainHint": "Sends the invitation again and makes it valid for another 30 days.",
+  "inviteAgainHint": "Sends the invitation again (at most once a day) and makes it valid for another 30 days.",
   "memberSince": "Member since",
   "roleMost": "most of the team",
   "roleDesc_view": "Sees the day plan and bookings. Changes nothing.",
   "roleDesc_book": "Books, changes and cancels, blocks times, keeps guest records.",
   "roleDesc_admin": "Also settings, team, API keys, backups, and export and deletion of guest data.",
   "email_kind_platform_invite": "Team invitation",
-  "email_desc_platform_invite": "To someone invited to a venue's team who has no account yet."
+  "email_desc_platform_invite": "To someone invited to a venue's team who has no account yet.",
+  "inviteSaved": "Invitation for {email} saved. No email this time: one goes out at most once a day per address, or emails are off.",
+  "err_unconfirmed_account": "There is an account with this address that isn't confirmed yet. Ask them to confirm their email first, then add them.",
+  "err_rate_limited": "Too many at once – please try again later."
 }

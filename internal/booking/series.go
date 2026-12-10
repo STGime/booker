@@ -110,6 +110,8 @@ func ErrorCode(err error) string {
 		return "invalid_request"
 	case errors.Is(err, ErrWrongState):
 		return "wrong_state"
+	case errors.Is(err, ErrRateLimited):
+		return "rate_limited"
 	case errors.Is(err, ErrBusy):
 		return "busy"
 	case errors.Is(err, ErrTooLate):

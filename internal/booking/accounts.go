@@ -377,6 +377,9 @@ func (s *Service) SetMember(ctx context.Context, venueID, userID, email, role st
 	}); err != nil {
 		return store.Membership{}, err
 	}
+	if before != nil && before.Role == RoleAdmin && role != RoleAdmin {
+		s.dropInvitesBy(ctx, venueID, m.Email) // no longer an admin: their open invites go
+	}
 	return m, nil
 }
 
@@ -407,7 +410,11 @@ func (s *Service) RemoveMember(ctx context.Context, venueID, userID string) erro
 	if err := s.Store.DeleteMembership(ctx, venueID, userID); err != nil {
 		return err
 	}
-	return s.keepAnOwner(ctx, venueID, hasOwner(ms), func() error { return s.Store.PutMembership(context.WithoutCancel(ctx), *gone) })
+	if err := s.keepAnOwner(ctx, venueID, hasOwner(ms), func() error { return s.Store.PutMembership(context.WithoutCancel(ctx), *gone) }); err != nil {
+		return err
+	}
+	s.dropInvitesBy(ctx, venueID, gone.Email) // their open invites go with them
+	return nil
 }
 
 // keepAnOwner checks after a team change that the venue still has an

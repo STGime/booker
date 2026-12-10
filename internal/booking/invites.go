@@ -25,32 +25,103 @@ const MaxInvites = 50
 // ErrTooManyInvites: the venue has many open invites already.
 var ErrTooManyInvites = fmt.Errorf("%w: at most %d open invites; withdraw some first", ErrInvalid, MaxInvites)
 
-// Invite records (or renews) an invite for an address.
-func (s *Service) Invite(ctx context.Context, venueID, email, role, by string) (store.Invite, error) {
-	email = strings.ToLower(strings.TrimSpace(email))
-	if !engine.ValidEmail(email) {
-		return store.Invite{}, fmt.Errorf("%w: invalid email", ErrInvalid)
+// InviteEmailsPerDay: invitation emails a venue sends in 24 hours (each
+// address gets at most one a day).
+const InviteEmailsPerDay = 10
+
+// ErrRateLimited: try again later (429 rate_limited).
+var ErrRateLimited = errors.New("too many requests")
+
+// ErrInviteLimit: the venue sent many invitations today.
+var ErrInviteLimit = fmt.Errorf("%w: at most %d invitations a day", ErrRateLimited, InviteEmailsPerDay)
+
+// IsASCII: no letters outside ASCII (look-alike Unicode addresses are
+// refused for team access).
+func IsASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
+
+// ASCIILower lowers ASCII letters only (Unicode folding would make the
+// Kelvin sign K match k).
+func ASCIILower(s string) string {
+	b := []byte(strings.TrimSpace(s))
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 32
+		}
+	}
+	return string(b)
+}
+
+// Invite records (or renews) an invite for an address. send says whether
+// to email it: at most once a day per address.
+func (s *Service) Invite(ctx context.Context, venueID, email, role, by string) (store.Invite, bool, error) {
+	email = ASCIILower(email)
+	if !IsASCII(email) || !engine.ValidEmail(email) {
+		return store.Invite{}, false, fmt.Errorf("%w: invalid email", ErrInvalid)
 	}
 	if role = store.NormRole(role); role == "" {
-		return store.Invite{}, ErrBadRole
+		return store.Invite{}, false, ErrBadRole
 	}
 	is, err := s.Store.VenueInvites(ctx, venueID)
 	if err != nil {
-		return store.Invite{}, err
+		return store.Invite{}, false, err
 	}
-	open := 0
+	now := s.Now().UTC()
+	open, today := 0, 0
+	send := true
 	for _, i := range is {
-		if i.Email != email && s.Now().Before(i.ExpiresAt) {
+		if i.Email == email {
+			send = now.Sub(i.CreatedAt) >= 24*time.Hour
+			continue
+		}
+		if now.Before(i.ExpiresAt) {
 			open++
+		}
+		if now.Sub(i.CreatedAt) < 24*time.Hour {
+			today++
 		}
 	}
 	if open >= MaxInvites {
-		return store.Invite{}, ErrTooManyInvites
+		return store.Invite{}, false, ErrTooManyInvites
 	}
-	now := s.Now().UTC()
+	if send && today >= InviteEmailsPerDay {
+		return store.Invite{}, false, ErrInviteLimit
+	}
 	i := store.Invite{ID: store.InviteID(venueID, email), VenueID: venueID, Email: email, EmailKey: store.InviteEmailKey(email),
-		Role: role, InvitedBy: strings.ToLower(by), CreatedAt: now, ExpiresAt: now.Add(InviteTTL)}
-	return i, s.Store.PutInvite(ctx, i)
+		Role: role, InvitedBy: ASCIILower(by), CreatedAt: now, ExpiresAt: now.Add(InviteTTL)}
+	if !send { // renewed role, same day: keep the time the email went
+		for _, old := range is {
+			if old.Email == email {
+				i.CreatedAt = old.CreatedAt
+			}
+		}
+	}
+	return i, send, s.Store.PutInvite(ctx, i)
+}
+
+// dropInvitesBy withdraws the open invites someone made (they left the
+// team or are no longer an admin).
+func (s *Service) dropInvitesBy(ctx context.Context, venueID, email string) {
+	email = ASCIILower(email)
+	if email == "" {
+		return
+	}
+	is, err := s.Store.VenueInvites(ctx, venueID)
+	if err != nil {
+		slog.Warn("invites", "venue", venueID, "err", err)
+		return
+	}
+	for _, i := range is {
+		if i.InvitedBy == email {
+			_ = s.Store.DeleteInvite(context.WithoutCancel(ctx), venueID, i.ID)
+		}
+	}
 }
 
 // Invites lists a venue's invites, expired ones left out (and removed).
@@ -79,7 +150,8 @@ func (s *Service) WithdrawInvite(ctx context.Context, venueID, id string) error 
 // their address (confirmed by the sign-in). Returns the venues joined.
 // An existing membership keeps its role.
 func (s *Service) AcceptInvites(ctx context.Context, userID, email string) ([]string, error) {
-	if userID == "" || email == "" {
+	email = ASCIILower(email)
+	if userID == "" || email == "" || !IsASCII(email) {
 		return nil, nil
 	}
 	is, err := s.Store.EmailInvites(ctx, email)
@@ -92,7 +164,7 @@ func (s *Service) AcceptInvites(ctx context.Context, userID, email string) ([]st
 	}
 	var joined []string
 	for _, i := range is {
-		if !strings.EqualFold(i.Email, strings.TrimSpace(email)) {
+		if i.Email != email { // exact, ASCII only
 			continue
 		}
 		member := false
@@ -100,7 +172,7 @@ func (s *Service) AcceptInvites(ctx context.Context, userID, email string) ([]st
 			member = member || m.VenueID == i.VenueID
 		}
 		if s.Now().Before(i.ExpiresAt) && !member {
-			if _, err := s.SetMember(ctx, i.VenueID, userID, i.Email, i.Role); err != nil && !errors.Is(err, store.ErrNotFound) {
+			if _, err := s.joinIfNew(ctx, i, userID); err != nil {
 				return joined, err
 			}
 			joined = append(joined, i.VenueID)
@@ -111,4 +183,22 @@ func (s *Service) AcceptInvites(ctx context.Context, userID, email string) ([]st
 		}
 	}
 	return joined, nil
+}
+
+// joinIfNew adds the invited user unless they became a member meanwhile
+// (an admin's direct add wins over the invite's role).
+func (s *Service) joinIfNew(ctx context.Context, i store.Invite, userID string) (bool, error) {
+	ms, err := s.Store.VenueMembers(ctx, i.VenueID)
+	if err != nil {
+		return false, err
+	}
+	for _, m := range ms {
+		if m.UserID == userID {
+			return false, nil
+		}
+	}
+	if _, err := s.SetMember(ctx, i.VenueID, userID, i.Email, i.Role); err != nil {
+		return false, err
+	}
+	return true, nil
 }

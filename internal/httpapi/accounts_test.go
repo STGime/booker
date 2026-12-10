@@ -16,14 +16,17 @@ import (
 )
 
 // fakeAuth: the token is "tok-<user id>".
-type fakeAuth struct{ users map[string]*auth.User }
+type fakeAuth struct {
+	users map[string]*auth.User
+	iat   map[string]time.Time // when each user's token was made (default: unknown)
+}
 
 func (f fakeAuth) Verify(_ context.Context, tok string) (auth.Claims, error) {
 	id, ok := strings.CutPrefix(tok, "tok-")
 	if !ok {
 		return auth.Claims{}, auth.ErrToken
 	}
-	return auth.Claims{UserID: id}, nil
+	return auth.Claims{UserID: id, IssuedAt: f.iat[id]}, nil
 }
 
 func (f fakeAuth) User(_ context.Context, id string) (auth.User, error) {
@@ -46,7 +49,7 @@ func (f fakeAuth) UserByEmail(_ context.Context, email string) (auth.User, error
 func accountsServer(t *testing.T) (string, fakeAuth, *booking.Service) {
 	t.Helper()
 	now := time.Now()
-	fa := fakeAuth{users: map[string]*auth.User{
+	fa := fakeAuth{iat: map[string]time.Time{}, users: map[string]*auth.User{
 		"owner": {ID: "owner", Email: "owner@x.test", EmailConfirmedAt: &now},
 		"staff": {ID: "staff", Email: "staff@x.test", EmailConfirmedAt: &now},
 		"other": {ID: "other", Email: "other@x.test", EmailConfirmedAt: &now},
@@ -128,9 +131,17 @@ func TestAccountsAndRoles(t *testing.T) {
 	if code := call(t, "GET", base+"/v1/me", "tok-newbie", nil, nil); code != 403 {
 		t.Fatalf("unconfirmed: %d", code)
 	}
-	// confirmed: they join with the invited role
+	// confirmed, but with a token made before: not taken (someone may have
+	// kept a token from before the real owner confirmed the address)
 	confirmed := time.Now()
 	fa.users["newbie"].EmailConfirmedAt = &confirmed
+	fa.iat["newbie"] = confirmed.Add(-time.Hour)
+	call(t, "GET", base+"/v1/me", "tok-newbie", nil, nil)
+	if call(t, "GET", vb+"/members", "tok-owner", nil, &team); len(team.Invites) != 1 {
+		t.Fatalf("stale token took the invite: %+v", team)
+	}
+	// a sign-in after the confirmation: they join with the invited role
+	fa.iat["newbie"] = confirmed.Add(time.Minute)
 	var me2 struct{ Venues []map[string]any }
 	call(t, "GET", base+"/v1/me", "tok-newbie", nil, &me2)
 	if len(me2.Venues) != 1 || me2.Venues[0]["id"] != "kugelbahn-nord" {
@@ -237,8 +248,8 @@ func TestAccountsAndRoles(t *testing.T) {
 	if code := call(t, "GET", base+"/v1/me", "tok-fake", nil, nil); code != 403 {
 		t.Fatalf("unconfirmed accounts get nothing: %d", code)
 	}
-	// an unconfirmed account is invited, not added: it joins once confirmed
-	if code := call(t, "POST", vb+"/members", "tok-owner", map[string]any{"email": "boss2@x.test", "role": "owner"}, nil); code != 202 {
+	// an unconfirmed account is neither added nor invited (it may not be the address's owner's)
+	if code := call(t, "POST", vb+"/members", "tok-owner", map[string]any{"email": "boss2@x.test", "role": "owner"}, nil); code != 409 {
 		t.Fatalf("adding an unconfirmed account: %d", code)
 	}
 	var tm struct{ Members []store.Membership }

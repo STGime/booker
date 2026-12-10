@@ -7241,6 +7241,7 @@
      "error": {
       "type": "string",
       "enum": [
+       "unconfirmed_account",
        "too_soon",
        "unauthorized",
        "rate_limited",
