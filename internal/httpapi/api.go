@@ -513,7 +513,7 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := e.Venue()
-	acc, err := a.access.get(r.Context(), a.svc, v.ID)
+	acc, err := a.accessOf(r.Context(), v.ID)
 	if err != nil {
 		fail(w, err)
 		return

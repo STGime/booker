@@ -59,7 +59,7 @@
   let creating = $state(false);
   const myVenue = $derived(me?.venues?.find((v) => v.id === venueId));
   // a closed venue (trial over, plan ended, payment overdue): the paywall
-  const closed = $derived(!!myVenue && !me?.super && ['frozen', 'locked'].includes(myVenue.access?.state));
+  const closed = $derived(!!myVenue && !me?.super && !me?.demo && ['frozen', 'locked'].includes(myVenue.access?.state));
   const role = $derived(normRole(myVenue?.role));
   const isAdmin = $derived(role === 'admin');
   const canBook = $derived(roleLevel(role) >= 2); // view only sees the day plan

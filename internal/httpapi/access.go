@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/store"
 )
 
 // accessCache keeps venues' access (open, frozen, locked) for a short
@@ -59,7 +60,7 @@ func (a *API) paywalled(w http.ResponseWriter, r *http.Request, venueID string) 
 	if strings.HasPrefix(r.URL.Path, "/v1/admin/venues/"+venueID+"/billing") {
 		return false
 	}
-	acc, err := a.access.get(r.Context(), a.svc, venueID)
+	acc, err := a.accessOf(r.Context(), venueID)
 	if err != nil {
 		fail(w, err)
 		return true
@@ -94,7 +95,7 @@ func (a *API) open(h http.HandlerFunc) http.HandlerFunc {
 
 // paused answers venue_paused when the venue is closed.
 func (a *API) paused(w http.ResponseWriter, r *http.Request, venueID string) bool {
-	acc, err := a.access.get(r.Context(), a.svc, venueID)
+	acc, err := a.accessOf(r.Context(), venueID)
 	if err != nil {
 		fail(w, err)
 		return true
@@ -104,4 +105,13 @@ func (a *API) paused(w http.ResponseWriter, r *http.Request, venueID string) boo
 	}
 	writeJSON(w, 403, apiError{Code: "venue_paused", Message: "online booking is not available at this venue right now"})
 	return true
+}
+
+// accessOf: a venue's access; the website's demo venue and the demo
+// sessions' copies are never closed (their trial dates mean something else).
+func (a *API) accessOf(ctx context.Context, venueID string) (booking.Access, error) {
+	if venueID == a.cfg.DemoVenue && venueID != "" || store.IsSandbox(venueID) {
+		return booking.Access{State: booking.AccessOK}, nil
+	}
+	return a.access.get(ctx, a.svc, venueID)
 }
