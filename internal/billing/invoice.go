@@ -20,7 +20,8 @@ import (
 // (<PREFIX>-<year>-<number>, e.g. TB-2026-000001). The EU's invoicing rules
 // allow several series; the prefix keeps numbers unique across the
 // company's products. The seller is the company (Eurobase OÜ), the product
-// name is on top. Not VAT registered: no VAT on the invoice.
+// name is on top. VAT: see invoiceTax (off until the company is VAT
+// registered).
 
 // The seller: the company behind the product (as on Eurobase's invoices).
 const (
@@ -88,6 +89,7 @@ func (s *Service) Issue(ctx context.Context, p store.BillingPayment) (store.Invo
 	if p.PaidAt != nil {
 		inv.PaidAt = p.PaidAt.UTC()
 	}
+	s.invoiceTax(ctx, &inv, p)
 	inv.PeriodFrom, inv.PeriodTo = inv.PaidAt, inv.PaidAt.AddDate(0, 1, 0)
 	if p.PeriodStart != nil && p.PeriodEnd != nil {
 		inv.PeriodFrom, inv.PeriodTo = p.PeriodStart.UTC(), p.PeriodEnd.UTC()
@@ -117,6 +119,39 @@ func (s *Service) Issue(ctx context.Context, p store.BillingPayment) (store.Invo
 	return inv, fmt.Errorf("billing: no free invoice number for %s", p.ID)
 }
 
+// invoiceTax: the VAT lines of a payment's invoice. VAT off: no VAT, the
+// note says why (Estonian VAT Act §19). On: the split as charged, both VAT
+// numbers, the note for reverse charge or a buyer outside the EU.
+func (s *Service) invoiceTax(ctx context.Context, inv *store.Invoice, p store.BillingPayment) {
+	inv.Net, inv.VAT, inv.VATRate, inv.ReverseCharge = p.Net, p.VAT, p.VATRate, p.ReverseCharge
+	if inv.Net == 0 && inv.VAT == 0 { // recorded before the split was kept
+		inv.Net = p.Amount
+	}
+	if p.TaxNote != "" || p.SellerVATID != "" { // as charged
+		inv.BuyerVATID, inv.SellerVATID, inv.TaxNote = p.BuyerVATID, p.SellerVATID, p.TaxNote
+		return
+	}
+	// recorded before the details were kept with the payment
+	plan, _ := s.Svc.Plan(ctx, p.VenueID)
+	inv.BuyerVATID = plan.VATID
+	switch {
+	case p.VATRate > 0 && p.VAT > 0:
+		inv.TaxNote = ""
+	case p.ReverseCharge:
+		inv.TaxNote = NoteReverseCharge
+	case !s.Tax.Enabled:
+		inv.TaxNote = SellerVATNote
+		return
+	default:
+		inv.TaxNote = s.Tax.For(inv.Net, plan.Country, plan.VATID).Note
+		if inv.TaxNote == "" { // paid before VAT was switched on
+			inv.TaxNote = SellerVATNote
+			return
+		}
+	}
+	inv.SellerVATID = s.Tax.SellerVATID
+}
+
 // MarkInvoice sets the status of a payment's invoice (charged_back).
 func (s *Service) MarkInvoice(ctx context.Context, paymentID, status string) error {
 	inv, err := s.Svc.Store.InvoiceByPayment(ctx, paymentID)
@@ -128,6 +163,14 @@ func (s *Service) MarkInvoice(ctx context.Context, paymentID, status string) err
 	}
 	inv.Status = status
 	return s.Svc.Store.UpdateInvoice(ctx, inv)
+}
+
+// FormatRate: a rate in basis points as a percentage (24%, 20.5%).
+func FormatRate(bp int) string {
+	if bp%100 == 0 {
+		return fmt.Sprintf("%d%%", bp/100)
+	}
+	return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%d.%02d", bp/100, bp%100), "0"), ".") + "%"
 }
 
 // FormatMoney: €29.00 (locale-neutral, as on Eurobase's invoices).
@@ -163,8 +206,13 @@ func RenderInvoice(inv store.Invoice) ([]byte, error) {
 	if seller == "" {
 		seller = sellerLines()
 	}
-	if note == "" {
+	vatRegistered := inv.SellerVATID != ""
+	if note == "" && !vatRegistered {
 		note = SellerVATNote
+	}
+	net := inv.Net
+	if net == 0 && inv.VAT == 0 { // issued before the split was kept
+		net = inv.Amount
 	}
 	sellerRows := strings.Split(seller, "\n")
 	pdf := fpdf.New("P", "mm", "A4", "")
@@ -219,11 +267,17 @@ func RenderInvoice(inv store.Invoice) ([]byte, error) {
 	for _, s := range sellerRows {
 		line(110, s)
 	}
+	if vatRegistered {
+		line(110, "VAT no. "+inv.SellerVATID)
+	}
 	pdf.Ln(10)
 
 	label(20, "Buyer")
 	for _, s := range []string{inv.BuyerName, inv.BuyerStreet, inv.BuyerCity, inv.BuyerCountry, inv.BuyerEmail} {
 		line(20, s)
+	}
+	if inv.BuyerVATID != "" {
+		line(20, "VAT no. "+inv.BuyerVATID)
 	}
 	pdf.Ln(10)
 
@@ -243,8 +297,16 @@ func RenderInvoice(inv store.Invoice) ([]byte, error) {
 	pdf.CellFormat(100, 8, desc, "1", 0, "L", false, 0, "")
 	period := inv.PeriodFrom.In(loc).Format("2 Jan") + "–" + inv.PeriodTo.In(loc).Format("2 Jan 2006")
 	pdf.CellFormat(45, 8, period, "1", 0, "L", false, 0, "")
-	pdf.CellFormat(25, 8, FormatMoney(inv.Amount, inv.Currency), "1", 0, "R", false, 0, "")
+	pdf.CellFormat(25, 8, FormatMoney(net, inv.Currency), "1", 0, "R", false, 0, "")
 	pdf.Ln(-1)
+	if vatRegistered {
+		pdf.CellFormat(145, 8, "Net", "1", 0, "R", false, 0, "")
+		pdf.CellFormat(25, 8, FormatMoney(net, inv.Currency), "1", 0, "R", false, 0, "")
+		pdf.Ln(-1)
+		pdf.CellFormat(145, 8, "VAT "+FormatRate(inv.VATRate), "1", 0, "R", false, 0, "")
+		pdf.CellFormat(25, 8, FormatMoney(inv.VAT, inv.Currency), "1", 0, "R", false, 0, "")
+		pdf.Ln(-1)
+	}
 	pdf.SetFont("Go", "B", 11)
 	pdf.CellFormat(145, 10, "Total", "1", 0, "R", false, 0, "")
 	pdf.CellFormat(25, 10, FormatMoney(inv.Amount, inv.Currency), "1", 0, "R", false, 0, "")

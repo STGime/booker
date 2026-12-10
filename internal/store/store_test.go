@@ -709,12 +709,12 @@ func TestStorePlansAndSettings(t *testing.T) {
 			// the billing fields, set and cleared again
 			until := now.Add(30 * 24 * time.Hour)
 			billed := store.Plan{ID: "pa", Plan: store.PlanPaid, Tier: "pro", PaidUntil: &until, PastDueSince: &now, CanceledAt: &now,
-				MollieCustomer: "cst_1", MollieSubscription: "sub_1", MollieMandate: "mdt_1", UpdatedAt: now}
+				MollieCustomer: "cst_1", MollieSubscription: "sub_1", MollieMandate: "mdt_1", VATID: "DE123456789", Country: "DE", UpdatedAt: now}
 			if err := s.PutPlan(ctx, billed); err != nil {
 				t.Fatal(err)
 			}
 			if p, _ := s.GetPlan(ctx, "pa"); p.Tier != "pro" || !p.PaidUntil.Equal(until) || !p.PastDueSince.Equal(now) || !p.CanceledAt.Equal(now) ||
-				p.MollieCustomer != "cst_1" || p.MollieSubscription != "sub_1" || p.MollieMandate != "mdt_1" {
+				p.MollieCustomer != "cst_1" || p.MollieSubscription != "sub_1" || p.MollieMandate != "mdt_1" || p.VATID != "DE123456789" || p.Country != "DE" {
 				t.Fatalf("billing fields: %+v", p)
 			}
 			billed.PastDueSince, billed.CanceledAt = nil, nil
@@ -1231,6 +1231,7 @@ func TestStoreBillingPayments(t *testing.T) {
 			}
 			end := now.AddDate(0, 1, 0)
 			p.Status, p.PaidAt, p.PeriodStart, p.PeriodEnd = "paid", &now, &now, &end
+			p.Amount, p.Net, p.VAT, p.VATRate, p.SellerVATID, p.TaxNote = 3596, 2900, 696, 2400, "EE102345678", "note"
 			if err := s.PutBillingPayment(ctx, p); err != nil {
 				t.Fatal(err)
 			}
@@ -1239,7 +1240,8 @@ func TestStoreBillingPayments(t *testing.T) {
 				t.Fatal(err)
 			}
 			got, err := s.GetBillingPayment(ctx, "tr_1")
-			if err != nil || got.Status != "paid" || !got.PeriodEnd.Equal(end) || got.VenueName != "Kegel & Co" {
+			if err != nil || got.Status != "paid" || !got.PeriodEnd.Equal(end) || got.VenueName != "Kegel & Co" ||
+				got.Amount != 3596 || got.Net != 2900 || got.VAT != 696 || got.VATRate != 2400 || got.ReverseCharge || got.SellerVATID != "EE102345678" || got.TaxNote != "note" {
 				t.Fatalf("get: %+v %v", got, err)
 			}
 			ps, _ := s.VenueBillingPayments(ctx, "bv")
@@ -1270,7 +1272,9 @@ func TestStoreInvoices(t *testing.T) {
 				return store.Invoice{ID: store.InvoiceID(n), Number: n, PaymentID: pay, VenueID: "iv", BuyerName: "Kegel & Co", BuyerEmail: "o@x.test",
 					Description: "Basic", PeriodFrom: now, PeriodTo: now.AddDate(0, 1, 0), Amount: 2900, Currency: "EUR", IssuedAt: now, PaidAt: now, Status: "paid"}
 			}
-			for i, x := range []store.Invoice{inv(1, "tr_a"), inv(2, "tr_b"), inv(10, "tr_c")} {
+			rc := inv(2, "tr_b")
+			rc.Net, rc.ReverseCharge, rc.BuyerVATID, rc.SellerVATID = 2900, true, "DE123456789", "EE102345678"
+			for i, x := range []store.Invoice{inv(1, "tr_a"), rc, inv(10, "tr_c")} {
 				if err := s.InsertInvoice(ctx, x); err != nil {
 					t.Fatal(i, err)
 				}
@@ -1282,15 +1286,22 @@ func TestStoreInvoices(t *testing.T) {
 				t.Fatalf("last: %d", n)
 			}
 			got, err := s.InvoiceByPayment(ctx, "tr_b")
-			if err != nil || got.Number != 2 || got.BuyerName != "Kegel & Co" || !got.PeriodTo.Equal(now.AddDate(0, 1, 0)) {
+			if err != nil || got.Number != 2 || got.BuyerName != "Kegel & Co" || !got.PeriodTo.Equal(now.AddDate(0, 1, 0)) ||
+				got.Net != 2900 || !got.ReverseCharge || got.BuyerVATID != "DE123456789" || got.SellerVATID != "EE102345678" {
 				t.Fatalf("by payment: %+v %v", got, err)
 			}
-			got.Status, got.MailedAt = "charged_back", &now
+			if err := s.MarkInvoiceMailed(ctx, got.ID, &now, nil); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.MarkInvoiceMailed(ctx, got.ID, nil, &now); err != nil {
+				t.Fatal(err)
+			}
+			got.Status, got.MailedAt = "charged_back", nil // the status only
 			if err := s.UpdateInvoice(ctx, got); err != nil {
 				t.Fatal(err)
 			}
 			list, _ := s.VenueInvoices(ctx, "iv")
-			if len(list) != 3 || list[0].Number != 10 || list[2].Number != 1 || list[1].Status != "charged_back" || list[1].MailedAt == nil {
+			if len(list) != 3 || list[0].Number != 10 || list[2].Number != 1 || list[1].Status != "charged_back" || list[1].MailedAt == nil || list[1].CopiedAt == nil {
 				t.Fatalf("list: %+v", list)
 			}
 			s.DeleteVenue(ctx, "iv")

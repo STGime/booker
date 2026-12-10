@@ -97,7 +97,9 @@ type Subscription struct {
 // Eurobase only moves a subscription to another mandate (a new card or
 // PayPal account); Mollie refuses updates to a canceled subscription.
 type SubscriptionUpdateRequest struct {
-	MandateID string `json:"mandateId,omitempty"`
+	MandateID string            `json:"mandateId,omitempty"`
+	Amount    *Amount           `json:"amount,omitempty"`
+	Metadata  map[string]string `json:"metadata,omitempty"`
 }
 
 // Mandate is /v2/customers/:id/mandates/:id: the customer's permission

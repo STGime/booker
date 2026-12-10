@@ -280,3 +280,79 @@ func TestPlanLockAcrossInstances(t *testing.T) {
 		t.Fatal("the other instance didn't wait")
 	}
 }
+
+func TestVAT(t *testing.T) {
+	r := setup(t)
+	r.bill.Tax = billing.TaxConfig{Enabled: true, SellerVATID: "EE102345678", RateBP: 2400}
+	// no details: Estonian VAT on the net price
+	r.bill.Checkout(ctx, r.venue, "basic", r.payer)
+	first := r.lastPayment()
+	if p := r.mol.Payments[first]; p.Amount.Value != "35.96" || p.Metadata["net"] != "2900" || p.Metadata["vat"] != "696" || p.Metadata["vat_rate"] != "2400" {
+		t.Fatalf("first payment: %+v", p)
+	}
+	r.mol.Set(first, "paid", "mdt_1")
+	if err := r.bill.Webhook(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	p := r.plan(t)
+	if sub := r.mol.Subs[p.MollieSubscription]; sub.Amount.Value != "35.96" || sub.Metadata["vat"] != "696" {
+		t.Fatalf("subscription: %+v", sub)
+	}
+	if len(r.paid) != 1 || r.paid[0].Amount != 3596 || r.paid[0].Net != 2900 || r.paid[0].VAT != 696 || r.paid[0].VATRate != 2400 {
+		t.Fatalf("paid: %+v", r.paid)
+	}
+
+	// invalid details: refused
+	for _, d := range []billing.Details{{Country: "Germany"}, {Country: "ZZ"}, {Country: "EL"}, {Country: "DE", VATID: "123"}} {
+		if _, err := r.bill.SetDetails(ctx, r.venue, d); err != billing.ErrBadDetails {
+			t.Fatalf("%+v: %v", d, err)
+		}
+	}
+	// a German business: reverse charge, the subscription follows
+	if _, err := r.bill.SetDetails(ctx, r.venue, billing.Details{Country: "de", VATID: "DE 123 456 789"}); err != nil {
+		t.Fatal(err)
+	}
+	p = r.plan(t)
+	if p.Country != "DE" || p.VATID != "DE123456789" {
+		t.Fatalf("details: %+v", p)
+	}
+	sub := r.mol.Subs[p.MollieSubscription]
+	if sub.Amount.Value != "29.00" || sub.Metadata["reverse_charge"] != "1" || sub.MandateID != "mdt_1" {
+		t.Fatalf("subscription after details: %+v", sub)
+	}
+	r.now = r.now.AddDate(0, 1, 0)
+	if err := r.bill.Webhook(ctx, r.mol.Charge(p.MollieSubscription, "paid")); err != nil {
+		t.Fatal(err)
+	}
+	if x := r.paid[1]; x.Amount != 2900 || x.Net != 2900 || x.VAT != 0 || !x.ReverseCharge || x.BuyerVATID != "DE123456789" ||
+		x.SellerVATID != "EE102345678" || x.TaxNote != billing.NoteReverseCharge {
+		t.Fatalf("reverse charge: %+v", x)
+	}
+	if x := r.paid[0]; x.TaxNote != "" || x.SellerVATID != "EE102345678" || x.BuyerVATID != "" {
+		t.Fatalf("Estonian VAT details: %+v", x)
+	}
+
+	// a charge still at the old price (sync failed): VAT worked out of it
+	r.bill.SetDetails(ctx, r.venue, billing.Details{}) // back to Estonian VAT: 35.96
+	r.mol.Subs[p.MollieSubscription].Amount = mollie.AmountFromCents(2900, "EUR")
+	r.now = r.now.AddDate(0, 1, 0)
+	if err := r.bill.Webhook(ctx, r.mol.Charge(p.MollieSubscription, "paid")); err != nil {
+		t.Fatal(err)
+	}
+	if x := r.paid[2]; x.Amount != 2900 || x.Net != 2339 || x.VAT != 561 {
+		t.Fatalf("old price: %+v", x)
+	}
+	// the invoice is as charged, whatever the details are now
+	if inv, err := r.bill.Issue(ctx, r.paid[1]); err != nil || !inv.ReverseCharge || inv.BuyerVATID != "DE123456789" || inv.TaxNote != billing.NoteReverseCharge {
+		t.Fatalf("invoice as charged: %+v %v", inv, err)
+	}
+
+	// VAT switched off (or on) at a start: the subscriptions follow
+	r.bill.Tax.Enabled = false
+	if errs := r.bill.SyncPrices(ctx); len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	if sub := r.mol.Subs[p.MollieSubscription]; sub.Amount.Value != "29.00" {
+		t.Fatalf("synced: %+v", sub)
+	}
+}

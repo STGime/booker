@@ -62,3 +62,40 @@ func TestInvoices(t *testing.T) {
 		t.Fatalf("mark: %+v", x)
 	}
 }
+
+func TestInvoiceVAT(t *testing.T) {
+	r := setup(t)
+	paid := r.now.Add(-time.Minute)
+	pay := func(id string, gross, net, vat, rate int, rc bool) store.BillingPayment {
+		return store.BillingPayment{ID: id, VenueID: r.venue, Purpose: "recurring", Tier: "basic", Amount: gross, Net: net, VAT: vat, VATRate: rate,
+			ReverseCharge: rc, Currency: "EUR", Status: "paid", CreatedAt: paid, PaidAt: &paid, VenueName: "Schwarzlicht-Insel", PayerEmail: "o@x.test"}
+	}
+	// VAT off: no VAT, §19 note, no VAT numbers
+	inv, _ := r.bill.Issue(ctx, pay("tr_1", 2900, 2900, 0, 0, false))
+	if inv.Net != 2900 || inv.VAT != 0 || inv.TaxNote != billing.SellerVATNote || inv.SellerVATID != "" {
+		t.Fatalf("off: %+v", inv)
+	}
+	r.bill.Tax = billing.TaxConfig{Enabled: true, SellerVATID: "EE102345678", RateBP: 2400}
+	inv, _ = r.bill.Issue(ctx, pay("tr_2", 3596, 2900, 696, 2400, false))
+	if inv.Amount != 3596 || inv.Net != 2900 || inv.VAT != 696 || inv.VATRate != 2400 || inv.TaxNote != "" || inv.SellerVATID != "EE102345678" {
+		t.Fatalf("Estonian VAT: %+v", inv)
+	}
+	r.bill.SetDetails(ctx, r.venue, billing.Details{Country: "DE", VATID: "DE123456789"})
+	inv, _ = r.bill.Issue(ctx, pay("tr_3", 2900, 2900, 0, 0, true))
+	if !inv.ReverseCharge || inv.TaxNote != billing.NoteReverseCharge || inv.BuyerVATID != "DE123456789" || inv.SellerVATID != "EE102345678" {
+		t.Fatalf("reverse charge: %+v", inv)
+	}
+	r.bill.SetDetails(ctx, r.venue, billing.Details{Country: "CH"})
+	inv, _ = r.bill.Issue(ctx, pay("tr_4", 2900, 2900, 0, 0, false))
+	if inv.TaxNote != billing.NoteOutsideEU || inv.VAT != 0 {
+		t.Fatalf("outside the EU: %+v", inv)
+	}
+	for _, x := range []store.Invoice{inv} {
+		if pdf, err := billing.RenderInvoice(x); err != nil || !bytes.HasPrefix(pdf, []byte("%PDF-")) {
+			t.Fatal(err)
+		}
+	}
+	if billing.FormatRate(2400) != "24%" || billing.FormatRate(2050) != "20.5%" || billing.FormatRate(925) != "9.25%" {
+		t.Fatal(billing.FormatRate(2050), billing.FormatRate(925))
+	}
+}

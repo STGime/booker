@@ -118,6 +118,8 @@ type PlatformData struct {
 	LockAt    *time.Time     // platform_payment_overdue: when the venue locks
 	InvoiceNo string         // platform_invoice
 	Amount    string         // platform_invoice: the amount, formatted
+	// Attachments go with the email (platform_invoice: the PDF).
+	Attachments []Attachment
 }
 
 // PlatformDailyLimit: automatic platform emails about one venue per day.
@@ -282,7 +284,7 @@ func (n *Notifier) SendPlatform(ctx context.Context, kind, lang, to, logVenue, i
 	r := n.RenderPlatform(ts, kind, lang, d, false)
 	br := brand.Get()
 	m := Message{From: fromHeader(br.MailFromName, n.From), To: []string{to}, ReplyTo: br.SupportEmail,
-		Subject: r.Subject, HTML: r.HTML, Text: r.Text, IdempotencyKey: rec.ID}
+		Subject: r.Subject, HTML: r.HTML, Text: r.Text, IdempotencyKey: rec.ID, Attachments: d.Attachments}
 	pid, err := n.Sender.Send(ctx, m)
 	rec.Attempts = 1
 	if err != nil {

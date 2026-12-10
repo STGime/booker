@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
@@ -52,6 +53,7 @@ const (
 var (
 	ErrOffline       = errors.New("online payment is not set up")
 	ErrWrongState    = errors.New("not possible in the plan's current state")
+	ErrBadDetails    = errors.New("billing: invalid country or VAT number")
 	ErrUnknownTier   = errors.New("unknown tier")
 	ErrNoCheckoutURL = errors.New("mollie returned no checkout page")
 )
@@ -79,6 +81,52 @@ type Service struct {
 	Paid func(ctx context.Context, p store.BillingPayment)
 	// Changed is told when a venue's plan changed (caches).
 	Changed func(venueID string)
+	// Tax: VAT (off: prices are charged as they are).
+	Tax TaxConfig
+}
+
+// Price: the tier's monthly price for the venue (by its billing country
+// and VAT number): the tier's price is the net.
+func (s *Service) Price(p store.Plan, t Tier) TaxLine {
+	return s.Tax.For(t.Amount, p.Country, p.VATID)
+}
+
+// split: a charged (gross) amount's split for the venue now (a monthly
+// charge at an older price: the VAT is worked out of what was charged).
+func (s *Service) split(p store.Plan, t Tier, gross int) TaxLine {
+	l := s.Price(p, t)
+	if l.Gross == gross {
+		return l
+	}
+	l.Gross = gross
+	if l.RateBP == 0 {
+		l.Net, l.VAT = gross, 0
+		return l
+	}
+	l.Net = (gross*10000 + (10000+l.RateBP)/2) / (10000 + l.RateBP)
+	l.VAT = gross - l.Net
+	return l
+}
+
+// setSplit records a payment's split and the tax details as charged (the
+// invoice is built from these).
+func (s *Service) setSplit(rec *store.BillingPayment, p store.Plan, l TaxLine) {
+	rec.Amount, rec.Net, rec.VAT, rec.VATRate, rec.ReverseCharge = l.Gross, l.Net, l.VAT, l.RateBP, l.ReverseCharge
+	rec.BuyerVATID, rec.TaxNote, rec.SellerVATID = p.VATID, l.Note, ""
+	if s.Tax.Enabled {
+		rec.SellerVATID = s.Tax.SellerVATID
+	} else {
+		rec.TaxNote = SellerVATNote
+	}
+}
+
+// taxMeta: a price's split in Mollie's metadata (for the books).
+func taxMeta(m map[string]string, l TaxLine) map[string]string {
+	m["net"], m["vat"], m["vat_rate"] = strconv.Itoa(l.Net), strconv.Itoa(l.VAT), strconv.Itoa(l.RateBP)
+	if l.ReverseCharge {
+		m["reverse_charge"] = "1"
+	}
+	return m
 }
 
 // Online: Mollie is set up (a nil Service is offline).
@@ -139,7 +187,8 @@ func (s *Service) customer(ctx context.Context, p *store.Plan, venueName string,
 
 // firstPayment creates a first payment (it sets up a mandate) and records
 // it; returns the checkout page.
-func (s *Service) firstPayment(ctx context.Context, p *store.Plan, venueName string, payer Payer, purpose string, t Tier, amount int) (string, error) {
+func (s *Service) firstPayment(ctx context.Context, p *store.Plan, venueName string, payer Payer, purpose string, t Tier, price TaxLine) (string, error) {
+	amount := price.Gross
 	cust, err := s.customer(ctx, p, venueName, payer)
 	if err != nil {
 		return "", err
@@ -154,7 +203,7 @@ func (s *Service) firstPayment(ctx context.Context, p *store.Plan, venueName str
 	}
 	req := mollie.PaymentCreateRequest{Amount: mollie.AmountFromCents(amount, t.Currency), Description: desc,
 		RedirectURL: s.returnURL(p.ID, purpose), WebhookURL: s.WebhookURL, CustomerID: cust, SequenceType: mollie.SequenceTypeFirst,
-		Locale: locale, Metadata: map[string]string{"venue": p.ID, "tier": t.ID, "purpose": purpose, "product": brand.Get().Slug}}
+		Locale: locale, Metadata: taxMeta(map[string]string{"venue": p.ID, "tier": t.ID, "purpose": purpose, "product": brand.Get().Slug}, price)}
 	if amount == 0 {
 		req.Method = mollie.MandateMethods // a zero payment works with these only
 	}
@@ -165,8 +214,9 @@ func (s *Service) firstPayment(ctx context.Context, p *store.Plan, venueName str
 	if pay.Links.Checkout == nil || pay.Links.Checkout.Href == "" {
 		return "", ErrNoCheckoutURL
 	}
-	rec := store.BillingPayment{ID: pay.ID, VenueID: p.ID, Purpose: purpose, Tier: t.ID, Amount: amount, Currency: t.Currency,
+	rec := store.BillingPayment{ID: pay.ID, VenueID: p.ID, Purpose: purpose, Tier: t.ID, Currency: t.Currency,
 		Status: "open", CreatedAt: s.Svc.Now().UTC(), VenueName: venueName, PayerEmail: payer.Email}
+	s.setSplit(&rec, *p, price)
 	if err := s.Svc.Store.PutBillingPayment(ctx, rec); err != nil {
 		return "", err
 	}
@@ -211,7 +261,7 @@ func (s *Service) Checkout(ctx context.Context, venueID, tierID string, payer Pa
 	if err != nil {
 		return "", err
 	}
-	return s.firstPayment(ctx, &p, name, payer, PurposeCheckout, t, t.Amount)
+	return s.firstPayment(ctx, &p, name, payer, PurposeCheckout, t, s.Price(p, t))
 }
 
 // PayNow settles an overdue plan: one month's price with any method that
@@ -237,7 +287,7 @@ func (s *Service) PayNow(ctx context.Context, venueID string, payer Payer) (stri
 	if err != nil {
 		return "", err
 	}
-	return s.firstPayment(ctx, &p, name, payer, PurposePayNow, t, t.Amount)
+	return s.firstPayment(ctx, &p, name, payer, PurposePayNow, t, s.Price(p, t))
 }
 
 // UpdateMethod sets up a new payment method for the running subscription
@@ -263,7 +313,7 @@ func (s *Service) UpdateMethod(ctx context.Context, venueID string, payer Payer)
 	if err != nil {
 		return "", err
 	}
-	return s.firstPayment(ctx, &p, name, payer, PurposeMethod, t, 0)
+	return s.firstPayment(ctx, &p, name, payer, PurposeMethod, t, TaxLine{})
 }
 
 // Cancel ends the subscription at the end of the paid period (nothing is
@@ -355,15 +405,109 @@ func (s *Service) subscribe(ctx context.Context, p store.Plan, t Tier, mandate, 
 	if err != nil {
 		return nil, err
 	}
+	price := s.Price(p, t)
 	sub, err := s.Mollie.CreateSubscription(ctx, p.MollieCustomer, mollie.SubscriptionCreateRequest{
-		Amount: mollie.AmountFromCents(t.Amount, t.Currency), Interval: "1 month", StartDate: start, MandateID: mandate,
+		Amount: mollie.AmountFromCents(price.Gross, t.Currency), Interval: "1 month", StartDate: start, MandateID: mandate,
 		Description: fmt.Sprintf("%s %s – %s", brand.Get().Name, title(t.ID), name), WebhookURL: s.WebhookURL,
-		Metadata: map[string]string{"venue": p.ID, "tier": t.ID, "purpose": PurposeRecurring, "product": brand.Get().Slug},
+		Metadata: subMeta(p, t, price),
 	}, mollie.WithIdempotencyKey(key))
 	if err != nil {
 		return nil, fmt.Errorf("billing: create subscription: %w", err)
 	}
 	return sub, nil
+}
+
+// subMeta: a subscription's metadata (Mollie copies it to its charges).
+func subMeta(p store.Plan, t Tier, price TaxLine) map[string]string {
+	return taxMeta(map[string]string{"venue": p.ID, "tier": t.ID, "purpose": PurposeRecurring, "product": brand.Get().Slug}, price)
+}
+
+// SyncPrice brings the running subscription's amount in line with the
+// venue's price now (VAT switched on, the venue's VAT number or country
+// changed). The next charge is at the new amount. Call under the lock.
+func (s *Service) syncPrice(ctx context.Context, p store.Plan) error {
+	t, ok := TierByID(p.Tier)
+	if !s.Online() || !live(p) || p.CanceledAt != nil || !ok {
+		return nil
+	}
+	price := s.Price(p, t)
+	sub, err := s.Mollie.GetSubscription(ctx, p.MollieCustomer, p.MollieSubscription)
+	if err != nil {
+		return fmt.Errorf("billing: subscription: %w", err)
+	}
+	if sub.Amount.Currency == t.Currency && sub.Amount.Cents() == price.Gross {
+		return nil
+	}
+	amt := mollie.AmountFromCents(price.Gross, t.Currency)
+	if _, err := s.Mollie.UpdateSubscription(ctx, p.MollieCustomer, p.MollieSubscription,
+		mollie.SubscriptionUpdateRequest{Amount: &amt, Metadata: subMeta(p, t, price)}); err != nil {
+		return fmt.Errorf("billing: subscription amount: %w", err)
+	}
+	slog.Info("billing: subscription amount changed", "venue", p.ID, "from", sub.Amount.Value, "to", amt.Value)
+	return nil
+}
+
+// SyncPrices: syncPrice for every running subscription (at start: VAT may
+// have been switched on).
+func (s *Service) SyncPrices(ctx context.Context) (errs []error) {
+	if !s.Online() {
+		return nil
+	}
+	ps, err := s.Svc.Store.Plans(ctx)
+	if err != nil {
+		return []error{err}
+	}
+	for _, p := range ps {
+		if !live(p) || p.CanceledAt != nil {
+			continue
+		}
+		unlock, err := s.lock(ctx, p.ID)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if p, err = s.Svc.Plan(ctx, p.ID); err == nil {
+			err = s.syncPrice(ctx, p)
+		}
+		unlock()
+		if err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errs
+}
+
+// Details: the venue's billing country and VAT number.
+type Details struct {
+	Country string `json:"country"`
+	VATID   string `json:"vatId"`
+}
+
+// SetDetails sets the venue's billing country (ISO code, "" for none) and
+// VAT number ("" for none); the running subscription's amount follows.
+func (s *Service) SetDetails(ctx context.Context, venueID string, d Details) (store.Plan, error) {
+	d.Country, d.VATID = strings.ToUpper(strings.TrimSpace(d.Country)), NormVATID(d.VATID)
+	if d.Country != "" && !BillingCountries[d.Country] || d.VATID != "" && !ValidVATID(d.VATID) {
+		return store.Plan{}, ErrBadDetails
+	}
+	unlock, err := s.lock(ctx, venueID)
+	if err != nil {
+		return store.Plan{}, err
+	}
+	defer unlock()
+	p, err := s.Svc.Plan(ctx, venueID)
+	if err != nil {
+		return p, err
+	}
+	p.Country, p.VATID, p.UpdatedAt = d.Country, d.VATID, s.Svc.Now().UTC()
+	if err := s.Svc.Store.PutPlan(ctx, p); err != nil {
+		return p, err
+	}
+	s.changed(venueID)
+	if err := s.syncPrice(ctx, p); err != nil {
+		slog.Error("billing: subscription amount not changed, retried at the next start", "venue", venueID, "err", err)
+	}
+	return p, nil
 }
 
 // Webhook handles one of Mollie's notifications: a payment id (Mollie
@@ -424,8 +568,9 @@ func (s *Service) payment(ctx context.Context, pay *mollie.Payment) error {
 	rec, err := s.Svc.Store.GetBillingPayment(ctx, pay.ID)
 	if errors.Is(err, store.ErrNotFound) { // a monthly charge: first time we hear of it
 		t, _ := TierByID(pay.Metadata["tier"])
-		rec = store.BillingPayment{ID: pay.ID, VenueID: p.ID, Purpose: PurposeRecurring, Tier: t.ID, Amount: pay.Amount.Cents(),
+		rec = store.BillingPayment{ID: pay.ID, VenueID: p.ID, Purpose: PurposeRecurring, Tier: t.ID,
 			Currency: pay.Amount.Currency, Status: "open", CreatedAt: pay.CreatedAt.UTC()}
+		s.setSplit(&rec, p, s.split(p, t, pay.Amount.Cents()))
 		if name, err := s.venueName(ctx, p.ID); err == nil {
 			rec.VenueName = name
 		}
@@ -502,7 +647,16 @@ func (s *Service) paid(ctx context.Context, p store.Plan, rec store.BillingPayme
 	start := mollie.DefaultRecurringStartDate(now)
 	until, _ := parseMollieDate(start)
 
-	if rec.Purpose != PurposeMethod && (pay.Amount.Currency != t.Currency || pay.Amount.Cents() != t.Amount) {
+	// what was asked: the first payments as created (their price then);
+	// a monthly charge at the venue's price now (a charge at an older
+	// price only gets a warning)
+	want := rec.Amount
+	if rec.Purpose == PurposeRecurring {
+		want = s.Price(p, t).Gross
+	} else if rec.Net != t.Amount && !(rec.Net == 0 && rec.Amount == t.Amount) { // (0: before VAT was kept)
+		want = -1
+	}
+	if rec.Purpose != PurposeMethod && (pay.Amount.Currency != t.Currency || pay.Amount.Cents() != want) {
 		if rec.Purpose == PurposeRecurring {
 			slog.Error("billing: monthly charge with an unexpected amount, check by hand", "venue", p.ID, "payment", pay.ID, "amount", pay.Amount.Value)
 		} else {

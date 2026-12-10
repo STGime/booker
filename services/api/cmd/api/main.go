@@ -27,6 +27,9 @@
 //	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
 //	APP_URL              the admin app's address, for buttons in platform emails
 //	MOLLIE_API_KEY       the venues' subscriptions (test_… or live_…; empty: the paywall asks to write to support)
+//	VAT_ENABLED          1 = charge VAT on the subscriptions (the tiers' prices are net); off: no VAT (not registered)
+//	VAT_ID               the company's VAT number (needed with VAT_ENABLED)
+//	VAT_RATE             the Estonian VAT rate in percent (default 24)
 //	PUBLIC_URL           where the API is reached from outside, for images in emails (default: APP_URL's origin)
 //	SITE_URL             the marketing site (waiting-list confirmation links; default https://<brand domain>)
 //	WAITLIST             0 = close the waiting list (default open)
@@ -41,9 +44,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"github.com/STGime/booker/internal/billing"
-	"github.com/STGime/booker/internal/billing/mollie"
+	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -55,6 +58,8 @@ import (
 
 	"github.com/STGime/booker/internal/assistant"
 	"github.com/STGime/booker/internal/auth"
+	"github.com/STGime/booker/internal/billing"
+	"github.com/STGime/booker/internal/billing/mollie"
 	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/httpapi"
@@ -232,11 +237,25 @@ func main() {
 			log.Error("a live Mollie key outside production (ENVIRONMENT=prod): refusing to start")
 			os.Exit(1)
 		}
+		tax, err := taxConfig()
+		if err != nil {
+			log.Error("VAT: " + err.Error())
+			os.Exit(1)
+		}
 		cfg.Billing = &billing.Service{Svc: svc, Mollie: mollie.NewClient(mollie.Config{APIKey: k, Env: mode}),
-			WebhookURL: strings.TrimRight(publicURL(), "/") + "/v1/billing/mollie", ReturnURL: os.Getenv("APP_URL")}
-		log.Info("billing: Mollie", "mode", mode, "webhook", cfg.Billing.WebhookURL)
+			WebhookURL: strings.TrimRight(publicURL(), "/") + "/v1/billing/mollie", ReturnURL: os.Getenv("APP_URL"), Tax: tax}
+		log.Info("billing: Mollie", "mode", mode, "webhook", cfg.Billing.WebhookURL, "vat", tax.Enabled, "vat_rate_bp", tax.RateBP)
 	}
 	api := httpapi.New(svc, cfg)
+	if b := cfg.Billing; b != nil {
+		// VAT switched on or off (or its rate changed): the running
+		// subscriptions' next charges follow
+		go func() {
+			for _, err := range b.SyncPrices(context.Background()) {
+				log.Error("billing: subscription amount", "err", err)
+			}
+		}()
+	}
 	// Reminders, retries and housekeeping: the "emails" cron job on
 	// serverless hosting, else a loop in this process.
 	if cfg.CronSecret == "" {
@@ -287,4 +306,20 @@ func publicURL() string {
 		return ""
 	}
 	return u.Scheme + "://" + u.Host
+}
+
+// taxConfig: VAT on the subscriptions (VAT_ENABLED, VAT_ID, VAT_RATE).
+func taxConfig() (billing.TaxConfig, error) {
+	c := billing.TaxConfig{Enabled: os.Getenv("VAT_ENABLED") == "1", SellerVATID: billing.NormVATID(os.Getenv("VAT_ID")), RateBP: 2400}
+	if r := os.Getenv("VAT_RATE"); r != "" {
+		f, err := strconv.ParseFloat(r, 64)
+		if err != nil || f <= 0 || f >= 100 {
+			return c, fmt.Errorf("VAT_RATE %q: a percentage, e.g. 24", r)
+		}
+		c.RateBP = int(math.Round(f * 100))
+	}
+	if c.Enabled && (!billing.ValidVATID(c.SellerVATID) || !strings.HasPrefix(c.SellerVATID, "EE")) {
+		return c, fmt.Errorf("VAT_ENABLED needs VAT_ID, the company's Estonian VAT number (EE…)")
+	}
+	return c, nil
 }

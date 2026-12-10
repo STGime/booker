@@ -761,8 +761,25 @@ func (m *Memory) UpdateInvoice(_ context.Context, inv Invoice) error {
 	if !ok {
 		return ErrNotFound
 	}
-	old.Status, old.MailedAt = inv.Status, inv.MailedAt
+	old.Status = inv.Status
 	m.invoices[inv.ID] = old
+	return nil
+}
+
+func (m *Memory) MarkInvoiceMailed(_ context.Context, id string, mailed, copied *time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	old, ok := m.invoices[id]
+	if !ok {
+		return ErrNotFound
+	}
+	if mailed != nil {
+		old.MailedAt = mailed
+	}
+	if copied != nil {
+		old.CopiedAt = copied
+	}
+	m.invoices[id] = old
 	return nil
 }
 

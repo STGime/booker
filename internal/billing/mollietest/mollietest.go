@@ -77,7 +77,15 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "PATCH":
 			var req mollie.SubscriptionUpdateRequest
 			json.NewDecoder(r.Body).Decode(&req)
-			sub.MandateID = req.MandateID
+			if req.MandateID != "" {
+				sub.MandateID = req.MandateID
+			}
+			if req.Amount != nil {
+				sub.Amount = *req.Amount
+			}
+			if req.Metadata != nil {
+				sub.Metadata = req.Metadata
+			}
 		}
 		out(sub)
 	default:

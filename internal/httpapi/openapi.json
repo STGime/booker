@@ -3569,6 +3569,43 @@
              }
             }
            }
+          },
+          "vat": {
+           "type": "boolean"
+          },
+          "country": {
+           "type": "string"
+          },
+          "vatId": {
+           "type": "string"
+          },
+          "prices": {
+           "type": "object",
+           "description": "each tier's monthly price for this venue (the tier's amount is the net; with vat on, Estonian VAT is added unless reverse charge or outside the EU)",
+           "additionalProperties": {
+            "type": "object",
+            "properties": {
+             "net": {
+              "type": "integer"
+             },
+             "vat": {
+              "type": "integer"
+             },
+             "gross": {
+              "type": "integer"
+             },
+             "rate": {
+              "type": "integer",
+              "description": "basis points (2400 = 24 %)"
+             },
+             "reverseCharge": {
+              "type": "boolean"
+             },
+             "note": {
+              "type": "string"
+             }
+            }
+           }
           }
          }
         }
@@ -3596,6 +3633,72 @@
       }
      }
     ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
+  "/v1/admin/venues/{venue}/billing/details": {
+   "put": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Set the venue's billing country (ISO code, \"\" for none) and VAT number (\"\" for none), for invoices and VAT: an EU business outside Estonia with a VAT number of its country pays no VAT (reverse charge). A running subscription's next charge follows. Answers the billing view; 400 invalid_vat_id.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "country": {
+          "type": "string"
+         },
+         "vatId": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
     "security": [
      {
       "admin": []
@@ -8566,6 +8669,7 @@
        "payment_required",
        "venue_paused",
        "billing_offline",
+       "invalid_vat_id",
        "no_account",
        "too_large",
        "not_an_image",

@@ -150,12 +150,22 @@ func (s *Eurobase) schema() map[string][]col {
 			{Name: "canceled_at", Type: "timestamptz", Nullable: true, Added: true},
 			{Name: "mollie_customer", Type: "text", Nullable: true, Added: true},
 			{Name: "mollie_subscription", Type: "text", Nullable: true, Added: true},
-			{Name: "mollie_mandate", Type: "text", Nullable: true, Added: true}, owner},
+			{Name: "mollie_mandate", Type: "text", Nullable: true, Added: true},
+			{Name: "vat_id", Type: "text", Nullable: true, Added: true},
+			{Name: "country", Type: "text", Nullable: true, Added: true}, owner},
 		s.t("billing_payments"): {id, txt("venue_id"), txt("purpose"), txt("tier"), num("amount"), txt("currency"), txt("status"),
-			ts("created_at"), tsN("paid_at"), tsN("period_start"), tsN("period_end"), txt("venue_name"), txt("payer_email"), owner},
+			ts("created_at"), tsN("paid_at"), tsN("period_start"), tsN("period_end"), txt("venue_name"), txt("payer_email"),
+			{Name: "net", Type: "bigint", Nullable: true, Added: true}, {Name: "vat", Type: "bigint", Nullable: true, Added: true},
+			{Name: "vat_rate", Type: "bigint", Nullable: true, Added: true}, {Name: "reverse_charge", Type: "boolean", Nullable: true, Added: true},
+			{Name: "buyer_vat_id", Type: "text", Nullable: true, Added: true}, {Name: "seller_vat_id", Type: "text", Nullable: true, Added: true},
+			{Name: "tax_note", Type: "text", Nullable: true, Added: true}, owner},
 		s.t("invoices"): {id, num("number"), txt("payment_id"), txt("venue_id"), txt("buyer_name"), txt("buyer_email"), txt("buyer_street"),
 			txt("buyer_city"), txt("buyer_country"), txt("description"), ts("period_from"), ts("period_to"), num("amount"), txt("currency"),
-			ts("issued_at"), ts("paid_at"), txt("status"), tsN("mailed_at"), txt("product"), txt("seller"), txt("tax_note"), owner},
+			ts("issued_at"), ts("paid_at"), txt("status"), tsN("mailed_at"), txt("product"), txt("seller"), txt("tax_note"),
+			{Name: "copied_at", Type: "timestamptz", Nullable: true, Added: true},
+			{Name: "net", Type: "bigint", Nullable: true, Added: true}, {Name: "vat", Type: "bigint", Nullable: true, Added: true},
+			{Name: "vat_rate", Type: "bigint", Nullable: true, Added: true}, {Name: "reverse_charge", Type: "boolean", Nullable: true, Added: true},
+			{Name: "buyer_vat_id", Type: "text", Nullable: true, Added: true}, {Name: "seller_vat_id", Type: "text", Nullable: true, Added: true}, owner},
 		s.t("api_keys"): {id, txt("venue_id"), txt("name"), txt("prefix"), txt("scope"), txt("created_by"), ts("created_at"),
 			tsN("last_used_at"), tsN("revoked_at"), owner},
 		s.t("waitlist"): {id, txt("email"), txt("lang"), txt("kind"), txt("source"), txt("consent"), txt("token_hash"),
@@ -975,7 +985,7 @@ func (s *Eurobase) PutPlan(ctx context.Context, p Plan) error {
 		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("plans")+"/"+url.PathEscape(p.ID), nil,
 			map[string]any{"plan": p.Plan, "trial_ends": p.TrialEnds, "updated_at": p.UpdatedAt, "tier": p.Tier, "paid_until": p.PaidUntil,
 				"past_due_since": p.PastDueSince, "canceled_at": p.CanceledAt, "mollie_customer": p.MollieCustomer,
-				"mollie_subscription": p.MollieSubscription, "mollie_mandate": p.MollieMandate}, nil)
+				"mollie_subscription": p.MollieSubscription, "mollie_mandate": p.MollieMandate, "vat_id": p.VATID, "country": p.Country}, nil)
 	}
 	return err
 }
@@ -986,7 +996,8 @@ func (s *Eurobase) PutBillingPayment(ctx context.Context, p BillingPayment) erro
 		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("billing_payments")+"/"+url.PathEscape(p.ID), nil,
 			map[string]any{"venue_id": p.VenueID, "purpose": p.Purpose, "tier": p.Tier, "amount": p.Amount, "currency": p.Currency,
 				"status": p.Status, "created_at": p.CreatedAt, "paid_at": p.PaidAt, "period_start": p.PeriodStart, "period_end": p.PeriodEnd,
-				"venue_name": p.VenueName, "payer_email": p.PayerEmail}, nil)
+				"venue_name": p.VenueName, "payer_email": p.PayerEmail, "net": p.Net, "vat": p.VAT, "vat_rate": p.VATRate,
+				"reverse_charge": p.ReverseCharge, "buyer_vat_id": p.BuyerVATID, "seller_vat_id": p.SellerVATID, "tax_note": p.TaxNote}, nil)
 	}
 	return err
 }
@@ -1012,7 +1023,21 @@ func (s *Eurobase) InsertInvoice(ctx context.Context, inv Invoice) error {
 
 func (s *Eurobase) UpdateInvoice(ctx context.Context, inv Invoice) error {
 	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("invoices")+"/"+url.PathEscape(inv.ID), nil,
-		map[string]any{"status": inv.Status, "mailed_at": inv.MailedAt}, nil)
+		map[string]any{"status": inv.Status}, nil)
+}
+
+func (s *Eurobase) MarkInvoiceMailed(ctx context.Context, id string, mailed, copied *time.Time) error {
+	m := map[string]any{}
+	if mailed != nil {
+		m["mailed_at"] = mailed
+	}
+	if copied != nil {
+		m["copied_at"] = copied
+	}
+	if len(m) == 0 {
+		return nil
+	}
+	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("invoices")+"/"+url.PathEscape(id), nil, m, nil)
 }
 
 func (s *Eurobase) LastInvoiceNumber(ctx context.Context) (int64, error) {

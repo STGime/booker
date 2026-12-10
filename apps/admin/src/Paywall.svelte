@@ -3,6 +3,7 @@
   // the grace days): its team sees only this. Admins choose a plan or pay;
   // the others are asked to tell an admin. Data and bookings are kept.
   import brand from '../../../packages/brand/brand.json';
+  import BillingDetails from './BillingDetails.svelte';
   import BookingsExport from './BookingsExport.svelte';
 
   let { client, t, lang, venue, isAdmin, errText = (e) => e.message, onPaid = () => {}, onSignOut = () => {} } = $props();
@@ -23,6 +24,10 @@
 
   const reason = $derived(venue?.access?.reason || 'trial_ended');
   const money = (cents, cur) => new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-IE', { style: 'currency', currency: cur || 'EUR' }).format(cents / 100);
+  // a price's VAT (prices[tier] of the billing view, VAT on)
+  const vatLine = (pr, cur) => pr.reverseCharge ? t('vatReverseCharge')
+    : pr.vat ? t('vatIncluded', { net: money(pr.net, cur), rate: new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-IE', { maximumFractionDigits: 2 }).format(pr.rate / 100) + ' %', vat: money(pr.vat, cur) })
+    : t('vatNone');
 
   async function choose(tier) {
     busy = true;
@@ -54,15 +59,18 @@
   {:else if info}
     <div class="tiers">
       {#each info.tiers as x}
+        {@const pr = info.vat ? info.prices?.[x.tier] : null}
         <div class="tier" class:current={x.tier === info.tier}>
           <h3>{t(`tier_${x.tier}`)}</h3>
-          <p class="price">{money(x.amount, x.currency)} <span class="muted">{t('perMonth')}</span></p>
+          <p class="price">{money(pr ? pr.gross : x.amount, x.currency)} <span class="muted">{t('perMonth')}</span></p>
+          {#if pr}<p class="muted small">{vatLine(pr, x.currency)}</p>{/if}
           <p class="muted">{t(`tierLead_${x.tier}`)}</p>
           <button class="primary" disabled={busy} onclick={() => choose(x.tier)}>{t('paywallChoose', { tier: t(`tier_${x.tier}`) })}</button>
         </div>
       {/each}
     </div>
-    <p class="hint">{t('paywallVat')}</p>
+    <p class="hint">{t(info.vat ? 'paywallVatOn' : 'paywallVat')}</p>
+    {#if info.vat}<BillingDetails {client} {t} {lang} {info} {errText} onSaved={(r) => (info = r)} />{/if}
   {/if}
   {#if err}<p class="error" role="alert">{err}</p>{/if}
   {#if isAdmin}
@@ -83,6 +91,7 @@
   .tier { border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
   .tier.current { border-color: var(--primary, #5b3df5); }
   .tier h3 { margin: 0; }
+  .small { font-size: 0.85rem; margin: 0; }
   .price { font-size: 1.4rem; font-weight: 600; margin: 0; }
   .tier button { margin-top: auto; }
   .buttons { margin: 16px 0 8px; }

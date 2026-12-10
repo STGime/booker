@@ -2,6 +2,7 @@
   // The venue's plan and payments (admins): choose a plan, pay what's
   // overdue, change the payment method, cancel or resume, past payments.
   import brand from '../../../packages/brand/brand.json';
+  import BillingDetails from './BillingDetails.svelte';
 
   let { client, t, lang, tz = 'Europe/Berlin', errText = (e) => e.message } = $props();
 
@@ -21,6 +22,10 @@
   load();
 
   const money = (cents, cur) => new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-IE', { style: 'currency', currency: cur || 'EUR' }).format(cents / 100);
+  // a price's VAT (prices[tier] of the billing view, VAT on)
+  const vatLine = (pr, cur) => pr.reverseCharge ? t('vatReverseCharge')
+    : pr.vat ? t('vatIncluded', { net: money(pr.net, cur), rate: new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-IE', { maximumFractionDigits: 2 }).format(pr.rate / 100) + ' %', vat: money(pr.vat, cur) })
+    : t('vatNone');
   const day = (iso) => {
     if (!iso) return '';
     const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso)).split('-');
@@ -78,15 +83,17 @@
     {:else if !info.subscribed || info.canceledAt && info.access.state === 'frozen'}
       <div class="tiers">
         {#each info.tiers as x}
+          {@const pr = info.vat ? info.prices?.[x.tier] : null}
           <div class="tier">
             <h4>{tierName(x.tier)}</h4>
-            <p class="price">{money(x.amount, x.currency)} <span class="muted">{t('perMonth')}</span></p>
+            <p class="price">{money(pr ? pr.gross : x.amount, x.currency)} <span class="muted">{t('perMonth')}</span></p>
+            {#if pr}<p class="muted small">{vatLine(pr, x.currency)}</p>{/if}
             <p class="muted">{t(`tierLead_${x.tier}`)}</p>
             <button class="primary" disabled={busy} onclick={() => go(() => client.billingCheckout(x.tier, lang))}>{t('paywallChoose', { tier: tierName(x.tier) })}</button>
           </div>
         {/each}
       </div>
-      <p class="hint">{t('paywallVat')}</p>
+      <p class="hint">{t(info.vat ? 'paywallVatOn' : 'paywallVat')}</p>
     {:else if info.canceledAt}
       <p>{t('billingCancelled', { date: day(info.paidUntil) })}</p>
       <button class="primary" disabled={busy} onclick={() => go(() => client.billingResume())}>{t('billingResume')}</button>
@@ -104,6 +111,8 @@
     {/if}
     {#if err}<p class="error" role="alert">{err}</p>{/if}
     {#if msg}<p class="msg" role="status">{msg}</p>{/if}
+
+    <BillingDetails {client} {t} {lang} {info} {errText} onSaved={(r) => (info = r)} />
 
     {#if info.payments.length}
       <h4>{t('billingPayments')}</h4>
@@ -134,6 +143,7 @@
   .tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 12px 0 8px; max-width: 620px; }
   .tier { border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
   .tier h4 { margin: 0; }
+  .small { font-size: 0.85rem; margin: 0; }
   .price { font-size: 1.3rem; font-weight: 600; margin: 0; }
   .tier button { margin-top: auto; }
   .buttons { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

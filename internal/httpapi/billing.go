@@ -31,6 +31,13 @@ type BillingView struct {
 	Online bool `json:"online"`
 	// Payments: the venue's payments, newest first (the last 24).
 	Payments []BillingPaymentView `json:"payments"`
+	// VAT: charged (else the tiers' prices are what's charged); Prices:
+	// each tier's monthly price for this venue, split (by Country and
+	// VATID, the venue's billing details).
+	VAT     bool                       `json:"vat"`
+	Prices  map[string]billing.TaxLine `json:"prices"`
+	Country string                     `json:"country"`
+	VATID   string                     `json:"vatId"`
 }
 
 // InvoiceView: an invoice as the venue sees it (the PDF from
@@ -54,6 +61,8 @@ type BillingPaymentView struct {
 	Status    string     `json:"status"`
 	CreatedAt time.Time  `json:"createdAt"`
 	PaidAt    *time.Time `json:"paidAt,omitempty"`
+	// VAT in Amount (0: none).
+	VAT int `json:"vat"`
 	// Invoice of a paid payment.
 	Invoice *InvoiceView `json:"invoice,omitempty"`
 }
@@ -71,7 +80,16 @@ func (a *API) billingView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := BillingView{Access: booking.AccessOf(p, a.svc.Now()), Plan: p.Plan, Tier: p.Tier, TrialEnds: p.TrialEnds, PaidUntil: p.PaidUntil,
-		CanceledAt: p.CanceledAt, Subscribed: p.MollieSubscription != "", Tiers: billing.Tiers, Online: a.cfg.Billing.Online(), Payments: []BillingPaymentView{}}
+		CanceledAt: p.CanceledAt, Subscribed: p.MollieSubscription != "", Tiers: billing.Tiers, Online: a.cfg.Billing.Online(), Payments: []BillingPaymentView{},
+		Prices: map[string]billing.TaxLine{}, Country: p.Country, VATID: p.VATID}
+	var tax billing.TaxConfig
+	if a.cfg.Billing != nil {
+		tax = a.cfg.Billing.Tax
+	}
+	out.VAT = tax.Enabled
+	for _, t := range billing.Tiers {
+		out.Prices[t.ID] = tax.For(t.Amount, p.Country, p.VATID)
+	}
 	invs, err := a.svc.Store.VenueInvoices(r.Context(), venueID)
 	if err != nil {
 		fail(w, err)
@@ -89,7 +107,7 @@ func (a *API) billingView(w http.ResponseWriter, r *http.Request) {
 			continue // setting up a method, abandoned checkouts
 		}
 		out.Payments = append(out.Payments, BillingPaymentView{ID: x.ID, Purpose: x.Purpose, Tier: x.Tier, Amount: x.Amount, Currency: x.Currency,
-			Status: x.Status, CreatedAt: x.CreatedAt, PaidAt: x.PaidAt, Invoice: byPay[x.ID]})
+			Status: x.Status, CreatedAt: x.CreatedAt, PaidAt: x.PaidAt, VAT: x.VAT, Invoice: byPay[x.ID]})
 	}
 	writeJSON(w, 200, out)
 }
@@ -107,6 +125,8 @@ func billingFail(w http.ResponseWriter, err error) {
 		writeJSON(w, 409, apiError{Code: "wrong_state", Message: err.Error()})
 	case errors.Is(err, billing.ErrUnknownTier):
 		bad(w, err.Error())
+	case errors.Is(err, billing.ErrBadDetails):
+		writeJSON(w, 400, apiError{Code: "invalid_vat_id", Message: err.Error()})
 	default:
 		slog.Error("billing", "err", err)
 		fail(w, err)
@@ -130,6 +150,24 @@ func (a *API) billingCheckout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]string{"url": url})
+}
+
+// billingDetails sets the venue's billing country and VAT number (VAT).
+func (a *API) billingDetails(w http.ResponseWriter, r *http.Request) {
+	var in billing.Details
+	if err := decode(r, &in); err != nil {
+		bad(w, err.Error())
+		return
+	}
+	if a.cfg.Billing == nil {
+		billingFail(w, billing.ErrOffline)
+		return
+	}
+	if _, err := a.cfg.Billing.SetDetails(r.Context(), r.PathValue("venue"), in); err != nil {
+		billingFail(w, err)
+		return
+	}
+	a.billingView(w, r)
 }
 
 func (a *API) billingPayNow(w http.ResponseWriter, r *http.Request) {
@@ -223,7 +261,7 @@ func (a *API) invoicePaid(ctx context.Context, p store.BillingPayment) {
 		return
 	}
 	n := a.cfg.Notifier
-	if n == nil || inv.MailedAt != nil {
+	if n == nil || inv.MailedAt != nil && inv.CopiedAt != nil {
 		return
 	}
 	lang := "en"
@@ -231,26 +269,43 @@ func (a *API) invoicePaid(ctx context.Context, p store.BillingPayment) {
 		lang = e.Venue().DefaultLang
 	}
 	d := notify.PlatformData{Venue: inv.BuyerName, InvoiceNo: billing.InvoiceNo(inv), Amount: billing.FormatMoney(inv.Amount, inv.Currency), Path: "#settings/billing"}
+	// the accounting copy carries the PDF (the books); the buyer downloads
+	// it in the app
+	pdf, err := billing.RenderInvoice(inv)
+	if err != nil {
+		slog.Error("billing: invoice pdf", "invoice", inv.ID, "err", err)
+		return // housekeeping retries
+	}
+	withPDF := d
+	withPDF.Attachments = []notify.Attachment{{Filename: billing.InvoiceNo(inv) + ".pdf", ContentType: "application/pdf", Content: pdf}}
+	// one send per email and attempt window (a failed one is retried by
+	// housekeeping in a later window; within one, a second attempt is a
+	// no-op, ErrConflict, and the first one records it)
+	window := a.svc.Now().UTC().Truncate(10 * time.Minute).Format("200601021504")
 	a.mails.Add(1)
 	go func() {
 		defer a.mails.Done()
 		ctx := context.WithoutCancel(ctx)
-		sent := false
-		for _, to := range []struct{ addr, id string }{{inv.BuyerEmail, "invoice-" + inv.ID}, {billing.AccountingCopy, "invoice-" + inv.ID + "-copy"}} {
-			if to.addr == "" {
-				continue
-			}
-			err := n.SendPlatform(ctx, "platform_invoice", lang, to.addr, p.VenueID, to.id, d)
+		send := func(to, id string, d notify.PlatformData) bool {
+			err := n.SendPlatform(ctx, "platform_invoice", lang, to, p.VenueID, id+"-"+window, d)
 			if err != nil && !errors.Is(err, store.ErrConflict) {
-				slog.Warn("billing: invoice email", "invoice", inv.ID, "to", to.id, "err", err)
-				continue
+				slog.Warn("billing: invoice email", "invoice", inv.ID, "to", id, "err", err)
 			}
-			sent = sent || to.addr == inv.BuyerEmail
+			return err == nil
 		}
-		if sent {
-			now := a.svc.Now().UTC()
-			inv.MailedAt = &now
-			_ = a.svc.Store.UpdateInvoice(ctx, inv)
+		now := a.svc.Now().UTC()
+		mailed := inv.MailedAt == nil && (inv.BuyerEmail == "" || send(inv.BuyerEmail, "invoice-"+inv.ID, d))
+		copied := inv.CopiedAt == nil && send(billing.AccountingCopy, "invoice-"+inv.ID+"-copy", withPDF)
+		var m, c *time.Time
+		if mailed {
+			m = &now
+		}
+		if copied {
+			c = &now
+		}
+		// only these fields (a concurrent sender's or a chargeback's stay)
+		if err := a.svc.Store.MarkInvoiceMailed(ctx, inv.ID, m, c); err != nil {
+			slog.Warn("billing: invoice mailed", "invoice", inv.ID, "err", err)
 		}
 	}()
 }
@@ -309,7 +364,7 @@ func (a *API) missingInvoices(ctx context.Context) (errs []error) {
 				continue
 			}
 			inv, err := a.svc.Store.InvoiceByPayment(ctx, x.ID)
-			if err == nil && inv.MailedAt != nil {
+			if err == nil && inv.MailedAt != nil && inv.CopiedAt != nil {
 				continue
 			}
 			if err != nil && !errors.Is(err, store.ErrNotFound) {
