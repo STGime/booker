@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"log/slog"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -287,6 +289,12 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"user": map[string]string{"id": p.UserID, "email": p.Email}, "demo": true, "venues": []booking.MyVenue{v}})
 		return
 	}
+	// invites to this (confirmed) address become memberships now
+	if joined, err := a.svc.AcceptInvites(r.Context(), p.UserID, p.Email); err != nil {
+		slog.Warn("invites", "err", err)
+	} else if len(joined) > 0 {
+		a.roles.forget(p.UserID)
+	}
 	vs, err := a.svc.MyVenues(r.Context(), p.UserID, p.Super)
 	if err != nil {
 		fail(w, err)
@@ -364,7 +372,12 @@ func (a *API) members(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"members": ms})
+	is, err := a.svc.Invites(r.Context(), r.PathValue("venue"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"members": ms, "invites": is})
 }
 
 func (a *API) addMember(w http.ResponseWriter, r *http.Request) {
@@ -381,16 +394,18 @@ func (a *API) addMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, err := a.cfg.Auth.UserByEmail(r.Context(), in.Email)
-	if errors.Is(err, auth.ErrNoUser) {
-		writeJSON(w, 404, apiError{Code: "no_account", Message: "no account with this email: ask them to sign up first"})
-		return
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, auth.ErrNoUser) {
 		fail(w, err)
 		return
 	}
-	if u.EmailConfirmedAt == nil || u.BannedAt != nil {
-		writeJSON(w, 404, apiError{Code: "no_account", Message: "no confirmed account with this email: ask them to sign up and confirm it first"})
+	if err == nil && u.BannedAt != nil {
+		writeJSON(w, 404, apiError{Code: "no_account", Message: "this account can't be added"})
+		return
+	}
+	if errors.Is(err, auth.ErrNoUser) || u.EmailConfirmedAt == nil {
+		// no (confirmed) account yet: invite the address; they join when
+		// they first sign in with it
+		a.inviteMember(w, r, in.Email, in.Role)
 		return
 	}
 	known := false
@@ -578,4 +593,30 @@ func (a *API) demoAccess(w http.ResponseWriter, r *http.Request, keys bool, h ht
 		return
 	}
 	h(w, r)
+}
+
+// inviteMember records an invite and emails it.
+func (a *API) inviteMember(w http.ResponseWriter, r *http.Request, email, role string) {
+	venueID := r.PathValue("venue")
+	by := who(r).Email
+	inv, err := a.svc.Invite(r.Context(), venueID, email, role, by)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	if e, err := a.svc.Engine(r.Context(), venueID); err == nil {
+		v := e.Venue()
+		path := "?" + url.Values{"a": {"signup"}, "email": {inv.Email}}.Encode()
+		a.sendPlatform(r.Context(), "platform_invite", v.DefaultLang, inv.Email, v.ID, notify.PlatformData{Venue: v.Name, Role: inv.Role,
+			Loc: e.Location(), Email: inv.Email, By: by, Days: int(booking.InviteTTL / (24 * time.Hour)), Path: path})
+	}
+	writeJSON(w, 202, map[string]any{"invite": inv})
+}
+
+func (a *API) withdrawInvite(w http.ResponseWriter, r *http.Request) {
+	if err := a.svc.WithdrawInvite(r.Context(), r.PathValue("venue"), r.PathValue("id")); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

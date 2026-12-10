@@ -215,6 +215,12 @@ type Store interface {
 	DeleteMembership(ctx context.Context, venueID, userID string) error
 	VenueMembers(ctx context.Context, venueID string) ([]Membership, error)
 	UserMemberships(ctx context.Context, userID string) ([]Membership, error)
+	// Invites for people without an account yet: PutInvite creates or
+	// replaces one (one per venue and address).
+	PutInvite(ctx context.Context, i Invite) error
+	DeleteInvite(ctx context.Context, venueID, id string) error
+	VenueInvites(ctx context.Context, venueID string) ([]Invite, error)
+	EmailInvites(ctx context.Context, email string) ([]Invite, error)
 	// PutErasure records a deletion (again: its time is moved to the later
 	// one); Erasures lists a venue's.
 	PutErasure(ctx context.Context, e Erasure) error
@@ -448,6 +454,31 @@ type Membership struct {
 	Email     string    `json:"email"`
 	Role      string    `json:"role"` // view, book or admin (see NormRole)
 	CreatedAt time.Time `json:"created_at"`
+}
+
+// Invite lets someone join a venue's team once they have an account with
+// this address (accepted when they first sign in).
+type Invite struct {
+	ID        string    `json:"id"` // InviteID
+	VenueID   string    `json:"venue_id"`
+	Email     string    `json:"email"`     // lower case
+	EmailKey  string    `json:"email_key"` // InviteEmailKey (filterable)
+	Role      string    `json:"role"`
+	InvitedBy string    `json:"invited_by"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// InviteEmailKey: a hash of the address to look invites up by.
+func InviteEmailKey(email string) string {
+	h := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(email))))
+	return hex.EncodeToString(h[:16])
+}
+
+// InviteID: one invite per venue and address.
+func InviteID(venueID, email string) string {
+	h := sha256.Sum256([]byte(venueID + "\x00" + strings.ToLower(strings.TrimSpace(email))))
+	return "i" + hex.EncodeToString(h[:16])
 }
 
 // Erasure records that a guest's personal data was deleted (GDPR), so a

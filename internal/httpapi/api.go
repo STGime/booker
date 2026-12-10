@@ -200,6 +200,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/venues/{venue}/members", a.person(a.addMember))
 	m.HandleFunc("PATCH /v1/admin/venues/{venue}/members/{user}", a.person(a.changeMember))
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/members/{user}", a.person(a.removeMember))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/invites/{id}", a.person(a.withdrawInvite))
 
 	m.HandleFunc("GET /v1/admin/venues/{venue}/day", a.view(a.day))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/config", a.view(a.getConfig))

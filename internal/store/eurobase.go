@@ -135,6 +135,7 @@ func (s *Eurobase) schema() map[string][]col {
 		// member_id, not user_id: that column is the RLS owner
 		s.t("memberships"): {id, txt("venue_id"), txt("member_id"), txt("email"), txt("role"), ts("created_at"), owner},
 		s.t("erasures"):    {id, txt("venue_id"), txt("guest_key"), ts("created_at"), owner},
+		s.t("invites"):     {id, txt("venue_id"), txt("email"), txt("email_key"), txt("role"), txt("invited_by"), ts("created_at"), ts("expires_at"), owner},
 		s.t("optouts"):     {id, txt("venue_id"), txt("email_hash"), ts("created_at"), owner},
 		s.t("plans"):       {id, txt("plan"), tsN("trial_ends"), ts("updated_at"), owner},
 		s.t("api_keys"): {id, txt("venue_id"), txt("name"), txt("prefix"), txt("scope"), txt("created_by"), ts("created_at"),
@@ -1154,7 +1155,7 @@ func (s *Eurobase) DeleteVenue(ctx context.Context, venueID string) error {
 		}
 	}
 	// rows that DeleteVenueData keeps (the venue lives on there)
-	for _, table := range []string{"emails", "api_keys", "erasures", "optouts", "webhooks", "webhook_deliveries"} {
+	for _, table := range []string{"emails", "api_keys", "erasures", "optouts", "invites", "webhooks", "webhook_deliveries"} {
 		type row struct {
 			ID string `json:"id"`
 		}
@@ -1288,4 +1289,41 @@ func (s *Eurobase) DeleteDeliveries(ctx context.Context, venueID string, before 
 		ids[i] = r.ID
 	}
 	return s.bulkDelete(ctx, "webhook_deliveries", ids)
+}
+
+func (s *Eurobase) PutInvite(ctx context.Context, i Invite) error {
+	i.ID, i.EmailKey = InviteID(i.VenueID, i.Email), InviteEmailKey(i.Email)
+	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("invites"), nil, i, nil)
+	if errors.Is(err, ErrConflict) {
+		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("invites")+"/"+url.PathEscape(i.ID), nil, map[string]any{
+			"role": i.Role, "invited_by": i.InvitedBy, "created_at": i.CreatedAt, "expires_at": i.ExpiresAt}, nil)
+	}
+	return err
+}
+
+func (s *Eurobase) DeleteInvite(ctx context.Context, venueID, id string) error {
+	old, err := list[Invite](ctx, s, s.t("invites"), url.Values{"id": eq(id), "venue_id": eq(venueID)})
+	if err != nil {
+		return err
+	}
+	if len(old) == 0 {
+		return ErrNotFound
+	}
+	return s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("invites")+"/"+url.PathEscape(id), nil, nil, nil)
+}
+
+func (s *Eurobase) VenueInvites(ctx context.Context, venueID string) ([]Invite, error) {
+	is, err := list[Invite](ctx, s, s.t("invites"), url.Values{"venue_id": eq(venueID), "order": {"created_at.asc"}})
+	if is == nil && err == nil {
+		is = []Invite{}
+	}
+	return is, err
+}
+
+func (s *Eurobase) EmailInvites(ctx context.Context, email string) ([]Invite, error) {
+	is, err := list[Invite](ctx, s, s.t("invites"), url.Values{"email_key": eq(InviteEmailKey(email)), "order": {"created_at.asc"}})
+	if is == nil && err == nil {
+		is = []Invite{}
+	}
+	return is, err
 }

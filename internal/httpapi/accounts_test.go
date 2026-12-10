@@ -106,8 +106,54 @@ func TestAccountsAndRoles(t *testing.T) {
 		}
 	}
 	// team
-	if code := call(t, "POST", vb+"/members", "tok-owner", map[string]any{"email": "nobody@x.test", "role": "staff"}, nil); code != 404 {
-		t.Fatalf("unknown email: %d", code)
+	// no account yet: an invite (accepted when they first sign in)
+	var inv struct{ Invite store.Invite }
+	if code := call(t, "POST", vb+"/members", "tok-owner", map[string]any{"email": "Newbie@x.test", "role": "view"}, &inv); code != 202 || inv.Invite.Email != "newbie@x.test" || inv.Invite.Role != "view" || inv.Invite.InvitedBy != "owner@x.test" {
+		t.Fatalf("invite: %d %+v", code, inv)
+	}
+	var team struct {
+		Members []store.Membership
+		Invites []store.Invite
+	}
+	if call(t, "GET", vb+"/members", "tok-owner", nil, &team); len(team.Invites) != 1 {
+		t.Fatalf("invites: %+v", team)
+	}
+	// someone else signing in with another address gets nothing
+	call(t, "GET", base+"/v1/me", "tok-other", nil, nil)
+	if call(t, "GET", vb+"/members", "tok-owner", nil, &team); len(team.Invites) != 1 {
+		t.Fatalf("taken by another: %+v", team)
+	}
+	// an unconfirmed account with the address can't take it either
+	fa.users["newbie"] = &auth.User{ID: "newbie", Email: "newbie@x.test"}
+	if code := call(t, "GET", base+"/v1/me", "tok-newbie", nil, nil); code != 403 {
+		t.Fatalf("unconfirmed: %d", code)
+	}
+	// confirmed: they join with the invited role
+	confirmed := time.Now()
+	fa.users["newbie"].EmailConfirmedAt = &confirmed
+	var me2 struct{ Venues []map[string]any }
+	call(t, "GET", base+"/v1/me", "tok-newbie", nil, &me2)
+	if len(me2.Venues) != 1 || me2.Venues[0]["id"] != "kugelbahn-nord" {
+		t.Fatalf("joined: %+v", me2)
+	}
+	call(t, "GET", vb+"/members", "tok-owner", nil, &team)
+	joined := false
+	for _, m := range team.Members {
+		joined = joined || m.UserID == "newbie" && m.Role == "view"
+	}
+	if !joined || len(team.Invites) != 0 {
+		t.Fatalf("after joining: %+v", team)
+	}
+	// withdrawing an invite
+	call(t, "POST", vb+"/members", "tok-owner", map[string]any{"email": "later@x.test", "role": "book"}, &inv)
+	if code := call(t, "DELETE", vb+"/invites/"+inv.Invite.ID, "tok-staff", nil, nil); code != 403 {
+		t.Fatalf("staff withdraws: %d", code)
+	}
+	if code := call(t, "DELETE", vb+"/invites/"+inv.Invite.ID, "tok-owner", nil, nil); code != 204 {
+		t.Fatalf("withdraw: %d", code)
+	}
+	if call(t, "GET", vb+"/members", "tok-owner", nil, &team); len(team.Invites) != 0 {
+		t.Fatalf("withdrawn: %+v", team)
 	}
 	if code := call(t, "POST", vb+"/members", "tok-owner", map[string]any{"email": "STAFF@x.test", "role": "staff"}, nil); code != 201 {
 		t.Fatalf("add staff: %d", code)
@@ -191,8 +237,16 @@ func TestAccountsAndRoles(t *testing.T) {
 	if code := call(t, "GET", base+"/v1/me", "tok-fake", nil, nil); code != 403 {
 		t.Fatalf("unconfirmed accounts get nothing: %d", code)
 	}
-	if code := call(t, "POST", vb+"/members", "tok-owner", map[string]any{"email": "boss2@x.test", "role": "owner"}, nil); code != 404 {
+	// an unconfirmed account is invited, not added: it joins once confirmed
+	if code := call(t, "POST", vb+"/members", "tok-owner", map[string]any{"email": "boss2@x.test", "role": "owner"}, nil); code != 202 {
 		t.Fatalf("adding an unconfirmed account: %d", code)
+	}
+	var tm struct{ Members []store.Membership }
+	call(t, "GET", vb+"/members", "tok-owner", nil, &tm)
+	for _, m := range tm.Members {
+		if m.UserID == "fake" {
+			t.Fatal("unconfirmed account added")
+		}
 	}
 
 	// suspended accounts are refused at once, even with a valid token

@@ -172,6 +172,7 @@ schemas = {
     "WebhookEvent": obj({"id": S, "type": {**S, "enum": ["booking.created", "booking.confirmed", "booking.changed", "booking.cancelled", "booking.paid", "ping"]},
                          "createdAt": DT, "venueId": S, "data": obj({"booking": ref("Booking")})},
                         desc="what a webhook receives (POST, JSON). data.booking is the booking as it is when sent; ping has empty data"),
+    "Invite": obj({"id": S, "email": S, "role": ROLE, "invited_by": S, "created_at": DT, "expires_at": DT}),
     "APIKey": obj({"id": {**S, "description": "short handle, for revoking"}, "name": S, "prefix": {**S, "description": "the secret's first characters"},
                    "scope": ROLE, "createdBy": S, "createdAt": DT, "lastUsedAt": DT, "revokedAt": DT}),
     "Guest": obj({"key": S, "name": S, "email": S, "phone": S, "visits": I, "upcoming": I, "cancelled": I, "noShows": I, "spent": CENTS,
@@ -220,6 +221,7 @@ paths = {
             json_body(obj({"name": {**S, "maxLength": 60}, "scope": ROLE}, ["name", "scope"])),
             ok(obj({"key": ref("APIKey"), "secret": {**S, "description": "vk_…: send as Authorization: Bearer; shown once"}}), "201"), admin=True,
             desc="At most 10 active keys per venue.")},
+    "/v1/admin/venues/{venue}/invites/{id}": {"delete": op("admin", "Withdraw an invite to the team", [P_VENUE, P_ID], admin=True)},
     "/v1/admin/venues/{venue}/api-keys/{id}": {"delete": op("admin", "Revoke an API key (admin only); other servers stop accepting it within 30 seconds",
         [P_VENUE, {"name": "id", "in": "path", "required": True, "schema": S}], resp=ok(ref("APIKey")), admin=True)},
     "/v1/admin/venues/{venue}/webhooks": {
@@ -296,10 +298,9 @@ paths = {
                             "description": {**S, "maxLength": 300, "description": "one line for guests"}}, ["name", "timeZone"])),
         resp=ok(ref("MyVenue"), "201"), admin=True, desc="409 too_many_venues after 5 own venues.")},
     "/v1/admin/venues/{venue}/members": {
-        "get": op("admin", "The venue's team (admin only)", [P_VENUE], resp=ok(obj({"members": arr(ref("Membership"))})), admin=True),
-        "post": op("admin", "Add an existing account to the team (admin only)", [P_VENUE],
-            json_body(obj({"email": S, "role": ROLE}, ["email", "role"])), ok(ref("Membership"), "201"), admin=True,
-            desc="404 no_account when nobody signed up with this email yet."),
+        "get": op("admin", "The venue's team and open invites (admin only)", [P_VENUE], resp=ok(obj({"members": arr(ref("Membership")), "invites": arr(ref("Invite"))})), admin=True),
+        "post": op("admin", "Add someone to the team (admin only): an existing account joins at once (201); otherwise the address is invited by email (202) and joins when it first signs in (30 days)", [P_VENUE],
+            json_body(obj({"email": S, "role": ROLE}, ["email", "role"])), {**ok(ref("Membership"), "201"), **ok(obj({"invite": ref("Invite")}), "202", "invited")}, admin=True),
     },
     "/v1/admin/venues/{venue}/members/{user}": {
         "patch": op("admin", "Change a member's role (admin only)", [P_VENUE, P_USER], json_body(obj({"role": ROLE}, ["role"])),
@@ -442,7 +443,7 @@ paths = {
     "/v1/platform/emails": {
         "get": op("platform", "The platform's email texts (superusers)", resp=ok(ref("PlatformEmails")), admin=True),
         "put": op("platform", "Save the platform's email texts (superusers)", body=json_body(obj({"templates": {"type": "object", "additionalProperties": ref("EmailTemplate")}})),
-            resp=ok(ref("PlatformEmails")), admin=True, desc="Kinds: platform_welcome, platform_trial_ending, platform_member_added, platform_message."),
+            resp=ok(ref("PlatformEmails")), admin=True, desc="Kinds: platform_welcome, platform_trial_ending, platform_member_added, platform_invite, platform_message."),
     },
     "/v1/platform/emails/preview": {"post": op("platform", "Render a platform email with example data", body=json_body(ref("EmailDraft")),
         resp=ok(obj({"subject": S, "html": S, "text": S})), admin=True)},

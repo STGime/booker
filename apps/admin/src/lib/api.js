@@ -56,6 +56,7 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     createApiKey: (name, scope) => req('POST', `${v}/api-keys`, { name, scope }),
     revokeApiKey: (id) => req('DELETE', `${v}/api-keys/${encodeURIComponent(id)}`),
     addMember: (email, role) => req('POST', `${v}/members`, { email, role }),
+    withdrawInvite: (id) => req('DELETE', `${v}/invites/${encodeURIComponent(id)}`),
     setRole: (user, role) => req('PATCH', `${v}/members/${encodeURIComponent(user)}`, { role }),
     removeMember: (user) => req('DELETE', `${v}/members/${encodeURIComponent(user)}`),
     config: () => req('GET', `${v}/config`),
