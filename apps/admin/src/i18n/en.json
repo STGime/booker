@@ -924,5 +924,12 @@
   "exportCancelled": "Include cancelled bookings",
   "exportGo": "Download",
   "exportBusy": "Preparing …",
-  "exportPick": "Choose a period"
+  "exportPick": "Choose a period",
+  "guestSearchPlaceholder": "Name, phone or email – finds returning guests",
+  "guestMatches": "Known guests",
+  "guestVisitOne": "1 visit",
+  "guestVisitsN": "{n} visits",
+  "guestLastVisit": "last on {date}",
+  "guestUpcomingN": "upcoming bookings: {n}",
+  "returningGuest": "Returning guest"
 }
