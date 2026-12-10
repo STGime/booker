@@ -284,3 +284,40 @@ func (a *API) invoicePDF(w http.ResponseWriter, r *http.Request) {
 	}
 	fail(w, store.ErrNotFound)
 }
+
+// missingInvoices: paid payments of the last days without an invoice (the
+// issuer failed, or its email didn't go out) get it now.
+func (a *API) missingInvoices(ctx context.Context) (errs []error) {
+	if !a.cfg.Billing.Online() {
+		return nil
+	}
+	ps, err := a.svc.Store.Plans(ctx)
+	if err != nil {
+		return []error{err}
+	}
+	for _, p := range ps {
+		if p.MollieCustomer == "" {
+			continue
+		}
+		pays, err := a.svc.Store.VenueBillingPayments(ctx, p.ID)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		for _, x := range pays {
+			if x.Status != "paid" || x.Amount <= 0 || x.PaidAt == nil || a.svc.Now().Sub(*x.PaidAt) > 30*24*time.Hour || a.svc.Now().Sub(*x.PaidAt) < 15*time.Minute {
+				continue
+			}
+			inv, err := a.svc.Store.InvoiceByPayment(ctx, x.ID)
+			if err == nil && inv.MailedAt != nil {
+				continue
+			}
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				errs = append(errs, err)
+				continue
+			}
+			a.invoicePaid(ctx, x)
+		}
+	}
+	return errs
+}

@@ -48,7 +48,10 @@ func (s *Service) Issue(ctx context.Context, p store.BillingPayment) (store.Invo
 		return inv, err
 	}
 	// one issuer per payment, across instances
-	if ok, err := s.Svc.Store.ClaimOnce(ctx, "invoice:"+p.ID, s.Svc.Now().Add(10*time.Minute)); err != nil {
+	// (a claim per attempt window: a crashed issuer's claim doesn't block
+	// the retry from housekeeping 15 minutes later)
+	window := s.Svc.Now().UTC().Truncate(10 * time.Minute).Format("200601021504")
+	if ok, err := s.Svc.Store.ClaimOnce(ctx, "invoice:"+p.ID+":"+window, s.Svc.Now().Add(20*time.Minute)); err != nil {
 		return store.Invoice{}, err
 	} else if !ok {
 		return store.Invoice{}, fmt.Errorf("billing: invoice of %s is being issued", p.ID)
