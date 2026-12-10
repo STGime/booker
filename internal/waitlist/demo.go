@@ -188,10 +188,18 @@ func (s *Service) SetDemoVenue(ctx context.Context, e store.WaitlistEntry, venue
 // demoMail: the address, the password and the way in.
 func demoMail(l, email, pw, appURL string) notify.Message {
 	t := demoTexts[lang(l)]
+	h := html.EscapeString
+	// what to try first, as a numbered list
+	var tryText, tryHTML strings.Builder
+	for i := 1; i <= 5; i++ {
+		item := t[fmt.Sprintf("demoTry%d", i)]
+		fmt.Fprintf(&tryText, "%d. %s\n", i, item)
+		tryHTML.WriteString(`<li style="margin:0 0 8px;">` + h(item) + `</li>`)
+	}
 	text := t["demoHello"] + "\n\n" + t["demoIntro"] + "\n\n" + appURL + "\n\n" +
 		t["demoEmail"] + ": " + email + "\n" + t["demoPassword"] + ": " + pw + "\n\n" +
+		t["demoTryTitle"] + ":\n" + tryText.String() + "\n" +
 		t["demoHow"] + "\n\n" + t["demoAsk"] + "\n\n" + t["demoLost"] + "\n\n" + mailTexts[lang(l)].Footer + "\n"
-	h := html.EscapeString
 	br := brand.Get()
 	page := `<!doctype html><html lang="` + lang(l) + `"><body style="margin:0;padding:24px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#1c1b22;background:#ffffff;">` +
 		`<div style="max-width:480px;margin:0 auto;font-size:16px;line-height:1.5;">` +
@@ -201,6 +209,8 @@ func demoMail(l, email, pw, appURL string) notify.Message {
 		`</td><td style="padding:12px 16px;font-weight:600;">` + h(email) + `</td></tr><tr><td style="padding:0 16px 12px;color:#6b6878;">` + h(t["demoPassword"]) +
 		`</td><td style="padding:0 16px 12px;font-weight:600;font-family:ui-monospace,Menlo,monospace;font-size:18px;">` + h(pw) + `</td></tr></table>` +
 		`<p style="margin:24px 0;"><a href="` + h(appURL) + `" style="display:inline-block;padding:14px 20px;background:` + h(br.Colors["primary"]) + `;color:#ffffff;text-decoration:none;font-weight:700;border-radius:8px;">` + h(t["demoButton"]) + `</a></p>` +
+		`<p style="font-weight:700;margin:28px 0 8px;">` + h(t["demoTryTitle"]) + `</p>` +
+		`<ol style="padding-left:22px;margin:0 0 24px;">` + tryHTML.String() + `</ol>` +
 		`<p>` + h(t["demoHow"]) + `</p><p>` + h(t["demoAsk"]) + `</p>` +
 		`<p style="color:#6b6878;font-size:14px;">` + h(t["demoLost"]) + `</p>` +
 		`<p style="color:#6b6878;font-size:14px;margin-top:32px;">` + h(mailTexts[lang(l)].Footer) + `</p>` +

@@ -6,13 +6,19 @@
   "after": "Wir schreiben dir, sobald wir {brand} für deinen Betrieb öffnen, und ab und zu, was es Neues gibt. Um wieder von der Liste zu kommen, antworte einfach auf eine dieser E-Mails.",
   "notYou": "Du hast dich nicht eingetragen? Dann ignoriere diese E-Mail einfach. Nicht bestätigte Adressen löschen wir nach 7 Tagen.",
   "footer": "{brand} · Eurobase OÜ, Tallinn, Estland",
-  "demoSubject": "Dein Zugang zur {brand}-Demo",
-  "demoHello": "Hallo,",
-  "demoIntro": "danke, dass du auf der Warteliste bist. Bis wir {brand} für deinen Betrieb öffnen, kannst du die App mit einem Demo-Betrieb ausprobieren: buchen, Buchungen verschieben, Angebote und Widget ändern, alles.",
+  "demoSubject": "Willkommen bei der {brand}-Demo – dein Zugang",
+  "demoHello": "Hallo und herzlich willkommen!",
+  "demoIntro": "Danke, dass du auf der Warteliste bist. Bis wir {brand} für deinen Betrieb öffnen, kannst du die App mit einem Demo-Betrieb ausprobieren: buchen, Buchungen verschieben, Angebote und Widget ändern, alles.",
   "demoEmail": "E-Mail",
   "demoPassword": "Passwort",
   "demoButton": "Demo öffnen",
   "demoHow": "Deine Änderungen bleiben nur, solange du angemeldet bist: Nach dem Abmelden (oder nach 8 Stunden) startet die Demo frisch. Aus der Demo gehen keine E-Mails an andere.",
   "demoAsk": "Fragen? Nutze „Frag uns!“ in der App oder antworte einfach auf diese E-Mail.",
-  "demoLost": "E-Mail verloren? Trag dich mit derselben Adresse noch einmal auf unserer Website ein, dann schicken wir dir ein neues Passwort."
+  "demoLost": "E-Mail verloren? Trag dich mit derselben Adresse noch einmal auf unserer Website ein, dann schicken wir dir ein neues Passwort.",
+  "demoTryTitle": "Fünf Dinge, die du zuerst ausprobieren kannst",
+  "demoTry1": "Tagesplan: Klick auf einen freien Platz, um zu buchen, und zieh eine Buchung auf eine andere Bahn oder Uhrzeit.",
+  "demoTry2": "Die farbige Wochenleiste über dem Tagesplan zeigt auf einen Blick, welche Tage voll werden.",
+  "demoTry3": "Ein ganzes Paket auf einmal buchen: „Neue Buchung“ → „Kindergeburtstag: Tisch + Bowling“ – eine Buchung, eine Bestätigung.",
+  "demoTry4": "Einstellungen → Widget zeigt das Buchungs-Widget, das deine Gäste sehen, mit deinen echten Zeiten. Probier die Freitextsuche: „Kindergeburtstag am Samstag mit 9 Kindern“.",
+  "demoTry5": "Regentag oder Bahn kaputt? Schalte eine Bahn oder ein Paket mit einem Schalter auf „Nicht online buchbar“."
 }

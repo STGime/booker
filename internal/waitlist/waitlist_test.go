@@ -271,6 +271,10 @@ func TestDemoAccess(t *testing.T) {
 	if !strings.Contains(m.Text, "anna@example.com") || !strings.Contains(m.Text, "https://site.test/app/") || !regexp.MustCompile(`^[a-z]+-\d{6}$`).MatchString(pw) {
 		t.Fatalf("access email: %q", m.Text)
 	}
+	// it is the welcome: a greeting and what to try first, in text and HTML
+	if !strings.Contains(m.Subject, "Welcome") || !strings.Contains(m.Text, "Five things to try") || strings.Count(m.HTML, "<li") != 5 || strings.Count(m.Text, "\n1. ") != 1 || !strings.Contains(m.Text, "\n5. ") {
+		t.Fatalf("welcome: %s / %q", m.Subject, m.Text)
+	}
 	e, _ := mem.GetWaitlist(ctx, waitlist.ID("anna@example.com"))
 	if e.DemoHash == nil || strings.Contains(*e.DemoHash, pw) {
 		t.Fatalf("password not stored as a hash: %+v", e.DemoHash)
@@ -349,7 +353,7 @@ func TestDemoAccessGerman(t *testing.T) {
 	_, token := box.last(t)
 	_, _ = s.Confirm(ctx, token)
 	m := box.msgs[len(box.msgs)-1]
-	if !strings.Contains(m.Subject, "Demo") || password(t, m) == "" || !strings.Contains(m.HTML, "Passwort") {
+	if !strings.Contains(m.Subject, "Willkommen") || !strings.Contains(m.Subject, "Demo") || password(t, m) == "" || !strings.Contains(m.HTML, "Passwort") || strings.Count(m.HTML, "<li") != 5 || strings.Contains(m.Text, "{") {
 		t.Fatalf("german access email: %s / %q", m.Subject, m.Text)
 	}
 }
