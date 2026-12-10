@@ -13,6 +13,7 @@
   import { createSession } from './lib/session.js';
   import brand from '../../../packages/brand/brand.json';
   import Paywall from './Paywall.svelte';
+  import Messages from './Messages.svelte';
   import TimeInput from './TimeInput.svelte';
   import WeekStrip from './WeekStrip.svelte';
   import GuestSearch from './GuestSearch.svelte';
@@ -103,6 +104,24 @@
     }, 3000);
   }
 
+  // a link from an email opens a venue (?venue=…#messages)
+  {
+    const q = new URLSearchParams(location.search);
+    if (q.get('venue') && !q.get('billing')) {
+      venueId = q.get('venue');
+      q.delete('venue');
+      history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    }
+  }
+
+  // unread messages from the platform (admins), looked at now and then
+  let unread = $state(0);
+  async function loadUnread() {
+    if (!me || me.demo || me.dev || !venueId || !isAdminOf(venueId)) { unread = 0; return; }
+    try { unread = (await c.messages()).unread; } catch {}
+  }
+  setInterval(loadUnread, 120000);
+
   // after sign-in (or on start with a kept session): who am I, which venues
   async function start() {
     if (!session.current()) { me = null; connected = false; return; }
@@ -126,9 +145,10 @@
       tab = r.tab;
       if (r.tab === 'platform') platformSub = r.sub;
     }
-    if (tab === 'platform' && !me.super || (tab === 'settings' || tab === 'team') && !isAdminOf(venueId) || tab === 'guests' && roleLevel(me.venues.find((v) => v.id === venueId)?.role) < 2) tab = 'day';
+    if (tab === 'platform' && !me.super || (tab === 'settings' || tab === 'team' || tab === 'messages') && !isAdminOf(venueId) || tab === 'guests' && roleLevel(me.venues.find((v) => v.id === venueId)?.role) < 2) tab = 'day';
     creating = !venueId;
     if (venueId) load();
+    loadUnread();
     // a new demo copy gets its sample bookings in the background: show
     // them as they come (unless someone is busy with a booking)
     if (me.demo) for (const ms of [3000, 8000, 16000, 30000, 60000]) setTimeout(() => { if (me?.demo && tab === 'day' && !panel && !drag) load(); }, ms);
@@ -140,8 +160,9 @@
     save('admin.venue', id);
     creating = false;
     day = null;
-    if (!isAdminOf(id) && (tab === 'settings' || tab === 'team') || roleLevel(me?.venues?.find((v) => v.id === id)?.role) < 2 && tab === 'guests') tab = 'day';
+    if (!isAdminOf(id) && (tab === 'settings' || tab === 'team' || tab === 'messages') || roleLevel(me?.venues?.find((v) => v.id === id)?.role) < 2 && tab === 'guests') tab = 'day';
     load();
+    loadUnread();
   }
   const trialText = (v) => {
     if (!v.trialEnds) return t('trialBannerOpen');
@@ -656,7 +677,7 @@
   async function refreshMe() {
     try {
       me = await c.me();
-      if (!canBook && tab === 'guests' || !isAdmin && (tab === 'settings' || tab === 'team')) tab = 'day';
+      if (!canBook && tab === 'guests' || !isAdmin && (tab === 'settings' || tab === 'team' || tab === 'messages')) tab = 'day';
     } catch {}
   }
 
@@ -699,6 +720,7 @@
         {#if isAdmin}
           <button data-tour="settings" data-label={t('tabSettings')} class:active={tab === 'settings'} aria-current={tab === 'settings'} onclick={() => (tab = 'settings')}>{t('tabSettings')}</button>
           {#if !demo}<button data-label={t('team')} class:active={tab === 'team'} aria-current={tab === 'team'} onclick={() => (tab = 'team')}>{t('team')}</button>{/if}
+          {#if !demo}<button data-label={t('msgTab')} class:active={tab === 'messages'} aria-current={tab === 'messages'} onclick={() => (tab = 'messages')}>{t('msgTab')}{#if unread}<span class="nbadge" aria-label={t('msgUnreadCount', { n: unread })}>{unread}</span>{/if}</button>{/if}
         {/if}
         {#if me?.super}
           <button data-label={t('platformTab')} class:active={tab === 'platform'} aria-current={tab === 'platform'} onclick={() => (tab = 'platform')}>{t('platformTab')}</button>
@@ -716,7 +738,7 @@
     {/if}
   </header>
   {#if me && !closed}<div class="pagebar">
-    <h1>{creating ? t('createVenue') : tab === 'settings' && connected ? t('tabSettings') : tab === 'guests' && connected ? t('tabGuests') : tab === 'team' && connected ? t('team') : tab === 'platform' && connected ? t('platformTab') : t('title')}</h1>
+    <h1>{creating ? t('createVenue') : tab === 'settings' && connected ? t('tabSettings') : tab === 'guests' && connected ? t('tabGuests') : tab === 'team' && connected ? t('team') : tab === 'messages' && connected ? t('msgTab') : tab === 'platform' && connected ? t('platformTab') : t('title')}</h1>
     {#if connected && !creating && tab === 'day'}
       <div class="nav">
         <button onclick={() => shift(-1)} aria-label={t('prev')}>‹</button>
@@ -754,6 +776,7 @@
     {#if status}<p class="status">{status}</p>{/if}
   {:else if closed && !creating}
     <Paywall client={c} {t} {lang} venue={myVenue} isAdmin={isAdmin} {errText} onPaid={start} onSignOut={signOut} />
+    {#if isAdmin && !demo}<div class="paywall-msgs">{#key venueId}<Messages client={c} {t} {lang} {errText} compact onUnread={(n) => (unread = n)} />{/key}</div>{/if}
   {:else if creating}
     <CreateVenue client={c} {t} {lang} onCancel={me.venues.length ? () => (creating = false) : null}
       onCreated={async (v) => { venueId = v.id; save('admin.venue', v.id); tab = 'settings'; await start(); }} />
@@ -775,6 +798,8 @@
     <Settings client={c} {lang} {t} {demo} onGuests={() => { guestQuery = ''; tab = 'guests'; }} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} />
   {:else if tab === 'platform' && me.super}
     <Platform client={c} {t} {lang} {errText} sub={platformSub} onOpenVenue={(id) => { pickVenue(id); tab = 'day'; }} />
+  {:else if tab === 'messages' && isAdmin && !demo}
+    {#key venueId}<Messages client={c} {t} {lang} tz={venue?.timeZone} {errText} onUnread={(n) => (unread = n)} />{/key}
   {:else if tab === 'team' && isAdmin && !demo}
     {#key venueId}<Team client={c} {t} {lang} tz={venue?.timeZone} me={me.user.id} />{/key}
   {:else if day && rng}
@@ -1302,4 +1327,6 @@
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .reason { max-width: 520px; margin: 48px auto; display: flex; flex-direction: column; gap: 12px; }
   .reason label { display: flex; flex-direction: column; gap: 4px; }
+  .nbadge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 0.72rem; line-height: 18px; text-align: center; }
+  .paywall-msgs { max-width: 760px; margin: 24px auto; }
 </style>

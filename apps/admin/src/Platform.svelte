@@ -3,13 +3,14 @@
   // (suspend, message) and the platform's own emails.
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import Emails from './Emails.svelte';
+  import PlatformInbox from './PlatformInbox.svelte';
   import { normRole, toCSV } from './lib/config.js';
   import { showRoute, PLATFORM_TABS } from './lib/route.js';
 
   let { client, t, lang, errText, sub: initial = '', onOpenVenue } = $props();
 
   // sub-tabs, each with its own address (#platform/users …)
-  const TAB_LABEL = { overview: 'platformOverview', users: 'platformUsers', emails: 'platformEmailsTab', waitlist: 'waitlistTab', questions: 'questionsTab' };
+  const TAB_LABEL = { overview: 'platformOverview', inbox: 'inboxTab', users: 'platformUsers', emails: 'platformEmailsTab', waitlist: 'waitlistTab', questions: 'questionsTab' };
   let sub = $state(PLATFORM_TABS.includes(initial) ? initial : 'overview');
   $effect(() => showRoute({ tab: 'platform', sub }));
 
@@ -33,13 +34,16 @@
   const pct = (part, all) => (all ? Math.round((100 * part) / all) + ' %' : '–');
   function attentionText(x) {
     const p = { venue: x.venueName || x.venue || '', date: x.since ? fmtDate(x.since) : '', n: x.detail || '', email: x.detail || '' };
+    if (x.kind === 'message') p.subject = x.detail || '';
     if (x.kind === 'setup') p.missing = (x.detail || '').split(',').map((m) => t(`attnMissing_${m}`)).join(', ');
     if (x.kind === 'closed') p.reason = t(`attnReason_${x.detail || 'trial_ended'}`);
     if ((x.kind === 'inactive' || x.kind === 'backup' || x.kind === 'housekeeping') && !x.since) return t(`attn_${x.kind}_never`, p);
     return t(`attn_${x.kind}`, p);
   }
+  let inboxOpen = $state('');
   function openAttention(x) {
     if (x.kind === 'question') sub = 'questions';
+    else if (x.kind === 'message') { inboxOpen = x.id; sub = 'inbox'; }
     else if (x.venue) onOpenVenue?.(x.venue);
   }
 
@@ -214,7 +218,7 @@
   $effect(() => {
     if (sub === 'questions' && questions === null) loadQuestions();
     if (sub === 'waitlist' && waitlist === null) loadWaitlist();
-    if (sub === 'overview' && venues === null) loadVenues();
+    if ((sub === 'overview' || sub === 'inbox') && venues === null) loadVenues();
     if (sub === 'overview' && ov === null && !ovMsg) loadOverview();
     if (sub === 'users' && users === null) loadUsers();
     if (sub === 'emails' && holder === null) loadEmails();
@@ -256,7 +260,7 @@
               <li class="k-{x.kind}">
                 <span class="what">{attentionText(x)}</span>
                 <span class="acts">
-                  {#if x.venue || x.kind === 'question'}<button onclick={() => openAttention(x)}>{t(x.kind === 'question' ? 'attnOpenQuestion' : 'openDayPlan')}</button>{/if}
+                  {#if x.venue || x.kind === 'question'}<button onclick={() => openAttention(x)}>{t(x.kind === 'question' ? 'attnOpenQuestion' : x.kind === 'message' ? 'attnOpenMessage' : 'openDayPlan')}</button>{/if}
                   <button onclick={() => snooze(x, 1)}>{t('attnSnooze1')}</button>
                   <button onclick={() => snooze(x, 7)}>{t('attnSnooze7')}</button>
                 </span>
@@ -364,6 +368,8 @@
     {:else}
       <p class="muted">{t('loading')}</p>
     {/if}
+  {:else if sub === 'inbox'}
+    {#key inboxOpen}<PlatformInbox {client} {t} {lang} {errText} venues={venues || []} openId={inboxOpen} />{/key}
   {:else if sub === 'waitlist'}
     <section>
       {#if waitlist === null}
