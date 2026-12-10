@@ -22,6 +22,10 @@
   },
   {
    "name": "system"
+  },
+  {
+   "name": "centralplanner",
+   "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Configuration and contacts are read-only (405)."
   }
  ],
  "paths": {
@@ -6128,6 +6132,578 @@
     "x-access": "book",
     "description": "Access: book."
    }
+  },
+  "/api/check_connection": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Check the API key (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/me": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "The venue as a CentralPlanner account (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/availabilities": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Bookable slots per area for people_count on date, or date_from to date_to (at most 14 days, a year ahead); optional area_id (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/reservations": {
+   "post": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Book a slot from availabilities, validated like the widget; 422 when it is gone (book). Body {reservation: {start, area_id, people_count, note, skip_confirmation_mail, newsletter_opt_in, custom_fields, contact: {first, last, mail, phone}}}",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/bookings": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Bookings of a date (default: the next year); perpage (≤250), page, order (start-asc, created_at-desc …), includes (contact area tables custom_fields, or all) (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/bookings/count": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Number of bookings (date optional) (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/bookings/{id}": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "One booking (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Cancel a booking (book)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/areas": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Offers as areas (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/areas/{id}": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "One area with its tables (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/tables": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Resources as tables (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/tables/{id}": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "One table (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/contacts": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Guests as contacts; only_with_mail, only_with_newsletter (book)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/contacts/search": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Search by last, first, mail, phone, company (book)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/contacts/count": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Number of contacts (book)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/contacts/{id}": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "One contact (book)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/tags": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Guest tags (book)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/tags/search": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Tags by name (book)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/tags/{id}": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "One tag; id = its name (book)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/custom_field_types": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "The venue's own fields (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   }
+  },
+  "/api/custom_field_types/{id}": {
+   "get": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "One field (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
   }
  },
  "components": {
@@ -7989,6 +8565,18 @@
    }
   },
   "securitySchemes": {
+   "cpKey": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "x-api-key",
+    "description": "a venue API key (vk_…), CentralPlanner-compatible endpoints only"
+   },
+   "cpKeyQuery": {
+    "type": "apiKey",
+    "in": "query",
+    "name": "apikey",
+    "description": "the same in the query (as CentralPlanner allows; the header is better: URLs end up in logs)"
+   },
    "admin": {
     "type": "http",
     "scheme": "bearer",

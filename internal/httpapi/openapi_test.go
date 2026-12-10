@@ -20,6 +20,11 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cp, err := os.ReadFile("cpcompat.go") // the CentralPlanner-shaped routes
+	if err != nil {
+		t.Fatal(err)
+	}
+	src = append(src, cp...)
 	routes := map[string]bool{}
 	// registrations are lines "\tm.HandleFunc(\"METHOD /path\", …)" (comments don't count)
 	for _, m := range regexp.MustCompile(`(?m)^\s*m\.HandleFunc\("([A-Z]+) ([^"]+)"`).FindAllStringSubmatch(string(src), -1) {

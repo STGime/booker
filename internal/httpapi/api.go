@@ -150,6 +150,7 @@ func New(svc *booking.Service, cfg Config) *API {
 		writeJSON(w, 200, map[string]string{"status": "ok", "product": brand.Get().Name})
 	})
 	m.HandleFunc("GET /v1/openapi.json", a.openapi)
+	a.cpRoutes(m) // CentralPlanner-shaped /api/… (cpcompat.go)
 	m.HandleFunc("GET /v1/venues/{venue}", a.venue)
 	m.HandleFunc("GET /v1/venues/{venue}/availability", a.availability)
 	m.HandleFunc("GET /v1/venues/{venue}/availability/range", a.availabilityRange)

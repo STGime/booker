@@ -443,15 +443,39 @@ paths = {
     "/v1/admin/bookings/{id}/restore": {"post": op("admin", "Restore a cancelled future booking", [P_ID], resp=ok(ref("Booking")), admin=True)},
 }
 
+# CentralPlanner-compatible endpoints (cpcompat.go)
+CP = [("get", "/api/check_connection", "Check the API key (view)"),
+      ("get", "/api/me", "The venue as a CentralPlanner account (view)"),
+      ("get", "/api/availabilities", "Bookable slots per area for people_count on date, or date_from to date_to (at most 14 days, a year ahead); optional area_id (view)"),
+      ("post", "/api/reservations", "Book a slot from availabilities, validated like the widget; 422 when it is gone (book). Body {reservation: {start, area_id, people_count, note, skip_confirmation_mail, newsletter_opt_in, custom_fields, contact: {first, last, mail, phone}}}"),
+      ("get", "/api/bookings", "Bookings of a date (default: the next year); perpage (≤250), page, order (start-asc, created_at-desc …), includes (contact area tables custom_fields, or all) (view)"),
+      ("get", "/api/bookings/count", "Number of bookings (date optional) (view)"),
+      ("get", "/api/bookings/{id}", "One booking (view)"),
+      ("delete", "/api/bookings/{id}", "Cancel a booking (book)"),
+      ("get", "/api/areas", "Offers as areas (view)"), ("get", "/api/areas/{id}", "One area with its tables (view)"),
+      ("get", "/api/tables", "Resources as tables (view)"), ("get", "/api/tables/{id}", "One table (view)"),
+      ("get", "/api/contacts", "Guests as contacts; only_with_mail, only_with_newsletter (book)"),
+      ("get", "/api/contacts/search", "Search by last, first, mail, phone, company (book)"),
+      ("get", "/api/contacts/count", "Number of contacts (book)"), ("get", "/api/contacts/{id}", "One contact (book)"),
+      ("get", "/api/tags", "Guest tags (book)"), ("get", "/api/tags/search", "Tags by name (book)"), ("get", "/api/tags/{id}", "One tag; id = its name (book)"),
+      ("get", "/api/custom_field_types", "The venue's own fields (view)"), ("get", "/api/custom_field_types/{id}", "One field (view)")]
+for m, pth, summ in CP:
+    o = {"tags": ["centralplanner"], "summary": summ, "security": [{"cpKey": []}, {"cpKeyQuery": []}],
+         "responses": {"200": {"description": "CentralPlanner-shaped JSON"}, "default": {"description": "error: {\"error\", \"description\"}"}}}
+    if "{id}" in pth:
+        o["parameters"] = [{"name": "id", "in": "path", "required": True, "schema": S}]
+    paths.setdefault(pth, {})[m] = o
+
 spec = {
     "openapi": "3.1.0",
     "info": {"title": "{{PRODUCT_NAME}} API", "version": "1",
              "description": "Reservation API: availability and booking for the widget, guest manage links, and the venue admin. "
                             "Times are RFC 3339 with offset; dates are the venue's business dates; money is in euro cents."},
     "servers": [{"url": "/"}],
-    "tags": [{"name": "widget"}, {"name": "guest"}, {"name": "admin"}, {"name": "system"}],
+    "tags": [{"name": "widget"}, {"name": "guest"}, {"name": "admin"}, {"name": "system"}, {"name": "centralplanner", "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Configuration and contacts are read-only (405)."}],
     "paths": paths,
-    "components": {"schemas": schemas, "securitySchemes": {"admin": {"type": "http", "scheme": "bearer", "description": "A team member's access token (Eurobase Auth), or a venue API key (vk_…) for integrations. "
+    "components": {"schemas": schemas, "securitySchemes": {"cpKey": {"type": "apiKey", "in": "header", "name": "x-api-key", "description": "a venue API key (vk_…), CentralPlanner-compatible endpoints only"},
+    "cpKeyQuery": {"type": "apiKey", "in": "query", "name": "apikey", "description": "the same in the query (as CentralPlanner allows; the header is better: URLs end up in logs)"}, "admin": {"type": "http", "scheme": "bearer", "description": "A team member's access token (Eurobase Auth), or a venue API key (vk_…) for integrations. "
     "Team members and API keys have one of three access levels for a venue: view (day plan and bookings, read only), book (also book, change and cancel; blocks, guests, attachments, emails) "
     "and admin (also settings, backups, GDPR export and delete). Each operation names the level it needs (Access, x-access). "
     "A key belongs to one venue and acts with its level, but never manages the team, API keys or backups, never exports or erases guest data, never changes the manage link address and never sends test emails: that takes a signed-in admin (x-person-only). "

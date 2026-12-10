@@ -838,5 +838,6 @@
   "newsletterWithdrawn": "Unsubscribed from the newsletter.",
   "newsletterCsv": "Subscribers (CSV)",
   "newsletterCsvHint": "Guests who confirmed the newsletter, for your newsletter tool",
-  "newsletterExported": "Subscriber list downloaded."
+  "newsletterExported": "Subscriber list downloaded.",
+  "apiCpHint": "Coming from CentralPlanner? Your existing integrations can keep using its API shape: the same keys work at /api/… (availabilities, reservations, bookings, contacts, areas, tables, tags) with the header {header}."
 }
