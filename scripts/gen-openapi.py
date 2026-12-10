@@ -25,7 +25,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unconfirmed_account", "too_soon", "unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_seating", "invalid_fields", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "payment_required", "venue_paused", "billing_offline", "invalid_vat_id", "announcement", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "payment_required", "venue_paused", "billing_offline", "invalid_vat_id", "announcement", "too_many_threads", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 

@@ -75,8 +75,8 @@ func TestInbox(t *testing.T) {
 	// the venue reads: no internal note
 	tick()
 	d, err := svc.ReadThread(ctx, th.ID, v)
-	if err != nil || len(d.Messages) != 2 || d.Messages[1].Body != "Unter Einstellungen → Widget." {
-		t.Fatalf("venue read: %+v %v", d, err)
+	if err != nil || len(d.Messages) != 2 || d.Messages[1].Body != "Unter Einstellungen → Widget." || d.Messages[1].Author != "" || d.Messages[0].Author != "o@x.test" {
+		t.Fatalf("venue read (no superuser address): %+v %v", d, err)
 	}
 	if _, n, _ := svc.VenueThreads(ctx, v); n != 0 {
 		t.Fatalf("venue read: %d", n)
@@ -129,10 +129,21 @@ func TestInbox(t *testing.T) {
 	if _, n, _ := svc.VenueThreads(ctx, v); n != 1 {
 		t.Fatalf("from the platform: %d", n)
 	}
+	// at most MaxOpenThreads waiting for an answer
+	for i := 0; i < booking.MaxOpenThreads; i++ {
+		if _, err := svc.StartThread(ctx, v, booking.FromVenue, "o@x.test", "s", "b"); err != nil {
+			if !errors.Is(err, booking.ErrTooManyThreads) || i < booking.MaxOpenThreads-1 {
+				t.Fatalf("%d: %v", i, err)
+			}
+		}
+	}
+	if _, err := svc.StartThread(ctx, v, booking.FromVenue, "o@x.test", "s", "b"); !errors.Is(err, booking.ErrTooManyThreads) {
+		t.Fatalf("cap: %v", err)
+	}
 	// the export: the venue's threads with their messages, no notes
 	cs, err := svc.VenueConversations(ctx, v)
-	if err != nil || len(cs) != 2 {
-		t.Fatalf("export: %+v %v", cs, err)
+	if err != nil || len(cs) != 2+booking.MaxOpenThreads {
+		t.Fatalf("export: %d %v", len(cs), err)
 	}
 	for _, c := range cs {
 		for _, m := range c.Messages {
@@ -154,7 +165,7 @@ func TestInbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	var b booking.Backup
-	if err := json.NewDecoder(zr).Decode(&b); err != nil || len(b.Conversations) != 2 {
+	if err := json.NewDecoder(zr).Decode(&b); err != nil || len(b.Conversations) != 2+booking.MaxOpenThreads {
 		t.Fatalf("in the backup: %d %v", len(b.Conversations), err)
 	}
 }

@@ -265,7 +265,10 @@ func (n *Notifier) SendPlatform(ctx context.Context, kind, lang, to, logVenue, i
 		return ErrSkipped
 	}
 	log := platformLog(logVenue)
-	if kind != "platform_message" {
+	// written by people (superusers' messages, the inbox): not counted
+	// against the venue's automatic platform emails (billing warnings
+	// must not be crowded out); the inbox limits posting itself
+	if kind != "platform_message" && kind != "platform_inbox_message" && kind != "platform_inbox_venue" {
 		count, err := n.Svc.Store.CountEmails(ctx, log, n.now().Add(-24*time.Hour))
 		if err != nil {
 			return err

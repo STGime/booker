@@ -32,10 +32,23 @@ func inboxFail(w http.ResponseWriter, err error) {
 		writeJSON(w, 409, apiError{Code: "announcement", Message: err.Error()})
 		return
 	}
+	if errors.Is(err, booking.ErrTooManyThreads) {
+		writeJSON(w, 409, apiError{Code: "too_many_threads", Message: err.Error()})
+		return
+	}
 	fail(w, err)
 }
 
 // ---- the venue's side ----
+
+// postAllowed: a venue writes at most 30 messages a day (per instance).
+func (a *API) postAllowed(w http.ResponseWriter, venueID string) bool {
+	if !a.msgLim.allow(venueID) {
+		writeJSON(w, 429, apiError{Code: "rate_limited", Message: "that's a lot of messages for today: we'll answer the ones you sent"})
+		return false
+	}
+	return true
+}
 
 func (a *API) venueInbox(w http.ResponseWriter, r *http.Request) {
 	ts, n, err := a.svc.VenueThreads(r.Context(), r.PathValue("venue"))
@@ -53,6 +66,9 @@ func (a *API) venueStartThread(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	venueID := r.PathValue("venue")
+	if !a.postAllowed(w, venueID) {
+		return
+	}
 	t, err := a.svc.StartThread(r.Context(), venueID, booking.FromVenue, who(r).Email, in.Subject, in.Body)
 	if err != nil {
 		inboxFail(w, err)
@@ -79,6 +95,9 @@ func (a *API) venueReply(w http.ResponseWriter, r *http.Request) {
 	var in struct{ Body string }
 	if err := decode(r, &in); err != nil {
 		bad(w, err.Error())
+		return
+	}
+	if !a.postAllowed(w, r.PathValue("venue")) {
 		return
 	}
 	t, _, err := a.svc.Reply(r.Context(), r.PathValue("thread"), r.PathValue("venue"), who(r).Email, in.Body, false)

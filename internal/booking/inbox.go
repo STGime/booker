@@ -29,6 +29,12 @@ const MaxMessageBody = 5000
 // ErrAnnouncement: announcements take no replies.
 var ErrAnnouncement = errors.New("announcements take no replies")
 
+// MaxOpenThreads: conversations a venue may have waiting for an answer.
+const MaxOpenThreads = 10
+
+// ErrTooManyThreads: the venue has MaxOpenThreads waiting already.
+var ErrTooManyThreads = errors.New("too many open conversations: please write in one of them")
+
 // ThreadView: a thread in a list, with whether the reader has unread
 // messages in it.
 type ThreadView struct {
@@ -67,6 +73,21 @@ func (s *Service) StartThread(ctx context.Context, venueID, from, author, subjec
 	}
 	if _, err := s.Store.GetVenue(ctx, venueID); err != nil {
 		return store.Thread{}, err
+	}
+	if from == FromVenue {
+		ts, err := s.Store.Threads(ctx, venueID)
+		if err != nil {
+			return store.Thread{}, err
+		}
+		n := 0
+		for _, t := range ts {
+			if t.Status == store.ThreadOpen {
+				n++
+			}
+		}
+		if n >= MaxOpenThreads {
+			return store.Thread{}, ErrTooManyThreads
+		}
 	}
 	now := s.Now().UTC()
 	t := store.Thread{ID: newID(), VenueID: venueID, Subject: subject, Status: store.ThreadOpen, CreatedAt: now, CreatedBy: author,
@@ -163,6 +184,9 @@ func (s *Service) ReadThread(ctx context.Context, threadID, venueID string) (Thr
 		}
 		out.Messages = append(out.Messages, m)
 	}
+	if venueID != "" {
+		out = forVenue(out)
+	}
 	return out, s.markRead(ctx, t.ID, party(venueID))
 }
 
@@ -206,6 +230,7 @@ func (s *Service) VenueThreads(ctx context.Context, venueID string) ([]ThreadVie
 		if u {
 			unread++
 		}
+		t.CreatedBy = "" // not who on the platform wrote
 		out = append(out, ThreadView{Thread: t, Unread: u})
 	}
 	return out, unread, nil
@@ -266,9 +291,28 @@ func (s *Service) VenueConversations(ctx context.Context, venueID string) ([]Thr
 				d.Messages = append(d.Messages, m)
 			}
 		}
-		out = append(out, d)
+		out = append(out, forVenue(d))
 	}
 	return out, nil
+}
+
+// forVenue: what a venue sees of a thread: not who on the platform's side
+// wrote (the team writes).
+func forVenue(d ThreadDetail) ThreadDetail {
+	if d.Thread.LastFrom == FromPlatform && d.Thread.Announcement || d.Thread.CreatedBy != "" && isPlatformStart(d) {
+		d.Thread.CreatedBy = ""
+	}
+	for i := range d.Messages {
+		if d.Messages[i].From == FromPlatform {
+			d.Messages[i].Author = ""
+		}
+	}
+	return d
+}
+
+// isPlatformStart: the platform wrote the thread's first message.
+func isPlatformStart(d ThreadDetail) bool {
+	return len(d.Messages) > 0 && d.Messages[0].From == FromPlatform
 }
 
 // thread: a thread the reader may see: a venue its own and the
