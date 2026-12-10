@@ -54,7 +54,7 @@ func setup(t *testing.T, mut ...func(*engine.Venue)) (*notify.Notifier, *notify.
 
 func bowl(start time.Time, email, lang string) booking.Request {
 	return booking.Request{OfferID: "bowling", Guests: 4, Date: start.In(berlin).Format("2006-01-02"), Duration: 120,
-		Start: start, Name: "Anna <b>K</b>", Email: email, Phone: "+49 30 1", Lang: lang, Channel: engine.Online}
+		Start: start, Name: "Anna & K <3", Email: email, Phone: "+49 30 1", Lang: lang, Channel: engine.Online}
 }
 
 func sat(hh int) time.Time { return time.Date(2026, 12, 5, hh, 0, 0, 0, berlin) }
@@ -124,16 +124,16 @@ func TestBookingSendsConfirmationAndStaffNotice(t *testing.T) {
 	if m.From != "Schwarzlicht-Insel <reservations@mail.example>" || m.ReplyTo != "info@venue.example" {
 		t.Errorf("from %q reply %q", m.From, m.ReplyTo)
 	}
-	for _, want := range []string{"Hallo Anna &lt;b&gt;K&lt;/b&gt;", "Dark Olympic Bowling", "16:00–18:00", "60,00 €",
+	for _, want := range []string{"Hallo Anna &amp; K &lt;3", "Dark Olympic Bowling", "16:00–18:00", "60,00 €",
 		"https://venue.example/book#booking=" + b.ID, "token=" + b.ManageToken, "Buchung ändern oder stornieren", strings.ToUpper(b.ID[:8])} {
 		if !strings.Contains(m.HTML, want) {
 			t.Errorf("html lacks %q", want)
 		}
 	}
-	if strings.Contains(m.HTML, "<b>K</b>") || strings.Contains(m.HTML, "#old") {
+	if strings.Contains(m.HTML, "K <3") || strings.Contains(m.HTML, "#old") {
 		t.Error("guest name not escaped or old fragment kept")
 	}
-	if !strings.Contains(m.Text, "Hallo Anna <b>K</b>,") || !strings.Contains(m.Text, "Gesamt: 60,00 €") {
+	if !strings.Contains(m.Text, "Hallo Anna & K <3,") || !strings.Contains(m.Text, "Gesamt: 60,00 €") {
 		t.Errorf("text:\n%s", m.Text)
 	}
 	if len(m.Attachments) != 1 || !strings.Contains(string(m.Attachments[0].Content), "DTSTART:20261205T150000Z") {
@@ -143,7 +143,7 @@ func TestBookingSendsConfirmationAndStaffNotice(t *testing.T) {
 		t.Error("no idempotency key")
 	}
 	staff := capt.To("team@venue.example")
-	if len(staff) != 1 || staff[0].ReplyTo != "anna@example.com" || !strings.HasPrefix(staff[0].Subject, "Neue Buchung: Anna <b>K</b>, Sa., 05.12.2026 16:00, 4 Personen") {
+	if len(staff) != 1 || staff[0].ReplyTo != "anna@example.com" || !strings.HasPrefix(staff[0].Subject, "Neue Buchung: Anna & K <3, Sa., 05.12.2026 16:00, 4 Personen") {
 		t.Fatalf("staff: %+v", staff)
 	}
 	if strings.Contains(staff[0].HTML, "token=") {
@@ -169,7 +169,7 @@ func TestVenueTemplatesOverrideDefaultsPerLanguage(t *testing.T) {
 	n.Notify(ctx, notify.Booked, b2, engine.Online, "", true)
 
 	en := capt.To("en@example.com")[0]
-	if en.Subject != "See you, Anna <b>K</b>! {unknown}" || !strings.HasPrefix(en.Text, "Bring socks.\n\nWhat: Dark Olympic Bowling") {
+	if en.Subject != "See you, Anna & K <3! {unknown}" || !strings.HasPrefix(en.Text, "Bring socks.\n\nWhat: Dark Olympic Bowling") {
 		t.Errorf("custom en: %q\n%s", en.Subject, en.Text)
 	}
 	if strings.Contains(en.Text, "Change or cancel") || strings.Contains(en.HTML, "{manage}") || strings.Contains(en.HTML, "{refund}") {

@@ -34,7 +34,7 @@ var salutations = map[string]bool{"": true, "mr": true, "ms": true, "mx": true}
 
 func cleanProfile(p store.GuestProfile) (store.GuestProfile, error) {
 	for _, f := range []*string{&p.Salutation, &p.Name, &p.Company, &p.Street, &p.Zip, &p.City, &p.Country, &p.Email, &p.Phone, &p.Phone2} {
-		*f = strings.TrimSpace(*f)
+		*f = engine.CleanLine(*f)
 		if utf8.RuneCountInString(*f) > MaxProfileField || strings.ContainsAny(*f, "\r\n") {
 			return p, fmt.Errorf("%w: guest fields are one line of at most %d characters", ErrInvalid, MaxProfileField)
 		}
@@ -113,7 +113,7 @@ func (s *Service) CreateGuest(ctx context.Context, venueID string, p store.Guest
 	if p.Fields, err = s.guestFields(ctx, venueID, p.Fields); err != nil {
 		return Guest{}, err
 	}
-	note = strings.TrimSpace(note)
+	note = engine.CleanText(note)
 	if p.Name == "" && p.Company == "" {
 		return Guest{}, fmt.Errorf("%w: a guest needs a name or a company", ErrInvalid)
 	}
@@ -353,7 +353,7 @@ func cleanTags(in []string) ([]string, error) {
 	var out []string
 	seen := map[string]bool{}
 	for _, t := range in {
-		t = strings.Join(strings.Fields(t), " ")
+		t = engine.CleanLine(t)
 		if t == "" || seen[strings.ToLower(t)] {
 			continue
 		}

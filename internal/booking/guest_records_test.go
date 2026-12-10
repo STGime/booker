@@ -2,6 +2,7 @@ package booking_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/STGime/booker/internal/booking"
@@ -34,10 +35,14 @@ func TestGuestRecordAndCreate(t *testing.T) {
 			t.Errorf("search %q: %+v", q, gs)
 		}
 	}
-	for name, p := range map[string]store.GuestProfile{"salutation": {Salutation: "dr"}, "email": {Email: "nope"}, "long": {City: string(make([]byte, 201))}, "newline": {Street: "a\nb"}} {
+	for name, p := range map[string]store.GuestProfile{"salutation": {Salutation: "dr"}, "email": {Email: "nope"}, "long": {City: strings.Repeat("x", 201)}} {
 		if _, err := s.SetGuestProfile(ctx, venue, b.GuestKey, p); !errors.Is(err, booking.ErrInvalid) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+	// line breaks and markup are cleaned away, not stored
+	if p, err := s.SetGuestProfile(ctx, venue, b.GuestKey, store.GuestProfile{Street: "a\nb", City: "<b>Berlin</b>"}); err != nil || p.Profile == nil || p.Profile.Street != "a b" || p.Profile.City != "Berlin" {
+		t.Errorf("cleaned: %+v %v", p, err)
 	}
 
 	// a club created by hand, before its first booking
