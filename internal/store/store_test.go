@@ -1122,3 +1122,42 @@ func TestStoreInvites(t *testing.T) {
 		})
 	}
 }
+
+// UC #29: who did what on a booking, kept with the venue (restores keep
+// it), deleted with the venue
+func TestAuditLog(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			t.Cleanup(func() { _ = s.DeleteVenue(ctx, "au") })
+			base := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+			for i, a := range []string{"created", "changed", "cancelled"} {
+				e := store.AuditEntry{ID: fmt.Sprintf("au-%d", i), VenueID: "au", BookingID: "b1", At: base.Add(time.Duration(i) * time.Minute),
+					Actor: "anna@example.com", Action: a, Detail: "Sa., 12.12. 16:00–18:00"}
+				if err := s.InsertAudit(ctx, e); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_ = s.InsertAudit(ctx, store.AuditEntry{ID: "au-x", VenueID: "au", BookingID: "b2", At: base, Actor: "x", Action: "created"})
+			_ = s.InsertAudit(ctx, store.AuditEntry{ID: "au-y", VenueID: "other", BookingID: "b1", At: base, Actor: "x", Action: "created"})
+			t.Cleanup(func() { _ = s.DeleteVenue(ctx, "other") })
+			es, err := s.BookingAudit(ctx, "au", "b1")
+			if err != nil || len(es) != 3 || es[0].Action != "created" || es[2].Action != "cancelled" || es[1].Actor != "anna@example.com" || !es[0].At.Equal(base) {
+				t.Fatalf("%v %+v", err, es)
+			}
+			// restoring a backup (DeleteVenueData) keeps the log
+			if err := s.DeleteVenueData(ctx, "au"); err != nil {
+				t.Fatal(err)
+			}
+			if es, _ := s.BookingAudit(ctx, "au", "b1"); len(es) != 3 {
+				t.Fatalf("after restore: %d", len(es))
+			}
+			if err := s.DeleteVenue(ctx, "au"); err != nil {
+				t.Fatal(err)
+			}
+			if es, _ := s.BookingAudit(ctx, "au", "b1"); len(es) != 0 {
+				t.Fatalf("after deleting the venue: %d", len(es))
+			}
+		})
+	}
+}

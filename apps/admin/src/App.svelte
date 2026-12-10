@@ -347,10 +347,32 @@
   // ---- details ----
   function openBar(b) {
     if (justDragged) return; // the click that ends a drag
-    panel = { kind: 'detail', bar: b, error: '', files: null, fileMsg: '', notify: true, mails: null, mailMsg: '' };
+    panel = { kind: 'detail', bar: b, error: '', files: null, fileMsg: '', notify: true, mails: null, mailMsg: '', history: null };
     if (b.kind === 'booking') {
       loadFiles(panel);
       loadEmails(panel);
+      loadHistory(panel);
+    }
+  }
+
+  // ---- who did what (#29) ----
+  async function loadHistory(p) {
+    try {
+      p.history = await c.history(p.bar.booking.id);
+    } catch {
+      p.history = [];
+    }
+  }
+  const actorName = (a) => (a === 'guest' ? t('actorGuest') : a === 'system' ? t('actorSystem') : a === 'demo' ? t('actorDemo') : a === 'admin token' ? t('developer') : a);
+  // what the booking looked like after the change: "Sa., 12.12. 16:00–18:00 · 6"
+  function historyDetail(h) {
+    try {
+      const d = JSON.parse(h.detail || '{}');
+      if (!d.start) return '';
+      const s = minuteOf(d.start, tz, d.date), e = minuteOf(d.end, tz, d.date);
+      return `${fmtDate(d.date)} ${formatMinutes(s, fmt)}–${formatMinutes(e, fmt)} · ${t('guestsCount', { n: d.guests })}`;
+    } catch {
+      return '';
     }
   }
 
@@ -997,6 +1019,23 @@
               {/if}
               {#if panel.fileMsg}<p class="error" role="alert">{panel.fileMsg}</p>{/if}
             </section>
+            <section class="files" aria-label={t('historySection')}>
+              <h3>{t('historySection')}</h3>
+              {#if panel.history === null}
+                <p class="hint-text">{t('loading')}</p>
+              {:else if !panel.history.length}
+                <p class="hint-text">{t('historyEmpty')}</p>
+              {:else}
+                <ul class="history">
+                  {#each panel.history as h (h.id)}
+                    <li>
+                      <span>{t(`audit_${h.action}`)} <span class="hint-text">· {actorName(h.actor)}</span></span>
+                      <span class="hint-text">{mailTime(h.at)}{#if historyDetail(h)}{" · "}{historyDetail(h)}{/if}</span>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </section>
             {#if bk.email}
               <section class="files" aria-label={t('emailsSection')}>
                 <h3>{t('emailsSection')}</h3>
@@ -1154,6 +1193,8 @@
   .bar.dragging { opacity: 0.35; cursor: grabbing; }
   /* coloured bars: white text with a dark outline, readable on any colour mix */
   .bar.colored { color: #fff; font-weight: 600; text-shadow: -1px -1px 0 rgba(0,0,0,0.55), 1px -1px 0 rgba(0,0,0,0.55), -1px 1px 0 rgba(0,0,0,0.55), 1px 1px 0 rgba(0,0,0,0.55), 0 0 3px rgba(0,0,0,0.5); }
+  .files .history li { flex-direction: column; align-items: flex-start; gap: 1px; }
+  .files .history li + li { margin-top: 6px; }
   .transfer { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: #fff4dc; color: #7a4b00; font-size: 0.9rem; }
   .transfer.overdue { background: #fdeceb; color: var(--bad); }
   .known { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 10px; background: var(--primary-soft); font-size: 0.85rem; color: var(--ink); }

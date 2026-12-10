@@ -229,6 +229,11 @@ type Store interface {
 	DeleteInvite(ctx context.Context, venueID, id string) error
 	VenueInvites(ctx context.Context, venueID string) ([]Invite, error)
 	EmailInvites(ctx context.Context, email string) ([]Invite, error)
+	// InsertAudit records who did what on a booking; BookingAudit lists a
+	// booking's entries, oldest first. Kept through restores, deleted with
+	// the venue.
+	InsertAudit(ctx context.Context, e AuditEntry) error
+	BookingAudit(ctx context.Context, venueID, bookingID string) ([]AuditEntry, error)
 	// PutErasure records a deletion (again: its time is moved to the later
 	// one); Erasures lists a venue's.
 	PutErasure(ctx context.Context, e Erasure) error
@@ -689,4 +694,17 @@ type Question struct {
 	Lang       string     `json:"lang"`
 	CreatedAt  time.Time  `json:"created_at"`
 	AnsweredAt *time.Time `json:"answered_at"`
+}
+
+// AuditEntry: one thing someone did to a booking. Actor is the person's
+// email, "API key …", "guest" or "system"; Detail describes the booking
+// after the change (times, guests, no guest data).
+type AuditEntry struct {
+	ID        string    `json:"id"`
+	VenueID   string    `json:"venue_id"`
+	BookingID string    `json:"booking_id"`
+	At        time.Time `json:"at"`
+	Actor     string    `json:"actor"`
+	Action    string    `json:"action"`
+	Detail    string    `json:"detail"`
 }

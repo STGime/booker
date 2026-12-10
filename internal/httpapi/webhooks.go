@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/internal/webhook"
@@ -203,4 +204,5 @@ func (a *API) seriesHooks(ctx context.Context, ev notify.Event, res booking.Seri
 		}
 	}
 	a.fireHooks(ctx, "", hookEvent(ev, ""), ids...)
+	a.auditIDs(ctx, auditAction(ev, store.Booking{}, engine.Staff, ""), actor(ctx, engine.Staff), ids...)
 }

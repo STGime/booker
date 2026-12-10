@@ -138,6 +138,7 @@ func (s *Eurobase) schema() map[string][]col {
 		// member_id, not user_id: that column is the RLS owner
 		s.t("memberships"): {id, txt("venue_id"), txt("member_id"), txt("email"), txt("role"), ts("created_at"), owner},
 		s.t("erasures"):    {id, txt("venue_id"), txt("guest_key"), ts("created_at"), owner},
+		s.t("audit"):       {id, txt("venue_id"), txt("booking_id"), ts("at"), txt("actor"), txt("action"), txt("detail"), owner},
 		s.t("invites"):     {id, txt("venue_id"), txt("email"), txt("email_key"), txt("role"), txt("invited_by"), ts("created_at"), ts("expires_at"), owner},
 		s.t("optouts"):     {id, txt("venue_id"), txt("email_hash"), ts("created_at"), owner},
 		s.t("plans"):       {id, txt("plan"), tsN("trial_ends"), ts("updated_at"), owner},
@@ -1158,7 +1159,7 @@ func (s *Eurobase) DeleteVenue(ctx context.Context, venueID string) error {
 		}
 	}
 	// rows that DeleteVenueData keeps (the venue lives on there)
-	for _, table := range []string{"emails", "api_keys", "erasures", "optouts", "invites", "webhooks", "webhook_deliveries"} {
+	for _, table := range []string{"emails", "api_keys", "erasures", "optouts", "invites", "webhooks", "webhook_deliveries", "audit"} {
 		type row struct {
 			ID string `json:"id"`
 		}
@@ -1329,4 +1330,16 @@ func (s *Eurobase) EmailInvites(ctx context.Context, email string) ([]Invite, er
 		is = []Invite{}
 	}
 	return is, err
+}
+
+func (s *Eurobase) InsertAudit(ctx context.Context, e AuditEntry) error {
+	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("audit"), nil, e, nil)
+}
+
+func (s *Eurobase) BookingAudit(ctx context.Context, venueID, bookingID string) ([]AuditEntry, error) {
+	return list[AuditEntry](ctx, s, s.t("audit"), url.Values{
+		"venue_id":   eq(venueID),
+		"booking_id": eq(bookingID),
+		"order":      {"at.asc"},
+	})
 }

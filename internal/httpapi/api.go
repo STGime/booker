@@ -241,6 +241,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.book(a.adminCancel))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/confirm", a.book(a.adminConfirm))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/transfer-received", a.book(a.transferReceived))
+	m.HandleFunc("GET /v1/admin/bookings/{id}/history", a.view(a.bookingHistory))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/decline", a.book(a.adminDecline))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/stage", a.book(a.adminStage))
 	m.HandleFunc("PUT /v1/admin/bookings/{id}/fields", a.book(a.adminFields))
@@ -1069,6 +1070,11 @@ func (a *API) adminStage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.fireHooks(r.Context(), b.VenueID, webhook.Changed, b.ID)
+	if b.Stage == store.StageNoShow {
+		a.audit(r.Context(), AuditNoShow, actor(r.Context(), engine.Staff), b)
+	} else {
+		a.audit(r.Context(), AuditNoShowUndone, actor(r.Context(), engine.Staff), b)
+	}
 	writeJSON(w, 200, staffView(b))
 }
 
@@ -1086,6 +1092,7 @@ func (a *API) adminFields(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.fireHooks(r.Context(), b.VenueID, webhook.Changed, b.ID)
+	a.audit(r.Context(), AuditFields, actor(r.Context(), engine.Staff), b)
 	writeJSON(w, 200, staffView(b))
 }
 
