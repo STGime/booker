@@ -10,6 +10,10 @@
   let email = $state('');
   let role = $state('book');
   const roles = ['view', 'book', 'admin'];
+  // A venue always keeps at least one admin: the only admin can be neither
+  // removed nor demoted (the API refuses with last_owner as well).
+  const admins = $derived((list || []).filter((m) => normRole(m.role) === 'admin').length);
+  const soleAdmin = (m) => normRole(m.role) === 'admin' && admins <= 1;
   let busy = $state(false);
   let err = $state('');
   let msg = $state('');
@@ -74,20 +78,22 @@
             <tr>
               <td class="who">{m.email}{#if m.user_id === me}<span class="you">{t('you')}</span>{/if}</td>
               <td>
-                <select aria-label={t('roleOf', { email: m.email })} value={normRole(m.role)} disabled={busy}
+                <select aria-label={t('roleOf', { email: m.email })} value={normRole(m.role)} disabled={busy || soleAdmin(m)}
+                  title={soleAdmin(m) ? t('err_last_owner') : undefined}
                   onchange={(e) => run(() => client.setRole(m.user_id, e.currentTarget.value), t('roleChanged'))}>
                   {#each roles as r}<option value={r}>{t(`role_${r}`)}</option>{/each}
                 </select>
               </td>
               <td class="muted">{day(m.created_at)}</td>
               <td class="r">
-                <button class="ghost danger" disabled={busy} aria-label={t('removeMemberNamed', { email: m.email })}
+                <button class="ghost danger" disabled={busy || soleAdmin(m)} title={soleAdmin(m) ? t('err_last_owner') : undefined} aria-label={t('removeMemberNamed', { email: m.email })}
                   onclick={() => confirm(t('confirmRemoveMember', { email: m.email })) && run(() => client.removeMember(m.user_id), t('memberRemoved'))}>{t('remove')}</button>
               </td>
             </tr>
           {/each}
         </tbody>
       </table>
+      {#if admins === 1}<p class="muted hint">{t('soleAdminHint')}</p>{/if}
     {/if}
     {#if err}<p class="error" role="alert">{err}</p>{/if}
     {#if msg}<p class="ok" role="status">{msg}</p>{/if}

@@ -372,6 +372,7 @@
   "importNothing": "Nothing to import",
   "importDone": "Done: {created} new guests, {updated} completed.",
   "err_not_contact_export": "This doesn't look like a CentralPlanner contacts export (no name or company column).",
+  "soleAdminHint": "The only admin can't be removed or given another role. Make someone else admin first.",
   "err_last_owner": "A venue needs at least one admin.",
   "err_too_many_venues": "You already have the most venues one account can create. Contact us for more.",
   "err_account_suspended": "This account is suspended.",

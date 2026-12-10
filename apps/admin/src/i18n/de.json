@@ -372,6 +372,7 @@
   "importNothing": "Nichts zu importieren",
   "importDone": "Fertig: {created} neue Gäste, {updated} ergänzt.",
   "err_not_contact_export": "Das sieht nicht nach einem CentralPlanner-Kontakte-Export aus (keine Spalte für Name oder Firma).",
+  "soleAdminHint": "Der einzige Admin kann weder entfernt werden noch eine andere Rolle bekommen. Mache zuerst jemand anderen zum Admin.",
   "err_last_owner": "Eine Location braucht mindestens einen Admin.",
   "err_too_many_venues": "Du hast schon die maximale Zahl an Locations für ein Konto. Melde dich bei uns für mehr.",
   "err_account_suspended": "Dieses Konto ist gesperrt.",
