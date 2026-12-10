@@ -7446,6 +7446,10 @@
      "requestOnly": {
       "type": "boolean"
      },
+     "onlineOff": {
+      "$ref": "#/components/schemas/OnlineOff",
+      "description": "the whole offer is off online (open-ended: hidden from guests; until a date: bookable after it). Staff can still book it"
+     },
      "price": {
       "type": "object",
       "properties": {

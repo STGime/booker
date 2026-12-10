@@ -487,7 +487,7 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := e.Venue()
-	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: v.Offers, Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
+	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: publicOffers(v.Offers), Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
 		Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff, Newsletter: a.newsletterOffer(v)})
 }
 
@@ -1522,6 +1522,23 @@ func (a *API) restoreBackup(w http.ResponseWriter, r *http.Request, data []byte)
 
 // publicTypes: resource types as guests may see them (without the team's
 // notes on what is switched off online).
+// publicOffers: the offers guests see. An offer that is off online with
+// no end date is left out; one off until a date stays (it is bookable
+// after), without the team's note.
+func publicOffers(os []engine.Offer) []engine.Offer {
+	out := []engine.Offer{}
+	for _, o := range os {
+		if o.OnlineOff != nil {
+			if o.OnlineOff.Until == "" {
+				continue
+			}
+			o.OnlineOff = &engine.OnlineOff{Until: o.OnlineOff.Until}
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
 func publicTypes(ts []engine.ResourceType) []engine.ResourceType {
 	out := make([]engine.ResourceType, len(ts))
 	for i, t := range ts {

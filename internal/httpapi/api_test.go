@@ -482,6 +482,39 @@ func TestPublicVenueHidesOnlineOffNotes(t *testing.T) {
 	}
 }
 
+func TestPublicVenueOfflineOffers(t *testing.T) {
+	ts, svc := server(t)
+	ctx := context.Background()
+	e, _ := svc.Engine(ctx, "schwarzlicht-insel")
+	vv := e.Venue()
+	vv.Offers[0].OnlineOff = &engine.OnlineOff{Note: "league season"}                // open-ended: hidden
+	vv.Offers[1].OnlineOff = &engine.OnlineOff{Until: "2026-12-06", Note: "repairs"} // until a date: shown, no note
+	if err := svc.SetVenue(ctx, vv); err != nil {
+		t.Fatal(err)
+	}
+	var pv struct {
+		Offers []struct {
+			ID        string
+			OnlineOff *engine.OnlineOff
+		}
+	}
+	call(t, "GET", ts.URL+v, "", nil, &pv)
+	for _, o := range pv.Offers {
+		if o.ID == vv.Offers[0].ID {
+			t.Fatal("open-ended offline offer shown")
+		}
+		if o.ID == vv.Offers[1].ID && (o.OnlineOff == nil || o.OnlineOff.Until != "2026-12-06" || o.OnlineOff.Note != "") {
+			t.Fatalf("dated offline offer: %+v", o.OnlineOff)
+		}
+	}
+	// its times are not offered online, staff still book
+	var av struct{ Slots []any }
+	call(t, "GET", ts.URL+v+"/availability?offer="+vv.Offers[0].ID+"&guests=4&date=2026-12-05&duration=60", "", nil, &av)
+	if len(av.Slots) != 0 {
+		t.Fatalf("offline offer has times: %d", len(av.Slots))
+	}
+}
+
 func TestPublicVenueCarriesTheme(t *testing.T) {
 	ts, _ := server(t)
 	var cfg map[string]any

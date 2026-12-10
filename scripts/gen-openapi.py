@@ -47,7 +47,7 @@ schemas = {
                   "requirements": arr(obj({"typeId": S, "count": {"type": "object", "description": "fixed count ({fixed}), one per n guests ({perGuests, max}) or tables by seats ({bySeats: true}: the fewest free tables, preferably neighbours, whose seats fit the group)"},
                                            "offset": {**I, "description": "minutes after the booking start"}, "duration": {**I, "description": "0 = the booking's duration"},
                                            "alternatives": {**arr(S), "maxItems": 5, "description": "other resource types that can serve this part (same start grid, unit and kind); guests may choose with seating"}})),
-                  "durations": arr(I), "minGuests": I, "maxGuests": I, "leadTime": {**I, "description": "minutes"}, "requestOnly": B,
+                  "durations": arr(I), "minGuests": I, "maxGuests": I, "leadTime": {**I, "description": "minutes"}, "requestOnly": B, "onlineOff": {**ref("OnlineOff"), "description": "the whole offer is off online (open-ended: hidden from guests; until a date: bookable after it). Staff can still book it"},
                   "price": obj({"perPerson": CENTS, "perBooking": CENTS,
                                 "perUnit": {**CENTS, "description": "per booked resource of unitType, e.g. per lane"},
                                 "unitType": {**S, "description": "exclusive resource type the offer books"}, "perHour": B, "deposit": CENTS,

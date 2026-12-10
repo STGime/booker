@@ -877,5 +877,7 @@
   "hook_booking_paid": "Deposit paid",
   "newsletterResend": "Send confirmation again",
   "newsletterResent": "Confirmation email sent again.",
-  "err_too_soon": "Just sent – please try again in a few minutes."
+  "err_too_soon": "Just sent – please try again in a few minutes.",
+  "offerOnlineBookable": "Bookable online",
+  "offerOffHint": "Guests can't book this offer online until the date (or until you switch it on again: leave the date empty). Other offers using the same lanes and tables stay bookable. The team can still book it, and existing bookings stay."
 }

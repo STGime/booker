@@ -314,6 +314,9 @@ func (e *Engine) try(o Offer, q Query, day time.Time, s Minutes, occ []Allocatio
 		return Option{}, false
 	}
 	if q.Channel != Staff {
+		if o.OnlineOff.On(day.Format("2006-01-02")) { // the offer is off online
+			return Option{}, false
+		}
 		if o.LeadTime > 0 && start.Before(q.Now.Add(time.Duration(o.LeadTime)*time.Minute)) {
 			return Option{}, false
 		}

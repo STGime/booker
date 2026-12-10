@@ -877,5 +877,7 @@
   "hook_booking_paid": "Anzahlung bezahlt",
   "newsletterResend": "Bestätigung erneut senden",
   "newsletterResent": "Bestätigungs-E-Mail erneut gesendet.",
-  "err_too_soon": "Gerade erst gesendet – bitte in ein paar Minuten noch einmal."
+  "err_too_soon": "Gerade erst gesendet – bitte in ein paar Minuten noch einmal.",
+  "offerOnlineBookable": "Online buchbar",
+  "offerOffHint": "Gäste können dieses Angebot bis zum Datum nicht online buchen (oder bis ihr es wieder einschaltet: Datum leer lassen). Andere Angebote mit denselben Bahnen und Tischen bleiben buchbar. Das Team kann es weiter buchen, bestehende Buchungen bleiben."
 }

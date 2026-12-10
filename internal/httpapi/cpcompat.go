@@ -165,7 +165,7 @@ func (a *API) cpAreaJSON(v engine.Venue, o engine.Offer, pos int, withTables boo
 		dur = int(o.Durations[0])
 	}
 	m := map[string]any{"id": o.ID, "account_id": v.ID, "name": cpOfferName(o, v.DefaultLang), "position": pos + 1,
-		"default_duration": dur, "max_slots": o.MaxGuests, "online_status": cpBookable(o)} // what this API can book
+		"default_duration": dur, "max_slots": o.MaxGuests, "online_status": cpBookable(o) && !o.OnlineOff.On(a.cpToday(v))} // what this API can book
 	if withTables {
 		today := a.cpToday(v)
 		var ts []map[string]any
