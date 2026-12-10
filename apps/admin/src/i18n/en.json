@@ -772,5 +772,17 @@
   "questionReply": "Reply by email",
   "questionMarkAnswered": "Mark as answered",
   "questionDeleteConfirm": "Delete this question?",
-  "questionReplySubject": "Your question"
+  "questionReplySubject": "Your question",
+  "offline": "offline",
+  "online": "online",
+  "offlineHint": "Not bookable online on this day; the team can still book it.",
+  "onlineBookable": "Bookable online",
+  "offUntil": "Off until (incl.)",
+  "offNote": "Note for the team",
+  "offNotePlaceholder": "e.g. rain, repair",
+  "offHint": "Guests can't book it online until the date (or until you switch it on again: leave the date empty). The team can still book it, and existing bookings stay.",
+  "unitOnline": "Bookable online: click to switch off (e.g. a broken lane)",
+  "unitOffline": "Not bookable online: click to switch on again",
+  "cfg_online_off_date": "{what}: “{date}” is not a valid date.",
+  "cfg_online_off_note": "{what}: the note may have at most {max} characters."
 }

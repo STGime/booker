@@ -285,6 +285,9 @@ func (e *Engine) try(o Offer, q Query, day time.Time, s Minutes, occ []Allocatio
 		}
 	}
 	local := append([]Allocation(nil), occ...)
+	if q.Channel != Staff {
+		local = append(local, e.offline(day)...)
+	}
 	var allocs []Allocation
 	end := start
 	for _, rq := range o.Requirements {
@@ -804,4 +807,24 @@ func absDur(d time.Duration) time.Duration {
 		return -d
 	}
 	return d
+}
+
+// offline: what is switched off for online booking on the business day, as
+// allocations filling each such resource for the whole day (and the night
+// after, for venues open past midnight).
+func (e *Engine) offline(day time.Time) []Allocation {
+	date := day.Format("2006-01-02")
+	var out []Allocation
+	for _, r := range e.v.Resources {
+		t := e.types[r.TypeID]
+		if !t.OnlineOff.On(date) && !r.OnlineOff.On(date) {
+			continue
+		}
+		units := 1
+		if t.Pool {
+			units = max(r.Capacity, 1)
+		}
+		out = append(out, Allocation{ResourceID: r.ID, Start: e.at(day, 0), End: e.at(day, 48*60), Units: units})
+	}
+	return out
 }

@@ -772,5 +772,17 @@
   "questionReply": "Per E-Mail antworten",
   "questionMarkAnswered": "Als beantwortet markieren",
   "questionDeleteConfirm": "Diese Frage löschen?",
-  "questionReplySubject": "Deine Frage"
+  "questionReplySubject": "Deine Frage",
+  "offline": "offline",
+  "online": "online",
+  "offlineHint": "An diesem Tag nicht online buchbar; das Team kann es weiter buchen.",
+  "onlineBookable": "Online buchbar",
+  "offUntil": "Aus bis (einschl.)",
+  "offNote": "Notiz fürs Team",
+  "offNotePlaceholder": "z. B. Regen, Reparatur",
+  "offHint": "Gäste können es bis zum Datum nicht online buchen (oder bis ihr es wieder einschaltet: Datum leer lassen). Das Team kann es weiter buchen, bestehende Buchungen bleiben.",
+  "unitOnline": "Online buchbar: klicken zum Ausschalten (z. B. eine kaputte Bahn)",
+  "unitOffline": "Nicht online buchbar: klicken zum Einschalten",
+  "cfg_online_off_date": "{what}: „{date}“ ist kein gültiges Datum.",
+  "cfg_online_off_note": "{what}: Die Notiz darf höchstens {max} Zeichen haben."
 }

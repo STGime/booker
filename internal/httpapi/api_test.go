@@ -461,6 +461,27 @@ func TestAvailabilityForOwnBooking(t *testing.T) {
 	}
 }
 
+// What the team switched off online (and why) stays with the team.
+func TestPublicVenueHidesOnlineOffNotes(t *testing.T) {
+	ts, svc := server(t)
+	ctx := context.Background()
+	e, _ := svc.Engine(ctx, "schwarzlicht-insel")
+	vv := e.Venue()
+	vv.ResourceTypes[0].OnlineOff = &engine.OnlineOff{Note: "staff shortage"}
+	if err := svc.SetVenue(ctx, vv); err != nil {
+		t.Fatal(err)
+	}
+	res, err := http.Get(ts.URL + "/v1/venues/schwarzlicht-insel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if strings.Contains(string(b), "staff shortage") || strings.Contains(string(b), "onlineOff") {
+		t.Fatalf("leaked: %s", b)
+	}
+}
+
 func TestPublicVenueCarriesTheme(t *testing.T) {
 	ts, _ := server(t)
 	var cfg map[string]any

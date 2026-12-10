@@ -327,6 +327,7 @@
     const n = Math.floor(Number(v));
     return n > 0 ? n : undefined;
   };
+  const todayLocal = $derived(new Intl.DateTimeFormat('en-CA', { timeZone: cfg?.timeZone || undefined }).format(new Date()));
   const isPool = (typeId) => cfg.resourceTypes.find((x) => x.id === typeId)?.pool;
   const resName = (id) => {
     const r = cfg.resources.find((x) => x.id === id) || original?.resources.find((x) => x.id === id);
@@ -543,6 +544,14 @@
               <select bind:value={type.rule.unit}>{#each STEP_CHOICES as m}<option value={m}>{t('minutes', { n: m })}</option>{/each}</select>
             </label>
           </div>
+          <div class="online">
+            <label class="check"><input type="checkbox" checked={!type.onlineOff} onchange={(e) => (type.onlineOff = e.currentTarget.checked ? undefined : { until: '', note: '' })} /> {t('onlineBookable')}</label>
+            {#if type.onlineOff}
+              <div class="until"><span class="label">{t('offUntil')}</span><DateInput bind:value={type.onlineOff.until} label={t('offUntil')} {lang} today={todayLocal} future labels={{ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') }} /></div>
+              <label class="note">{t('offNote')} <input bind:value={type.onlineOff.note} maxlength="200" placeholder={t('offNotePlaceholder')} /></label>
+              <p class="hint">{t('offHint')}</p>
+            {/if}
+          </div>
           <p class="hint">{type.pool ? t('capacityHint') : t('seatsFieldHint')}</p>
           <div class="chips">
             {#each cfg.resources.filter((r) => r.typeId === type.id) as r (r.id)}
@@ -550,6 +559,7 @@
                 <input class="short" bind:value={r.name} aria-label={t('name')} />
                 {#if type.pool}<input class="num" type="number" min="1" bind:value={r.capacity} aria-label={t('capacity')} title={t('capacity')} />
                 {:else}<label class="seats"><input class="num" type="number" min="0" placeholder="–" value={r.seats || ''} oninput={(e) => (r.seats = posInt(e.currentTarget.value))} aria-label={t('seatsOf', { name: r.name })} title={t('seatsHint')} /> {t('seatsShort')}</label>{/if}
+                <button class="tog on-off" class:off={r.onlineOff} aria-pressed={!r.onlineOff} title={r.onlineOff ? t('unitOffline') : t('unitOnline')} onclick={() => (r.onlineOff = r.onlineOff ? undefined : { until: '', note: '' })}>{r.onlineOff ? t('offline') : t('online')}</button>
                 <button class="x" onclick={() => removeResource(r.id)} aria-label={t('remove')}>×</button>
               </span>
             {/each}
@@ -725,6 +735,13 @@
 {/if}
 
 <style>
+  .online { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; margin: 14px 0 4px; }
+  .online .note { flex: 1 1 240px; }
+  .online .hint { flex-basis: 100%; margin: 0 0 6px; }
+  .online .until { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+  .online > .check { align-self: center; }
+  .on-off { font-size: 0.75rem; min-height: 28px; padding: 2px 8px; }
+  .on-off.off { background: var(--paper-2); color: var(--bad); border-color: var(--bad); }
   .settings { padding-bottom: 110px; }
   section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 26px 30px 28px; margin-top: 28px; }
   h2 { font-size: 1.05rem; margin: 0 0 10px; }

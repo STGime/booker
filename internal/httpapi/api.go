@@ -465,7 +465,7 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := e.Venue()
-	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: v.Offers, Types: v.ResourceTypes, Theme: v.Theme, Contact: v.Contact,
+	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: v.Offers, Types: publicTypes(v.ResourceTypes), Theme: v.Theme, Contact: v.Contact,
 		Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff})
 }
 
@@ -1469,4 +1469,15 @@ func (a *API) restoreBackup(w http.ResponseWriter, r *http.Request, data []byte)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"restored": true, "safetyBackup": safety})
+}
+
+// publicTypes: resource types as guests may see them (without the team's
+// notes on what is switched off online).
+func publicTypes(ts []engine.ResourceType) []engine.ResourceType {
+	out := make([]engine.ResourceType, len(ts))
+	for i, t := range ts {
+		t.OnlineOff = nil
+		out[i] = t
+	}
+	return out
 }

@@ -5910,6 +5910,22 @@
      }
     }
    },
+   "OnlineOff": {
+    "type": "object",
+    "properties": {
+     "until": {
+      "type": "string",
+      "format": "date",
+      "description": "last day it is off (venue time); empty = until switched on again"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "why, for the team"
+     }
+    },
+    "description": "not bookable online (the team can still book it); not shown to guests"
+   },
    "Theme": {
     "type": "object",
     "properties": {
@@ -6199,6 +6215,9 @@
           }
          },
          "description": "groups of resource ids that may be pushed together (2-12 each); units booked by capacity combine only within one group. Without: any units, neighbours in list order preferred"
+        },
+        "onlineOff": {
+         "$ref": "#/components/schemas/OnlineOff"
         }
        }
       }
@@ -6263,6 +6282,9 @@
         "seats": {
          "type": "integer",
          "description": "capacity in people of a unit booked one by one (e.g. the seats at a table, players on a paintball field); needed when an offer takes this type by capacity (count.bySeats). Shared (pool) types use capacity instead"
+        },
+        "onlineOff": {
+         "$ref": "#/components/schemas/OnlineOff"
         }
        }
       }
