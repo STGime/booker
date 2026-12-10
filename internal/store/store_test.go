@@ -416,6 +416,19 @@ func TestStoreSeriesBookings(t *testing.T) {
 			if gb, _ := s.GuestBookings(ctx, "other", "g1"); len(gb) != 0 {
 				t.Fatal("per venue")
 			}
+			// made in a time range, all venues (by created_at, not start)
+			late := store.Booking{ID: "sr-late", VenueID: "srv2", Status: store.Confirmed, Guests: 2, Date: "2026-12-04",
+				Start: at(9).AddDate(0, 0, -1), End: at(10).AddDate(0, 0, -1), CreatedAt: at(11)}
+			if err := s.InsertBooking(ctx, late); err != nil {
+				t.Fatal(err)
+			}
+			cb, err := s.BookingsCreated(ctx, at(10).Add(30*time.Minute), at(12))
+			if err != nil || len(cb) != 1 || cb[0].ID != "sr-late" {
+				t.Fatalf("created: %+v %v", cb, err)
+			}
+			if cb, _ := s.BookingsCreated(ctx, at(10), at(12)); len(cb) != 7 || cb[6].ID != "sr-late" {
+				t.Fatalf("created, all: %d", len(cb))
+			}
 		})
 	}
 }

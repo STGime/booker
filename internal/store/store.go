@@ -173,6 +173,9 @@ type Store interface {
 	UpdateBooking(ctx context.Context, b Booking, fields ...string) error
 	// Bookings starting in [from, to).
 	Bookings(ctx context.Context, venueID string, from, to time.Time) ([]Booking, error)
+	// BookingsCreated lists every venue's bookings made in [from, to)
+	// (created_at; the platform's figures), oldest first.
+	BookingsCreated(ctx context.Context, from, to time.Time) ([]Booking, error)
 	// GuestBookings lists every booking of a guest (any date, any status).
 	GuestBookings(ctx context.Context, venueID, guestKey string) ([]Booking, error)
 	// SeriesBookings lists all occurrences of a recurring booking.

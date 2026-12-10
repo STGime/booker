@@ -4176,6 +4176,88 @@
     "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
+  "/v1/platform/overview": {
+   "get": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Superusers: key figures (venues by plan, bookings made today / 7 / 30 days and the online share, guests in 30 days, free-text questions against the daily cap, the waiting list) and what needs attention (trials ending, payment issues, closed or inactive venues, incomplete setup, data processing agreement not accepted, failed emails, unanswered questions, missing nightly backups, overdue background jobs). The website's demo venue, demo sessions and imported bookings are left out; snoozed entries are only counted.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/platform/attention/snooze": {
+   "post": {
+    "tags": [
+     "platform"
+    ],
+    "summary": "Superusers: hide a needs-attention entry (its key) for 1 to 90 days; 0 shows it again. Answers the overview.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "key": {
+          "type": "string"
+         },
+         "days": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "key",
+         "days"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/billing/mollie": {
    "post": {
     "tags": [

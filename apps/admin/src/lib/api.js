@@ -82,6 +82,8 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     resendEmail: (id, kind) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/emails`, { kind }),
     emailDefaults: () => req('GET', `${v}/emails/defaults`),
     platformVenues: () => req('GET', `${root}/v1/platform/venues`).then((d) => d.venues),
+    platformOverview: () => req('GET', `${root}/v1/platform/overview`),
+    platformSnooze: (key, days) => req('POST', `${root}/v1/platform/attention/snooze`, { key, days }),
     setPlan: (venue, plan, trialEndDate) => req('PUT', `${root}/v1/platform/venues/${encodeURIComponent(venue)}/plan`, { plan, trialEndDate }),
     removeWaitlist: (id) => req('DELETE', `${root}/v1/platform/waitlist/${encodeURIComponent(id)}`),
     // "Ask us!" while trying the app, and the questions for superusers

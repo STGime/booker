@@ -13,6 +13,36 @@
   let sub = $state(PLATFORM_TABS.includes(initial) ? initial : 'overview');
   $effect(() => showRoute({ tab: 'platform', sub }));
 
+  // ---- key figures and what needs attention ----
+  let ov = $state(null);
+  let ovMsg = $state('');
+  async function loadOverview() {
+    try {
+      ov = await client.platformOverview();
+    } catch (e) {
+      ovMsg = errText(e);
+    }
+  }
+  async function snooze(x, days) {
+    try {
+      ov = await client.platformSnooze(x.key, days);
+    } catch (e) {
+      ovMsg = errText(e);
+    }
+  }
+  const pct = (part, all) => (all ? Math.round((100 * part) / all) + ' %' : '–');
+  function attentionText(x) {
+    const p = { venue: x.venueName || x.venue || '', date: x.since ? fmtDate(x.since) : '', n: x.detail || '', email: x.detail || '' };
+    if (x.kind === 'setup') p.missing = (x.detail || '').split(',').map((m) => t(`attnMissing_${m}`)).join(', ');
+    if (x.kind === 'closed') p.reason = t(`attnReason_${x.detail || 'trial_ended'}`);
+    if ((x.kind === 'inactive' || x.kind === 'backup' || x.kind === 'housekeeping') && !x.since) return t(`attn_${x.kind}_never`, p);
+    return t(`attn_${x.kind}`, p);
+  }
+  function openAttention(x) {
+    if (x.kind === 'question') sub = 'questions';
+    else if (x.venue) onOpenVenue?.(x.venue);
+  }
+
   // ---- venues ----
   let venues = $state(null);
   let venueMsg = $state('');
@@ -185,6 +215,7 @@
     if (sub === 'questions' && questions === null) loadQuestions();
     if (sub === 'waitlist' && waitlist === null) loadWaitlist();
     if (sub === 'overview' && venues === null) loadVenues();
+    if (sub === 'overview' && ov === null && !ovMsg) loadOverview();
     if (sub === 'users' && users === null) loadUsers();
     if (sub === 'emails' && holder === null) loadEmails();
   });
@@ -203,6 +234,41 @@
   </div>
 
   {#if sub === 'overview'}
+    <section aria-labelledby="ov-h">
+      <h3 id="ov-h">{t('ovTitle')}</h3>
+      {#if ovMsg}<p class="error" role="alert">{ovMsg}</p>{/if}
+      {#if ov}
+        <div class="figs">
+          <div class="fig"><span class="n">{ov.venues.total}</span><span class="l">{t('ovVenues')}</span><span class="s">{t('ovVenuesSplit', { paid: ov.venues.paid, trial: ov.venues.trial, ending: ov.venues.trialEnding })}</span></div>
+          <div class="fig"><span class="n">{ov.bookings.today}</span><span class="l">{t('ovBookingsToday')}</span><span class="s">{t('ovBookings7', { n: ov.bookings.days7 })} · {t('ovBookings30', { n: ov.bookings.days30 })}</span></div>
+          <div class="fig"><span class="n">{pct(ov.bookings.online30, ov.bookings.days30)}</span><span class="l">{t('ovOnline')}</span><span class="s">{t('ovOnline7', { p: pct(ov.bookings.online7, ov.bookings.days7) })}</span></div>
+          <div class="fig"><span class="n">{ov.guests30}</span><span class="l">{t('ovGuests')}</span></div>
+          <div class="fig"><span class="n">{ov.freeText.used}<small> / {ov.freeText.cap}</small></span><span class="l">{t('ovFreeText')}</span></div>
+          <div class="fig"><span class="n">{ov.waitlist.confirmed}</span><span class="l">{t('ovWaitlist')}</span><span class="s">{t('ovWaitlistPending', { n: ov.waitlist.pending })}</span></div>
+          {#if ov.venues.grace || ov.venues.closed}<div class="fig warn"><span class="n">{ov.venues.grace + ov.venues.closed}</span><span class="l">{t('ovPaymentIssues')}</span><span class="s">{t('ovGraceClosed', { grace: ov.venues.grace, closed: ov.venues.closed })}</span></div>{/if}
+        </div>
+        <h4>{t('ovAttention')}{#if ov.attention.length} <span class="badge warn">{ov.attention.length}</span>{/if}</h4>
+        {#if !ov.attention.length}
+          <p class="muted">{t('ovAllGood')}</p>
+        {:else}
+          <ul class="attn">
+            {#each ov.attention as x (x.key)}
+              <li class="k-{x.kind}">
+                <span class="what">{attentionText(x)}</span>
+                <span class="acts">
+                  {#if x.venue || x.kind === 'question'}<button onclick={() => openAttention(x)}>{t(x.kind === 'question' ? 'attnOpenQuestion' : 'openDayPlan')}</button>{/if}
+                  <button onclick={() => snooze(x, 1)}>{t('attnSnooze1')}</button>
+                  <button onclick={() => snooze(x, 7)}>{t('attnSnooze7')}</button>
+                </span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if ov.snoozed}<p class="muted">{t('ovSnoozed', { n: ov.snoozed })}</p>{/if}
+      {:else if !ovMsg}
+        <p class="muted">{t('loading')}</p>
+      {/if}
+    </section>
     <section>
       {#if venueMsg}<p class="note" role="status">{venueMsg}</p>{/if}
       {#if venues === null}
@@ -367,6 +433,16 @@
 </div>
 
 <style>
+  .figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 12px 0 22px; }
+  .fig { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+  .fig.warn { border-color: #f1b8b3; }
+  .fig .n { font-size: 1.5rem; font-weight: 600; }
+  .fig .n small { font-size: 0.9rem; color: var(--muted); font-weight: 400; }
+  .fig .l { font-size: 0.85rem; }
+  .fig .s { font-size: 0.78rem; color: var(--muted); }
+  .attn { list-style: none; margin: 0; padding: 0; }
+  .attn li { display: flex; justify-content: space-between; gap: 12px; align-items: center; border-top: 1px solid var(--line-soft); padding: 8px 0; flex-wrap: wrap; }
+  .attn .k-housekeeping .what, .attn .k-backup .what, .attn .k-payment .what { color: #b3261e; }
   .questions { list-style: none; margin: 0; padding: 0; }
   .questions li { border-top: 1px solid var(--line-soft); padding: 14px 0; }
   .questions li.done { opacity: 0.6; }
