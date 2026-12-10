@@ -160,6 +160,18 @@ schemas = {
                     "text": {**S, "description": "the consent text the guest ticked"}, "nonce": {**S, "description": "internal: part of the email link (useless without the server key)"}, "askedAt": DT, "confirmedAt": DT, "unsubscribedAt": DT},
                    desc="a guest's newsletter consent and its proof"),
     "Subscriber": obj({"key": S, "name": S, "email": S, "lang": S, "confirmedAt": DT}),
+    "Webhook": obj({"id": S, "url": S, "events": arr({**S, "enum": ["booking.created", "booking.confirmed", "booking.changed", "booking.cancelled", "booking.paid"]}),
+                    "description": S, "disabled": B, "createdBy": S, "createdAt": DT,
+                    "secret": {**S, "description": "whsec_…, only when created or rotated"}}),
+    "WebhookInput": obj({"url": {**S, "maxLength": 500}, "events": arr(S), "description": {**S, "maxLength": 100}, "disabled": B},
+                        desc="create: url and events required"),
+    "WebhookDelivery": obj({"id": {**S, "description": "the event id (webhook-id header)"}, "webhook_id": S, "event": S, "booking_id": S,
+                            "status": {**S, "enum": ["pending", "sent", "failed", "gave_up"]}, "attempts": I,
+                            "code": {**I, "description": "the endpoint's last HTTP status (0: no answer)"}, "error": S,
+                            "created_at": DT, "tried_at": DT, "sent_at": DT}),
+    "WebhookEvent": obj({"id": S, "type": {**S, "enum": ["booking.created", "booking.confirmed", "booking.changed", "booking.cancelled", "booking.paid", "ping"]},
+                         "createdAt": DT, "venueId": S, "data": obj({"booking": ref("Booking")})},
+                        desc="what a webhook receives (POST, JSON). data.booking is the booking as it is when sent; ping has empty data"),
     "APIKey": obj({"id": {**S, "description": "short handle, for revoking"}, "name": S, "prefix": {**S, "description": "the secret's first characters"},
                    "scope": ROLE, "createdBy": S, "createdAt": DT, "lastUsedAt": DT, "revokedAt": DT}),
     "Guest": obj({"key": S, "name": S, "email": S, "phone": S, "visits": I, "upcoming": I, "cancelled": I, "noShows": I, "spent": CENTS,
@@ -210,6 +222,20 @@ paths = {
             desc="At most 10 active keys per venue.")},
     "/v1/admin/venues/{venue}/api-keys/{id}": {"delete": op("admin", "Revoke an API key (admin only); other servers stop accepting it within 30 seconds",
         [P_VENUE, {"name": "id", "in": "path", "required": True, "schema": S}], resp=ok(ref("APIKey")), admin=True)},
+    "/v1/admin/venues/{venue}/webhooks": {
+        "get": op("admin", "The venue's webhooks (never the secret) and the events they can get", [P_VENUE],
+            resp=ok(obj({"webhooks": arr(ref("Webhook")), "events": arr(S)})), admin=True),
+        "post": op("admin", "Add a webhook (at most 10); the secret is in this answer only", [P_VENUE], json_body(ref("WebhookInput")),
+            ok(ref("Webhook"), "201"), admin=True, desc="The URL must be https:// on a public address, port 443 or 8443; redirects are not followed.")},
+    "/v1/admin/venues/{venue}/webhooks/{id}": {
+        "patch": op("admin", "Change a webhook (fields left out stay)", [P_VENUE, P_ID], json_body(ref("WebhookInput")), ok(ref("Webhook")), admin=True),
+        "delete": op("admin", "Remove a webhook", [P_VENUE, P_ID], admin=True)},
+    "/v1/admin/venues/{venue}/webhooks/{id}/secret": {"post": op("admin", "Give a webhook a new secret (in this answer only); the old one stops at once",
+        [P_VENUE, P_ID], resp=ok(ref("Webhook")), admin=True)},
+    "/v1/admin/venues/{venue}/webhooks/{id}/test": {"post": op("admin", "Send a ping now and return the logged delivery (never retried)",
+        [P_VENUE, P_ID], resp=ok(ref("WebhookDelivery")), admin=True)},
+    "/v1/admin/venues/{venue}/webhooks/{id}/deliveries": {"get": op("admin", "The webhook's last 50 deliveries, newest first (kept 30 days)",
+        [P_VENUE, P_ID], resp=ok(obj({"deliveries": arr(ref("WebhookDelivery"))})), admin=True)},
     "/v1/venues/{venue}/availability": {"get": op("widget", "Bookable start times for a day", [P_VENUE, *SEARCH,
         q("booking", S, desc="with X-Manage-Token: the times this booking can move to (its own slot included)"),
         {**TOKEN, "required": False, "description": "the booking's manage token (with ?booking=)"}],
@@ -470,7 +496,12 @@ spec = {
     "openapi": "3.1.0",
     "info": {"title": "{{PRODUCT_NAME}} API", "version": "1",
              "description": "Reservation API: availability and booking for the widget, guest manage links, and the venue admin. "
-                            "Times are RFC 3339 with offset; dates are the venue's business dates; money is in euro cents."},
+                            "Times are RFC 3339 with offset; dates are the venue's business dates; money is in euro cents.\n\n"
+                            "**Webhooks.** A venue's admins register endpoints (Settings → API, or /v1/admin/venues/{venue}/webhooks) for booking.created, "
+                            "booking.confirmed (a request confirmed), booking.changed, booking.cancelled and booking.paid. Each event is a JSON POST (schema WebhookEvent) "
+                            "signed like Standard Webhooks: headers webhook-id, webhook-timestamp (Unix seconds) and webhook-signature = \"v1,\" + base64(HMAC-SHA256(key, id + \".\" + timestamp + \".\" + body)), "
+                            "where key is the base64 part of the secret after \"whsec_\". Verify the signature, reject old timestamps (e.g. over 5 minutes), and use webhook-id to drop repeats (a delivery can arrive twice). Endpoints must be https on port 443 or 8443. "
+                            "Answer 2xx within 10 seconds; anything else is retried after 1 min, 5 min, 30 min, 2 h, 6 h and 12 h, then given up. Events can arrive out of order: data.booking is always the current state."},
     "servers": [{"url": "/"}],
     "tags": [{"name": "widget"}, {"name": "guest"}, {"name": "admin"}, {"name": "system"}, {"name": "centralplanner", "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Configuration and contacts are read-only (405)."}],
     "paths": paths,

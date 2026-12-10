@@ -33,6 +33,7 @@ import (
 	"github.com/STGime/booker/internal/pow"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/internal/waitlist"
+	"github.com/STGime/booker/internal/webhook"
 	"github.com/STGime/booker/packages/brand"
 )
 
@@ -63,6 +64,8 @@ type Config struct {
 	ProxySecret string
 	// Notifier sends booking emails; nil sends none.
 	Notifier *notify.Notifier
+	// Webhooks reports booking events to venues' endpoints; nil = off.
+	Webhooks *webhook.Service
 	// Assistant answers free-text questions in the widget; nil = off.
 	Assistant *assistant.Assistant
 	// Waitlist runs the marketing site's waiting list; nil = closed.
@@ -185,6 +188,13 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/me/venues", a.signedIn(a.createVenue))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/members", a.person(a.members))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/api-keys", a.person(a.apiKeys))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/webhooks", a.person(a.listWebhooks))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/webhooks", a.person(a.createWebhook))
+	m.HandleFunc("PATCH /v1/admin/venues/{venue}/webhooks/{id}", a.person(a.updateWebhook))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/webhooks/{id}", a.person(a.deleteWebhook))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/webhooks/{id}/secret", a.person(a.rotateWebhook))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/webhooks/{id}/test", a.person(a.testWebhook))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/webhooks/{id}/deliveries", a.person(a.webhookDeliveries))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/api-keys", a.person(a.createAPIKey))
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/api-keys/{id}", a.person(a.revokeAPIKey))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/members", a.person(a.addMember))
@@ -1046,6 +1056,7 @@ func (a *API) adminStage(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	a.fireHooks(r.Context(), b.VenueID, webhook.Changed, b.ID)
 	writeJSON(w, 200, staffView(b))
 }
 
@@ -1062,6 +1073,7 @@ func (a *API) adminFields(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	a.fireHooks(r.Context(), b.VenueID, webhook.Changed, b.ID)
 	writeJSON(w, 200, staffView(b))
 }
 

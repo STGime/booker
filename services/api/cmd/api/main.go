@@ -22,6 +22,7 @@
 //	                     servers that scale to zero; then set BACKUPS=0
 //	SIMULATE_PAYMENTS    1 = enable the dev payment endpoint
 //	RESEND_API_KEY       send booking emails through Resend (else they are only logged)
+//	WEBHOOKS_ALLOW_PRIVATE  1 = webhooks may use http:// and local addresses (development only)
 //	MAIL_FROM            sending address (default reservations@ the brand domain)
 //	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
 //	APP_URL              the admin app's address, for buttons in platform emails
@@ -58,6 +59,7 @@ import (
 	"github.com/STGime/booker/internal/pow"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/internal/waitlist"
+	"github.com/STGime/booker/internal/webhook"
 	"github.com/STGime/booker/packages/brand"
 )
 
@@ -156,6 +158,12 @@ func main() {
 	cfg.Notifier = &notify.Notifier{Svc: svc, Sender: sender, From: env("MAIL_FROM", "reservations@"+brand.Get().Domain), DailyLimit: limit,
 		AppURL: os.Getenv("APP_URL"), PublicURL: publicURL()}
 	log.Info("email", "provider", map[bool]string{true: "resend", false: "log only"}[os.Getenv("RESEND_API_KEY") != ""], "from", cfg.Notifier.From)
+	// Webhooks to venues' endpoints (WEBHOOKS_ALLOW_PRIVATE=1: also http://
+	// and local addresses, for development only).
+	cfg.Webhooks = &webhook.Service{Store: st, Now: svc.Now, AllowPrivate: os.Getenv("WEBHOOKS_ALLOW_PRIVATE") == "1"}
+	if cfg.Webhooks.AllowPrivate {
+		log.Warn("WEBHOOKS_ALLOW_PRIVATE=1: webhooks may reach local and private addresses; never use this outside development")
+	}
 	// The marketing site's waiting list (double opt-in) and live demo.
 	if env("WAITLIST", "1") == "1" {
 		cfg.Waitlist = &waitlist.Service{Store: st, Sender: sender, SiteURL: env("SITE_URL", "https://"+brand.Get().Domain),
