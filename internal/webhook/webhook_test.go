@@ -78,6 +78,8 @@ func TestCreateValidates(t *testing.T) {
 		{"https://hooks.example.com/x", nil},
 		{"https://hooks.example.com/x", []string{"booking.deleted"}},
 		{"https://hooks.example.com/" + strings.Repeat("a", MaxURL), []string{Created}},
+		{"https://hooks.example.com:22/x", []string{Created}}, // other ports
+		{"https://localhost./x", []string{Created}},
 	} {
 		if _, err := s.Create(ctx, "v", "me", in(c.url, c.events...)); !errors.Is(err, booking.ErrInvalid) {
 			t.Errorf("%s %v: %v", c.url, c.events, err)
@@ -243,10 +245,10 @@ func TestNoRedirectsAndNoPrivateAddresses(t *testing.T) {
 	}
 	// the real client refuses internal addresses at dial time (a public
 	// name that resolves to one included)
-	if _, err := safeClient(false).Get(tts.URL); err == nil || !strings.Contains(err.Error(), "not allowed") {
+	if _, err := strictClient.Get(tts.URL); err == nil || !strings.Contains(err.Error(), "not allowed") {
 		t.Fatalf("dialled loopback: %v", err)
 	}
-	for _, a := range []string{"127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "::1", "fc00::1", "fe80::1", "::ffff:127.0.0.1", "0.0.0.0"} {
+	for _, a := range []string{"127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "::1", "fc00::1", "fe80::1", "::ffff:127.0.0.1", "0.0.0.0", "0.1.2.3", "240.0.0.1", "64:ff9b:1::1", "2002:a00:1::1", "::7f00:1", "fec0::1", "2001::1"} {
 		if public(netip.MustParseAddr(a)) {
 			t.Errorf("%s counted as public", a)
 		}
@@ -263,5 +265,85 @@ func TestGoneBookingIsGivenUp(t *testing.T) {
 	ds, _ := s.Deliveries(ctx, "v", w.ID, 1)
 	if rcv.n() != 0 || ds[0].Status != store.EmailGaveUp {
 		t.Fatalf("missing booking: %+v", ds[0])
+	}
+}
+
+func TestOnceOnlyEventsAndDeadlines(t *testing.T) {
+	s, mem, rcv, url, now := setup(t)
+	_ = mem.InsertBooking(ctx, store.Booking{ID: "bk1", VenueID: "v"})
+	_ = mem.InsertBooking(ctx, store.Booking{ID: "bk2", VenueID: "v"})
+	w, _ := s.Create(ctx, "v", "me", in(url, Created, Changed))
+	// a repeated call (a retried series request) doesn't report a creation twice
+	s.Fire(ctx, "v", Created, "bk1", "bk2")
+	s.Fire(ctx, "v", Created, "bk1", "bk2")
+	if rcv.n() != 2 {
+		t.Fatalf("sent %d", rcv.n())
+	}
+	// changes are reported every time
+	s.Fire(ctx, "v", Changed, "bk1")
+	s.Fire(ctx, "v", Changed, "bk1")
+	if rcv.n() != 4 {
+		t.Fatalf("changes: %d", rcv.n())
+	}
+	// a run cut short by our own deadline doesn't count as a try
+	rcv.code = 500
+	s.Fire(ctx, "v", Changed, "bk2")
+	*now = now.Add(time.Hour)
+	done, cancel := context.WithCancel(ctx)
+	cancel()
+	s.Retry(done)
+	ds, _ := s.Deliveries(ctx, "v", w.ID, 50)
+	for _, d := range ds {
+		if d.BookingID == "bk2" && d.Event == Changed && (d.Attempts != 1 || d.Status != store.EmailFailed) {
+			t.Fatalf("deadline counted: %+v", d)
+		}
+	}
+}
+
+func TestFailingEndpointCostsOneTryPerRun(t *testing.T) {
+	s, mem, rcv, url, now := setup(t)
+	good := &receiver{code: 200}
+	gts := httptest.NewServer(good)
+	defer gts.Close()
+	var ids []string
+	for i := 0; i < 5; i++ {
+		id := "bk" + strconv.Itoa(i)
+		ids = append(ids, id)
+		_ = mem.InsertBooking(ctx, store.Booking{ID: id, VenueID: "v"})
+	}
+	_, _ = s.Create(ctx, "v", "me", in(url, Changed))
+	_, _ = s.Create(ctx, "v", "me", in(gts.URL, Changed))
+	rcv.code = 500
+	s.Fire(ctx, "v", Changed, ids...)
+	if rcv.n() != 1 || good.n() != 5 {
+		t.Fatalf("fire: broken %d, good %d", rcv.n(), good.n())
+	}
+	*now = now.Add(time.Hour)
+	s.Retry(ctx)
+	if rcv.n() != 2 {
+		t.Fatalf("retry tried a failing endpoint %d times", rcv.n()-1)
+	}
+	rcv.code = 200
+	*now = now.Add(time.Hour)
+	s.Retry(ctx)
+	if rcv.n() != 2+5 {
+		t.Fatalf("after recovery: %d", rcv.n())
+	}
+}
+
+func TestRefusedAddressSaysNothingMore(t *testing.T) {
+	s := &Service{Store: store.NewMemory()}
+	_ = s.Store.PutVenue(ctx, engine.Venue{ID: "v", Name: "V", TimeZone: "Europe/Berlin"})
+	// stored directly: a name that resolves to an internal address
+	w := store.Webhook{ID: "wh1", VenueID: "v", URL: "https://127.0.0.1.nip.example:443/x", Events: []string{Created}, Secret: NewSecret()}
+	_ = s.Store.PutWebhook(ctx, w)
+	_, err := s.post(ctx, store.Webhook{URL: "https://127.0.0.1/x", Secret: w.Secret}, "evt_1", []byte("{}"))
+	if err == nil || strings.Contains(err.Error(), "127.0.0.1") {
+		t.Fatalf("err: %v", err)
+	}
+	c := newClient(false)
+	_, err = c.Get("https://127.0.0.1:443/")
+	if !errors.Is(err, errAddress) {
+		t.Fatalf("dial: %v", err)
 	}
 }

@@ -1055,6 +1055,7 @@ func (a *API) adminStage(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	a.fireHooks(r.Context(), b.VenueID, webhook.Changed, b.ID)
 	writeJSON(w, 200, staffView(b))
 }
 
@@ -1071,6 +1072,7 @@ func (a *API) adminFields(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	a.fireHooks(r.Context(), b.VenueID, webhook.Changed, b.ID)
 	writeJSON(w, 200, staffView(b))
 }
 

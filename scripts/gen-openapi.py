@@ -226,7 +226,7 @@ paths = {
         "get": op("admin", "The venue's webhooks (never the secret) and the events they can get", [P_VENUE],
             resp=ok(obj({"webhooks": arr(ref("Webhook")), "events": arr(S)})), admin=True),
         "post": op("admin", "Add a webhook (at most 10); the secret is in this answer only", [P_VENUE], json_body(ref("WebhookInput")),
-            ok(ref("Webhook"), "201"), admin=True, desc="The URL must be https:// on a public address; redirects are not followed.")},
+            ok(ref("Webhook"), "201"), admin=True, desc="The URL must be https:// on a public address, port 443 or 8443; redirects are not followed.")},
     "/v1/admin/venues/{venue}/webhooks/{id}": {
         "patch": op("admin", "Change a webhook (fields left out stay)", [P_VENUE, P_ID], json_body(ref("WebhookInput")), ok(ref("Webhook")), admin=True),
         "delete": op("admin", "Remove a webhook", [P_VENUE, P_ID], admin=True)},
@@ -477,7 +477,7 @@ spec = {
                             "**Webhooks.** A venue's admins register endpoints (Settings → API, or /v1/admin/venues/{venue}/webhooks) for booking.created, "
                             "booking.confirmed (a request confirmed), booking.changed, booking.cancelled and booking.paid. Each event is a JSON POST (schema WebhookEvent) "
                             "signed like Standard Webhooks: headers webhook-id, webhook-timestamp (Unix seconds) and webhook-signature = \"v1,\" + base64(HMAC-SHA256(key, id + \".\" + timestamp + \".\" + body)), "
-                            "where key is the base64 part of the secret after \"whsec_\". Verify the signature, reject old timestamps (e.g. over 5 minutes), and use webhook-id to drop repeats. "
+                            "where key is the base64 part of the secret after \"whsec_\". Verify the signature, reject old timestamps (e.g. over 5 minutes), and use webhook-id to drop repeats (a delivery can arrive twice). Endpoints must be https on port 443 or 8443. "
                             "Answer 2xx within 10 seconds; anything else is retried after 1 min, 5 min, 30 min, 2 h, 6 h and 12 h, then given up. Events can arrive out of order: data.booking is always the current state."},
     "servers": [{"url": "/"}],
     "tags": [{"name": "widget"}, {"name": "guest"}, {"name": "admin"}, {"name": "system"}],

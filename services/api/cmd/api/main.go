@@ -161,6 +161,9 @@ func main() {
 	// Webhooks to venues' endpoints (WEBHOOKS_ALLOW_PRIVATE=1: also http://
 	// and local addresses, for development only).
 	cfg.Webhooks = &webhook.Service{Store: st, Now: svc.Now, AllowPrivate: os.Getenv("WEBHOOKS_ALLOW_PRIVATE") == "1"}
+	if cfg.Webhooks.AllowPrivate {
+		log.Warn("WEBHOOKS_ALLOW_PRIVATE=1: webhooks may reach local and private addresses; never use this outside development")
+	}
 	// The marketing site's waiting list (double opt-in) and live demo.
 	if env("WAITLIST", "1") == "1" {
 		cfg.Waitlist = &waitlist.Service{Store: st, Sender: sender, SiteURL: env("SITE_URL", "https://"+brand.Get().Domain),

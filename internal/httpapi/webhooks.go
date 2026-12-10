@@ -185,9 +185,7 @@ func (a *API) fireHooks(ctx context.Context, venueID, event string, ids ...strin
 			}
 			venueID = b.VenueID
 		}
-		for _, id := range ids {
-			h.Fire(ctx, venueID, event, id)
-		}
+		h.Fire(ctx, venueID, event, ids...)
 	}()
 }
 
