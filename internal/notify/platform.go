@@ -20,7 +20,7 @@ import (
 // Platform emails come from the product itself (not from a venue): to
 // venue owners and staff. They are sent on any plan; superusers edit their
 // texts (stored as the "platform-emails" setting).
-var PlatformKinds = []string{"platform_welcome", "platform_trial_ending", "platform_trial_ended", "platform_payment_overdue", "platform_locked",
+var PlatformKinds = []string{"platform_welcome", "platform_trial_ending", "platform_trial_ended", "platform_payment_failed", "platform_payment_overdue", "platform_locked",
 	"platform_plan_ended", "platform_member_added", "platform_invite", "platform_message"}
 
 // PlatformPlaceholders can be used in platform emails. button is a block:

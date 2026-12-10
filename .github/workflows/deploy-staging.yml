@@ -42,6 +42,7 @@ jobs:
           STAGING_ENV: ${{ secrets.STAGING_ENV }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           FAL_AI_KEY: ${{ secrets.FAL_AI_KEY }}
+          MOLLIE_API_KEY: ${{ secrets.MOLLIE_API_KEY }}
         run: |
           test -n "$STAGING_ENV" || { echo "secret STAGING_ENV is missing"; exit 1; }
           umask 077
@@ -62,6 +63,9 @@ jobs:
           fi
           if [ -n "$FAL_AI_KEY" ] && ! grep -qE '^FAL_AI_KEY=.+' deploy/staging.env; then
             printf 'FAL_AI_KEY=%s\n' "$FAL_AI_KEY" >> deploy/staging.env
+          fi
+          if [ -n "$MOLLIE_API_KEY" ] && ! grep -qE '^MOLLIE_API_KEY=.+' deploy/staging.env; then
+            printf 'MOLLIE_API_KEY=%s\n' "$MOLLIE_API_KEY" >> deploy/staging.env
           fi
           missing=""
           for v in SCW_ACCESS_KEY SCW_SECRET_KEY SCW_DEFAULT_PROJECT_ID EUROBASE_API_KEY EUROBASE_PUBLIC_KEY EUROBASE_PROJECT_ID SUPERUSERS; do

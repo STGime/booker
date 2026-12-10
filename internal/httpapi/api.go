@@ -40,9 +40,9 @@ import (
 
 // Config for the API server.
 type Config struct {
-	// Mollie: the venues' subscriptions (nil: payments not set up; the
-	// paywall then says so).
-	Mollie         *billing.Mollie
+	// Billing: the venues' subscriptions through Mollie (nil or without
+	// a key: payments not set up; the paywall then says so).
+	Billing        *billing.Service
 	AdminToken     string
 	AllowedOrigins []string // "*" allows any origin (widget on any site)
 	// SimulatePayments enables POST /v1/bookings/{id}/pay for development
@@ -102,6 +102,7 @@ type API struct {
 	lim        *limiter
 	quoteLim   *limiter
 	roles      roleCache
+	mollieLim  *limiter
 	access     accessCache
 	mails      sync.WaitGroup
 	askLim     *limiter
@@ -132,7 +133,7 @@ func New(svc *booking.Service, cfg Config) *API {
 		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute), badKey: newLimiter(20, time.Minute),
 		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
 		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour),
-		askIP: newLimiter(30, 24*time.Hour), transferIP: newLimiter(5, 24*time.Hour), imgLim: newLimiter(300, time.Minute), imgUp: newLimiter(EmailImagesPerHour, time.Hour), demoIP: newLimiter(20, 10*time.Minute), demoMail: newLimiter(10, time.Hour), questLim: newLimiter(QuestionsPerHour, time.Hour), chLim: newLimiter(30, time.Minute),
+		askIP: newLimiter(30, 24*time.Hour), transferIP: newLimiter(5, 24*time.Hour), imgLim: newLimiter(300, time.Minute), imgUp: newLimiter(EmailImagesPerHour, time.Hour), demoIP: newLimiter(20, 10*time.Minute), demoMail: newLimiter(10, time.Hour), questLim: newLimiter(QuestionsPerHour, time.Hour), chLim: newLimiter(30, time.Minute), mollieLim: newLimiter(120, time.Minute),
 		wlJoin: newLimiter(5, 10*time.Minute), wlConfirm: newLimiter(20, 10*time.Minute), wlWide: newLimiter(30, time.Hour), wlMails: newLimiter(300, time.Hour)}
 	a.sessionKey = a.cfg.SessionKey
 	if len(a.sessionKey) == 0 {
@@ -146,6 +147,10 @@ func New(svc *booking.Service, cfg Config) *API {
 	}
 	if a.cfg.Robot.Claim == nil {
 		a.cfg.Robot.Claim = svc.Store.ClaimOnce // used answers, shared by all instances
+	}
+	if b := a.cfg.Billing; b != nil {
+		b.Changed = a.access.forget
+		b.Notify = a.billingNotify
 	}
 	if w := cfg.Waitlist; w != nil {
 		// the overall email budget, and sending after the answer
@@ -173,6 +178,12 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/admin/venues/{venue}/bookings/export", a.person(a.bookingsExport))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/bookings/import", a.person(a.importBookings))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/billing", a.person(a.billingView))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/checkout", a.person(a.billingCheckout))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/pay-now", a.person(a.billingPayNow))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/payment-method", a.person(a.billingMethod))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/cancel", a.person(a.billingCancel))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/resume", a.person(a.billingResume))
+	m.HandleFunc("POST /v1/billing/mollie", a.mollieWebhook)
 	m.HandleFunc("GET /v1/venues/{venue}/suggest", a.open(a.suggest))
 	m.HandleFunc("POST /v1/venues/{venue}/bookings", a.limited(a.open(a.createBooking)))
 	m.HandleFunc("POST /v1/venues/{venue}/quote", a.limitedBy(a.quoteLim, a.open(a.quote)))

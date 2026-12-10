@@ -145,8 +145,11 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     // tables; with mapping the import (dry: only what would happen)
     // the venue's plan and payments (admins; reachable while closed)
     billing: () => req('GET', `${v}/billing`),
-    billingCheckout: (tier) => req('POST', `${v}/billing/checkout`, { tier }),
-    billingPayNow: () => req('POST', `${v}/billing/pay-now`),
+    billingCheckout: (tier, lang) => req('POST', `${v}/billing/checkout`, { tier, lang }),
+    billingPayNow: (lang) => req('POST', `${v}/billing/pay-now?lang=${encodeURIComponent(lang || '')}`),
+    billingMethod: (lang) => req('POST', `${v}/billing/payment-method?lang=${encodeURIComponent(lang || '')}`),
+    billingCancel: () => req('POST', `${v}/billing/cancel`),
+    billingResume: () => req('POST', `${v}/billing/resume`),
     importBookings: async (file, mapping, dry) => {
       const fd = new FormData();
       fd.append('file', file, file.name);

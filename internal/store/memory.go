@@ -34,6 +34,7 @@ type Memory struct {
 	invites   map[string]Invite
 	hookLog   map[string]Delivery
 	plans     map[string]Plan
+	payments  map[string]BillingPayment
 	settings  map[string][]byte
 	members   map[string]Membership
 	files     map[string]memFile
@@ -44,7 +45,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, audit: map[string]AuditEntry{}, push: map[string]PushSub{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, invites: map[string]Invite{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, audit: map[string]AuditEntry{}, push: map[string]PushSub{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, invites: map[string]Invite{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, payments: map[string]BillingPayment{}, settings: map[string][]byte{}, members: map[string]Membership{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -704,6 +705,41 @@ func (m *Memory) Plans(_ context.Context) ([]Plan, error) {
 		out = append(out, p)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func (m *Memory) PutBillingPayment(_ context.Context, p BillingPayment) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.payments[p.ID] = p
+	return nil
+}
+
+func (m *Memory) GetBillingPayment(_ context.Context, id string) (BillingPayment, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p, ok := m.payments[id]
+	if !ok {
+		return BillingPayment{}, ErrNotFound
+	}
+	return p, nil
+}
+
+func (m *Memory) VenueBillingPayments(_ context.Context, venueID string) ([]BillingPayment, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []BillingPayment{}
+	for _, p := range m.payments {
+		if p.VenueID == venueID {
+			out = append(out, p)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].CreatedAt.After(out[j].CreatedAt)
+		}
+		return out[i].ID < out[j].ID
+	})
 	return out, nil
 }
 

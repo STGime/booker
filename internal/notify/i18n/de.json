@@ -111,6 +111,10 @@
     "platform_plan_ended": {
       "subject": "Dein {brand}-Tarif für {venue} ist beendet",
       "body": "Hallo,\n\nwie gewünscht ist dein Tarif für {venue} beendet. Deine Daten und alle Buchungen bleiben erhalten, das Buchungs-Widget nimmt keine Buchungen mehr an.\n\nDu kannst jederzeit wieder einsteigen:\n\n{button}\n\nDein {brand}-Team"
+    },
+    "platform_payment_failed": {
+      "subject": "Zahlung für {venue} fehlgeschlagen",
+      "body": "Hallo,\n\ndie Abbuchung für {venue} hat nicht geklappt (oder wurde von deiner Bank zurückgeholt). Bitte bezahle den offenen Betrag oder hinterlege eine neue Zahlungsart bis {lock_date}, sonst wird {venue} danach gesperrt.\n\n{button}\n\nDein {brand}-Team"
     }
   },
   "labels": {

@@ -9,7 +9,7 @@
   // texts saved by the platform area).
   let { emails, client, t, defaultLang = 'en', timeFormat = '24h', plan = 'paid', trialEnds = null, mode = 'venue', theme = {} } = $props();
   const venue = mode === 'venue';
-  const PLATFORM = ['platform_welcome', 'platform_trial_ending', 'platform_trial_ended', 'platform_payment_overdue', 'platform_locked', 'platform_plan_ended', 'platform_member_added', 'platform_invite', 'platform_message'];
+  const PLATFORM = ['platform_welcome', 'platform_trial_ending', 'platform_trial_ended', 'platform_payment_failed', 'platform_payment_overdue', 'platform_locked', 'platform_plan_ended', 'platform_member_added', 'platform_invite', 'platform_message'];
   const groups = venue ? null : [['platformEmails', PLATFORM]];
 
   const GUEST = ['confirmation', 'request_received', 'request_accepted', 'request_declined', 'changed', 'cancelled', 'reminder', 'thank_you', 'newsletter_confirm', 'transfer_details', 'transfer_reminder', 'transfer_cancelled'];

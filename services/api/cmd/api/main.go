@@ -26,6 +26,7 @@
 //	MAIL_FROM            sending address (default reservations@ the brand domain)
 //	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
 //	APP_URL              the admin app's address, for buttons in platform emails
+//	MOLLIE_API_KEY       the venues' subscriptions (test_… or live_…; empty: the paywall asks to write to support)
 //	PUBLIC_URL           where the API is reached from outside, for images in emails (default: APP_URL's origin)
 //	SITE_URL             the marketing site (waiting-list confirmation links; default https://<brand domain>)
 //	WAITLIST             0 = close the waiting list (default open)
@@ -40,6 +41,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"github.com/STGime/booker/internal/billing"
+	"github.com/STGime/booker/internal/billing/mollie"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -216,6 +219,22 @@ func main() {
 		cfg.Robot = &pow.Issuer{Secret: hex.EncodeToString(sum[:]), Claim: st.ClaimOnce}
 	} else if env("STORE", "memory") != "memory" {
 		log.Warn("robot check: no ROBOT_KEY, EUROBASE_API_KEY or PROXY_SECRET; a random key works on one instance only")
+	}
+	// The venues' subscriptions (Mollie calls back at PUBLIC_URL/v1/billing/mollie).
+	if k := os.Getenv("MOLLIE_API_KEY"); k != "" && (publicURL() == "" || os.Getenv("APP_URL") == "") {
+		log.Error("billing off: MOLLIE_API_KEY needs APP_URL (and PUBLIC_URL unless the API is on APP_URL's host)")
+	} else if k != "" {
+		mode := mollie.EnvTest
+		if strings.HasPrefix(k, "live_") {
+			mode = mollie.EnvLive
+		}
+		if mode == mollie.EnvLive && os.Getenv("ENVIRONMENT") != "prod" {
+			log.Error("a live Mollie key outside production (ENVIRONMENT=prod): refusing to start")
+			os.Exit(1)
+		}
+		cfg.Billing = &billing.Service{Svc: svc, Mollie: mollie.NewClient(mollie.Config{APIKey: k, Env: mode}),
+			WebhookURL: strings.TrimRight(publicURL(), "/") + "/v1/billing/mollie", ReturnURL: os.Getenv("APP_URL")}
+		log.Info("billing: Mollie", "mode", mode, "webhook", cfg.Billing.WebhookURL)
 	}
 	api := httpapi.New(svc, cfg)
 	// Reminders, retries and housekeeping: the "emails" cron job on
