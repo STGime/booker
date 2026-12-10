@@ -98,6 +98,8 @@ func ErrorCode(err error) string {
 		return "invalid_guests"
 	case errors.Is(err, engine.ErrDuration):
 		return "invalid_duration"
+	case errors.Is(err, engine.ErrFields):
+		return "invalid_fields"
 	case errors.Is(err, engine.ErrSeating):
 		return "invalid_seating"
 	case errors.Is(err, engine.ErrDate):

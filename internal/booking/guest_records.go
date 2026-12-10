@@ -109,6 +109,9 @@ func (s *Service) CreateGuest(ctx context.Context, venueID string, p store.Guest
 	if p, err = cleanProfile(p); err != nil {
 		return Guest{}, err
 	}
+	if p.Fields, err = s.guestFields(ctx, venueID, p.Fields); err != nil {
+		return Guest{}, err
+	}
 	note = strings.TrimSpace(note)
 	if p.Name == "" && p.Company == "" {
 		return Guest{}, fmt.Errorf("%w: a guest needs a name or a company", ErrInvalid)
@@ -147,7 +150,11 @@ func (s *Service) SetGuestProfile(ctx context.Context, venueID, key string, p st
 	}
 	defer endWrite()
 	keepTags := p.Tags == nil // tags not given: the guest keeps theirs
+	keepFields := p.Fields == nil
 	if p, err = cleanProfile(p); err != nil {
+		return Guest{}, err
+	}
+	if p.Fields, err = s.guestFields(ctx, venueID, p.Fields); err != nil {
 		return Guest{}, err
 	}
 	if _, _, err := s.GuestDetail(ctx, venueID, key); err != nil {
@@ -160,6 +167,9 @@ func (s *Service) SetGuestProfile(ctx context.Context, venueID, key string, p st
 	p.Manual = n.Profile != nil && n.Profile.Manual
 	if n.Profile != nil && keepTags {
 		p.Tags = n.Profile.Tags // tags are set on their own (SetGuestTags)
+	}
+	if n.Profile != nil && keepFields {
+		p.Fields = n.Profile.Fields // fields not given: kept
 	}
 	old := n.Profile
 	n.VenueID, n.Key, n.Profile, n.UpdatedAt = venueID, key, &p, s.Now()
@@ -452,4 +462,47 @@ func (s *Service) GuestTags(ctx context.Context, venueID string) ([]TagCount, er
 		return strings.ToLower(out[i].Tag) < strings.ToLower(out[j].Tag)
 	})
 	return out, nil
+}
+
+// guestFields checks the values of the venue's guest fields.
+func (s *Service) guestFields(ctx context.Context, venueID string, values map[string]string) (map[string]string, error) {
+	if values == nil {
+		return nil, nil
+	}
+	e, err := s.Engine(ctx, venueID)
+	if err != nil {
+		return nil, err
+	}
+	out, err := e.Venue().CheckFields(engine.ForGuest, values, false)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	return out, nil
+}
+
+// SetBookingFields sets the answers to the venue's booking fields (staff:
+// every field, none required). Nil or empty values clear them.
+func (s *Service) SetBookingFields(ctx context.Context, bookingID string, values map[string]string) (store.Booking, error) {
+	b, err := s.Store.GetBooking(ctx, bookingID)
+	if err != nil {
+		return b, err
+	}
+	endWrite, err := s.beginWrite(ctx, b.VenueID)
+	if err != nil {
+		return b, err
+	}
+	defer endWrite()
+	e, err := s.Engine(ctx, b.VenueID)
+	if err != nil {
+		return b, err
+	}
+	f, err := e.Venue().CheckFields(engine.ForBooking, values, false)
+	if err != nil {
+		return b, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+	b.Fields = f
+	if err := s.Store.UpdateBooking(ctx, b, "fields"); err != nil {
+		return b, err
+	}
+	return b, nil
 }

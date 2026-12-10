@@ -60,6 +60,8 @@
   let chosen = $state(null);
   let takenNotice = $state(false);
   let form = $state({ name: '', email: '', phone: '', notes: '' });
+  // answers to the venue's own questions (fields asked online)
+  let answers = $state({});
   let formError = $state('');
   let submitting = $state(false);
   let result = $state(null);
@@ -386,7 +388,8 @@
     formError = '';
     submitting = true;
     try {
-      result = await c.book({ ...params(), start: chosen.start, ...form, lang: currentLang, selection: selection() });
+      const fields = Object.fromEntries(Object.entries(answers).filter(([, x]) => String(x).trim() !== ''));
+      result = await c.book({ ...params(), start: chosen.start, ...form, lang: currentLang, selection: selection(), ...(Object.keys(fields).length ? { fields } : {}) });
       step = 'done';
     } catch (err) {
       if (err instanceof ApiError && err.code === 'unavailable') {
@@ -423,6 +426,7 @@
     confirmCancel = false;
     if (!offerId) startBooking();
     form = { name: '', email: '', phone: '', notes: '' };
+    answers = {};
     step = 'pick';
     refresh();
   }
@@ -737,6 +741,26 @@
           <label class="field"><span class="label">{t('name')}</span><input autocomplete="name" bind:value={form.name} required /></label>
           <label class="field"><span class="label">{t('email')}</span><input type="email" autocomplete="email" bind:value={form.email} required /></label>
           <label class="field"><span class="label">{t('phone')}</span><input type="tel" autocomplete="tel" bind:value={form.phone} /></label>
+          {#each v.fields || [] as f (f.id)}
+            {#if f.type === 'check'}
+              <label class="field check"><input type="checkbox" checked={answers[f.id] === 'yes'} onchange={(e) => (answers[f.id] = e.currentTarget.checked ? 'yes' : '')} required={f.required} /> <span>{name(f.name)}</span></label>
+            {:else if f.type === 'choice'}
+              <label class="field"><span class="label">{name(f.name)}{f.required ? '' : ` ${t('optionalMark')}`}</span>
+                <select bind:value={answers[f.id]} required={f.required}>
+                  <option value="">–</option>
+                  {#each f.options as o (o.id)}<option value={o.id}>{name(o.name)}</option>{/each}
+                </select>
+              </label>
+            {:else if f.type === 'date'}
+              <div class="field"><span class="label">{name(f.name)}{f.required ? '' : ` ${t('optionalMark')}`}</span>
+                <DateInput bind:value={answers[f.id]} required={f.required} lang={currentLang} label={name(f.name)} labels={dateLabels} />
+              </div>
+            {:else}
+              <label class="field"><span class="label">{name(f.name)}{f.required ? '' : ` ${t('optionalMark')}`}</span>
+                <input bind:value={answers[f.id]} inputmode={f.type === 'number' ? 'decimal' : undefined} maxlength="500" required={f.required} />
+              </label>
+            {/if}
+          {/each}
           <label class="field"><span class="label">{t('notes')}</span><textarea rows="2" bind:value={form.notes}></textarea></label>
           {#if formError}<p class="error" role="alert">{formError}</p>{/if}
           <div class="actions">

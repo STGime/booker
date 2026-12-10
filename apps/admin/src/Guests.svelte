@@ -1,10 +1,11 @@
 <script>
+  import FieldInputs from './FieldInputs.svelte';
   // Guests: everyone who booked, grouped by email/phone, with their history,
   // a staff note, GDPR export and deletion, and restoring cancelled bookings.
   import { minuteOf } from './lib/timeline.js';
   import { shownStatus } from './lib/config.js';
 
-  let { client, lang, t, tz, tf, canGdpr = true, query = '', errText = (e) => e.message, onOpenDay = () => {} } = $props();
+  let { client, lang, t, tz, tf, fields = [], canGdpr = true, query = '', errText = (e) => e.message, onOpenDay = () => {} } = $props();
 
   let q = $state(query);
   let list = $state(null);
@@ -17,7 +18,8 @@
   let openSeq = 0;
   // the guest record being edited (or created: creating = true)
   const FIELDS = ['name', 'company', 'street', 'zip', 'city', 'country', 'email', 'phone', 'phone2'];
-  const blank = () => Object.fromEntries([['salutation', ''], ...FIELDS.map((f) => [f, ''])]);
+  const blank = () => ({ ...Object.fromEntries([['salutation', ''], ...FIELDS.map((f) => [f, ''])]), fields: {} });
+  const guestFields = $derived(fields.filter((f) => f.for === 'guest'));
   let rec = $state(blank());
   let creating = $state(false);
   let newNote = $state('');
@@ -99,7 +101,7 @@
       opening = '';
       sel = d;
       note = d.guest.note || '';
-      rec = { ...blank(), ...(d.guest.profile || {}) };
+      rec = { ...blank(), ...(d.guest.profile || {}), fields: { ...(d.guest.profile?.fields || {}) } };
       creating = false;
       mergeQ = '';
       mergeList = [];
@@ -192,7 +194,11 @@
       }
     }, t('guestCreated'));
   // the record's fields only: tags are saved on their own (saveTags)
-  const clean = (r) => Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'manual' && k !== 'tags' && v !== ''));
+  const clean = (r) => {
+    const out = Object.fromEntries(Object.entries(r).filter(([k, v]) => k !== 'manual' && k !== 'tags' && k !== 'fields' && v !== ''));
+    if (guestFields.length) out.fields = Object.fromEntries(Object.entries(r.fields || {}).filter(([, x]) => String(x).trim() !== ''));
+    return out;
+  };
   // another guest has the new email/phone: say so (merging is the way)
   const saveRecord = () =>
     act(async () => {
@@ -205,7 +211,7 @@
       }
       if (g.key !== sel.guest.key) return open(g.key); // a new email/phone moved the guest
       sel.guest = g;
-      rec = { ...blank(), ...(g.profile || {}) };
+      rec = { ...blank(), ...(g.profile || {}), fields: { ...(g.profile?.fields || {}) } };
       await Promise.all([search(), loadTags()]);
     }, t('guestSaved'));
   let mergeTimer;
@@ -290,6 +296,7 @@
         <label>{t('phone')} <input maxlength="200" bind:value={rec.phone} autocomplete="off" /></label>
       {/if}
       <label>{t('phone2')} <input maxlength="200" bind:value={rec.phone2} autocomplete="off" /></label>
+      {#if guestFields.length}<FieldInputs fields={guestFields} bind:values={rec.fields} {t} {lang} />{/if}
     </div>
   {/snippet}
 

@@ -3818,6 +3818,71 @@
     "x-access": "book"
    }
   },
+  "/v1/admin/bookings/{id}/fields": {
+   "put": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Set the answers to the venue's booking fields (staff: all fields, none required)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Booking"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "fields": {
+          "$ref": "#/components/schemas/FieldValues"
+         }
+        },
+        "required": [
+         "fields"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "book",
+    "description": "Access: book."
+   }
+  },
   "/v1/admin/bookings/{id}/change": {
    "post": {
     "tags": [
@@ -5819,6 +5884,7 @@
        "invalid_date",
        "invalid_selection",
        "invalid_seating",
+       "invalid_fields",
        "invalid_request",
        "invalid_config",
        "config_conflict",
@@ -6185,6 +6251,87 @@
      }
     }
    },
+   "Field": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"
+     },
+     "for": {
+      "type": "string",
+      "enum": [
+       "booking",
+       "guest"
+      ]
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "text",
+       "number",
+       "date",
+       "choice",
+       "check"
+      ]
+     },
+     "name": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "example": {
+       "en": "Bowling lane",
+       "de": "Bowlingbahn"
+      }
+     },
+     "options": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "name": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         },
+         "example": {
+          "en": "Bowling lane",
+          "de": "Bowlingbahn"
+         }
+        }
+       }
+      },
+      "description": "choice fields: the answers (at most 20)"
+     },
+     "online": {
+      "type": "boolean",
+      "description": "booking fields: asked in the widget"
+     },
+     "required": {
+      "type": "boolean",
+      "description": "online booking fields: guests must answer it"
+     }
+    },
+    "required": [
+     "id",
+     "for",
+     "type",
+     "name"
+    ],
+    "description": "a venue's own field on bookings or guests (at most 30)"
+   },
+   "FieldValues": {
+    "type": "object",
+    "additionalProperties": {
+     "type": "string",
+     "maxLength": 500
+    },
+    "description": "field id → value: text, a number (\"8\"), a date (YYYY-MM-DD), an option id, or \"yes\" for check fields; empty values are left out"
+   },
    "Venue": {
     "type": "object",
     "properties": {
@@ -6204,6 +6351,13 @@
        "en",
        "de"
       ]
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Field"
+      },
+      "description": "config: all fields; public venue: only the booking fields asked online"
      },
      "timeFormat": {
       "type": "string",
@@ -6445,6 +6599,10 @@
      "seating": {
       "type": "string",
       "description": "resource type chosen among the offer's alternatives; empty = no preference"
+     },
+     "fields": {
+      "$ref": "#/components/schemas/FieldValues",
+      "description": "answers to the venue's booking fields (online: only those asked online; required ones needed)"
      },
      "resources": {
       "type": "array",
@@ -6696,6 +6854,12 @@
      "created_at": {
       "type": "string",
       "format": "date-time"
+     },
+     "seating": {
+      "type": "string"
+     },
+     "fields": {
+      "$ref": "#/components/schemas/FieldValues"
      }
     },
     "description": "staff view of a booking (the guest's manage token is never included)"
@@ -7346,6 +7510,10 @@
        "type": "string"
       },
       "description": "set with PUT …/tags; left out here, the guest keeps theirs"
+     },
+     "fields": {
+      "$ref": "#/components/schemas/FieldValues",
+      "description": "the venue's guest fields; left out, the guest keeps theirs"
      }
     },
     "description": "what staff keep about a guest beyond the bookings; one line of at most 200 characters per field"

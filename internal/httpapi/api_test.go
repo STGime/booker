@@ -881,3 +881,46 @@ func TestStageAndDeclineEndpoints(t *testing.T) {
 		t.Fatalf("guests can't set stages: %d", code)
 	}
 }
+
+// Booking fields: guests see and answer only the online ones; staff set
+// the rest.
+func TestFieldsEndpoints(t *testing.T) {
+	ts, svc := server(t)
+	ctx := context.Background()
+	e, _ := svc.Engine(ctx, "schwarzlicht-insel")
+	vv := e.Venue()
+	vv.Fields = []engine.Field{
+		{ID: "occasion", For: engine.ForBooking, Type: engine.FieldText, Name: engine.I18n{"en": "Occasion"}, Online: true, Required: true},
+		{ID: "invoice", For: engine.ForBooking, Type: engine.FieldText, Name: engine.I18n{"en": "Invoice number"}},
+		{ID: "member", For: engine.ForGuest, Type: engine.FieldCheck, Name: engine.I18n{"en": "Club member"}},
+	}
+	if err := svc.SetVenue(ctx, vv); err != nil {
+		t.Fatal(err)
+	}
+	var pv httpapi.PublicVenue
+	call(t, "GET", ts.URL+v, "", nil, &pv)
+	if len(pv.Fields) != 1 || pv.Fields[0].ID != "occasion" {
+		t.Fatalf("public fields: %+v", pv.Fields)
+	}
+	body := map[string]any{"offer": "bowling", "guests": 4, "date": "2026-12-05", "duration": 60, "start": "2026-12-05T16:00:00+01:00",
+		"name": "Anna", "email": "anna@example.com"}
+	var e1 struct{ Error string }
+	if code := call(t, "POST", ts.URL+v+"/bookings", "", body, &e1); code != 400 || e1.Error != "invalid_fields" {
+		t.Fatalf("required: %d %+v", code, e1)
+	}
+	body["fields"] = map[string]string{"occasion": "Birthday"}
+	var b struct {
+		ID     string            `json:"id"`
+		Fields map[string]string `json:"fields"`
+	}
+	if code := call(t, "POST", ts.URL+v+"/bookings", "", body, &b); code != 201 {
+		t.Fatalf("book: %d", code)
+	}
+	var sb struct{ Fields map[string]string }
+	if code := call(t, "PUT", ts.URL+"/v1/admin/bookings/"+b.ID+"/fields", "secret", map[string]any{"fields": map[string]string{"occasion": "Birthday", "invoice": "R-1"}}, &sb); code != 200 || sb.Fields["invoice"] != "R-1" {
+		t.Fatalf("staff fields: %d %+v", code, sb)
+	}
+	if code := call(t, "PUT", ts.URL+"/v1/admin/bookings/"+b.ID+"/fields", "", map[string]any{"fields": map[string]string{}}, nil); code != 401 {
+		t.Fatalf("no auth: %d", code)
+	}
+}
