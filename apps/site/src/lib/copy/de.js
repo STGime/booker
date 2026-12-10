@@ -136,7 +136,7 @@ export default {
         { img: 'dayplan', h: 'Den ganzen Tag auf einen Blick', p: 'Jede Bahn, jeder Tisch, jeder Parcours als Zeile, jede Buchung als Balken. Auf einen freien Platz klicken, um zu buchen, zum Verschieben ziehen.', alt: 'Der Tagesplan eines vollen Samstags: Buchungen als Balken in den Farben von Bahnen und Tischen, Pakete gestreift in beiden, darüber die Woche nach Auslastung gefärbt' },
         { img: 'guests', h: 'Ihre Stammgäste kennen', p: 'Besuche, Umsatz, Merkmale und Notizen je Gast, aus den Buchungen zusammengestellt. Das Team sieht, wer kommt und was gebraucht wird.', alt: 'Die Gästeliste mit einem geöffneten Stammgast: Besuche, Merkmale, Notiz und kommende Buchungen' },
       ],
-      jobsTitle: 'Drei Dinge, die es den ganzen Tag tut',
+      jobsTitle: 'Drei Aufgaben, die es Ihnen jeden Tag abnimmt',
       jobs: [
         {
           h: 'Online nur buchbare Zeiten',
