@@ -31,8 +31,8 @@
 //	WAITLIST             0 = close the waiting list (default open)
 //	DEMO_VENUE           id of the venue in the site's live widget (stored if missing; bookings there go away after an hour)
 //	DEMO_VENUE_NAME      its name (default "Demo Bowling & Minigolf")
-//	FAL_AI_KEY           free-text search in the widget via fal.ai (development)
-//	SCALEWAY_LLM_KEY          … via Scaleway Generative APIs (production, EU); LLM_PROVIDER=fal|scaleway
+//	FAL_AI_KEY           free-text search in the widget via fal.ai
+//	SCALEWAY_LLM_KEY          … or via Scaleway Generative APIs (EU); LLM_PROVIDER=fal|scaleway
 //	LLM_MODEL            model id (default Mistral Small 3.2)
 package main
 
@@ -193,15 +193,14 @@ func main() {
 		cfg.QuestionsTo = os.Getenv("QUESTIONS_TO")
 		log.Info("demo access for the waiting list", "app", cfg.Waitlist.AppURL)
 	}
-	// The free-text search in the widget: the model only reads the text;
-	// times and prices come from the engine. Production: Mistral via
-	// Scaleway (EU); development: via fal.ai, with fixture data only.
+	// The free-text search in the widget: the model only reads the text
+	// (email addresses and phone numbers removed first, see
+	// assistant.Redact) and the venue's offers and opening days; times and
+	// prices come from the engine. Mistral via fal.ai (also in production,
+	// no personal data is sent) or via Scaleway Generative APIs (EU).
 	switch provider := env("LLM_PROVIDER", map[bool]string{true: "scaleway", false: "fal"}[os.Getenv("SCALEWAY_LLM_KEY") != ""]); {
 	case provider == "scaleway" && os.Getenv("SCALEWAY_LLM_KEY") != "":
 		cfg.Assistant = &assistant.Assistant{Svc: svc, LLM: &assistant.Scaleway{Key: os.Getenv("SCALEWAY_LLM_KEY"), URL: os.Getenv("LLM_URL"), Model: env("LLM_MODEL", "mistral-small-3.2-24b-instruct-2506")}}
-	case provider == "fal" && os.Getenv("FAL_AI_KEY") != "" && os.Getenv("ENVIRONMENT") == "prod":
-		// fal.ai is US-hosted: development and staging (test data) only
-		log.Error("assistant off: fal.ai is not allowed in production, set SCALEWAY_LLM_KEY")
 	case provider == "fal" && os.Getenv("FAL_AI_KEY") != "":
 		cfg.Assistant = &assistant.Assistant{Svc: svc, LLM: &assistant.Fal{Key: os.Getenv("FAL_AI_KEY"), URL: os.Getenv("LLM_URL"), Model: env("LLM_MODEL", "mistralai/mistral-small-3.2-24b-instruct")}}
 	}

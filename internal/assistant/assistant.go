@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -262,7 +263,7 @@ var weekdays = map[string]time.Weekday{"sunday": time.Sunday, "monday": time.Mon
 
 // Ask answers a guest's question with bookable proposals.
 func (a *Assistant) Ask(ctx context.Context, venueID, lang, text string, only []string) (Answer, error) {
-	text = strings.TrimSpace(text)
+	text = Redact(strings.TrimSpace(text))
 	if text == "" || len([]rune(text)) > MaxText {
 		return Answer{}, fmt.Errorf("%w: ask in 1 to %d characters", booking.ErrInvalid, MaxText)
 	}
@@ -486,4 +487,29 @@ func afternoon(e *engine.Engine, in Intent, today time.Time) (string, string) {
 		return from, from
 	}
 	return from, in.To
+}
+
+var (
+	emailRe = regexp.MustCompile(`[^\s@<>()"',;]+@[^\s@<>()"',;]+\.[A-Za-z]{2,}`)
+	// a phone number: starts with +, 00 or 0, then 7+ digits in all, with
+	// spaces, slashes, dashes or brackets between (not times or dates)
+	phoneRe = regexp.MustCompile(`(?:\+|\b0)[\d\s/()\-]{6,}\d`)
+)
+
+// Redact replaces email addresses and phone numbers in a guest's text:
+// the model needs the wish, not how to reach the guest.
+func Redact(text string) string {
+	text = emailRe.ReplaceAllString(text, "[email]")
+	return phoneRe.ReplaceAllStringFunc(text, func(m string) string {
+		n := 0
+		for _, r := range m {
+			if r >= '0' && r <= '9' {
+				n++
+			}
+		}
+		if n < 7 {
+			return m
+		}
+		return "[phone]"
+	})
 }

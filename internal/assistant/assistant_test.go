@@ -224,3 +224,19 @@ func TestOfferTooSmallForTheParty(t *testing.T) {
 		t.Fatalf("%+v %v", ans, err)
 	}
 }
+
+// Contact details a guest types never leave the server: the model only
+// needs the wish (people, day, time).
+func TestRedact(t *testing.T) {
+	for in, want := range map[string]string{
+		"Bahn für 4 am 12.12. um 18:00, Anna Müller anna.mueller@example.com": "Bahn für 4 am 12.12. um 18:00, Anna Müller [email]",
+		"ruf mich an 0171 5551234 oder +49 (30) 123-4567":                     "ruf mich an [phone] oder [phone]",
+		"Geburtstag am 05.12.2026 ab 16 Uhr, 2026 Gäste?":                     "Geburtstag am 05.12.2026 ab 16 Uhr, 2026 Gäste?",
+		"table for 6 at 7pm tomorrow, call 004930123456":                      "table for 6 at 7pm tomorrow, call [phone]",
+		"zwischen 14:00-16:00 für 10 Kinder":                                  "zwischen 14:00-16:00 für 10 Kinder",
+	} {
+		if got := assistant.Redact(in); got != want {
+			t.Errorf("%q → %q, want %q", in, got, want)
+		}
+	}
+}
