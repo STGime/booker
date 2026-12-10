@@ -957,3 +957,40 @@ func TestFieldsEndpoints(t *testing.T) {
 		t.Fatalf("no auth: %d", code)
 	}
 }
+
+func TestDayLoads(t *testing.T) {
+	ts, _ := server(t)
+	adm := ts.URL + "/v1/admin/venues/schwarzlicht-insel"
+	for _, h := range []int{16, 17, 18} {
+		body := map[string]any{"offer": "bowling", "guests": 4, "date": "2026-12-05", "duration": 60,
+			"start": time.Date(2026, 12, 5, h, 0, 0, 0, berlin), "name": "Anna", "email": "anna@example.com"}
+		if code := call(t, "POST", adm+"/bookings", "secret", body, nil); code != 201 {
+			t.Fatalf("book: %d", code)
+		}
+	}
+	var res struct {
+		Days []struct {
+			Date     string
+			Open     bool
+			Rate     float64
+			Bookings int
+			Guests   int
+		}
+	}
+	if code := call(t, "GET", adm+"/load?from=2026-12-04&to=2026-12-06", "secret", nil, &res); code != 200 || len(res.Days) != 3 {
+		t.Fatalf("load: %d %+v", code, res)
+	}
+	sat := res.Days[1]
+	if sat.Date != "2026-12-05" || sat.Bookings != 3 || sat.Guests != 12 || sat.Rate <= 0 || sat.Rate >= 1 {
+		t.Fatalf("saturday: %+v", sat)
+	}
+	if res.Days[0].Rate != 0 || res.Days[0].Bookings != 0 {
+		t.Fatalf("friday: %+v", res.Days[0])
+	}
+	if code := call(t, "GET", adm+"/load?from=2026-12-01&to=2027-02-01", "secret", nil, nil); code != 400 {
+		t.Fatalf("too long: %d", code)
+	}
+	if code := call(t, "GET", adm+"/load?from=2026-12-01&to=2026-12-07", "", nil, nil); code != 401 {
+		t.Fatalf("no auth: %d", code)
+	}
+}

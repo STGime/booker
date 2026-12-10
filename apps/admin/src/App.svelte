@@ -13,6 +13,7 @@
   import { createSession } from './lib/session.js';
   import brand from '../../../packages/brand/brand.json';
   import TimeInput from './TimeInput.svelte';
+  import WeekStrip from './WeekStrip.svelte';
   import FieldInputs from './FieldInputs.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
@@ -162,6 +163,7 @@
   });
 
   let loadSeq = 0;
+  let loadVersion = $state(0); // bumps the week strip after each refresh
   async function load() {
     const seq = ++loadSeq;
     status = t('loading');
@@ -169,6 +171,7 @@
       const d = await c.day(date);
       if (seq !== loadSeq) return; // a newer request (another date) wins
       day = d;
+      loadVersion++;
       drag = null; // the dragged bar may be gone after a refresh
       connected = true;
       status = '';
@@ -634,6 +637,9 @@
       {/if}
     {/if}
   </div>{/if}
+  {#if me && connected && !creating && tab === 'day'}
+    <WeekStrip client={c} {date} {lang} today={todayIn(tz)} {t} version={loadVersion} onpick={(d) => { date = d; load(); }} />
+  {/if}
   {#if demo}
     <p class="trialbar demobar" role="note">{t('demoBanner', { time: demoEnds })} <button class="linkish" onclick={() => (touring = true)}>{t('tourAgain')}</button></p>
   {:else if me && myVenue && myVenue.plan !== 'paid'}
