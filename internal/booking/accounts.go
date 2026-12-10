@@ -121,7 +121,7 @@ func (s *Service) LockPlan(ctx context.Context, venueID string) (func(), error) 
 	l.Lock()
 	key, token := "plan-"+venueID, newID()
 	for try := 0; ; try++ {
-		err := s.Store.Lock(ctx, key, token, time.Minute)
+		err := s.Store.Lock(ctx, key, token, 3*time.Minute) // longer than a few slow Mollie calls
 		if err == nil {
 			break
 		}
@@ -132,7 +132,12 @@ func (s *Service) LockPlan(ctx context.Context, venueID string) (func(), error) 
 			}
 			return nil, err
 		}
-		time.Sleep(250 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			l.Unlock()
+			return nil, ctx.Err()
+		case <-time.After(250 * time.Millisecond):
+		}
 	}
 	return func() {
 		_ = s.Store.Unlock(context.WithoutCancel(ctx), key, token)
