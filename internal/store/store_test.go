@@ -1213,3 +1213,45 @@ func TestPushSubs(t *testing.T) {
 		})
 	}
 }
+
+// Billing payments are kept for accounting: upserted by Mollie id, listed
+// newest first, and not removed with the venue.
+func TestStoreBillingPayments(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			if _, err := s.GetBillingPayment(ctx, "tr_x"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("missing: %v", err)
+			}
+			p := store.BillingPayment{ID: "tr_1", VenueID: "bv", Purpose: "checkout", Tier: "basic", Amount: 2900, Currency: "EUR", Status: "open",
+				CreatedAt: now, VenueName: "Kegel & Co", PayerEmail: "o@x.test"}
+			if err := s.PutBillingPayment(ctx, p); err != nil {
+				t.Fatal(err)
+			}
+			end := now.AddDate(0, 1, 0)
+			p.Status, p.PaidAt, p.PeriodStart, p.PeriodEnd = "paid", &now, &now, &end
+			if err := s.PutBillingPayment(ctx, p); err != nil {
+				t.Fatal(err)
+			}
+			later := store.BillingPayment{ID: "tr_2", VenueID: "bv", Purpose: "recurring", Tier: "basic", Amount: 2900, Currency: "EUR", Status: "failed", CreatedAt: now.Add(time.Hour)}
+			if err := s.PutBillingPayment(ctx, later); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.GetBillingPayment(ctx, "tr_1")
+			if err != nil || got.Status != "paid" || !got.PeriodEnd.Equal(end) || got.VenueName != "Kegel & Co" {
+				t.Fatalf("get: %+v %v", got, err)
+			}
+			ps, _ := s.VenueBillingPayments(ctx, "bv")
+			if len(ps) != 2 || ps[0].ID != "tr_2" {
+				t.Fatalf("list: %+v", ps)
+			}
+			if err := s.DeleteVenue(ctx, "bv"); err != nil {
+				t.Fatal(err)
+			}
+			if ps, _ := s.VenueBillingPayments(ctx, "bv"); len(ps) != 2 {
+				t.Fatalf("deleted with the venue: %+v", ps)
+			}
+		})
+	}
+}

@@ -319,6 +319,13 @@ type Store interface {
 	PutPlan(ctx context.Context, p Plan) error
 	Plans(ctx context.Context) ([]Plan, error)
 
+	// Billing payments: the venues' payments to the platform (Mollie), kept
+	// for accounting even after a venue is deleted. PutBillingPayment
+	// creates or replaces one; GetBillingPayment answers ErrNotFound.
+	PutBillingPayment(ctx context.Context, p BillingPayment) error
+	GetBillingPayment(ctx context.Context, id string) (BillingPayment, error)
+	VenueBillingPayments(ctx context.Context, venueID string) ([]BillingPayment, error)
+
 	// Settings: platform-wide JSON values by key (e.g. the platform's email
 	// texts); GetSetting answers ErrNotFound for a missing key.
 	GetSetting(ctx context.Context, key string) ([]byte, error)
@@ -618,6 +625,30 @@ type Plan struct {
 	MollieCustomer     string `json:"mollie_customer,omitempty"`
 	MollieSubscription string `json:"mollie_subscription,omitempty"`
 	MollieMandate      string `json:"mollie_mandate,omitempty"`
+}
+
+// BillingPayment is a payment of a venue to the platform: the first one of
+// a subscription, a monthly charge, settling an overdue one, or setting up
+// a new payment method (amount 0).
+type BillingPayment struct {
+	ID      string `json:"id"` // Mollie's payment id (tr_…)
+	VenueID string `json:"venue_id"`
+	// Purpose: checkout, recurring, pay_now, method.
+	Purpose  string `json:"purpose"`
+	Tier     string `json:"tier"`
+	Amount   int    `json:"amount"` // cents
+	Currency string `json:"currency"`
+	// Status: open, paid, failed (also canceled/expired), charged_back,
+	// refunded.
+	Status    string     `json:"status"`
+	CreatedAt time.Time  `json:"created_at"`
+	PaidAt    *time.Time `json:"paid_at,omitempty"`
+	// The month it pays for (paid ones).
+	PeriodStart *time.Time `json:"period_start,omitempty"`
+	PeriodEnd   *time.Time `json:"period_end,omitempty"`
+	// Payer: the venue and the address the invoice goes to.
+	VenueName  string `json:"venue_name"`
+	PayerEmail string `json:"payer_email"`
 }
 
 // FileInfo describes a stored file.

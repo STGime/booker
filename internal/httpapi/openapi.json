@@ -3606,6 +3606,309 @@
     "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
+  "/v1/admin/venues/{venue}/billing/checkout": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Start a subscription: answers the Mollie checkout page of the first payment (one month of the tier). When it's paid, the plan is paid and the subscription is charged monthly from a month later. 409 wrong_state while a subscription runs or a payment is overdue; 503 billing_offline without Mollie.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "tier": {
+          "type": "string",
+          "enum": [
+           "basic",
+           "pro"
+          ]
+         },
+         "lang": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "tier"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
+  "/v1/admin/venues/{venue}/billing/pay-now": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Settle an overdue plan: the Mollie page for one month's price (any method that can be charged again); the subscription then continues on it.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
+  "/v1/admin/venues/{venue}/billing/payment-method": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Set up a new payment method for the running subscription: a Mollie page that charges nothing.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
+  "/v1/admin/venues/{venue}/billing/cancel": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Cancel the subscription: the venue stays open until the paid period ends, nothing is refunded. Answers the billing view.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
+  "/v1/admin/venues/{venue}/billing/resume": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Undo a cancel before the paid period ends (charged again from its end). Answers the billing view.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
+  "/v1/billing/mollie": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Mollie's webhook (form field id). Mollie doesn't sign it: the state is read back from Mollie; ids that aren't ours change nothing.",
+    "responses": {
+     "200": {
+      "description": "taken"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/admin/venues/{venue}/bookings/import": {
    "post": {
     "tags": [
@@ -8205,6 +8508,7 @@
        "not_booking_export",
        "payment_required",
        "venue_paused",
+       "billing_offline",
        "no_account",
        "too_large",
        "not_an_image",

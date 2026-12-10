@@ -26,9 +26,3 @@ func TierByID(id string) (Tier, bool) {
 	}
 	return Tier{}, false
 }
-
-// Mollie: the connection to Mollie for the venues' subscriptions (API key
-// of the Eurobase OÜ account, the profile for this product).
-type Mollie struct {
-	Key string
-}

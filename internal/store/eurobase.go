@@ -151,6 +151,8 @@ func (s *Eurobase) schema() map[string][]col {
 			{Name: "mollie_customer", Type: "text", Nullable: true, Added: true},
 			{Name: "mollie_subscription", Type: "text", Nullable: true, Added: true},
 			{Name: "mollie_mandate", Type: "text", Nullable: true, Added: true}, owner},
+		s.t("billing_payments"): {id, txt("venue_id"), txt("purpose"), txt("tier"), num("amount"), txt("currency"), txt("status"),
+			ts("created_at"), tsN("paid_at"), tsN("period_start"), tsN("period_end"), txt("venue_name"), txt("payer_email"), owner},
 		s.t("api_keys"): {id, txt("venue_id"), txt("name"), txt("prefix"), txt("scope"), txt("created_by"), ts("created_at"),
 			tsN("last_used_at"), tsN("revoked_at"), owner},
 		s.t("waitlist"): {id, txt("email"), txt("lang"), txt("kind"), txt("source"), txt("consent"), txt("token_hash"),
@@ -973,6 +975,32 @@ func (s *Eurobase) PutPlan(ctx context.Context, p Plan) error {
 				"mollie_subscription": p.MollieSubscription, "mollie_mandate": p.MollieMandate}, nil)
 	}
 	return err
+}
+
+func (s *Eurobase) PutBillingPayment(ctx context.Context, p BillingPayment) error {
+	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("billing_payments"), nil, p, nil)
+	if errors.Is(err, ErrConflict) {
+		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("billing_payments")+"/"+url.PathEscape(p.ID), nil,
+			map[string]any{"venue_id": p.VenueID, "purpose": p.Purpose, "tier": p.Tier, "amount": p.Amount, "currency": p.Currency,
+				"status": p.Status, "created_at": p.CreatedAt, "paid_at": p.PaidAt, "period_start": p.PeriodStart, "period_end": p.PeriodEnd,
+				"venue_name": p.VenueName, "payer_email": p.PayerEmail}, nil)
+	}
+	return err
+}
+
+func (s *Eurobase) GetBillingPayment(ctx context.Context, id string) (BillingPayment, error) {
+	rows, err := list[BillingPayment](ctx, s, s.t("billing_payments"), url.Values{"id": eq(id)})
+	if err != nil {
+		return BillingPayment{}, err
+	}
+	if len(rows) == 0 {
+		return BillingPayment{}, ErrNotFound
+	}
+	return rows[0], nil
+}
+
+func (s *Eurobase) VenueBillingPayments(ctx context.Context, venueID string) ([]BillingPayment, error) {
+	return list[BillingPayment](ctx, s, s.t("billing_payments"), url.Values{"venue_id": eq(venueID), "order": {"created_at.desc"}})
 }
 
 func (s *Eurobase) Plans(ctx context.Context) ([]Plan, error) {

@@ -25,7 +25,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unconfirmed_account", "too_soon", "unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_seating", "invalid_fields", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "payment_required", "venue_paused", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "payment_required", "venue_paused", "billing_offline", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -359,6 +359,13 @@ paths = {
         resp=ok(obj({"access": obj({"state": {**S, "enum": ["ok", "grace", "frozen", "locked"]}, "reason": {**S, "enum": ["trial_ended", "cancelled", "payment_failed"]}, "lockAt": DT}),
             "plan": S, "tier": S, "trialEnds": DT, "paidUntil": DT, "canceledAt": DT, "subscribed": B, "online": B,
             "tiers": arr(obj({"tier": S, "amount": I, "currency": S}))})), admin=True)},
+    "/v1/admin/venues/{venue}/billing/checkout": {"post": op("admin", "Start a subscription: answers the Mollie checkout page of the first payment (one month of the tier). When it's paid, the plan is paid and the subscription is charged monthly from a month later. 409 wrong_state while a subscription runs or a payment is overdue; 503 billing_offline without Mollie.", [P_VENUE],
+        {"required": True, "content": {"application/json": {"schema": obj({"tier": {**S, "enum": ["basic", "pro"]}, "lang": S}, ["tier"])}}}, ok(obj({"url": S})), admin=True)},
+    "/v1/admin/venues/{venue}/billing/pay-now": {"post": op("admin", "Settle an overdue plan: the Mollie page for one month's price (any method that can be charged again); the subscription then continues on it.", [P_VENUE], resp=ok(obj({"url": S})), admin=True)},
+    "/v1/admin/venues/{venue}/billing/payment-method": {"post": op("admin", "Set up a new payment method for the running subscription: a Mollie page that charges nothing.", [P_VENUE], resp=ok(obj({"url": S})), admin=True)},
+    "/v1/admin/venues/{venue}/billing/cancel": {"post": op("admin", "Cancel the subscription: the venue stays open until the paid period ends, nothing is refunded. Answers the billing view.", [P_VENUE], resp=ok({"type": "object"}), admin=True)},
+    "/v1/admin/venues/{venue}/billing/resume": {"post": op("admin", "Undo a cancel before the paid period ends (charged again from its end). Answers the billing view.", [P_VENUE], resp=ok({"type": "object"}), admin=True)},
+    "/v1/billing/mollie": {"post": op("billing", "Mollie's webhook (form field id). Mollie doesn't sign it: the state is read back from Mollie; ids that aren't ours change nothing.", resp={"200": {"description": "taken"}})},
     "/v1/admin/venues/{venue}/bookings/import": {"post": op("admin", "Import bookings from a CentralPlanner bookings export (.xlsx). Without mapping: the file's areas and tables with suggested offers and resources. With mapping: upcoming bookings are checked like staff bookings and booked (the rest listed in failed), past ones become history, cancelled ones stay cancelled, deleted ones are skipped; guest records are completed from the rows. No emails to guests. Importing the same file again adds nothing twice.", [P_VENUE,
         q("dry", {**S, "enum": ["1"]}, desc="1: only say what would happen")],
         {"required": True, "content": {"multipart/form-data": {"schema": obj({"file": {"type": "string", "format": "binary"},

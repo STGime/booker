@@ -88,6 +88,21 @@
     }
   });
 
+  // back from Mollie (?billing=…&venue=…): the payment is confirmed by its
+  // webhook in a few seconds; look again until the venue is open
+  let billingBack = $state(new URLSearchParams(location.search).get('billing') || '');
+  if (billingBack) {
+    const q = new URLSearchParams(location.search);
+    if (q.get('venue')) venueId = q.get('venue');
+    history.replaceState(null, '', location.pathname + location.hash);
+    let tries = 0;
+    const again = setInterval(async () => {
+      tries++;
+      await start();
+      if (tries >= 10 || myVenue?.access?.state === 'ok') { clearInterval(again); billingBack = ''; }
+    }, 3000);
+  }
+
   // after sign-in (or on start with a kept session): who am I, which venues
   async function start() {
     if (!session.current()) { me = null; connected = false; return; }
@@ -705,10 +720,13 @@
   {#if me && connected && !creating && !closed && tab === 'day'}
     <WeekStrip client={c} {date} {lang} today={todayIn(tz)} {t} version={loadVersion} onpick={(d) => { date = d; load(); }} />
   {/if}
+  {#if billingBack}
+    <p class="trialbar" role="status">{t('billingReturned')}</p>
+  {/if}
   {#if demo}
     <p class="trialbar demobar" role="note">{t('demoBanner', { time: demoEnds })} <button class="linkish" onclick={() => (touring = true)}>{t('tourAgain')}</button></p>
   {:else if me && myVenue && !closed && myVenue.access?.state === 'grace'}
-    <p class="trialbar overdue" role="alert">{t('overdueBanner', { date: fmtDay(myVenue.access.lockAt) })}{#if isAdmin} <button class="linkish" onclick={async () => { try { const r = await c.billingPayNow(); if (r?.url) location.href = r.url; } catch (e) { status = errText(e); } }}>{t('paywallPayNow')}</button>{/if}</p>
+    <p class="trialbar overdue" role="alert">{t('overdueBanner', { date: fmtDay(myVenue.access.lockAt) })}{#if isAdmin} <button class="linkish" onclick={async () => { try { const r = await c.billingPayNow(lang); if (r?.url) location.href = r.url; } catch (e) { status = errText(e); } }}>{t('paywallPayNow')}</button>{/if}</p>
   {:else if me && myVenue && !closed && myVenue.plan !== 'paid'}
     <p class="trialbar" role="note">{trialText(myVenue)}</p>
   {/if}

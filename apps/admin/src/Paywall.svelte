@@ -28,7 +28,7 @@
     busy = true;
     err = '';
     try {
-      const r = reason === 'payment_failed' ? await client.billingPayNow() : await client.billingCheckout(tier);
+      const r = reason === 'payment_failed' ? await client.billingPayNow(lang) : await client.billingCheckout(tier, lang);
       if (r?.url) location.href = r.url;
       else onPaid();
     } catch (e) {
