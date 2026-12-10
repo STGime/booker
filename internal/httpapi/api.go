@@ -111,6 +111,7 @@ type API struct {
 	askTrial   *limiter
 	askAll     *limiter
 	msgLim     *limiter // inbox messages per venue and day
+	grants     grantCache
 	imgLim     *limiter // email images per client address
 	imgUp      *limiter // email image uploads per venue
 	demoIP     *limiter // demo sign-ins per client address
@@ -188,6 +189,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/venues/{venue}/messages", a.person(a.venueStartThread))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/messages/{thread}", a.person(a.venueReadThread))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/messages/{thread}", a.person(a.venueReply))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/access-log", a.person(a.accessLog))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/dpa", a.person(a.dpaView))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/dpa", a.person(a.dpaAccept))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/payment-method", a.person(a.billingMethod))
@@ -285,6 +287,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/bookings/{id}/change", a.book(a.adminChange))
 	m.HandleFunc("GET /v1/platform/venues", a.super(a.platformVenues))
 	m.HandleFunc("GET /v1/platform/overview", a.super(a.platformOverview))
+	m.HandleFunc("POST /v1/platform/venues/{venue}/access", a.super(a.grantAccess))
 	m.HandleFunc("GET /v1/platform/inbox", a.super(a.platformInbox))
 	m.HandleFunc("POST /v1/platform/inbox", a.super(a.platformStartThread))
 	m.HandleFunc("GET /v1/platform/inbox/{thread}", a.super(a.platformReadThread))

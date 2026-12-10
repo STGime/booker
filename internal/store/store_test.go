@@ -1391,3 +1391,24 @@ func TestStoreInbox(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreAccessLog(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			for _, e := range []store.AccessLogEntry{
+				{ID: "a1", VenueID: "av", UserID: "u1", Email: "b@x.test", Reason: "Support-Anfrage", At: at(9), Until: at(11)},
+				{ID: "a2", VenueID: "av", UserID: "u1", Email: "b@x.test", Reason: "Fehler prüfen", At: at(14), Until: at(16)},
+				{ID: "a3", VenueID: "other", UserID: "u1", Email: "b@x.test", Reason: "x", At: at(10), Until: at(12)},
+			} {
+				if err := s.InsertAccessLog(ctx, e); err != nil {
+					t.Fatal(err)
+				}
+			}
+			es, err := s.VenueAccessLog(ctx, "av")
+			if err != nil || len(es) != 2 || es[0].ID != "a2" || es[1].Reason != "Support-Anfrage" || !es[1].Until.Equal(at(11)) {
+				t.Fatalf("log: %+v %v", es, err)
+			}
+		})
+	}
+}

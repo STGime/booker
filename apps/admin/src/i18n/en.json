@@ -1255,5 +1255,15 @@
   "email_kind_platform_inbox_venue": "Message from a venue",
   "email_desc_platform_inbox_venue": "To the superusers when a venue writes.",
   "err_too_many_threads": "You have 10 conversations waiting for our answer – please write in one of them.",
-  "err_announcement": "Announcements can't be answered – start a new message instead."
+  "err_announcement": "Announcements can't be answered – start a new message instead.",
+  "accessReasonTitle": "Opening {venue}",
+  "accessReasonLead": "You are not on this venue's team. Say why you open its data: the reason is logged, the venue's admins can see it, and access lasts two hours.",
+  "accessReason": "Reason",
+  "accessReasonOpen": "Open venue",
+  "accessLogTitle": "Access by the platform team",
+  "accessLogLead": "Each time someone of the {product} team opens your venue's data, they first say why. This is the log.",
+  "accessLogNone": "Nobody of the platform team has opened your venue's data.",
+  "accessLogWhen": "When",
+  "accessLogWho": "Who",
+  "accessLogWhy": "Why"
 }

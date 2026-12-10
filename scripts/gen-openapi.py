@@ -25,7 +25,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unconfirmed_account", "too_soon", "unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_seating", "invalid_fields", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "payment_required", "venue_paused", "billing_offline", "invalid_vat_id", "announcement", "too_many_threads", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "payment_required", "venue_paused", "billing_offline", "invalid_vat_id", "announcement", "too_many_threads", "access_reason_required", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -404,6 +404,10 @@ paths = {
         "get": op("platform", "Superusers: the saved replies (id, title, body).", [], resp=ok(obj({"replies": arr(obj({"id": S, "title": S, "body": S}))}))),
         "put": op("platform", "Superusers: replace the saved replies (at most 100; unique ids).", [],
             {"required": True, "content": {"application/json": {"schema": obj({"replies": arr(obj({"id": S, "title": S, "body": S}))}, ["replies"])}}}, ok({"type": "object"}))},
+    "/v1/platform/venues/{venue}/access": {"post": op("platform", "Superusers: open a venue they don't belong to, with a reason (5 to 300 characters). Logged for the venue (who, when, why) and valid for 2 hours; until then the venue's routes answer 403 access_reason_required. Not needed for the demo venue, demo sessions or a superuser on the venue's team.", [P_VENUE],
+        {"required": True, "content": {"application/json": {"schema": obj({"reason": S}, ["reason"])}}}, {"201": {"description": "logged", "content": {"application/json": {"schema": {"type": "object"}}}}})},
+    "/v1/admin/venues/{venue}/access-log": {"get": op("admin", "Who of the platform opened the venue's data, when, why and until when (newest first, the last 200).", [P_VENUE],
+        resp=ok(obj({"entries": arr(obj({"id": S, "venue_id": S, "email": S, "reason": S, "at": DT, "until": DT}))})), admin=True)},
     "/v1/billing/mollie": {"post": op("billing", "Mollie's webhook (form field id: a payment id tr_…). Mollie doesn't sign it: the state is read back from Mollie; ids that aren't ours change nothing. 120 per minute per address.", resp={"200": {"description": "taken"}})},
     "/v1/admin/venues/{venue}/bookings/import": {"post": op("admin", "Import bookings from a CentralPlanner bookings export (.xlsx). Without mapping: the file's areas and tables with suggested offers and resources. With mapping: upcoming bookings are checked like staff bookings and booked (the rest listed in failed), past ones become history, cancelled ones stay cancelled, deleted ones are skipped; guest records are completed from the rows. No emails to guests. Importing the same file again adds nothing twice.", [P_VENUE,
         q("dry", {**S, "enum": ["1"]}, desc="1: only say what would happen")],

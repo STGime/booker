@@ -189,11 +189,7 @@ func (a *API) person(h http.HandlerFunc) http.HandlerFunc {
 func (a *API) venueAccess(need string, keys bool, h http.HandlerFunc) http.HandlerFunc {
 	return a.auth(keys, func(w http.ResponseWriter, r *http.Request) {
 		p := who(r)
-		if p.Super {
-			h(w, r)
-			return
-		}
-		if p.DemoVenue != "" {
+		if p.DemoVenue != "" && !p.Super {
 			a.demoAccess(w, r, keys, h)
 			return
 		}
@@ -205,6 +201,26 @@ func (a *API) venueAccess(need string, keys bool, h http.HandlerFunc) http.Handl
 				return
 			}
 			venueID = b.VenueID
+		}
+		if p.Super {
+			// on the venue's team: as that member (the role and the
+			// paywall apply); else only with a logged reason
+			member := false
+			if !p.Dev && venueID != "" {
+				role, err := a.roles.role(r.Context(), a.svc, p.UserID, venueID)
+				if err != nil {
+					fail(w, err)
+					return
+				}
+				member = role != ""
+			}
+			if !member {
+				if !a.superMayOpen(w, r, p, venueID) {
+					return
+				}
+				h(w, r)
+				return
+			}
 		}
 		role := ""
 		if p.Key != nil {
