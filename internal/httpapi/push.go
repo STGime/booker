@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -135,6 +136,21 @@ func (a *API) pushSubscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	venueID := r.PathValue("venue")
+	if p.Super { // notifications go to the venue's team only
+		ms, err := a.svc.Store.VenueMembers(r.Context(), venueID)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		member := false
+		for _, m := range ms {
+			member = member || m.UserID == p.UserID
+		}
+		if !member {
+			writeJSON(w, 400, apiError{Code: "invalid_request", Message: "notifications are for the venue's team members"})
+			return
+		}
+	}
 	subs, err := a.svc.Store.PushSubs(r.Context(), venueID)
 	if err != nil {
 		fail(w, err)
@@ -227,8 +243,16 @@ func (a *API) sendPushes(ctx context.Context, kind string, b store.Booking) erro
 			_ = a.svc.Store.DeletePushSub(ctx, s.ID)
 			continue
 		}
-		if err != nil {
-			slog.Warn("push", "venue", b.VenueID, "err", err)
+		if err != nil { // the endpoint is a device token: log its host only
+			host := ""
+			if u, perr := url.Parse(s.Endpoint); perr == nil {
+				host = u.Host
+			}
+			var ue *url.Error
+			if errors.As(err, &ue) {
+				err = ue.Err // without the URL
+			}
+			slog.Warn("push", "venue", b.VenueID, "service", host, "err", err)
 		}
 	}
 	return nil

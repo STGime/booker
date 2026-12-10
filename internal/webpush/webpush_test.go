@@ -122,7 +122,7 @@ func TestAllowedEndpoint(t *testing.T) {
 		}
 	}
 	for _, u := range []string{"http://fcm.googleapis.com/x", "https://evil.example/fcm.googleapis.com", "https://fcm.googleapis.com.evil.example/x",
-		"https://localhost/x", "https://169.254.169.254/x", "https://user@fcm.googleapis.com/x", "https://fcm.googleapis.com:8443/x", "notaurl"} {
+		"https://localhost/x", "https://fcm.googleap\u0130s.com/x", "https://fcm.googleapi\u017fs.com/x", "https://updates.push.services.mozilla.com\u3002x/", "https://169.254.169.254/x", "https://user@fcm.googleapis.com/x", "https://fcm.googleapis.com:8443/x", "notaurl"} {
 		if AllowedEndpoint(u) {
 			t.Errorf("%s allowed", u)
 		}

@@ -31,17 +31,24 @@ self.addEventListener('notificationclick', (e) => {
   const q = new URLSearchParams();
   if (venue) q.set('venue', venue);
   if (date) q.set('date', date);
-  const target = new URL((url || '/app/#day').replace('#', `?${q}#`), self.location.origin).href;
+  // only ever our own app
+  const path = typeof url === 'string' && url.startsWith('/app/') ? url : '/app/#day';
+  const target = new URL(path.replace('#', `?${q}#`), self.location.origin);
+  if (target.origin !== self.location.origin || !target.pathname.startsWith('/app/')) return;
   e.waitUntil(
     (async () => {
       const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const w of wins) {
         if (new URL(w.url).pathname.startsWith('/app/')) {
-          await w.focus();
-          return w.navigate(target);
+          try {
+            await w.focus();
+            return await w.navigate(target.href);
+          } catch {
+            break; // a window this worker doesn't control: open a new one
+          }
         }
       }
-      return self.clients.openWindow(target);
+      return self.clients.openWindow(target.href);
     })(),
   );
 });

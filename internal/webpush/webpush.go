@@ -53,13 +53,29 @@ func AllowedEndpoint(endpoint string) bool {
 	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || len(endpoint) > 1000 {
 		return false
 	}
-	h := strings.ToLower(u.Hostname())
+	h := u.Hostname()
+	for _, r := range h { // plain ASCII only: Unicode case folding (İ → i) must not turn a lookalike domain into a push service
+		if r > 0x7e || r < 0x21 {
+			return false
+		}
+	}
+	h = asciiLower(h)
 	for _, p := range pushHosts {
 		if h == p || strings.HasSuffix(h, "."+p) {
 			return true
 		}
 	}
 	return false
+}
+
+func asciiLower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 32
+		}
+	}
+	return string(b)
 }
 
 // Keys: the server's VAPID key pair (P-256).
@@ -260,8 +276,8 @@ func (s *Sender) send(ctx context.Context, sub Subscription, payload []byte, ttl
 	defer res.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
 	switch {
-	case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusGone:
-		return ErrGone
+	case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusGone || res.StatusCode == http.StatusForbidden:
+		return ErrGone // 403: made with another VAPID key, can never work again
 	case res.StatusCode >= 300:
 		return fmt.Errorf("webpush: push service answered %d", res.StatusCode)
 	}
