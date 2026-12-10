@@ -448,6 +448,55 @@
     "x-person-only": true
    }
   },
+  "/v1/admin/venues/{venue}/invites/{id}": {
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Withdraw an invite to the team",
+    "responses": {
+     "204": {
+      "description": "done"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
   "/v1/admin/venues/{venue}/api-keys/{id}": {
    "delete": {
     "tags": [
@@ -2144,7 +2193,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "The venue's team (admin only)",
+    "summary": "The venue's team and open invites (admin only)",
     "responses": {
      "200": {
       "description": "OK",
@@ -2157,6 +2206,12 @@
            "type": "array",
            "items": {
             "$ref": "#/components/schemas/Membership"
+           }
+          },
+          "invites": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Invite"
            }
           }
          }
@@ -2198,7 +2253,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "Add an existing account to the team (admin only)",
+    "summary": "Add someone to the team (admin only): an existing account joins at once (201); otherwise the address is invited by email (202) and joins when it first signs in (30 days)",
     "responses": {
      "201": {
       "description": "OK",
@@ -2206,6 +2261,21 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Membership"
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "invited",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "invite": {
+           "$ref": "#/components/schemas/Invite"
+          }
+         }
         }
        }
       }
@@ -2259,14 +2329,14 @@
       }
      }
     },
-    "description": "Access: admin, signed-in person only (API keys cannot). 404 no_account when nobody signed up with this email yet.",
     "security": [
      {
       "admin": []
      }
     ],
     "x-access": "admin",
-    "x-person-only": true
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
   "/v1/admin/venues/{venue}/members/{user}": {
@@ -5967,7 +6037,7 @@
       }
      }
     },
-    "description": "Kinds: platform_welcome, platform_trial_ending, platform_member_added, platform_message.",
+    "description": "Kinds: platform_welcome, platform_trial_ending, platform_member_added, platform_invite, platform_message.",
     "security": [
      {
       "admin": []
@@ -7171,6 +7241,7 @@
      "error": {
       "type": "string",
       "enum": [
+       "unconfirmed_account",
        "too_soon",
        "unauthorized",
        "rate_limited",
@@ -9080,6 +9151,37 @@
      }
     },
     "description": "what a webhook receives (POST, JSON). data.booking is the booking as it is when sent; ping has empty data"
+   },
+   "Invite": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string"
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "view",
+       "book",
+       "admin"
+      ],
+      "description": "access level: view sees the day plan and bookings; book also books, changes and cancels and does the day's work (blocks, guests, attachments, emails); admin also settings, team, API keys, backups and GDPR. The older names still work: owner = admin, staff = book, and for keys read = view, write = book"
+     },
+     "invited_by": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
    },
    "APIKey": {
     "type": "object",

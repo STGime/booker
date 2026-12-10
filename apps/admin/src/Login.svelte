@@ -9,8 +9,9 @@
   // ?a=forgot opens "forgot password" (the website's log-in links here)
   const seg = location.pathname.replace(/\/+$/, '').split('/').pop();
   const action = seg === 'verify' || seg === 'reset' ? seg : params.get('a') || '';
-  let mode = $state(action === 'reset' && linkToken ? 'reset' : action === 'forgot' ? 'forgot' : 'signin'); // signin | signup | forgot | reset | sent
-  let email = $state('');
+  // ?a=signup&email=… (team invitations) opens "create account" with the address
+  let mode = $state(action === 'reset' && linkToken ? 'reset' : action === 'forgot' ? 'forgot' : action === 'signup' ? 'signup' : 'signin'); // signin | signup | forgot | reset | sent
+  let email = $state(action === 'signup' ? params.get('email') || '' : '');
   let password = $state('');
   let devToken = $state('');
   let msg = $state('');

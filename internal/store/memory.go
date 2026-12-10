@@ -29,6 +29,7 @@ type Memory struct {
 	questions map[string]Question
 	emails    map[string]Email
 	hooks     map[string]Webhook
+	invites   map[string]Invite
 	hookLog   map[string]Delivery
 	plans     map[string]Plan
 	settings  map[string][]byte
@@ -41,7 +42,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, invites: map[string]Invite{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -930,6 +931,11 @@ func (m *Memory) DeleteVenue(ctx context.Context, venueID string) error {
 			delete(m.hooks, k)
 		}
 	}
+	for k, x := range m.invites {
+		if x.VenueID == venueID {
+			delete(m.invites, k)
+		}
+	}
 	for k, x := range m.hookLog {
 		if x.VenueID == venueID {
 			delete(m.hookLog, k)
@@ -1097,4 +1103,49 @@ func (m *Memory) DeleteDeliveries(_ context.Context, venueID string, before time
 		}
 	}
 	return nil
+}
+
+func (m *Memory) PutInvite(_ context.Context, i Invite) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	i.ID, i.EmailKey = InviteID(i.VenueID, i.Email), InviteEmailKey(i.Email)
+	m.invites[i.ID] = i
+	return nil
+}
+
+func (m *Memory) DeleteInvite(_ context.Context, venueID, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if i, ok := m.invites[id]; !ok || i.VenueID != venueID {
+		return ErrNotFound
+	}
+	delete(m.invites, id)
+	return nil
+}
+
+func (m *Memory) invitesWhere(keep func(Invite) bool) []Invite {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []Invite{}
+	for _, i := range m.invites {
+		if keep(i) {
+			out = append(out, i)
+		}
+	}
+	sort.Slice(out, func(a, b int) bool {
+		if !out[a].CreatedAt.Equal(out[b].CreatedAt) {
+			return out[a].CreatedAt.Before(out[b].CreatedAt)
+		}
+		return out[a].ID < out[b].ID
+	})
+	return out
+}
+
+func (m *Memory) VenueInvites(_ context.Context, venueID string) ([]Invite, error) {
+	return m.invitesWhere(func(i Invite) bool { return i.VenueID == venueID }), nil
+}
+
+func (m *Memory) EmailInvites(_ context.Context, email string) ([]Invite, error) {
+	k := InviteEmailKey(email)
+	return m.invitesWhere(func(i Invite) bool { return i.EmailKey == k }), nil
 }

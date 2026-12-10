@@ -76,6 +76,10 @@
       "subject": "You now have access to {venue}",
       "body": "Hello,\n\nyou have been added to {venue} on {brand} as {role}.\n\n{button}\n\nThe {brand} team"
     },
+    "platform_invite": {
+      "subject": "You're invited to {venue} on {brand}",
+      "body": "Hello,\n\n{by} invited you to the team of {venue} on {brand} as {role}.\n\nCreate your account with this address ({email}) – you'll join the team as soon as you sign in. The invitation is valid for {days} days.\n\n{button}\n\nThe {brand} team"
+    },
     "platform_message": {
       "subject": "{subject}",
       "body": "Hello,\n\n{message}\n\nThe {brand} team"

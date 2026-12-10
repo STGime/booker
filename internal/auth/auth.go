@@ -33,6 +33,8 @@ type Claims struct {
 	UserID string
 	Email  string
 	Expiry time.Time
+	// IssuedAt: when the token was made (zero if it doesn't say).
+	IssuedAt time.Time
 }
 
 // User is an account as the Eurobase user admin API returns it.
@@ -118,6 +120,7 @@ func (e *Eurobase) Verify(ctx context.Context, token string) (Claims, error) {
 		Sub   string `json:"sub"`
 		Email string `json:"email"`
 		Exp   int64  `json:"exp"`
+		Iat   int64  `json:"iat"`
 		Iss   string `json:"iss"`
 		Aud   any    `json:"aud"`
 		Type  string `json:"type"`
@@ -132,7 +135,11 @@ func (e *Eurobase) Verify(ctx context.Context, token string) (Claims, error) {
 	if !e.now().Before(exp) {
 		return Claims{}, ErrToken
 	}
-	return Claims{UserID: c.Sub, Email: strings.ToLower(c.Email), Expiry: exp}, nil
+	var iat time.Time
+	if c.Iat > 0 {
+		iat = time.Unix(c.Iat, 0)
+	}
+	return Claims{UserID: c.Sub, Email: asciiLower(c.Email), Expiry: exp, IssuedAt: iat}, nil
 }
 
 func hasAudience(aud any, want string) bool {

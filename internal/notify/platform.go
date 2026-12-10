@@ -20,11 +20,11 @@ import (
 // Platform emails come from the product itself (not from a venue): to
 // venue owners and staff. They are sent on any plan; superusers edit their
 // texts (stored as the "platform-emails" setting).
-var PlatformKinds = []string{"platform_welcome", "platform_trial_ending", "platform_member_added", "platform_message"}
+var PlatformKinds = []string{"platform_welcome", "platform_trial_ending", "platform_member_added", "platform_invite", "platform_message"}
 
 // PlatformPlaceholders can be used in platform emails. button is a block:
 // a button that opens the admin app.
-var PlatformPlaceholders = []string{"venue", "role", "days", "trial_end", "subject", "message", "button", "brand"}
+var PlatformPlaceholders = []string{"venue", "role", "days", "trial_end", "subject", "message", "button", "brand", "email", "by"}
 
 const platformSetting = "platform-emails"
 
@@ -110,6 +110,10 @@ type PlatformData struct {
 	Subject   string         // platform_message
 	Message   string         // platform_message
 	Loc       *time.Location // the venue's time zone (dates); nil = Berlin
+	Email     string         // platform_invite: the invited address
+	By        string         // platform_invite: who invited
+	Days      int            // platform_invite: days the invite is valid
+	Path      string         // the button's link: the app's address plus this (e.g. "?a=signup&email=…")
 }
 
 // PlatformDailyLimit: automatic platform emails about one venue per day.
@@ -157,7 +161,10 @@ func (n *Notifier) RenderPlatform(ts map[string]engine.EmailTemplate, kind, lang
 	}
 	role := l["role_"+store.NormRole(d.Role)]
 	values := map[string]string{"venue": d.Venue, "role": role, "days": days, "trial_end": trialEnd,
-		"subject": d.Subject, "message": d.Message, "brand": br.Name, "button": ""}
+		"subject": d.Subject, "message": d.Message, "brand": br.Name, "button": "", "email": d.Email, "by": d.By}
+	if d.Days > 0 {
+		values["days"] = fmt.Sprint(d.Days)
+	}
 	w.values = values
 	t := n.platformText(ts, kind, lang)
 	plain := func(s string) string { return s }
@@ -178,9 +185,17 @@ func (n *Notifier) RenderPlatform(ts map[string]engine.EmailTemplate, kind, lang
 			if n.AppURL == "" {
 				continue
 			}
-			txt = append(txt, button+": "+n.AppURL)
+			link := n.AppURL
+			if d.Path != "" {
+				sep := "?"
+				if strings.Contains(link, "?") {
+					sep = "&"
+				}
+				link += sep + strings.TrimPrefix(d.Path, "?")
+			}
+			txt = append(txt, button+": "+link)
 			htm = append(htm, fmt.Sprintf(`<p style="margin:0 0 18px"><a href="%s" style="display:inline-block;background:%s;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">%s</a></p>`,
-				html.EscapeString(n.AppURL), primary, html.EscapeString(button)))
+				html.EscapeString(link), primary, html.EscapeString(button)))
 			continue
 		case "{message}":
 			// the message keeps its own paragraphs
@@ -340,7 +355,11 @@ func (n *Notifier) PreviewPlatform(ctx context.Context, kind, lang string, t *en
 	}
 	end := n.now().Add(48 * time.Hour)
 	l := catalog[Lang(lang, "en")].Labels
-	d := PlatformData{Venue: "Kugelbahn Nord", Role: "book", TrialEnds: &end, Subject: l["sample_subject"], Message: l["sample_message"]}
+	d := PlatformData{Venue: "Kugelbahn Nord", Role: "book", TrialEnds: &end, Subject: l["sample_subject"], Message: l["sample_message"],
+		Email: "alex@example.com", By: "owner@example.com"}
+	if kind == "platform_invite" {
+		d.Days = int(booking.InviteTTL / (24 * time.Hour))
+	}
 	return n.RenderPlatform(ts, kind, lang, d, test), nil
 }
 

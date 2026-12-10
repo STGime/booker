@@ -657,7 +657,7 @@
   {:else if tab === 'platform' && me.super}
     <Platform client={c} {t} {lang} {errText} sub={platformSub} onOpenVenue={(id) => { pickVenue(id); tab = 'day'; }} />
   {:else if tab === 'team' && isAdmin && !demo}
-    {#key venueId}<Team client={c} {t} me={me.user.id} />{/key}
+    {#key venueId}<Team client={c} {t} {lang} tz={venue?.timeZone} me={me.user.id} />{/key}
   {:else if day && rng}
     <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{canBook ? t(touch ? 'hintTouch' : 'hint') : t('viewOnlyHint')}</span></p>
     {#if status}<p class="status">{status}</p>{/if}

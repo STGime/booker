@@ -1077,3 +1077,48 @@ func TestStoreOptOuts(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreInvites(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			mk := func(venue, email string, age time.Duration) store.Invite {
+				return store.Invite{VenueID: venue, Email: email, Role: "book", InvitedBy: "owner@example.com", CreatedAt: now.Add(-age), ExpiresAt: now.Add(30 * 24 * time.Hour)}
+			}
+			for _, i := range []store.Invite{mk("ia", "anna@example.com", time.Hour), mk("ia", "ben@example.com", 0), mk("ib", "anna@example.com", 0)} {
+				if err := s.PutInvite(ctx, i); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// again for the same address: replaced, not doubled
+			again := mk("ia", "anna@example.com", time.Hour)
+			again.Role = "admin"
+			if err := s.PutInvite(ctx, again); err != nil {
+				t.Fatal(err)
+			}
+			is, err := s.VenueInvites(ctx, "ia")
+			if err != nil || len(is) != 2 || is[0].Email != "anna@example.com" || is[0].Role != "admin" || is[0].ID != store.InviteID("ia", "Anna@Example.com") {
+				t.Fatalf("venue: %+v %v", is, err)
+			}
+			if is, _ := s.EmailInvites(ctx, " ANNA@example.com"); len(is) != 2 {
+				t.Fatalf("by email: %+v", is)
+			}
+			if err := s.DeleteInvite(ctx, "ib", is[0].ID); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("other venue deleted it: %v", err)
+			}
+			if err := s.DeleteInvite(ctx, "ia", store.InviteID("ia", "anna@example.com")); err != nil {
+				t.Fatal(err)
+			}
+			if is, _ := s.EmailInvites(ctx, "anna@example.com"); len(is) != 1 || is[0].VenueID != "ib" {
+				t.Fatalf("after delete: %+v", is)
+			}
+			if err := s.DeleteVenue(ctx, "ia"); err != nil {
+				t.Fatal(err)
+			}
+			if is, _ := s.VenueInvites(ctx, "ia"); len(is) != 0 {
+				t.Fatalf("after venue delete: %+v", is)
+			}
+		})
+	}
+}
