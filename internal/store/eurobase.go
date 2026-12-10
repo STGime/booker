@@ -229,22 +229,31 @@ func (s *Eurobase) Migrate(ctx context.Context) error {
 	return nil
 }
 
-// DropAll removes this store's tables (tests only).
+// DropAll removes this store's tables (tests only). Tables that don't
+// exist (a migration stopped before them) are fine; other failures are
+// returned, after trying every table.
 func (s *Eurobase) DropAll(ctx context.Context) error {
+	var errs []error
 	for name := range s.schema() {
-		_ = s.do(ctx, http.MethodDelete, "/v1/db/schema/tables/"+name, nil, nil, nil)
+		if err := s.do(ctx, http.MethodDelete, "/v1/db/schema/tables/"+name, nil, nil, nil); err != nil && !errors.Is(err, ErrNotFound) {
+			errs = append(errs, fmt.Errorf("%s: %w", name, err))
+		}
 	}
 	// and this store's files — only for throwaway test prefixes, never a
 	// real deployment's attachments and backups
 	if !strings.HasPrefix(s.Prefix, "zt") {
-		return nil
+		return errors.Join(errs...)
 	}
 	if fs, err := s.ListFiles(ctx, ""); err == nil {
 		for _, f := range fs {
-			_ = s.DeleteFile(ctx, f.Key)
+			if err := s.DeleteFile(ctx, f.Key); err != nil && !errors.Is(err, ErrNotFound) {
+				errs = append(errs, fmt.Errorf("file %s: %w", f.Key, err))
+			}
 		}
+	} else {
+		errs = append(errs, fmt.Errorf("list files: %w", err))
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 type page[T any] struct {
