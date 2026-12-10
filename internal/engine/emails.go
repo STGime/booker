@@ -14,7 +14,7 @@ var EmailKinds = []string{
 	"confirmation", "request_received", "request_accepted", "request_declined",
 	"changed", "cancelled", "reminder", "thank_you", "newsletter_confirm",
 	"series_confirmation", "series_changed", "series_cancelled",
-	"transfer_details", "transfer_reminder", "transfer_cancelled",
+	"transfer_details", "transfer_reminder", "transfer_cancelled", "manage_link",
 	"staff_new", "staff_changed", "staff_cancelled", "staff_daily",
 }
 

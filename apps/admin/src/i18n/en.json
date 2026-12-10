@@ -1255,5 +1255,7 @@
   "email_kind_platform_inbox_venue": "Message from a venue",
   "email_desc_platform_inbox_venue": "To the superusers when a venue writes.",
   "err_too_many_threads": "You have 10 conversations waiting for our answer – please write in one of them.",
-  "err_announcement": "Announcements can't be answered – start a new message instead."
+  "err_announcement": "Announcements can't be answered – start a new message instead.",
+  "email_kind_manage_link": "Link to the booking (Find my booking)",
+  "email_desc_manage_link": "When a guest asks for their booking's link again in the widget (needs the manage page set)."
 }

@@ -494,6 +494,22 @@
     }
     return proofJob;
   }
+  // ---- Find my booking: the manage links again, by email ----
+  let findOpen = $state(false);
+  let findEmail = $state('');
+  let findState = $state(''); // '' | busy | sent | error text
+  async function findBooking(e) {
+    e.preventDefault();
+    findState = 'busy';
+    try {
+      const proof = await c.findChallenge().then(solve);
+      await c.findBooking(findEmail.trim(), proof);
+      findState = 'sent';
+    } catch (err) {
+      findState = t(err?.code === 'rate_limited' ? 'findLimit' : err?.code === 'invalid_email' ? 'findInvalid' : 'error');
+    }
+  }
+
   async function askOnce() {
     const job = prepareProof();
     proofJob = null; // each answer works once
@@ -775,6 +791,24 @@
           {/if}
         {/if}
       </section>
+      {#if v.findBooking}
+        <section class="find">
+          {#if !findOpen}
+            <button type="button" class="link" onclick={() => (findOpen = true)}>{t('findTitle')}</button>
+          {:else if findState === 'sent'}
+            <p class="note" role="status">{t('findSent', { email: findEmail.trim() })}</p>
+          {:else}
+            <form onsubmit={findBooking}>
+              <label for="find-{venue}">{t('findLead')}</label>
+              <div class="askrow">
+                <input id="find-{venue}" type="email" autocomplete="email" maxlength="200" required bind:value={findEmail} />
+                <button type="submit" class="primary" disabled={findState === 'busy' || !findEmail.trim()}>{findState === 'busy' ? t('findBusy') : t('findButton')}</button>
+              </div>
+              {#if findState && findState !== 'busy'}<p class="error" role="alert">{findState}</p>{/if}
+            </form>
+          {/if}
+        </section>
+      {/if}
     {:else if step === 'details'}
       <section>
         <p class="summary">{t('summary', { offer: name(offer.name), guests, date: day(chosen.start, v.timeZone, currentLang), start: time(chosen.start, v.timeZone, currentLang, v.timeFormat), end: time(chosen.end, v.timeZone, currentLang, v.timeFormat) })}</p>
@@ -1087,4 +1121,6 @@
   .lang select { min-height: 32px; padding: 4px 6px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   @media (max-width: 420px) { .w { padding: 14px; } .row { gap: 10px; } }
+  .find { margin-top: 18px; font-size: 0.92rem; }
+  .find .link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 </style>

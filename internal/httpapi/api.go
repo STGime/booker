@@ -111,6 +111,8 @@ type API struct {
 	askTrial   *limiter
 	askAll     *limiter
 	msgLim     *limiter // inbox messages per venue and day
+	findIP     *limiter // Find my booking: per client address and hour
+	findAddr   *limiter // Find my booking: per venue and address and day
 	imgLim     *limiter // email images per client address
 	imgUp      *limiter // email image uploads per venue
 	demoIP     *limiter // demo sign-ins per client address
@@ -134,7 +136,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	a := &API{started: time.Now(), svc: svc, cfg: cfg, mux: http.NewServeMux(), lim: newLimiter(cfg.BookingsPerMinute, time.Minute),
 		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute), badKey: newLimiter(20, time.Minute),
 		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
-		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour), msgLim: newLimiter(30, 24*time.Hour),
+		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour), msgLim: newLimiter(30, 24*time.Hour), findIP: newLimiter(10, time.Hour), findAddr: newLimiter(3, 24*time.Hour),
 		askIP: newLimiter(30, 24*time.Hour), transferIP: newLimiter(5, 24*time.Hour), imgLim: newLimiter(300, time.Minute), imgUp: newLimiter(EmailImagesPerHour, time.Hour), demoIP: newLimiter(20, 10*time.Minute), demoMail: newLimiter(10, time.Hour), questLim: newLimiter(QuestionsPerHour, time.Hour), chLim: newLimiter(30, time.Minute), mollieLim: newLimiter(120, time.Minute),
 		wlJoin: newLimiter(5, 10*time.Minute), wlConfirm: newLimiter(20, 10*time.Minute), wlWide: newLimiter(30, time.Hour), wlMails: newLimiter(300, time.Hour)}
 	a.sessionKey = a.cfg.SessionKey
@@ -200,6 +202,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/venues/{venue}/quote", a.limitedBy(a.quoteLim, a.open(a.quote)))
 	m.HandleFunc("GET /v1/venues/{venue}/challenge", a.limitedBy(a.chLim, a.open(a.challenge)))
 	m.HandleFunc("POST /v1/venues/{venue}/ask", a.limitedBy(a.askLim, a.open(a.ask)))
+	m.HandleFunc("POST /v1/venues/{venue}/find-booking", a.open(a.findBooking))
 	m.HandleFunc("GET /v1/bookings/{id}", a.getBooking)
 	m.HandleFunc("POST /v1/bookings/{id}/cancel", a.cancelBooking)
 	m.HandleFunc("PATCH /v1/bookings/{id}", a.limited(a.open(a.changeBooking)))
@@ -548,6 +551,9 @@ type PublicVenue struct {
 	Newsletter engine.I18n `json:"newsletter,omitempty"`
 	// Paused: the venue takes no online bookings right now (its plan).
 	Paused bool `json:"paused,omitempty"`
+	// FindBooking: guests can have their manage links emailed again (the
+	// venue's emails have a manage page).
+	FindBooking bool `json:"findBooking,omitempty"`
 }
 
 func (a *API) venue(w http.ResponseWriter, r *http.Request) {
@@ -562,7 +568,7 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, 200, PublicVenue{Paused: !acc.Open(), ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: publicOffers(v.Offers), Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
+	writeJSON(w, 200, PublicVenue{Paused: !acc.Open(), FindBooking: v.Emails.ManageURL != "", ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: publicOffers(v.Offers), Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
 		Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff, Newsletter: a.newsletterOffer(v)})
 }
 

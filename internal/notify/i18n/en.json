@@ -127,6 +127,10 @@
     "platform_inbox_venue": {
       "subject": "Message from {venue}: {subject}",
       "body": "{venue} wrote:\n\n{message}\n\nAnswer it in the platform inbox:\n\n{button}"
+    },
+    "manage_link": {
+      "subject": "Your booking at {venue}: {date}, {time}",
+      "body": "Hi {name},\n\nhere is the link to your booking, as you asked:\n\n{details}\n\n{manage}\n\nIf you didn't ask for this email, you can ignore it.\n\nSee you soon,\n{venue}"
     }
   },
   "labels": {

@@ -1255,5 +1255,7 @@
   "email_kind_platform_inbox_venue": "Nachricht eines Betriebs",
   "email_desc_platform_inbox_venue": "An die Superuser, wenn ein Betrieb schreibt.",
   "err_too_many_threads": "Sie haben 10 Unterhaltungen, die auf unsere Antwort warten – bitte schreiben Sie in einer davon.",
-  "err_announcement": "Auf Neuigkeiten kann man nicht antworten – schreiben Sie stattdessen eine neue Nachricht."
+  "err_announcement": "Auf Neuigkeiten kann man nicht antworten – schreiben Sie stattdessen eine neue Nachricht.",
+  "email_kind_manage_link": "Link zur Buchung (Buchung finden)",
+  "email_desc_manage_link": "Wenn ein Gast im Widget den Link zu seiner Buchung noch einmal anfordert (braucht die eingestellte Verwaltungsseite)."
 }
