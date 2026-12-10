@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { client, ApiError } from './lib/api.js';
   import { pickLang, t as translate, languages } from './lib/i18n.js';
-  import { money, time, day, today, durationKey } from './lib/format.js';
+  import { money, time, day, today, durationKey, phoneOk } from './lib/format.js';
   import { readLink, linkFor } from './lib/manage.js';
   import { solve } from './lib/robot.js';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
@@ -386,6 +386,10 @@
     e.preventDefault();
     if (!form.name.trim() || !emailOk(form.email.trim())) {
       formError = t('required');
+      return;
+    }
+    if (form.phone.trim() && !phoneOk(form.phone)) {
+      formError = t('phoneInvalid');
       return;
     }
     formError = '';

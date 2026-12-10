@@ -69,7 +69,7 @@ func TestDeclineRequest(t *testing.T) {
 		t.Fatalf("lanes still held: %v", err)
 	}
 	// only requests can be declined
-	ok, _ := s.Book(ctx, "schwarzlicht-insel", booking.Request{OfferID: "minigolf", Guests: 2, Date: "2026-12-05", Duration: 45, Start: at(15, 0), Name: "A", Phone: "1", Channel: engine.Staff})
+	ok, _ := s.Book(ctx, "schwarzlicht-insel", booking.Request{OfferID: "minigolf", Guests: 2, Date: "2026-12-05", Duration: 45, Start: at(15, 0), Name: "A", Phone: "0301", Channel: engine.Staff})
 	if _, err := s.Decline(ctx, ok.ID); !errors.Is(err, booking.ErrWrongState) {
 		t.Fatalf("declined a confirmed booking: %v", err)
 	}

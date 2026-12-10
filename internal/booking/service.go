@@ -337,6 +337,9 @@ func (r *Request) validate() error {
 			return fmt.Errorf("%w: valid email required", ErrInvalid)
 		}
 	}
+	if r.Phone != "" && !engine.ValidPhone(r.Phone) {
+		return fmt.Errorf("%w: that doesn't look like a phone number", ErrInvalid)
+	}
 	if len(r.Notes) > 2000 || len(r.Name) > 200 || len(r.Email) > 254 || len(r.Phone) > 40 {
 		return fmt.Errorf("%w: text too long", ErrInvalid)
 	}

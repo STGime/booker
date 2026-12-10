@@ -55,3 +55,13 @@ describe('api client', () => {
     expect(new ApiError(500, null).code).toBe('error');
   });
 });
+
+import { phoneOk } from '../src/lib/format.js';
+describe('phoneOk', () => {
+  it('takes phone numbers as people write them', () => {
+    for (const p of ['+49 30 1234567', '030/123 45 67', '(0)176-000000', '0301']) expect(phoneOk(p)).toBe(true);
+  });
+  it('refuses what is not one', () => {
+    for (const p of ['2234e5r65643', 'call me', '12', '++49 1234', '49+1234']) expect(phoneOk(p)).toBe(false);
+  });
+});

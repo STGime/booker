@@ -101,7 +101,7 @@
       opening = '';
       sel = d;
       note = d.guest.note || '';
-      rec = { ...blank(), ...(d.guest.profile || {}), fields: { ...(d.guest.profile?.fields || {}) } };
+      rec = { ...blank(), ...(d.guest.profile || {}), phone: d.guest.profile?.phone || d.guest.phone || '', fields: { ...(d.guest.profile?.fields || {}) } };
       creating = false;
       mergeQ = '';
       mergeList = [];
@@ -227,7 +227,7 @@
       }
       if (g.key !== sel.guest.key) return open(g.key); // a new email/phone moved the guest
       sel.guest = g;
-      rec = { ...blank(), ...(g.profile || {}), fields: { ...(g.profile?.fields || {}) } };
+      rec = { ...blank(), ...(g.profile || {}), phone: g.profile?.phone || g.phone || '', fields: { ...(g.profile?.fields || {}) } };
       await Promise.all([search(), loadTags()]);
     }, t('guestSaved'));
   let mergeTimer;
@@ -310,8 +310,8 @@
       <label>{t('country')} <input maxlength="200" bind:value={rec.country} autocomplete="off" /></label>
       {#if manual}
         <label>{t('email')} <input type="email" maxlength="200" bind:value={rec.email} autocomplete="off" /></label>
-        <label>{t('phone')} <input maxlength="200" bind:value={rec.phone} autocomplete="off" /></label>
       {/if}
+      <label title={manual ? null : t('phoneFixHint')}>{t('phone')} <input type="tel" maxlength="40" bind:value={rec.phone} autocomplete="off" /></label>
       <label>{t('phone2')} <input maxlength="200" bind:value={rec.phone2} autocomplete="off" /></label>
       {#if guestFields.length}<FieldInputs fields={guestFields} bind:values={rec.fields} {t} {lang} />{/if}
     </div>
@@ -359,6 +359,7 @@
       <details class="recbox" open={FIELDS.some((f) => sel.guest.profile?.[f]) || !!sel.guest.profile?.salutation}>
         <summary>{t('guestRecord')}</summary>
         {@render record(!!sel.guest.profile?.manual)}
+        {#if !sel.guest.profile?.manual}<p class="hint">{t('phoneFixHint')}</p>{/if}
         <button disabled={busy} onclick={saveRecord}>{t('save')}</button>
       </details>
       <details class="recbox">

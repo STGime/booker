@@ -111,5 +111,6 @@
   "bankAmount": "Betrag",
   "bankReference": "Verwendungszweck",
   "bankDue": "Zahlbar bis",
-  "status_awaiting_transfer": "Wartet auf deine Überweisung"
+  "status_awaiting_transfer": "Wartet auf deine Überweisung",
+  "phoneInvalid": "Bitte prüfe deine Telefonnummer (nur Ziffern, Leerzeichen und + ( ) - /)."
 }
