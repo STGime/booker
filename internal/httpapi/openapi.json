@@ -3494,7 +3494,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "Import guests from a CentralPlanner contacts export (.xlsx): creates guests and fills empty fields of known ones (never overwrites; newsletter consent is not taken over)",
+    "summary": "Import guests from a CentralPlanner contacts export (.xlsx): creates guests and fills empty fields of known ones (never overwrites). Newsletter subscriptions confirmed in CentralPlanner are taken over as confirmed (source centralplanner) unless the guest has a consent here or unsubscribed here",
     "responses": {
      "200": {
       "description": "OK",
@@ -3538,7 +3538,10 @@
                  "too_many_tags",
                  "no_name",
                  "invalid",
-                 "erased"
+                 "erased",
+                 "newsletter_unknown",
+                 "newsletter_no_email",
+                 "newsletter_opted_out"
                 ]
                },
                "value": {
@@ -9761,6 +9764,13 @@
      },
      "lang": {
       "type": "string"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "centralplanner"
+      ],
+      "description": "set when taken over from a CentralPlanner export"
      },
      "text": {
       "type": "string",

@@ -356,7 +356,7 @@
   "importNew": "new guests",
   "importCompleted": "known guests completed",
   "importUnchanged": "already up to date",
-  "importNewsletter": "{n} of them had subscribed to the newsletter in CentralPlanner. Consents are not taken over: guests confirm the newsletter themselves.",
+  "importNewsletter": "{n} newsletter subscriptions confirmed in CentralPlanner are taken over as confirmed (marked as taken over). Guests who unsubscribed here or already have a consent here keep theirs.",
   "importProblems": "{n} notes on single rows",
   "importRow": "Row {row}",
   "importProblem_invalid_email": "email address not valid, left out",
@@ -1026,5 +1026,9 @@
   "pushIosInstall": "On iPhone and iPad: tap Share, then “Add to Home Screen”, and open the app from there. Then you can turn on notifications here.",
   "installTitle": "Install as an app",
   "installIntro": "Opens like an app from your home screen or dock, without the browser bar.",
-  "installApp": "Install app"
+  "installApp": "Install app",
+  "importProblem_newsletter_unknown": "newsletter status unclear, not taken over",
+  "importProblem_newsletter_no_email": "newsletter without email address, not taken over",
+  "importProblem_newsletter_opted_out": "unsubscribed here earlier, newsletter not taken over",
+  "newsletterFromCP": "taken over from CentralPlanner"
 }

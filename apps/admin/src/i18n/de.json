@@ -356,7 +356,7 @@
   "importNew": "neue Gäste",
   "importCompleted": "bekannte Gäste ergänzt",
   "importUnchanged": "schon aktuell",
-  "importNewsletter": "{n} davon hatten in CentralPlanner den Newsletter abonniert. Einwilligungen werden nicht übernommen: Gäste bestätigen den Newsletter selbst.",
+  "importNewsletter": "{n} in CentralPlanner bestätigte Newsletter-Anmeldungen werden als bestätigt übernommen (als übernommen gekennzeichnet). Wer sich hier abgemeldet hat oder hier schon eine Einwilligung hat, behält seine.",
   "importProblems": "{n} Hinweise zu einzelnen Zeilen",
   "importRow": "Zeile {row}",
   "importProblem_invalid_email": "E-Mail-Adresse ungültig, weggelassen",
@@ -1026,5 +1026,9 @@
   "pushIosInstall": "Auf iPhone und iPad: Auf „Teilen“ tippen, dann „Zum Home-Bildschirm“, und die App von dort öffnen. Dann kannst du hier Benachrichtigungen einschalten.",
   "installTitle": "Als App installieren",
   "installIntro": "Öffnet sich wie eine App vom Home-Bildschirm oder Dock, ohne Browserleiste.",
-  "installApp": "App installieren"
+  "installApp": "App installieren",
+  "importProblem_newsletter_unknown": "Newsletter-Status unklar, nicht übernommen",
+  "importProblem_newsletter_no_email": "Newsletter ohne E-Mail-Adresse, nicht übernommen",
+  "importProblem_newsletter_opted_out": "hier früher abgemeldet, Newsletter nicht übernommen",
+  "newsletterFromCP": "aus CentralPlanner übernommen"
 }
