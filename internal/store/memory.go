@@ -23,6 +23,7 @@ type Memory struct {
 	notes     map[string]GuestNote
 	erasures  map[string]Erasure
 	audit     map[string]AuditEntry
+	push      map[string]PushSub
 	optOuts   map[string]OptOut
 	apiKeys   map[string]APIKey
 	waitlist  map[string]WaitlistEntry
@@ -43,7 +44,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, audit: map[string]AuditEntry{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, invites: map[string]Invite{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, audit: map[string]AuditEntry{}, push: map[string]PushSub{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, invites: map[string]Invite{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -927,6 +928,11 @@ func (m *Memory) DeleteVenue(ctx context.Context, venueID string) error {
 			delete(m.audit, k)
 		}
 	}
+	for k, x := range m.push {
+		if x.VenueID == venueID {
+			delete(m.push, k)
+		}
+	}
 	for k, x := range m.optOuts {
 		if x.VenueID == venueID {
 			delete(m.optOuts, k)
@@ -1182,4 +1188,31 @@ func (m *Memory) BookingAudit(_ context.Context, venueID, bookingID string) ([]A
 		return out[i].ID < out[j].ID
 	})
 	return out, nil
+}
+
+func (m *Memory) PutPushSub(_ context.Context, p PushSub) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.push[p.ID] = p
+	return nil
+}
+
+func (m *Memory) PushSubs(_ context.Context, venueID string) ([]PushSub, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []PushSub{}
+	for _, p := range m.push {
+		if p.VenueID == venueID {
+			out = append(out, p)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func (m *Memory) DeletePushSub(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.push, id)
+	return nil
 }

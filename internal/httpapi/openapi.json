@@ -4747,6 +4747,175 @@
     "description": "Access: book."
    }
   },
+  "/v1/push/key": {
+   "get": {
+    "tags": [
+     "public"
+    ],
+    "summary": "The VAPID public key browsers subscribe to push notifications with",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "publicKey": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/admin/venues/{venue}/push": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Get push notifications on this device for the venue's new online bookings and guests' cancellations (signed-in team members, not API keys)",
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "subscribed": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "endpoint": {
+          "type": "string",
+          "description": "the PushSubscription's endpoint; only known push services"
+         },
+         "p256dh": {
+          "type": "string"
+         },
+         "auth": {
+          "type": "string"
+         },
+         "lang": {
+          "type": "string",
+          "enum": [
+           "en",
+           "de"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "viewPerson",
+    "description": "Access: view, signed-in person only (API keys cannot)."
+   },
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Stop push notifications on this device",
+    "responses": {
+     "204": {
+      "description": "stopped"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "endpoint": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "viewPerson",
+    "description": "Access: view, signed-in person only (API keys cannot)."
+   }
+  },
   "/v1/admin/bookings/{id}/history": {
    "get": {
     "tags": [

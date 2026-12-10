@@ -139,6 +139,7 @@ func (s *Eurobase) schema() map[string][]col {
 		s.t("memberships"): {id, txt("venue_id"), txt("member_id"), txt("email"), txt("role"), ts("created_at"), owner},
 		s.t("erasures"):    {id, txt("venue_id"), txt("guest_key"), ts("created_at"), owner},
 		s.t("audit"):       {id, txt("venue_id"), txt("booking_id"), ts("at"), txt("actor"), txt("action"), txt("detail"), owner},
+		s.t("push_subs"):   {id, txt("venue_id"), txt("member_id"), txt("endpoint"), txt("p256dh"), txt("auth"), txt("lang"), ts("created_at"), owner},
 		s.t("invites"):     {id, txt("venue_id"), txt("email"), txt("email_key"), txt("role"), txt("invited_by"), ts("created_at"), ts("expires_at"), owner},
 		s.t("optouts"):     {id, txt("venue_id"), txt("email_hash"), ts("created_at"), owner},
 		s.t("plans"):       {id, txt("plan"), tsN("trial_ends"), ts("updated_at"), owner},
@@ -1159,7 +1160,7 @@ func (s *Eurobase) DeleteVenue(ctx context.Context, venueID string) error {
 		}
 	}
 	// rows that DeleteVenueData keeps (the venue lives on there)
-	for _, table := range []string{"emails", "api_keys", "erasures", "optouts", "invites", "webhooks", "webhook_deliveries", "audit"} {
+	for _, table := range []string{"emails", "api_keys", "erasures", "optouts", "invites", "webhooks", "webhook_deliveries", "audit", "push_subs"} {
 		type row struct {
 			ID string `json:"id"`
 		}
@@ -1342,4 +1343,21 @@ func (s *Eurobase) BookingAudit(ctx context.Context, venueID, bookingID string) 
 		"booking_id": eq(bookingID),
 		"order":      {"at.asc"},
 	})
+}
+
+func (s *Eurobase) PutPushSub(ctx context.Context, p PushSub) error {
+	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("push_subs"), nil, p, nil)
+	if errors.Is(err, ErrConflict) {
+		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("push_subs")+"/"+url.PathEscape(p.ID), nil,
+			map[string]any{"member_id": p.UserID, "p256dh": p.P256dh, "auth": p.Auth, "lang": p.Lang, "created_at": p.CreatedAt}, nil)
+	}
+	return err
+}
+
+func (s *Eurobase) PushSubs(ctx context.Context, venueID string) ([]PushSub, error) {
+	return list[PushSub](ctx, s, s.t("push_subs"), url.Values{"venue_id": eq(venueID)})
+}
+
+func (s *Eurobase) DeletePushSub(ctx context.Context, id string) error {
+	return s.bulkDelete(ctx, "push_subs", []string{id})
 }

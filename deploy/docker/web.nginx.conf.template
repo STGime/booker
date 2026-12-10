@@ -80,6 +80,14 @@ server {
         add_header X-Content-Type-Options "nosniff" always;
         try_files $uri =404;
     }
+    # the app's icons: the browser fetches them for the manifest without
+    # the staging login, too
+    location ^~ /app/icons/ {
+        auth_basic off;
+        add_header Cache-Control "public, max-age=86400";
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
     location = /manifest.webmanifest {
         auth_basic off;
         default_type application/manifest+json;

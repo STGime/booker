@@ -144,7 +144,11 @@
     "bank_bic": "BIC",
     "bank_name": "Bank",
     "bank_amount": "Betrag",
-    "bank_due": "Zahlbar bis"
+    "bank_due": "Zahlbar bis",
+    "push_new": "Neue Buchung",
+    "push_request": "Neue Anfrage",
+    "push_transfer": "Neue Buchung (Überweisung offen)",
+    "push_cancelled": "Vom Gast storniert"
   },
   "weekdays": [
     "So.",

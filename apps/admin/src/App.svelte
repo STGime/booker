@@ -15,6 +15,8 @@
   import TimeInput from './TimeInput.svelte';
   import WeekStrip from './WeekStrip.svelte';
   import GuestSearch from './GuestSearch.svelte';
+  import AppMenu from './AppMenu.svelte';
+  import { openDate } from './lib/pwa.js';
   import { bookingColors, barBackground } from './lib/colors.js';
   import FieldInputs from './FieldInputs.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
@@ -38,7 +40,7 @@
   let lang = $state(saved('admin.lang', navigator.language?.startsWith('de') ? 'de' : 'en'));
   let connected = $state(false);
   // the staff device's local date until the venue's time zone is known
-  let date = $state(todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone));
+  let date = $state(openDate() || todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone));
   let day = $state(null);
   let status = $state('');
   let panel = $state(null); // {kind:'booking'|'block'|'detail', ...}
@@ -664,6 +666,7 @@
       <select bind:value={lang}>{#each languages as l}<option value={l}>{l.toUpperCase()}</option>{/each}</select>
     </label>
     {#if me}
+      {#if connected && !me.dev && !me.demo}<AppMenu client={c} venue={venueId} {lang} {t} />{/if}
       <span class="who" title={me.user.email || t('developer')}>{me.user.email || t('developer')}</span>
       <button class="signout" onclick={signOut}>{t('signOut')}</button>
     {/if}
