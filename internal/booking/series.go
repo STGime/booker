@@ -122,6 +122,8 @@ func ErrorCode(err error) string {
 		return "file_type"
 	case errors.Is(err, ErrFutureBookings):
 		return "future_bookings"
+	case errors.Is(err, ErrTransfersOutstanding):
+		return "transfers_outstanding"
 	case errors.Is(err, ErrNotAMember):
 		return "forbidden"
 	case errors.Is(err, ErrLastOwner):

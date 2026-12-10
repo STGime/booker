@@ -85,6 +85,7 @@ func (a *API) cron(w http.ResponseWriter, r *http.Request) {
 func (a *API) Housekeeping(ctx context.Context) (errs []error) {
 	// failed webhook deliveries, last and on their own time budget
 	defer func() { errs = append(errs, a.cfg.Webhooks.Retry(context.WithoutCancel(ctx))...) }()
+	errs = append(errs, a.transfers(ctx)...)
 	if a.cfg.Waitlist != nil {
 		if n, err := a.cfg.Waitlist.Purge(ctx); err != nil {
 			errs = append(errs, err)

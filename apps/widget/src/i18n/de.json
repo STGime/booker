@@ -97,5 +97,19 @@
   "seating": "Wo möchtest du sitzen?",
   "seatingAny": "Egal",
   "optionalMark": "(optional)",
-  "newsletterCheckInbox": "Wir haben dir eine E-Mail geschickt, um den Newsletter zu bestätigen – du bekommst ihn erst, wenn du auf den Button darin klickst."
+  "newsletterCheckInbox": "Wir haben dir eine E-Mail geschickt, um den Newsletter zu bestätigen – du bekommst ihn erst, wenn du auf den Button darin klickst.",
+  "or": "oder",
+  "transferOffer": "Zahle die Anzahlung von {deposit} stattdessen bis {date} per Überweisung – deine Buchung bleibt so lange reserviert.",
+  "transferChoose": "Per Überweisung zahlen",
+  "transferChosenTitle": "Reserviert – bitte Anzahlung überweisen",
+  "transferChosenText": "Bitte überweise {deposit} bis {date}. Deine Buchung ist bis dahin reserviert; die Bestätigung bekommst du, sobald das Geld da ist.",
+  "transferEmailed": "Wir haben dir die Angaben auch per E-Mail geschickt.",
+  "bankHolder": "Kontoinhaber",
+  "bankIban": "IBAN",
+  "bankBic": "BIC",
+  "bankName": "Bank",
+  "bankAmount": "Betrag",
+  "bankReference": "Verwendungszweck",
+  "bankDue": "Zahlbar bis",
+  "status_awaiting_transfer": "Wartet auf deine Überweisung"
 }

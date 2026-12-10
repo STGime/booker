@@ -1893,6 +1893,56 @@
     "description": "Only when the server runs with SIMULATE_PAYMENTS; real payments will go through Mollie."
    }
   },
+  "/v1/bookings/{id}/transfer": {
+   "post": {
+    "tags": [
+     "guest"
+    ],
+    "summary": "Pay the deposit by bank transfer instead",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GuestBooking"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "X-Manage-Token",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "the booking's manage token"
+     }
+    ],
+    "description": "Only while the online hold runs and when the booking's transfer is offered (see transfer in the booking). The booking stays reserved until the transfer is due; the bank details go out by email. 400 when not offered, 409 too_late after the hold."
+   }
+  },
   "/v1/newsletter/{id}": {
    "get": {
     "tags": [
@@ -4697,6 +4747,66 @@
     "description": "Access: book."
    }
   },
+  "/v1/admin/bookings/{id}/transfer-received": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Mark a bank transfer as received: the booking is confirmed",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Booking"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "notify",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "0",
+        "1"
+       ]
+      },
+      "description": "0 = don't email the guest (default: email)"
+     }
+    ],
+    "description": "Access: book. 409 wrong_state unless the booking awaits a transfer.",
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "book"
+   }
+  },
   "/v1/admin/bookings/{id}/decline": {
    "post": {
     "tags": [
@@ -7476,6 +7586,7 @@
        "busy",
        "too_late",
        "future_bookings",
+       "transfers_outstanding",
        "file_type",
        "invalid_backup",
        "last_owner",
@@ -7759,6 +7870,10 @@
         "type": "integer",
         "description": "amount in euro cents"
        },
+       "transfer": {
+        "type": "boolean",
+        "description": "guests may also pay the deposit by bank transfer (needs the venue's transfer account)"
+       },
        "categories": {
         "type": "array",
         "items": {
@@ -7994,12 +8109,50 @@
         },
         "onlineOff": {
          "$ref": "#/components/schemas/OnlineOff"
+        },
+        "color": {
+         "type": "string",
+         "description": "#rrggbb: the type's colour in the day plan"
         }
        }
       }
      },
      "theme": {
       "$ref": "#/components/schemas/Theme"
+     },
+     "transfer": {
+      "type": "object",
+      "properties": {
+       "holder": {
+        "type": "string"
+       },
+       "iban": {
+        "type": "string"
+       },
+       "bic": {
+        "type": "string"
+       },
+       "bank": {
+        "type": "string"
+       },
+       "payWithinDays": {
+        "type": "integer",
+        "description": "the transfer is due at the end of the venue's day this many days after booking (1-60)"
+       },
+       "remindAfterDays": {
+        "type": "integer",
+        "description": "reminder email this many days after booking; 0 = none"
+       },
+       "onMissed": {
+        "type": "string",
+        "enum": [
+         "",
+         "cancel"
+        ],
+        "description": "cancel: cancel bookings whose transfer is overdue and email the guest"
+       }
+      },
+      "description": "bank account for deposits paid by transfer (config only)"
      },
      "emails": {
       "$ref": "#/components/schemas/EmailSettings"
@@ -8326,6 +8479,39 @@
       "type": "string",
       "format": "date-time"
      },
+     "transfer": {
+      "type": "object",
+      "properties": {
+       "holder": {
+        "type": "string"
+       },
+       "iban": {
+        "type": "string"
+       },
+       "bic": {
+        "type": "string"
+       },
+       "bank": {
+        "type": "string"
+       },
+       "amount": {
+        "type": "integer",
+        "description": "amount in euro cents"
+       },
+       "due": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "reference": {
+        "type": "string",
+        "description": "what the guest writes on the transfer"
+       },
+       "chosen": {
+        "type": "boolean"
+       }
+      },
+      "description": "the bank transfer the guest can choose (or chose) for the deposit; absent when not offered"
+     },
      "manageToken": {
       "type": "string",
       "description": "only in the response to creating the booking; keep it secret"
@@ -8464,6 +8650,21 @@
      },
      "payment_id": {
       "type": "string"
+     },
+     "pay_method": {
+      "type": "string",
+      "enum": [
+       "",
+       "transfer"
+      ]
+     },
+     "transfer_due_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "transfer_reminded_at": {
+      "type": "string",
+      "format": "date-time"
      },
      "series_id": {
       "type": "string"

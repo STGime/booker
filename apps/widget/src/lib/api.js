@@ -36,5 +36,6 @@ export function client(base, venue, fetchImpl = globalThis.fetch.bind(globalThis
     change: (id, token, body) => req('PATCH', `${root}/v1/bookings/${encodeURIComponent(id)}`, body, token),
     cancel: (id, token) => req('POST', `${root}/v1/bookings/${encodeURIComponent(id)}/cancel`, undefined, token),
     pay: (id, token) => req('POST', `${root}/v1/bookings/${encodeURIComponent(id)}/pay`, undefined, token),
+    transfer: (id, token) => req('POST', `${root}/v1/bookings/${encodeURIComponent(id)}/transfer`, undefined, token),
   };
 }

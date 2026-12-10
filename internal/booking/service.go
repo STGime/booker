@@ -118,6 +118,18 @@ func (s *Service) SetVenue(ctx context.Context, v engine.Venue) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
+	// the account stays while guests are told to transfer to it
+	if !v.Transfer.HasAccount() {
+		if old, err := s.Store.GetVenue(ctx, v.ID); err == nil && old.Transfer.HasAccount() {
+			open, err := s.openTransfers(ctx, v.ID)
+			if err != nil {
+				return err
+			}
+			if len(open) > 0 {
+				return ErrTransfersOutstanding
+			}
+		}
+	}
 	if err := s.Store.PutVenue(ctx, v); err != nil {
 		return err
 	}
@@ -757,7 +769,7 @@ func (s *Service) CancelReport(ctx context.Context, bookingID string, ch engine.
 	return b, before, err
 }
 
-func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channel, before *store.Status, decline bool) (store.Booking, error) {
+func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channel, before *store.Status, decline bool, guard ...func(store.Booking) error) (store.Booking, error) {
 	b, err := s.Store.GetBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
@@ -778,6 +790,11 @@ func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channe
 		return b, err
 	}
 	*before = b.Status
+	for _, g := range guard { // the caller's condition, checked under the lock
+		if err := g(b); err != nil {
+			return b, err
+		}
+	}
 	if decline && b.Status == store.Cancelled && b.Stage == store.StageDeclined {
 		return b, nil // a retried decline
 	}
@@ -864,6 +881,7 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	switch {
 	case b.Status == store.Confirmed, b.Status == store.Requested:
 	case b.Status == store.PendingPayment && b.HoldExpires != nil && b.HoldExpires.After(now):
+	case b.Status == store.PendingPayment && b.PayMethod == store.PayTransfer: // reserved until the transfer is due
 	default:
 		return b, ErrWrongState
 	}
@@ -881,6 +899,12 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	start, dur, guests := r.Start, r.Duration, r.Guests
 	if start.IsZero() {
 		start = b.Start
+	}
+	// a guest waiting to pay by transfer can't move the booking before the
+	// transfer is due, or beyond the year the transfer covers
+	if r.Channel != engine.Staff && b.Status == store.PendingPayment && b.PayMethod == store.PayTransfer && b.TransferDue != nil &&
+		(!start.After(*b.TransferDue) || start.After(b.CreatedAt.AddDate(0, 0, engine.MaxTransferAheadDays))) {
+		return b, fmt.Errorf("%w: while the transfer is outstanding, the booking can only move to after %s", ErrTooLate, b.TransferDue.Format("2006-01-02"))
 	}
 	if dur == 0 {
 		dur = b.Duration

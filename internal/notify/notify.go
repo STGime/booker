@@ -34,6 +34,9 @@ const (
 	SeriesBooked    Event = "series_booked"
 	SeriesChanged   Event = "series_changed"
 	SeriesCancelled Event = "series_cancelled"
+	// TransferChosen: the guest pays the deposit by bank transfer (the
+	// booking is reserved until it arrives).
+	TransferChosen Event = "transfer_chosen"
 )
 
 // Notifier sends booking emails. A nil *Notifier sends nothing.
@@ -146,6 +149,8 @@ func Kinds(ev Event, b store.Booking, by engine.Channel, before store.Status, gu
 		if by == engine.Online {
 			staff = "staff_changed"
 		}
+	case TransferChosen:
+		g, staff = "transfer_details", "staff_new"
 	case SeriesBooked:
 		g = "series_confirmation"
 	case SeriesChanged:
@@ -156,15 +161,16 @@ func Kinds(ev Event, b store.Booking, by engine.Channel, before store.Status, gu
 		if before == store.Cancelled {
 			return nil
 		}
+		reserved := before == store.PendingPayment && b.PayMethod == store.PayTransfer // told it is reserved
 		switch {
-		case before == store.PendingPayment:
+		case before == store.PendingPayment && !reserved:
 			// an unpaid hold: nothing was confirmed
 		case before == store.Requested && by == engine.Staff:
 			g = "request_declined"
 		default:
 			g = "cancelled"
 		}
-		if by == engine.Online && before != store.PendingPayment {
+		if by == engine.Online && (before != store.PendingPayment || reserved) {
 			staff = "staff_cancelled"
 		}
 	}
@@ -555,11 +561,15 @@ func (n *Notifier) deliver(ctx context.Context, e *engine.Engine, rec store.Emai
 func stillTrue(kind string, b store.Booking, now time.Time) bool {
 	switch kind {
 	case "confirmation", "request_accepted", "staff_new":
-		return b.Status == store.Confirmed || kind == "staff_new" && b.Status == store.Requested
+		return b.Status == store.Confirmed || kind == "staff_new" && (b.Status == store.Requested || b.PayMethod == store.PayTransfer && b.Status == store.PendingPayment)
 	case "changed", "staff_changed":
 		return b.Status == store.Confirmed || b.Status == store.Requested
 	case "request_received":
 		return b.Status == store.Requested
+	case "transfer_details", "transfer_reminder":
+		return b.Status == store.PendingPayment && b.PayMethod == store.PayTransfer
+	case "transfer_cancelled":
+		return b.Status == store.Cancelled
 	case "reminder":
 		return b.Status == store.Confirmed && now.Before(b.Start)
 	case "cancelled", "request_declined", "staff_cancelled", "series_cancelled":

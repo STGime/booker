@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/packages/brand"
@@ -158,6 +159,16 @@ func newView(v engine.Venue, loc *time.Location, b store.Booking, kind, lang str
 		"count": fmt.Sprint(len(x.Series)), "dates": strings.Join(w.dateLines(), "\n"), "review": "", "newsletter": "",
 		"venue_address": v.Contact.Address(), "venue_phone": v.Contact.Phone, "venue_email": v.Contact.Email, "venue_website": v.Contact.Website,
 	}
+	if v.Transfer.HasAccount() {
+		w.values["due"] = w.date(w.transferDue())
+		var lines []string
+		for _, r := range w.bankRows() {
+			lines = append(lines, r.label+": "+r.value)
+		}
+		w.values["bank"] = strings.Join(lines, "\n")
+	} else {
+		w.values["due"], w.values["bank"] = "", ""
+	}
 	if x.NewsletterURL != "" {
 		w.values["newsletter"] = strings.ReplaceAll(w.l["newsletter_text"], "{link}", x.NewsletterURL)
 	}
@@ -229,12 +240,7 @@ func manageLink(v engine.Venue, b store.Booking) string {
 }
 
 // Reference is the short booking number guests see.
-func Reference(id string) string {
-	if len(id) > 8 {
-		id = id[:8]
-	}
-	return strings.ToUpper(id)
-}
+func Reference(id string) string { return booking.Reference(id) }
 
 func (w *view) offer() string {
 	for _, o := range w.v.Offers {
@@ -243,6 +249,29 @@ func (w *view) offer() string {
 		}
 	}
 	return w.b.OfferID
+}
+
+// transferDue: when the booking's transfer is due (for previews: when it
+// would be).
+func (w *view) transferDue() time.Time {
+	if w.b.TransferDue != nil {
+		return w.b.TransferDue.In(w.loc)
+	}
+	return w.v.TransferDue(w.b.CreatedAt).In(w.loc)
+}
+
+// bankRows: what a guest needs for the transfer.
+func (w *view) bankRows() []row {
+	t := w.v.Transfer
+	rs := []row{{w.l["bank_holder"], t.Holder}, {w.l["bank_iban"], t.IBANGroups()}}
+	if t.BIC != "" {
+		rs = append(rs, row{w.l["bank_bic"], t.BIC})
+	}
+	if t.Bank != "" {
+		rs = append(rs, row{w.l["bank_name"], t.Bank})
+	}
+	return append(rs, row{w.l["bank_amount"], w.money(w.b.Deposit)}, row{w.l["reference"], Reference(w.b.ID)},
+		row{w.l["bank_due"], w.date(w.transferDue())})
 }
 
 func (w *view) date(t time.Time) string {
@@ -384,6 +413,20 @@ func (w *view) render(t Text, test bool) Rendered {
 					continue
 				}
 				fmt.Fprintf(&b, `<tr><td style="padding:6px 14px;color:#6b6878;white-space:nowrap;vertical-align:top">%s</td><td style="padding:6px 14px">%s</td></tr>`,
+					html.EscapeString(r.label), html.EscapeString(r.value))
+			}
+			b.WriteString(`</table>`)
+			htm = append(htm, b.String())
+			continue
+		case "{bank}":
+			if w.values["bank"] == "" {
+				continue
+			}
+			txt = append(txt, w.values["bank"])
+			var b strings.Builder
+			b.WriteString(`<table role="presentation" style="width:100%;border-collapse:collapse;margin:0 0 18px;background:#f7f6fb;border-radius:8px">`)
+			for _, r := range w.bankRows() {
+				fmt.Fprintf(&b, `<tr><td style="padding:6px 14px;color:#6b6878;white-space:nowrap;vertical-align:top">%s</td><td style="padding:6px 14px;font-weight:600">%s</td></tr>`,
 					html.EscapeString(r.label), html.EscapeString(r.value))
 			}
 			b.WriteString(`</table>`)

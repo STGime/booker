@@ -83,6 +83,18 @@
     "platform_message": {
       "subject": "{subject}",
       "body": "Hallo,\n\n{message}\n\nDein {brand}-Team"
+    },
+    "transfer_details": {
+      "subject": "Deine Buchung bei {venue}: bitte {deposit} überweisen",
+      "body": "Hallo {name},\n\ndanke für deine Buchung! Wir halten sie für dich frei, bis deine Anzahlung von {deposit} da ist. Bitte überweise sie bis {due} auf dieses Konto:\n\n{bank}\n\nBitte gib den Verwendungszweck genau so an, damit wir deine Zahlung zuordnen können. Sobald sie da ist, bekommst du die Bestätigung.\n\n{details}\n\n{manage}\n\nBis bald,\n{venue}"
+    },
+    "transfer_reminder": {
+      "subject": "Erinnerung: Anzahlung für deine Buchung am {date}",
+      "body": "Hallo {name},\n\nwir haben deine Anzahlung von {deposit} noch nicht erhalten. Bitte überweise sie bis {due}:\n\n{bank}\n\nFalls du schon überwiesen hast: danke – Überweisungen brauchen manchmal ein, zwei Tage.\n\n{details}\n\n{manage}\n\n{venue}"
+    },
+    "transfer_cancelled": {
+      "subject": "Deine Buchung für den {date} wurde storniert",
+      "body": "Hallo {name},\n\nleider ist deine Anzahlung von {deposit} bis {due} nicht bei uns eingegangen. Deshalb haben wir deine Buchung storniert und die Plätze wieder freigegeben.\n\n{details}\n\nFalls du doch schon überwiesen hast, antworte einfach auf diese E-Mail – wir kümmern uns darum.\n\n{venue}"
     }
   },
   "labels": {
@@ -126,7 +138,13 @@
     "email": "E-Mail",
     "invite_alarm": "Erinnerung: {offer} bei {venue}",
     "manage_plain": "Ändern oder stornieren",
-    "guests_line": "Personen: {n}"
+    "guests_line": "Personen: {n}",
+    "bank_holder": "Kontoinhaber",
+    "bank_iban": "IBAN",
+    "bank_bic": "BIC",
+    "bank_name": "Bank",
+    "bank_amount": "Betrag",
+    "bank_due": "Zahlbar bis"
   },
   "weekdays": [
     "So.",

@@ -97,5 +97,19 @@
   "seating": "Where would you like to sit?",
   "seatingAny": "No preference",
   "optionalMark": "(optional)",
-  "newsletterCheckInbox": "We've sent you an email to confirm the newsletter – you'll only get it once you click the button in it."
+  "newsletterCheckInbox": "We've sent you an email to confirm the newsletter – you'll only get it once you click the button in it.",
+  "or": "or",
+  "transferOffer": "Pay the deposit of {deposit} by bank transfer by {date} instead – your booking stays reserved until then.",
+  "transferChoose": "Pay by bank transfer",
+  "transferChosenTitle": "Reserved – please transfer the deposit",
+  "transferChosenText": "Please transfer {deposit} by {date}. Your booking is reserved until then; you'll get the confirmation as soon as the money arrives.",
+  "transferEmailed": "We've also sent you these details by email.",
+  "bankHolder": "Account holder",
+  "bankIban": "IBAN",
+  "bankBic": "BIC",
+  "bankName": "Bank",
+  "bankAmount": "Amount",
+  "bankReference": "Reference",
+  "bankDue": "Pay by",
+  "status_awaiting_transfer": "Waiting for your transfer"
 }

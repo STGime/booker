@@ -25,7 +25,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unconfirmed_account", "too_soon", "unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_seating", "invalid_fields", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -51,6 +51,7 @@ schemas = {
                   "price": obj({"perPerson": CENTS, "perBooking": CENTS,
                                 "perUnit": {**CENTS, "description": "per booked resource of unitType, e.g. per lane"},
                                 "unitType": {**S, "description": "exclusive resource type the offer books"}, "perHour": B, "deposit": CENTS,
+                                "transfer": {**B, "description": "guests may also pay the deposit by bank transfer (needs the venue's transfer account)"},
                                 "categories": arr(obj({"id": S, "name": I18N, "perPerson": CENTS}))}),
                   "addOns": arr(obj({"id": S, "name": I18N, "price": CENTS, "perPerson": B, "max": I})),
                   "policy": obj({"changeUntil": I, "cancelUntil": I, "refundUntil": I, "noRefund": B},
@@ -67,7 +68,11 @@ schemas = {
                   "fields": {**arr(ref("Field")), "description": "config: all fields; public venue: only the booking fields asked online"},
                   "timeFormat": {**S, "enum": ["24h", "12h"]}, "offers": arr(ref("Offer")), "resourceTypes": arr(obj({"id": S, "name": I18N, "pool": B, "rule": {"type": "object"},
                                             "combos": {**arr(arr(S)), "description": "groups of resource ids that may be pushed together (2-12 each); units booked by capacity combine only within one group. Without: any units, neighbours in list order preferred"},
-                                            "onlineOff": ref("OnlineOff")})), "theme": ref("Theme"),
+                                            "onlineOff": ref("OnlineOff"), "color": {**S, "description": "#rrggbb: the type's colour in the day plan"}})), "theme": ref("Theme"),
+                  "transfer": obj({"holder": S, "iban": S, "bic": S, "bank": S, "payWithinDays": {**I, "description": "the transfer is due at the end of the venue's day this many days after booking (1-60)"},
+                                   "remindAfterDays": {**I, "description": "reminder email this many days after booking; 0 = none"},
+                                   "onMissed": {**S, "enum": ["", "cancel"], "description": "cancel: cancel bookings whose transfer is overdue and email the guest"}},
+                                  desc="bank account for deposits paid by transfer (config only)"),
                   "emails": ref("EmailSettings"), "contact": ref("Contact"),
                   "assistantOff": {**B, "description": "hide the free-text search in the widget"},
                   "newsletter": {"description": "config: {on, text} (the widget offers the newsletter; text = consent text by language, empty = default, at most 500 characters). Public venue: the consent text by language, only when offered",
@@ -95,6 +100,8 @@ schemas = {
                          "guests": I, "date": DATE, "start": DT, "end": DT, "duration": I, "name": S, "email": S, "lang": S, "price": CENTS, "deposit": CENTS,
                          "lines": arr(ref("Line")), "selection": ref("Selection"), "holdExpires": DT, "refundDue": CENTS,
                          "changeDeadline": DT, "cancelDeadline": DT,
+                         "transfer": obj({"holder": S, "iban": S, "bic": S, "bank": S, "amount": CENTS, "due": DT, "reference": {**S, "description": "what the guest writes on the transfer"}, "chosen": B},
+                                         desc="the bank transfer the guest can choose (or chose) for the deposit; absent when not offered"),
                          "manageToken": {**S, "description": "only in the response to creating the booking; keep it secret"}}),
     "ChangeRequest": obj({"start": DT, "date": DATE, "duration": I, "guests": I, "selection": ref("Selection"),
                           "resources": {**arr(S), "description": "staff only"}}, desc="fields left out keep their value"),
@@ -104,7 +111,7 @@ schemas = {
                     "stage": {**S, "enum": ["", "no_show", "declined"], "description": "no_show on a confirmed booking nobody came to, declined on a cancelled request"},
                     "lines": arr({"$ref": "#/components/schemas/Line"}), "selection": {"$ref": "#/components/schemas/Selection"},
                     "hold_expires_at": {"type": ["string", "null"], "format": "date-time"},
-                    "payment_id": S, "series_id": S, "series_no": I, "guest_key": S, "created_at": DT,
+                    "payment_id": S, "pay_method": {**S, "enum": ["", "transfer"]}, "transfer_due_at": DT, "transfer_reminded_at": DT, "series_id": S, "series_no": I, "guest_key": S, "created_at": DT,
                     "seating": S, "fields": ref("FieldValues")},
                    desc="staff view of a booking (the guest's manage token is never included)"),
     "Block": obj({"id": S, "venue_id": S, "resource_ids": arr(S), "start_at": DT, "end_at": DT, "reason": S, "created_at": DT}),
@@ -278,6 +285,8 @@ paths = {
         desc="Until the cancel deadline (409 too_late); refundDue says what is refunded.")},
     "/v1/bookings/{id}/pay": {"post": op("guest", "Pay the deposit (test mode only)", [P_ID, TOKEN], resp=ok(ref("GuestBooking")),
         desc="Only when the server runs with SIMULATE_PAYMENTS; real payments will go through Mollie.")},
+    "/v1/bookings/{id}/transfer": {"post": op("guest", "Pay the deposit by bank transfer instead", [P_ID, TOKEN], resp=ok(ref("GuestBooking")),
+        desc="Only while the online hold runs and when the booking's transfer is offered (see transfer in the booking). The booking stays reserved until the transfer is due; the bank details go out by email. 400 when not offered, 409 too_late after the hold.")},
     "/v1/newsletter/{id}": {
         "get": op("guest", "The guest's newsletter page (the link in the confirmation email); changes nothing", [P_ID,
             q("t", S, True, "the link's secret"), q("a", {**S, "enum": ["unsubscribe"]}, desc="ask to unsubscribe instead"), q("lang", {**S, "enum": ["en", "de"]})],
@@ -387,6 +396,8 @@ paths = {
     "/v1/admin/bookings/{id}/cancel": {"post": op("admin", "Cancel (staff)", [P_ID, NOTIFY, q("scope", {**S, "enum": ["following"]}, desc="this and all following dates of a series")],
         resp=ok({"oneOf": [ref("Booking"), ref("SeriesResult")]}, desc="the booking; with scope=following a SeriesResult"), admin=True)},
     "/v1/admin/bookings/{id}/confirm": {"post": op("admin", "Confirm a requested booking", [P_ID, NOTIFY], resp=ok(ref("Booking")), admin=True)},
+    "/v1/admin/bookings/{id}/transfer-received": {"post": op("admin", "Mark a bank transfer as received: the booking is confirmed", [P_ID, NOTIFY], resp=ok(ref("Booking")), admin=True,
+        desc="409 wrong_state unless the booking awaits a transfer.")},
     "/v1/admin/bookings/{id}/decline": {"post": op("admin", "Decline a requested booking (the guest gets the declined email)", [P_ID, NOTIFY], resp=ok(ref("Booking")), admin=True,
         desc="409 wrong_state unless the booking is a request.")},
     "/v1/admin/bookings/{id}/stage": {"post": op("admin", "Mark a no-show (\"no_show\"), or \"\" to undo it", [P_ID],
