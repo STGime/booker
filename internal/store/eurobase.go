@@ -229,6 +229,23 @@ func (s *Eurobase) Migrate(ctx context.Context) error {
 	return nil
 }
 
+// upsert writes a row that is usually there already (settings, plans,
+// read marks …): update it first and insert only when it is missing, so a
+// routine write isn't a failed insert (409) in the database's log; an
+// insert that loses a race to another writer updates after all.
+func (s *Eurobase) upsert(ctx context.Context, table, id string, row any, patch map[string]any) error {
+	path := "/v1/db/" + table + "/" + url.PathEscape(id)
+	err := s.do(ctx, http.MethodPatch, path, nil, patch, nil)
+	if !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	err = s.do(ctx, http.MethodPost, "/v1/db/"+table, nil, row, nil)
+	if errors.Is(err, ErrConflict) {
+		return s.do(ctx, http.MethodPatch, path, nil, patch, nil)
+	}
+	return err
+}
+
 // DropAll removes this store's tables (tests only). Tables that don't
 // exist (a migration stopped before them) are fine; other failures are
 // returned, after trying every table.
@@ -1005,27 +1022,17 @@ func (s *Eurobase) GetPlan(ctx context.Context, venueID string) (Plan, error) {
 }
 
 func (s *Eurobase) PutPlan(ctx context.Context, p Plan) error {
-	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("plans"), nil, p, nil)
-	if errors.Is(err, ErrConflict) {
-		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("plans")+"/"+url.PathEscape(p.ID), nil,
-			map[string]any{"plan": p.Plan, "trial_ends": p.TrialEnds, "updated_at": p.UpdatedAt, "tier": p.Tier, "paid_until": p.PaidUntil,
-				"past_due_since": p.PastDueSince, "canceled_at": p.CanceledAt, "mollie_customer": p.MollieCustomer,
-				"mollie_subscription": p.MollieSubscription, "mollie_mandate": p.MollieMandate, "vat_id": p.VATID, "country": p.Country,
-				"dpa_version": p.DPAVersion, "dpa_accepted_at": p.DPAAcceptedAt, "dpa_accepted_by": p.DPAAcceptedBy}, nil)
-	}
-	return err
+	return s.upsert(ctx, s.t("plans"), p.ID, p, map[string]any{"plan": p.Plan, "trial_ends": p.TrialEnds, "updated_at": p.UpdatedAt, "tier": p.Tier, "paid_until": p.PaidUntil,
+		"past_due_since": p.PastDueSince, "canceled_at": p.CanceledAt, "mollie_customer": p.MollieCustomer,
+		"mollie_subscription": p.MollieSubscription, "mollie_mandate": p.MollieMandate, "vat_id": p.VATID, "country": p.Country,
+		"dpa_version": p.DPAVersion, "dpa_accepted_at": p.DPAAcceptedAt, "dpa_accepted_by": p.DPAAcceptedBy})
 }
 
 func (s *Eurobase) PutBillingPayment(ctx context.Context, p BillingPayment) error {
-	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("billing_payments"), nil, p, nil)
-	if errors.Is(err, ErrConflict) {
-		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("billing_payments")+"/"+url.PathEscape(p.ID), nil,
-			map[string]any{"venue_id": p.VenueID, "purpose": p.Purpose, "tier": p.Tier, "amount": p.Amount, "currency": p.Currency,
-				"status": p.Status, "created_at": p.CreatedAt, "paid_at": p.PaidAt, "period_start": p.PeriodStart, "period_end": p.PeriodEnd,
-				"venue_name": p.VenueName, "payer_email": p.PayerEmail, "net": p.Net, "vat": p.VAT, "vat_rate": p.VATRate,
-				"reverse_charge": p.ReverseCharge, "buyer_vat_id": p.BuyerVATID, "seller_vat_id": p.SellerVATID, "tax_note": p.TaxNote}, nil)
-	}
-	return err
+	return s.upsert(ctx, s.t("billing_payments"), p.ID, p, map[string]any{"venue_id": p.VenueID, "purpose": p.Purpose, "tier": p.Tier, "amount": p.Amount, "currency": p.Currency,
+		"status": p.Status, "created_at": p.CreatedAt, "paid_at": p.PaidAt, "period_start": p.PeriodStart, "period_end": p.PeriodEnd,
+		"venue_name": p.VenueName, "payer_email": p.PayerEmail, "net": p.Net, "vat": p.VAT, "vat_rate": p.VATRate,
+		"reverse_charge": p.ReverseCharge, "buyer_vat_id": p.BuyerVATID, "seller_vat_id": p.SellerVATID, "tax_note": p.TaxNote})
 }
 
 func (s *Eurobase) GetBillingPayment(ctx context.Context, id string) (BillingPayment, error) {
@@ -1116,12 +1123,7 @@ func (s *Eurobase) GetSetting(ctx context.Context, key string) ([]byte, error) {
 
 func (s *Eurobase) PutSetting(ctx context.Context, key string, value []byte) error {
 	row := settingRow{ID: key, Value: value, UpdatedAt: time.Now().UTC()}
-	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("settings"), nil, row, nil)
-	if errors.Is(err, ErrConflict) {
-		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("settings")+"/"+url.PathEscape(key), nil,
-			map[string]any{"value": row.Value, "updated_at": row.UpdatedAt}, nil)
-	}
-	return err
+	return s.upsert(ctx, s.t("settings"), key, row, map[string]any{"value": row.Value, "updated_at": row.UpdatedAt})
 }
 
 func (s *Eurobase) InsertAPIKey(ctx context.Context, k APIKey) error {
@@ -1491,13 +1493,8 @@ func (s *Eurobase) DeletePushSub(ctx context.Context, id string) error {
 }
 
 func (s *Eurobase) PutThread(ctx context.Context, t Thread) error {
-	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("threads"), nil, t, nil)
-	if errors.Is(err, ErrConflict) {
-		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("threads")+"/"+url.PathEscape(t.ID), nil,
-			map[string]any{"venue_id": t.VenueID, "subject": t.Subject, "announcement": t.Announcement, "status": t.Status,
-				"created_at": t.CreatedAt, "created_by": t.CreatedBy, "updated_at": t.UpdatedAt, "last_from": t.LastFrom}, nil)
-	}
-	return err
+	return s.upsert(ctx, s.t("threads"), t.ID, t, map[string]any{"venue_id": t.VenueID, "subject": t.Subject, "announcement": t.Announcement, "status": t.Status,
+		"created_at": t.CreatedAt, "created_by": t.CreatedBy, "updated_at": t.UpdatedAt, "last_from": t.LastFrom})
 }
 
 func (s *Eurobase) GetThread(ctx context.Context, id string) (Thread, error) {
@@ -1538,11 +1535,7 @@ func (s *Eurobase) ThreadMessages(ctx context.Context, threadID string) ([]Threa
 }
 
 func (s *Eurobase) PutThreadRead(ctx context.Context, r ThreadRead) error {
-	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("thread_reads"), nil, r, nil)
-	if errors.Is(err, ErrConflict) {
-		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("thread_reads")+"/"+url.PathEscape(r.ID), nil, map[string]any{"read_at": r.ReadAt}, nil)
-	}
-	return err
+	return s.upsert(ctx, s.t("thread_reads"), r.ID, r, map[string]any{"read_at": r.ReadAt})
 }
 
 func (s *Eurobase) ThreadReads(ctx context.Context, party string) (map[string]time.Time, error) {
