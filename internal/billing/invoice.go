@@ -11,6 +11,9 @@ import (
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/packages/brand"
 	"github.com/go-pdf/fpdf"
+	"golang.org/x/image/font/gofont/gobold"
+	"golang.org/x/image/font/gofont/goitalic"
+	"golang.org/x/image/font/gofont/goregular"
 )
 
 // Invoices: one per paid payment, in this product's own gap-free series
@@ -34,9 +37,30 @@ const (
 // InvoicePrefix: the series of this product (from its API key prefix, e.g. TB).
 func InvoicePrefix() string { return strings.ToUpper(brand.Get().APIKeyPrefix) }
 
-// InvoiceNo is how an invoice's number is printed.
+// tallinn: the seller's time zone (invoice dates and the number's year).
+func tallinn() *time.Location {
+	if l, err := time.LoadLocation("Europe/Tallinn"); err == nil {
+		return l
+	}
+	return time.FixedZone("EET", 2*3600)
+}
+
+// InvoiceNo is how an invoice's number is printed: the series' running
+// number (it doesn't restart each year) after the year it was issued in.
 func InvoiceNo(inv store.Invoice) string {
-	return fmt.Sprintf("%s-%d-%06d", InvoicePrefix(), inv.IssuedAt.Year(), inv.Number)
+	return fmt.Sprintf("%s-%d-%06d", InvoicePrefix(), inv.IssuedAt.In(tallinn()).Year(), inv.Number)
+}
+
+func sellerLines() string {
+	return strings.Join([]string{SellerName, SellerAddress, SellerCountry, "Registry code: " + SellerRegistry, SellerEmail}, "\n")
+}
+
+// title: "basic" → "Basic".
+func title(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // Issue makes the invoice of a paid payment (once: a second call answers
@@ -58,8 +82,9 @@ func (s *Service) Issue(ctx context.Context, p store.BillingPayment) (store.Invo
 	}
 	now := s.Svc.Now().UTC()
 	inv := store.Invoice{PaymentID: p.ID, VenueID: p.VenueID, BuyerName: p.VenueName, BuyerEmail: p.PayerEmail,
-		Description: fmt.Sprintf("%s %s – %s", brand.Get().Name, strings.ToUpper(p.Tier[:1])+p.Tier[1:], p.VenueName),
-		Amount:      p.Amount, Currency: p.Currency, IssuedAt: now, PaidAt: now, Status: "paid"}
+		Description: fmt.Sprintf("%s %s – %s", brand.Get().Name, title(p.Tier), p.VenueName),
+		Amount:      p.Amount, Currency: p.Currency, IssuedAt: now, PaidAt: now, Status: "paid",
+		Product: brand.Get().Name, Seller: sellerLines(), TaxNote: SellerVATNote}
 	if p.PaidAt != nil {
 		inv.PaidAt = p.PaidAt.UTC()
 	}
@@ -126,32 +151,47 @@ func hexColor(h string) (int, int, int) {
 }
 
 // RenderInvoice: the invoice as a PDF (A4, one page), laid out like
-// Eurobase's, with this product on top.
+// Eurobase's, with the product on top; as issued (seller and note from
+// the invoice), dates in Tallinn time. Go fonts: any Latin script.
 func RenderInvoice(inv store.Invoice) ([]byte, error) {
 	br := brand.Get()
+	loc := tallinn()
+	product, seller, note := inv.Product, inv.Seller, inv.TaxNote
+	if product == "" { // issued before the snapshot was kept
+		product = br.Name
+	}
+	if seller == "" {
+		seller = sellerLines()
+	}
+	if note == "" {
+		note = SellerVATNote
+	}
+	sellerRows := strings.Split(seller, "\n")
 	pdf := fpdf.New("P", "mm", "A4", "")
+	pdf.AddUTF8FontFromBytes("Go", "", goregular.TTF)
+	pdf.AddUTF8FontFromBytes("Go", "B", gobold.TTF)
+	pdf.AddUTF8FontFromBytes("Go", "I", goitalic.TTF)
 	pdf.SetMargins(20, 20, 20)
 	pdf.SetTitle(InvoiceNo(inv), true)
-	pdf.SetAuthor(SellerName, true)
+	pdf.SetAuthor(sellerRows[0], true)
 	pdf.AddPage()
-	tr := pdf.UnicodeTranslatorFromDescriptor("") // UTF-8 → cp1252 (€, §, Ü, –)
 
 	// header: the product, from the company
-	pdf.SetFont("Helvetica", "B", 20)
+	pdf.SetFont("Go", "B", 20)
 	pdf.SetTextColor(hexColor(br.Colors["primary"]))
-	pdf.Cell(0, 12, tr(br.Name))
+	pdf.Cell(0, 12, product)
 	pdf.Ln(9)
-	pdf.SetFont("Helvetica", "", 10)
+	pdf.SetFont("Go", "", 10)
 	pdf.SetTextColor(107, 114, 128)
-	pdf.Cell(0, 5, tr("from "+SellerName))
+	pdf.Cell(0, 5, "from "+sellerRows[0])
 	pdf.Ln(6)
-	pdf.Cell(0, 5, tr("Invoice"))
+	pdf.Cell(0, 5, "Invoice")
 	pdf.Ln(13)
 
 	label := func(x float64, s string) {
 		pdf.SetX(x)
-		pdf.SetFont("Helvetica", "B", 11)
-		pdf.Cell(80, 6, tr(s))
+		pdf.SetFont("Go", "B", 11)
+		pdf.Cell(80, 6, s)
 		pdf.Ln(5)
 	}
 	line := func(x float64, s string) {
@@ -159,8 +199,8 @@ func RenderInvoice(inv store.Invoice) ([]byte, error) {
 			return
 		}
 		pdf.SetX(x)
-		pdf.SetFont("Helvetica", "", 10)
-		pdf.Cell(80, 5, tr(s))
+		pdf.SetFont("Go", "", 10)
+		pdf.Cell(85, 5, s)
 		pdf.Ln(5)
 	}
 	y := pdf.GetY()
@@ -169,19 +209,14 @@ func RenderInvoice(inv store.Invoice) ([]byte, error) {
 	line(20, InvoiceNo(inv))
 	pdf.Ln(3)
 	label(20, "Issued")
-	line(20, inv.IssuedAt.Format("2 January 2006"))
+	line(20, inv.IssuedAt.In(loc).Format("2 January 2006"))
 	pdf.Ln(3)
 	label(20, "Paid")
-	line(20, inv.PaidAt.Format("2 January 2006"))
-	if inv.Status == "charged_back" {
-		pdf.Ln(3)
-		label(20, "Status")
-		line(20, "Charged back")
-	}
+	line(20, inv.PaidAt.In(loc).Format("2 January 2006"))
 
 	pdf.SetY(y)
 	label(110, "Seller")
-	for _, s := range []string{SellerName, SellerAddress, SellerCountry, "Registry code: " + SellerRegistry, SellerEmail} {
+	for _, s := range sellerRows {
 		line(110, s)
 	}
 	pdf.Ln(10)
@@ -192,40 +227,38 @@ func RenderInvoice(inv store.Invoice) ([]byte, error) {
 	}
 	pdf.Ln(10)
 
-	pdf.SetFont("Helvetica", "B", 10)
+	pdf.SetFont("Go", "B", 10)
 	pdf.SetFillColor(243, 244, 246)
-	pdf.CellFormat(100, 8, tr("Description"), "1", 0, "L", true, 0, "")
-	pdf.CellFormat(45, 8, tr("Period"), "1", 0, "L", true, 0, "")
-	pdf.CellFormat(25, 8, tr("Amount"), "1", 0, "R", true, 0, "")
+	pdf.CellFormat(100, 8, "Description", "1", 0, "L", true, 0, "")
+	pdf.CellFormat(45, 8, "Period", "1", 0, "L", true, 0, "")
+	pdf.CellFormat(25, 8, "Amount", "1", 0, "R", true, 0, "")
 	pdf.Ln(-1)
-	pdf.SetFont("Helvetica", "", 10)
+	pdf.SetFont("Go", "", 10)
 	desc := inv.Description
-	if pdf.GetStringWidth(tr(desc)) > 96 {
-		for pdf.GetStringWidth(tr(desc+"…")) > 96 && len(desc) > 0 {
-			_, n := lastRune(desc)
-			desc = desc[:len(desc)-n]
-		}
-		desc += "…"
+	for pdf.GetStringWidth(desc) > 96 && len(desc) > 0 {
+		_, n := lastRune(strings.TrimSuffix(desc, "…"))
+		desc = strings.TrimSuffix(desc, "…")
+		desc = desc[:len(desc)-n] + "…"
 	}
-	pdf.CellFormat(100, 8, tr(desc), "1", 0, "L", false, 0, "")
-	period := inv.PeriodFrom.Format("2 Jan") + "–" + inv.PeriodTo.Format("2 Jan 2006")
-	pdf.CellFormat(45, 8, tr(period), "1", 0, "L", false, 0, "")
-	pdf.CellFormat(25, 8, tr(FormatMoney(inv.Amount, inv.Currency)), "1", 0, "R", false, 0, "")
+	pdf.CellFormat(100, 8, desc, "1", 0, "L", false, 0, "")
+	period := inv.PeriodFrom.In(loc).Format("2 Jan") + "–" + inv.PeriodTo.In(loc).Format("2 Jan 2006")
+	pdf.CellFormat(45, 8, period, "1", 0, "L", false, 0, "")
+	pdf.CellFormat(25, 8, FormatMoney(inv.Amount, inv.Currency), "1", 0, "R", false, 0, "")
 	pdf.Ln(-1)
-	pdf.SetFont("Helvetica", "B", 11)
-	pdf.CellFormat(145, 10, tr("Total"), "1", 0, "R", false, 0, "")
-	pdf.CellFormat(25, 10, tr(FormatMoney(inv.Amount, inv.Currency)), "1", 0, "R", false, 0, "")
+	pdf.SetFont("Go", "B", 11)
+	pdf.CellFormat(145, 10, "Total", "1", 0, "R", false, 0, "")
+	pdf.CellFormat(25, 10, FormatMoney(inv.Amount, inv.Currency), "1", 0, "R", false, 0, "")
 	pdf.Ln(15)
 
-	pdf.SetFont("Helvetica", "I", 9)
+	pdf.SetFont("Go", "I", 9)
 	pdf.SetTextColor(107, 114, 128)
-	pdf.MultiCell(0, 5, tr(SellerVATNote), "", "L", false)
+	pdf.MultiCell(0, 5, note, "", "L", false)
 
 	pdf.SetY(-30)
-	pdf.SetFont("Helvetica", "", 8)
+	pdf.SetFont("Go", "", 8)
 	pdf.SetTextColor(156, 163, 175)
-	pdf.CellFormat(0, 4, tr(SellerName+" · "+SellerAddress+", "+SellerCountry+" · Registry code "+SellerRegistry), "", 1, "C", false, 0, "")
-	pdf.CellFormat(0, 4, tr(br.Domain+" · "+SellerEmail), "", 1, "C", false, 0, "")
+	pdf.CellFormat(0, 4, strings.Join(sellerRows[:min(len(sellerRows), 4)], " · "), "", 1, "C", false, 0, "")
+	pdf.CellFormat(0, 4, br.Domain, "", 1, "C", false, 0, "")
 
 	var buf bytes.Buffer
 	if err := pdf.Output(&buf); err != nil {

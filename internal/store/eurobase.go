@@ -155,7 +155,7 @@ func (s *Eurobase) schema() map[string][]col {
 			ts("created_at"), tsN("paid_at"), tsN("period_start"), tsN("period_end"), txt("venue_name"), txt("payer_email"), owner},
 		s.t("invoices"): {id, num("number"), txt("payment_id"), txt("venue_id"), txt("buyer_name"), txt("buyer_email"), txt("buyer_street"),
 			txt("buyer_city"), txt("buyer_country"), txt("description"), ts("period_from"), ts("period_to"), num("amount"), txt("currency"),
-			ts("issued_at"), ts("paid_at"), txt("status"), tsN("mailed_at"), owner},
+			ts("issued_at"), ts("paid_at"), txt("status"), tsN("mailed_at"), txt("product"), txt("seller"), txt("tax_note"), owner},
 		s.t("api_keys"): {id, txt("venue_id"), txt("name"), txt("prefix"), txt("scope"), txt("created_by"), ts("created_at"),
 			tsN("last_used_at"), tsN("revoked_at"), owner},
 		s.t("waitlist"): {id, txt("email"), txt("lang"), txt("kind"), txt("source"), txt("consent"), txt("token_hash"),

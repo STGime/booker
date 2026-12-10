@@ -680,9 +680,15 @@ type Invoice struct {
 	Currency     string    `json:"currency"`
 	IssuedAt     time.Time `json:"issued_at"`
 	PaidAt       time.Time `json:"paid_at"`
-	// Status: paid, charged_back, refunded.
+	// Status: paid, charged_back, refunded (our records; the issued
+	// document doesn't change).
 	Status   string     `json:"status"`
 	MailedAt *time.Time `json:"mailed_at,omitempty"`
+	// As issued: the product on top, the seller's lines, the tax note (a
+	// later change of the company's details doesn't change old invoices).
+	Product string `json:"product"`
+	Seller  string `json:"seller"` // lines, newline separated
+	TaxNote string `json:"tax_note"`
 }
 
 // InvoiceID: the key of invoice number n.
