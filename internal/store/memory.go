@@ -761,7 +761,7 @@ func (m *Memory) UpdateInvoice(_ context.Context, inv Invoice) error {
 	if !ok {
 		return ErrNotFound
 	}
-	old.Status, old.MailedAt = inv.Status, inv.MailedAt
+	old.Status, old.MailedAt, old.CopiedAt = inv.Status, inv.MailedAt, inv.CopiedAt
 	m.invoices[inv.ID] = old
 	return nil
 }

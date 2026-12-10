@@ -1152,5 +1152,14 @@
   "email_desc_platform_invoice": "An die zahlende Person nach jeder Zahlung, mit der Rechnungsnummer (eine Kopie geht an die Buchhaltung).",
   "ph_invoice_no": "Rechnungsnummer",
   "ph_amount": "Bezahlter Betrag",
-  "billingInvoice": "Rechnung"
+  "billingInvoice": "Rechnung",
+  "paywallVatOn": "Monatlich, jederzeit kündbar. Abgerechnet von der Eurobase OÜ (Estland). Preise inkl. estnischer MwSt.; Unternehmen in der EU außerhalb Estlands mit USt-IdNr. zahlen keine MwSt. (Reverse-Charge).",
+  "vatIncluded": "{net} + {rate} MwSt. ({vat})",
+  "vatReverseCharge": "Keine MwSt.: Reverse-Charge (Ihre USt-IdNr.)",
+  "vatNone": "Keine MwSt. (außerhalb der EU)",
+  "billingDetails": "Rechnungsangaben",
+  "billingDetailsHint": "Für Ihre Rechnungen. Unternehmen in der EU außerhalb Estlands: Mit Ihrer USt-IdNr. wird keine MwSt. berechnet (Reverse-Charge).",
+  "billingVatId": "USt-IdNr.",
+  "billingVatIdPlaceholder": "z. B. DE123456789",
+  "billingVatIdInvalid": "Das sieht nicht nach einer USt-IdNr. aus: zwei Buchstaben für das Land, dann die Nummer (z. B. DE123456789)."
 }

@@ -150,6 +150,7 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     billingMethod: (lang) => req('POST', `${v}/billing/payment-method?lang=${encodeURIComponent(lang || '')}`),
     billingCancel: () => req('POST', `${v}/billing/cancel`),
     billingResume: () => req('POST', `${v}/billing/resume`),
+    billingDetails: (d) => req('PUT', `${v}/billing/details`, d),
     invoicePdf: async (number) => {
       const res = await authed(`${v}/billing/invoices/${number}`);
       if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));

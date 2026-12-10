@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -76,12 +77,23 @@ func TestBillingEndToEnd(t *testing.T) {
 		res.Body.Close()
 		return res.StatusCode
 	}
+	capt.Fail = errors.New("smtp down") // the emails fail: housekeeping sends them later
 	if code := hook(pay); code != 200 {
 		t.Fatalf("webhook: %d", code)
 	}
 	hook("sub_1") // not a payment: ignored
 	api.WaitEmails()
-	clock = clock.Add(time.Minute) // past the access cache
+	if len(capt.Sent()) != 0 {
+		t.Fatalf("sent while failing: %v", subjects(capt.Sent()))
+	}
+	capt.Fail = nil
+	clock = clock.Add(20 * time.Minute) // a later attempt window (and past the access cache)
+	rec, _ := svc.Store.GetBillingPayment(ctx, pay)
+	paidAt := clock.Add(-16 * time.Minute)
+	rec.PaidAt = &paidAt
+	svc.Store.PutBillingPayment(ctx, rec)
+	api.Housekeeping(ctx)
+	api.WaitEmails()
 
 	var bv httpapi.BillingView
 	if code := call(t, "GET", base, "tok-owner", nil, &bv); code != 200 || bv.Access.State != booking.AccessOK || bv.Tier != "basic" || !bv.Subscribed ||
@@ -95,6 +107,41 @@ func TestBillingEndToEnd(t *testing.T) {
 	if len(mine) != 1 || len(copy) != 1 || !strings.Contains(mine[0].Subject, "TB-2026-000001") || !strings.Contains(mine[0].Text, "€29.00") {
 		t.Fatalf("invoice emails: %v", subjects(capt.Sent()))
 	}
+	// the copy carries the PDF, the buyer's doesn't
+	if len(mine[0].Attachments) != 0 || len(copy[0].Attachments) != 1 || copy[0].Attachments[0].Filename != "TB-2026-000001.pdf" ||
+		copy[0].Attachments[0].ContentType != "application/pdf" || !strings.HasPrefix(string(copy[0].Attachments[0].Content), "%PDF-") {
+		t.Fatalf("attachments: %+v", copy[0].Attachments)
+	}
+	if inv, _ := svc.Store.InvoiceByPayment(ctx, pay); inv.MailedAt == nil || inv.CopiedAt == nil {
+		t.Fatalf("not recorded: %+v", inv)
+	}
+	// housekeeping again: nothing twice
+	clock = clock.Add(20 * time.Minute)
+	api.Housekeeping(ctx)
+	api.WaitEmails()
+	if len(capt.To(billing.AccountingCopy)) != 1 {
+		t.Fatalf("copy twice: %v", subjects(capt.Sent()))
+	}
+
+	// billing details: the VAT number checked, prices for the venue
+	if code := call(t, "PUT", base+"/details", "tok-owner", map[string]string{"country": "DE", "vatId": "nope"}, nil); code != 400 {
+		t.Fatalf("bad VAT number: %d", code)
+	}
+	bill.Tax = billing.TaxConfig{Enabled: true, SellerVATID: "EE102345678", RateBP: 2400}
+	bv = httpapi.BillingView{}
+	if code := call(t, "PUT", base+"/details", "tok-owner", map[string]string{"country": "AT", "vatId": "ATU12345678"}, &bv); code != 200 ||
+		bv.Country != "AT" || bv.VATID != "ATU12345678" || !bv.VAT || !bv.Prices["basic"].ReverseCharge || bv.Prices["basic"].Gross != 2900 {
+		t.Fatalf("details: %d %+v", code, bv)
+	}
+	if code := call(t, "PUT", base+"/details", "tok-staff", map[string]string{"country": "AT"}, nil); code != 403 {
+		t.Fatalf("staff details: %d", code)
+	}
+	bv = httpapi.BillingView{}
+	call(t, "PUT", base+"/details", "tok-owner", map[string]string{}, &bv)
+	if p := bv.Prices["pro"]; p.Net != 5900 || p.VAT != 1416 || p.Gross != 7316 {
+		t.Fatalf("Estonian VAT: %+v", p)
+	}
+	bill.Tax = billing.TaxConfig{}
 	// the PDF
 	req, _ := http.NewRequest("GET", base+"/invoices/1", nil)
 	req.Header.Set("Authorization", "Bearer tok-owner")

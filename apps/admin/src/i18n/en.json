@@ -1152,5 +1152,14 @@
   "email_desc_platform_invoice": "To whoever paid, after each payment, with the invoice number (a copy goes to accounting).",
   "ph_invoice_no": "Invoice number",
   "ph_amount": "Amount paid",
-  "billingInvoice": "Invoice"
+  "billingInvoice": "Invoice",
+  "paywallVatOn": "Monthly, cancel any time. Billed by Eurobase OÜ (Estonia). Prices include Estonian VAT; EU businesses outside Estonia with a VAT number pay no VAT (reverse charge).",
+  "vatIncluded": "{net} + {rate} VAT ({vat})",
+  "vatReverseCharge": "No VAT: reverse charge (your VAT number)",
+  "vatNone": "No VAT (outside the EU)",
+  "billingDetails": "Billing details",
+  "billingDetailsHint": "For your invoices. EU businesses outside Estonia: enter your VAT number and no VAT is charged (reverse charge).",
+  "billingVatId": "VAT number",
+  "billingVatIdPlaceholder": "e.g. DE123456789",
+  "billingVatIdInvalid": "That doesn't look like a VAT number: two letters for the country, then the number (e.g. DE123456789)."
 }
