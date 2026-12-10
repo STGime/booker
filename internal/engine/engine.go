@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 )
@@ -22,7 +23,9 @@ var (
 	ErrGuests       = errors.New("party size outside the offer's range")
 	ErrDuration     = errors.New("duration not offered")
 	ErrDate         = errors.New("invalid date")
-	ErrUnavailable  = errors.New("not available")
+	// ErrSeating: the chosen seating is not one the offer can use.
+	ErrSeating     = errors.New("seating not offered")
+	ErrUnavailable = errors.New("not available")
 	// ErrPast: the start has passed (for staff: before the running slot).
 	// It is also ErrUnavailable.
 	ErrPast = fmt.Errorf("%w: the start is in the past", ErrUnavailable)
@@ -42,6 +45,9 @@ type Query struct {
 	// Exact (staff): these resources must be part of the booking, even if
 	// the party would need fewer (a club booking two lanes for four people).
 	Exact []string
+	// Seating: the guest's choice among a part's resource types (terrace
+	// rather than inside); empty = no preference.
+	Seating string
 }
 
 // Option is one bookable start time with the exact resources it would take.
@@ -137,7 +143,40 @@ func (e *Engine) validate(q Query) (Offer, time.Time, error) {
 	if err != nil {
 		return o, time.Time{}, ErrDate
 	}
+	if q.Seating != "" && !slices.Contains(e.SeatingChoices(o.ID), q.Seating) {
+		return o, time.Time{}, ErrSeating
+	}
 	return o, day, nil
+}
+
+// SeatingChoices: the resource types a guest can choose between for the
+// offer (the first part with alternatives: its own type, then the
+// alternatives); nil when there is no choice.
+func (e *Engine) SeatingChoices(offerID string) []string {
+	for _, rq := range e.offers[offerID].Requirements {
+		if len(rq.Alternatives) > 0 {
+			return rq.typeIDs()
+		}
+	}
+	return nil
+}
+
+// candidates: the resource types to try for a part, in order: the type of
+// the resources staff chose, else the guest's choice, else all.
+func (e *Engine) candidates(rq Requirement, q Query) []string {
+	ids := rq.typeIDs()
+	if len(ids) == 1 {
+		return ids
+	}
+	for _, id := range q.Exact {
+		if r, ok := e.resByID[id]; ok && slices.Contains(ids, r.TypeID) {
+			return []string{r.TypeID}
+		}
+	}
+	if q.Seating != "" && slices.Contains(ids, q.Seating) {
+		return []string{q.Seating}
+	}
+	return ids
 }
 
 // at returns the instant `m` minutes after midnight of day, DST-safe.
@@ -288,15 +327,11 @@ func (e *Engine) try(o Offer, q Query, day time.Time, s Minutes, occ []Allocatio
 	var allocs []Allocation
 	end := start
 	for _, rq := range o.Requirements {
-		t := e.types[rq.TypeID]
 		dur := rq.Duration
 		if dur == 0 {
 			dur = q.Duration
 		}
 		from := s + rq.Offset
-		if from%t.Rule.StartEvery != 0 || dur%t.Rule.Unit != 0 {
-			return Option{}, false
-		}
 		if !e.inOpening(day, from, from+dur) {
 			return Option{}, false
 		}
@@ -304,7 +339,19 @@ func (e *Engine) try(o Offer, q Query, day time.Time, s Minutes, occ []Allocatio
 		if re.After(end) {
 			end = re
 		}
-		got, ok := e.allocate(t, rq, q.Guests, rs, re, local, q.Prefer, q.Exact)
+		// the part's type, or (no preference) its alternatives in order;
+		// alternatives share the type's start grid and unit
+		var got []Allocation
+		ok := false
+		for _, id := range e.candidates(rq, q) {
+			t := e.types[id]
+			if from%t.Rule.StartEvery != 0 || dur%t.Rule.Unit != 0 {
+				continue
+			}
+			if got, ok = e.allocate(t, rq, q.Guests, rs, re, local, q.Prefer, q.Exact); ok {
+				break
+			}
+		}
 		if !ok {
 			return Option{}, false
 		}

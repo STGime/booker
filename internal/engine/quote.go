@@ -69,17 +69,26 @@ func (e *Engine) Quote(o Offer, guests int, d Minutes, sel Selection, exact []st
 // seats are charged as many as were really booked (which tables are free
 // decides how many it takes), not the fewest that could seat the party.
 func (e *Engine) QuoteBooked(o Offer, guests int, d Minutes, sel Selection, exact []string, booked []Allocation) (Quote, error) {
+	// the unit type, and the types that may stand in for it
+	unitTypes := map[string]bool{o.Price.UnitType: true}
+	for _, rq := range o.Requirements {
+		if rq.TypeID == o.Price.UnitType {
+			for _, id := range rq.Alternatives {
+				unitTypes[id] = true
+			}
+		}
+	}
 	n := 0
 	seen := map[string]bool{}
 	for _, id := range exact {
-		if r, ok := e.resByID[id]; ok && r.TypeID == o.Price.UnitType && !seen[id] {
+		if r, ok := e.resByID[id]; ok && unitTypes[r.TypeID] && !seen[id] {
 			seen[id] = true
 			n++
 		}
 	}
 	got := map[string]bool{}
 	for _, a := range booked {
-		if r, ok := e.resByID[a.ResourceID]; ok && r.TypeID == o.Price.UnitType {
+		if r, ok := e.resByID[a.ResourceID]; ok && unitTypes[r.TypeID] {
 			got[a.ResourceID] = true
 		}
 	}

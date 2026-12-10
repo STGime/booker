@@ -271,6 +271,15 @@
       }
      },
      {
+      "name": "seating",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "resource type the guest chose among the offer's alternatives (terrace rather than inside); empty = no preference"
+     },
+     {
       "name": "from",
       "in": "query",
       "required": true,
@@ -571,6 +580,15 @@
       }
      },
      {
+      "name": "seating",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "resource type the guest chose among the offer's alternatives (terrace rather than inside); empty = no preference"
+     },
+     {
       "name": "booking",
       "in": "query",
       "required": false,
@@ -669,6 +687,15 @@
       "schema": {
        "type": "integer"
       }
+     },
+     {
+      "name": "seating",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "resource type the guest chose among the offer's alternatives (terrace rather than inside); empty = no preference"
      },
      {
       "name": "start",
@@ -5791,6 +5818,7 @@
        "invalid_duration",
        "invalid_date",
        "invalid_selection",
+       "invalid_seating",
        "invalid_request",
        "invalid_config",
        "config_conflict",
@@ -6006,6 +6034,14 @@
         "duration": {
          "type": "integer",
          "description": "0 = the booking's duration"
+        },
+        "alternatives": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         },
+         "maxItems": 5,
+         "description": "other resource types that can serve this part (same start grid, unit and kind); guests may choose with seating"
         }
        }
       }
@@ -6383,6 +6419,10 @@
      },
      "selection": {
       "$ref": "#/components/schemas/Selection"
+     },
+     "seating": {
+      "type": "string",
+      "description": "resource type chosen among the offer's alternatives; empty = no preference"
      },
      "resources": {
       "type": "array",

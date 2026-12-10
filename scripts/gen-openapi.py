@@ -24,7 +24,7 @@ def obj(props, req=None, desc=None):
     return o
 
 ERROR_CODES = ["unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
-               "invalid_date", "invalid_selection", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
+               "invalid_date", "invalid_selection", "invalid_seating", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
                "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
@@ -42,7 +42,8 @@ schemas = {
                   "font": {**S, "enum": ["system", "inherit", "serif", "rounded", "mono"]}}),
     "Offer": obj({"id": S, "name": I18N, "description": I18N,
                   "requirements": arr(obj({"typeId": S, "count": {"type": "object", "description": "fixed count ({fixed}), one per n guests ({perGuests, max}) or tables by seats ({bySeats: true}: the fewest free tables, preferably neighbours, whose seats fit the group)"},
-                                           "offset": {**I, "description": "minutes after the booking start"}, "duration": {**I, "description": "0 = the booking's duration"}})),
+                                           "offset": {**I, "description": "minutes after the booking start"}, "duration": {**I, "description": "0 = the booking's duration"},
+                                           "alternatives": {**arr(S), "maxItems": 5, "description": "other resource types that can serve this part (same start grid, unit and kind); guests may choose with seating"}})),
                   "durations": arr(I), "minGuests": I, "maxGuests": I, "leadTime": {**I, "description": "minutes"}, "requestOnly": B,
                   "price": obj({"perPerson": CENTS, "perBooking": CENTS,
                                 "perUnit": {**CENTS, "description": "per booked resource of unitType, e.g. per lane"},
@@ -69,6 +70,7 @@ schemas = {
     "BookingRequest": obj({"offer": S, "guests": I, "date": {**DATE, "description": "business date (a 00:30 start can belong to the day before)"},
                            "duration": {**I, "description": "minutes"}, "start": DT, "name": S, "email": S, "phone": S, "notes": S,
                            "lang": {**S, "enum": ["en", "de"]}, "selection": ref("Selection"),
+                           "seating": {**S, "description": "resource type chosen among the offer's alternatives; empty = no preference"},
                            "resources": {**arr(S), "description": "staff only: these resources are booked (even more than needed)"}},
                           ["offer", "guests", "date", "duration", "start", "name"]),
     "GuestBooking": obj({"id": S, "venueId": S, "offerId": S, "status": {**S, "enum": ["confirmed", "pending_payment", "requested", "cancelled"]},
@@ -151,7 +153,8 @@ def q(name, schema, req=False, desc=None):
     return p
 NOTIFY = q("notify", {**S, "enum": ["0", "1"]}, desc="0 = don't email the guest (default: email)")
 TOKEN = {"name": "X-Manage-Token", "in": "header", "required": True, "schema": S, "description": "the booking's manage token"}
-SEARCH = [q("offer", S, True), q("guests", I, True), q("date", DATE, True), q("duration", I, True)]
+SEARCH = [q("offer", S, True), q("guests", I, True), q("date", DATE, True), q("duration", I, True),
+          q("seating", S, False, "resource type the guest chose among the offer's alternatives (terrace rather than inside); empty = no preference")]
 
 def json_body(schema): return {"required": True, "content": {"application/json": {"schema": schema}}}
 def ok(schema, code="200", desc="OK"): return {code: {"description": desc, "content": {"application/json": {"schema": schema}}}}

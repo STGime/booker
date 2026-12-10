@@ -772,5 +772,11 @@
   "questionReply": "Per E-Mail antworten",
   "questionMarkAnswered": "Als beantwortet markieren",
   "questionDeleteConfirm": "Diese Frage löschen?",
-  "questionReplySubject": "Deine Frage"
+  "questionReplySubject": "Deine Frage",
+  "altLabel": "oder stattdessen:",
+  "altHint": "Gäste können wählen, wo (z. B. drinnen oder auf der Terrasse), oder „egal“ sagen; ohne Wahl wird das erste freie gebucht.",
+  "cfg_alternatives_max": "{offer}: höchstens {max} Alternativen je Teil.",
+  "cfg_alternative_twice": "{offer}: {type} steht doppelt da.",
+  "cfg_alternative_rule": "{offer}: {type} kann {main} nicht ersetzen: Beide brauchen dieselbe Art, denselben Startabstand und dieselbe Einheit.",
+  "err_invalid_seating": "Diese Platzwahl gibt es für dieses Angebot nicht."
 }

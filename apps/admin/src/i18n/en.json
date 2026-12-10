@@ -772,5 +772,11 @@
   "questionReply": "Reply by email",
   "questionMarkAnswered": "Mark as answered",
   "questionDeleteConfirm": "Delete this question?",
-  "questionReplySubject": "Your question"
+  "questionReplySubject": "Your question",
+  "altLabel": "or instead:",
+  "altHint": "Guests can choose where (e.g. inside or on the terrace) or say they don't mind; without a choice the first free one is booked.",
+  "cfg_alternatives_max": "{offer}: at most {max} alternatives per part.",
+  "cfg_alternative_twice": "{offer}: {type} is listed twice.",
+  "cfg_alternative_rule": "{offer}: {type} can't stand in for {main}: both need the same kind, start interval and unit.",
+  "err_invalid_seating": "That seating isn't available for this offer."
 }

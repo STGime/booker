@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/mail"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -294,8 +295,10 @@ type Request struct {
 	Lang      string           `json:"lang"`
 	Selection engine.Selection `json:"selection"`
 	// Resources: staff can book these exact resources (e.g. lanes 1 and 2).
-	Resources []string       `json:"resources"`
-	Channel   engine.Channel `json:"-"`
+	Resources []string `json:"resources"`
+	// Seating: the guest's choice of resource type (terrace); empty = any.
+	Seating string         `json:"seating"`
+	Channel engine.Channel `json:"-"`
 	// prefer: resources to try first (recurring bookings keep their lanes).
 	prefer   []string
 	seriesID string
@@ -375,7 +378,7 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	if len(prefer) == 0 {
 		prefer = r.prefer
 	}
-	q := engine.Query{OfferID: r.OfferID, Guests: r.Guests, Date: r.Date, Duration: r.Duration, Channel: r.Channel, Prefer: prefer, Exact: r.Resources}
+	q := engine.Query{OfferID: r.OfferID, Guests: r.Guests, Date: r.Date, Duration: r.Duration, Channel: r.Channel, Prefer: prefer, Exact: r.Resources, Seating: r.Seating}
 
 	endWrite, err := s.beginWrite(ctx, venueID)
 	if err != nil {
@@ -411,7 +414,7 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 		Guests: r.Guests, Date: r.Date, Duration: r.Duration, Start: opt.Start, End: opt.End,
 		Name: r.Name, Email: r.Email, Phone: r.Phone, Notes: r.Notes, Lang: r.Lang,
 		Price: quote.Total, Deposit: quote.Deposit, Lines: quote.Lines, Selection: quote.Selection,
-		ManageToken: newID() + newID(), CreatedAt: now,
+		Seating: r.Seating, ManageToken: newID() + newID(), CreatedAt: now,
 		Status: store.Confirmed, SeriesID: r.seriesID, SeriesNo: r.seriesNo,
 	}
 	var expires *time.Time
@@ -900,7 +903,10 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	if err != nil {
 		return b, err
 	}
-	q := engine.Query{OfferID: b.OfferID, Guests: guests, Date: date, Duration: dur, Channel: r.Channel, Now: now, Prefer: prefer, Exact: r.Resources}
+	q := engine.Query{OfferID: b.OfferID, Guests: guests, Date: date, Duration: dur, Channel: r.Channel, Now: now, Prefer: prefer, Exact: r.Resources, Seating: b.Seating}
+	if len(r.Resources) > 0 || !slices.Contains(e.SeatingChoices(b.OfferID), b.Seating) {
+		q.Seating = "" // staff chose the resources, or the choice is gone from the offer
+	}
 	if r.Channel == engine.Staff && start.Equal(b.Start) {
 		q.Now = time.Time{} // staff may extend or rearrange a booking that already started; only moves must be ahead
 	}

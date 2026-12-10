@@ -108,6 +108,18 @@ type Requirement struct {
 	Offset Minutes `json:"offset,omitempty"`
 	// Duration of this requirement; 0 means the booking's duration.
 	Duration Minutes `json:"duration,omitempty"`
+	// Alternatives: other resource types that can serve this part instead
+	// (terrace tables next to tables inside). They share the type's start
+	// grid, unit and kind (shared or not); the guest may choose one.
+	Alternatives []string `json:"alternatives,omitempty"`
+}
+
+// MaxAlternatives: the most alternative types per part.
+const MaxAlternatives = 5
+
+// typeIDs: the part's type and its alternatives.
+func (rq Requirement) typeIDs() []string {
+	return append([]string{rq.TypeID}, rq.Alternatives...)
 }
 
 // Offer is what a guest books: a package of resource requirements.
@@ -599,7 +611,38 @@ func (v *Venue) Validate() error {
 				return cfgErr("unit_type", A{"offer": o.ID, "type": o.Price.UnitType})
 			}
 		}
+		var parts []Requirement // each part, and each alternative as its own part
 		for _, rq := range o.Requirements {
+			parts = append(parts, rq)
+			if len(rq.Alternatives) == 0 {
+				continue
+			}
+			if len(rq.Alternatives) > MaxAlternatives {
+				return cfgErr("alternatives_max", A{"offer": o.ID, "max": MaxAlternatives})
+			}
+			main, ok := types[rq.TypeID]
+			if !ok {
+				return cfgErr("requirement_unknown_type", A{"offer": o.ID, "type": rq.TypeID})
+			}
+			seen := map[string]bool{rq.TypeID: true}
+			for _, id := range rq.Alternatives {
+				alt, ok := types[id]
+				if !ok {
+					return cfgErr("requirement_unknown_type", A{"offer": o.ID, "type": id})
+				}
+				if seen[id] {
+					return cfgErr("alternative_twice", A{"offer": o.ID, "type": id})
+				}
+				seen[id] = true
+				if alt.Pool != main.Pool || alt.Rule != main.Rule {
+					return cfgErr("alternative_rule", A{"offer": o.ID, "type": id, "main": main.ID})
+				}
+				p := rq
+				p.TypeID, p.Alternatives = id, nil
+				parts = append(parts, p)
+			}
+		}
+		for _, rq := range parts {
 			t, ok := types[rq.TypeID]
 			if !ok {
 				return cfgErr("requirement_unknown_type", A{"offer": o.ID, "type": rq.TypeID})

@@ -26,6 +26,9 @@
   // choice is known: never show or book against a stale or missing price.
   const priceReady = $derived(!quotePending && !quoteError && quote !== null);
   let duration = $state(60);
+  // seating: the resource type the guest prefers among the offer's
+  // alternatives (terrace or inside); '' = no preference
+  let seating = $state('');
   let date = $state('');
   let slots = $state([]);
   let alternatives = $state([]);
@@ -287,6 +290,7 @@
 
   function selectOffer(id) {
     offerId = id;
+    seating = '';
     const o = v.offers.find((x) => x.id === id);
     guests = Math.min(Math.max(guests, o.minGuests), o.maxGuests);
     if (!o.durations.includes(duration)) duration = o.durations[0];
@@ -297,8 +301,14 @@
   }
 
   function params() {
-    return { offer: offerId, guests, date, duration };
+    return { offer: offerId, guests, date, duration, ...(seating ? { seating } : {}) };
   }
+  // the types the guest can choose between for the offer, if any
+  const seatingChoices = $derived.by(() => {
+    const rq = offer?.requirements?.find((r) => r.alternatives?.length);
+    if (!rq) return [];
+    return [rq.typeId, ...rq.alternatives].map((id) => v.resourceTypes.find((x) => x.id === id)).filter(Boolean);
+  });
 
   async function requote() {
     const my = ++quoteSeq;
@@ -628,6 +638,17 @@
               {#each offer.durations as d}
                 {@const [k, vars] = durationKey(d)}
                 <button type="button" class="chip" class:active={d === duration} aria-pressed={d === duration} onclick={() => { duration = d; refresh(); }}>{t(k, vars)}</button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+        {#if seatingChoices.length}
+          <div class="field">
+            <span class="label">{t('seating')}</span>
+            <div class="chips">
+              <button type="button" class="chip" class:active={!seating} aria-pressed={!seating} onclick={() => { seating = ''; refresh(); }}>{t('seatingAny')}</button>
+              {#each seatingChoices as ty (ty.id)}
+                <button type="button" class="chip" class:active={seating === ty.id} aria-pressed={seating === ty.id} onclick={() => { seating = ty.id; refresh(); }}>{name(ty.name)}</button>
               {/each}
             </div>
           </div>

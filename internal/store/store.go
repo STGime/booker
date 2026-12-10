@@ -75,6 +75,9 @@ type Booking struct {
 	Deposit   int64            `json:"deposit"`
 	Lines     []engine.Line    `json:"lines"`
 	Selection engine.Selection `json:"selection"`
+	// Seating: the resource type the guest chose (terrace rather than
+	// inside); kept when the booking moves. Empty = no preference.
+	Seating string `json:"seating,omitempty"`
 	// RefundDue: deposit amount to pay back after a cancellation (paid out
 	// through the payment provider).
 	RefundDue int64 `json:"refund_due"`

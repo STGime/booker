@@ -118,6 +118,7 @@ func (s *Eurobase) schema() map[string][]col {
 			txt("notes"), txt("lang"), num("price"), num("deposit"), tsN("hold_expires_at"), txt("manage_token"),
 			txt("payment_id"), ts("created_at"), {Name: "lines", Type: "jsonb", Nullable: true, Added: true},
 			{Name: "selection", Type: "jsonb", Nullable: true, Added: true},
+			{Name: "seating", Type: "text", Nullable: true, Added: true},
 			{Name: "refund_due", Type: "bigint", Nullable: true, Added: true},
 			{Name: "series_id", Type: "text", Nullable: true, Added: true},
 			{Name: "series_no", Type: "bigint", Nullable: true, Added: true},
