@@ -2,6 +2,8 @@ package httpapi_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -69,7 +71,8 @@ func TestNewsletterPage(t *testing.T) {
 	body := map[string]any{"offer": "bowling", "guests": 4, "date": "2026-12-05", "duration": 60, "start": "2026-12-05T16:00:00+01:00",
 		"name": "Anna", "email": "anna@example.com", "lang": "de", "newsletter": true}
 	var b struct {
-		ID string `json:"id"`
+		ID          string `json:"id"`
+		ManageToken string `json:"manageToken"`
 	}
 	if code := call(t, "POST", ts.URL+v+"/bookings", "", body, &b); code != 201 {
 		t.Fatalf("book: %d", code)
@@ -90,7 +93,7 @@ func TestNewsletterPage(t *testing.T) {
 	if code != 200 || !strings.Contains(html, "Anmeldung bestätigen") || !strings.Contains(html, "anna@example.com") {
 		t.Fatalf("page %d:\n%s", code, html)
 	}
-	if h.Get("Referrer-Policy") != "no-referrer" || !strings.Contains(h.Get("Content-Security-Policy"), "default-src 'none'") || h.Get("Cache-Control") != "no-store" {
+	if h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Referrer-Policy") != "no-referrer" || !strings.Contains(h.Get("Content-Security-Policy"), "default-src 'none'") || h.Get("Cache-Control") != "no-store" {
 		t.Fatalf("headers: %v", h)
 	}
 	bk, _ := svc.Store.GetBooking(ctx, b.ID)
@@ -100,6 +103,18 @@ func TestNewsletterPage(t *testing.T) {
 	}
 	u, _ := url.Parse(link)
 	tok := u.Query().Get("t")
+
+	// whoever books (with someone else's address) can't confirm: nothing
+	// in the booking's answer gives the link
+	sum := sha256.Sum256([]byte("newsletter\x00" + b.ID + "\x00" + b.ManageToken))
+	for _, forged := range []string{hex.EncodeToString(sum[:16]), b.ManageToken} {
+		if code, _, _ := page(t, "POST", ts.URL+"/v1/newsletter/"+b.ID, url.Values{"t": {forged}, "a": {"confirm"}}); code != 404 {
+			t.Fatalf("forged confirm: %d", code)
+		}
+	}
+	if strings.Contains(link, b.ManageToken) {
+		t.Fatal("manage token in the link")
+	}
 
 	// wrong token, unknown action
 	if code, html, _ := page(t, "POST", ts.URL+"/v1/newsletter/"+b.ID, url.Values{"t": {strings.Repeat("0", 32)}, "a": {"confirm"}}); code != 404 || !strings.Contains(html, "no longer valid") {

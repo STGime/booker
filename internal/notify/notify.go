@@ -213,12 +213,12 @@ func (n *Notifier) newsletter(ctx context.Context, b store.Booking) {
 }
 
 // newsletterURL: the guest's page to confirm (or withdraw) the newsletter.
-func (n *Notifier) newsletterURL(b store.Booking) string {
-	t := booking.NewsletterToken(b)
-	if n.PublicURL == "" || t == "" {
-		return ""
+func (n *Notifier) newsletterURL(ctx context.Context, b store.Booking) (string, error) {
+	t, err := n.Svc.NewsletterToken(ctx, b)
+	if err != nil || n.PublicURL == "" || t == "" {
+		return "", err
 	}
-	return strings.TrimRight(n.PublicURL, "/") + "/v1/newsletter/" + url.PathEscape(b.ID) + "?" + url.Values{"t": {t}, "lang": {Lang(b.Lang, "")}}.Encode()
+	return strings.TrimRight(n.PublicURL, "/") + "/v1/newsletter/" + url.PathEscape(b.ID) + "?" + url.Values{"t": {t}, "lang": {Lang(b.Lang, "")}}.Encode(), nil
 }
 
 // NotifySeries sends the one email about a recurring booking. first: the
@@ -402,7 +402,11 @@ func (n *Notifier) message(ctx context.Context, e *engine.Engine, b store.Bookin
 // booking's dates from b on (the cancelled ones for series_cancelled).
 func (n *Notifier) extras(ctx context.Context, kind string, b store.Booking) (Extras, error) {
 	if kind == "newsletter_confirm" {
-		return Extras{NewsletterURL: n.newsletterURL(b)}, nil
+		u, err := n.newsletterURL(ctx, b)
+		if err == nil && u == "" {
+			err = ErrSkipped // no link: nothing to confirm with
+		}
+		return Extras{NewsletterURL: u}, err
 	}
 	if kind == "cancelled" {
 		es, err := n.Svc.Store.BookingEmails(ctx, b.VenueID, b.ID)

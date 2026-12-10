@@ -348,6 +348,23 @@ type GuestProfile struct {
 	Newsletter *Consent `json:"newsletter,omitempty"`
 }
 
+// Clone: a copy that shares nothing with p.
+func (p *GuestProfile) Clone() GuestProfile {
+	c := *p
+	c.Tags = append([]string(nil), p.Tags...)
+	if p.Fields != nil {
+		c.Fields = make(map[string]string, len(p.Fields))
+		for k, v := range p.Fields {
+			c.Fields[k] = v
+		}
+	}
+	if p.Newsletter != nil {
+		n := *p.Newsletter
+		c.Newsletter = &n
+	}
+	return c
+}
+
 // NewsletterConsent: the record's consent, or nil.
 func (p *GuestProfile) NewsletterConsent() *Consent {
 	if p == nil {
@@ -371,9 +388,12 @@ type Consent struct {
 	Name   string `json:"name,omitempty"` // as given with the booking
 	// BookingID: the online booking it was asked with; its email holds
 	// the confirmation link.
-	BookingID      string     `json:"bookingId"`
-	Lang           string     `json:"lang,omitempty"`
-	Text           string     `json:"text"` // the consent text the guest ticked
+	BookingID string `json:"bookingId"`
+	Lang      string `json:"lang,omitempty"`
+	Text      string `json:"text"` // the consent text the guest ticked
+	// Nonce: with the server's newsletter key it gives the link's secret
+	// (booking.Service.NewsletterToken); useless without that key.
+	Nonce          string     `json:"nonce,omitempty"`
 	AskedAt        time.Time  `json:"askedAt"`
 	ConfirmedAt    *time.Time `json:"confirmedAt,omitempty"`
 	UnsubscribedAt *time.Time `json:"unsubscribedAt,omitempty"`

@@ -344,7 +344,7 @@
       </div>
       {#if consent}
         <p class="consent" class:on={consent.status === 'confirmed'}>
-          {t(`newsletter_${consent.status}`, { date: instant(consent.confirmedAt || consent.unsubscribedAt || consent.askedAt) })}
+          {t(`newsletter_${consent.status}`, { date: instant((consent.status === 'unsubscribed' && consent.unsubscribedAt) || (consent.status === 'confirmed' && consent.confirmedAt) || consent.askedAt) })}
           {#if consent.status !== 'unsubscribed'}<button class="link" disabled={busy} onclick={withdrawNewsletter}>{t('newsletterWithdraw')}</button>{/if}
         </p>
       {/if}

@@ -150,6 +150,8 @@ func (s *Service) SetGuestProfile(ctx context.Context, venueID, key string, p st
 		return Guest{}, err
 	}
 	defer endWrite()
+	unlock := s.lock(venueID) // the guest's own consent changes may run meanwhile
+	defer unlock()
 	keepTags := p.Tags == nil // tags not given: the guest keeps theirs
 	keepFields := p.Fields == nil
 	if p, err = cleanProfile(p); err != nil {
@@ -220,6 +222,9 @@ func (s *Service) SetGuestProfile(ctx context.Context, venueID, key string, p st
 	if n.Profile.Empty() {
 		n.Profile = nil
 	}
+	if n.Profile != nil {
+		n.Profile.Newsletter = s.latestConsent(ctx, venueID, key, n.Profile.Newsletter)
+	}
 	if n.Profile == nil && n.Note == "" {
 		err = s.Store.DeleteGuestNote(ctx, venueID, key)
 	} else {
@@ -289,9 +294,7 @@ func (s *Service) MergeGuests(ctx context.Context, venueID, keep, drop string) (
 		if p.Fields == nil {
 			p.Fields = d.Fields
 		}
-		if p.Newsletter == nil || d.Newsletter != nil && d.Newsletter.AskedAt.After(p.Newsletter.AskedAt) {
-			p.Newsletter = d.Newsletter // the latest consent
-		}
+		p.Newsletter = newerConsent(p.Newsletter, d.Newsletter)
 		kn.Profile = &p
 	}
 	if !resume && dn.Note != "" && !strings.Contains(kn.Note, dn.Note) {

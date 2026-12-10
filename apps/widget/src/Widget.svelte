@@ -730,7 +730,6 @@
       </section>
     {:else if step === 'details'}
       <section>
-        {#if askedNewsletter}<p class="muted">{t('newsletterCheckInbox')}</p>{/if}
         <p class="summary">{t('summary', { offer: name(offer.name), guests, date: day(chosen.start, v.timeZone, currentLang), start: time(chosen.start, v.timeZone, currentLang, v.timeFormat), end: time(chosen.end, v.timeZone, currentLang, v.timeFormat) })}</p>
         {#if quote?.lines?.length}
           <table class="lines" aria-label={t('priceDetails')}>
@@ -793,6 +792,7 @@
           <h3>{t('confirmedTitle')}</h3>
           <p>{t('confirmedText', { email: result.email })}</p>
         {/if}
+        {#if askedNewsletter}<p class="muted">{t('newsletterCheckInbox')}</p>{/if}
         <p class="summary">{t('summary', { offer: name(offer.name), guests: result.guests, date: day(result.start, v.timeZone, currentLang), start: time(result.start, v.timeZone, currentLang, v.timeFormat), end: time(result.end, v.timeZone, currentLang, v.timeFormat) })}</p>
         {#if result.manageToken && manageLink(result, result.manageToken)}
           {@const link = manageLink(result, result.manageToken)}

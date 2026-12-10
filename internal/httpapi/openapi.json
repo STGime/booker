@@ -7851,6 +7851,10 @@
       "type": "string",
       "description": "the consent text the guest ticked"
      },
+     "nonce": {
+      "type": "string",
+      "description": "internal: part of the email link (useless without the server key)"
+     },
      "askedAt": {
       "type": "string",
       "format": "date-time"

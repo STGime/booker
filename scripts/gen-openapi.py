@@ -157,7 +157,7 @@ schemas = {
                          "newsletter": {**ref("Consent"), "description": "read-only: only the guest gives consent (staff can withdraw it)"}},
                         desc="what staff keep about a guest beyond the bookings; one line of at most 200 characters per field"),
     "Consent": obj({"status": {**S, "enum": ["pending", "confirmed", "unsubscribed"]}, "email": S, "name": S, "bookingId": S, "lang": S,
-                    "text": {**S, "description": "the consent text the guest ticked"}, "askedAt": DT, "confirmedAt": DT, "unsubscribedAt": DT},
+                    "text": {**S, "description": "the consent text the guest ticked"}, "nonce": {**S, "description": "internal: part of the email link (useless without the server key)"}, "askedAt": DT, "confirmedAt": DT, "unsubscribedAt": DT},
                    desc="a guest's newsletter consent and its proof"),
     "Subscriber": obj({"key": S, "name": S, "email": S, "lang": S, "confirmedAt": DT}),
     "APIKey": obj({"id": {**S, "description": "short handle, for revoking"}, "name": S, "prefix": {**S, "description": "the secret's first characters"},

@@ -30,7 +30,8 @@ func TestNewsletterConfirmationEmail(t *testing.T) {
 	if len(ms) != 2 || !strings.Contains(ms[1].Subject, "Newsletter") {
 		t.Fatalf("sent: %s", subjectsOf(ms))
 	}
-	link := "https://book.example/v1/newsletter/" + b.ID + "?" + url.Values{"lang": {"de"}, "t": {booking.NewsletterToken(b)}}.Encode()
+	tok, _ := s.NewsletterToken(ctx, b)
+	link := "https://book.example/v1/newsletter/" + b.ID + "?" + url.Values{"lang": {"de"}, "t": {tok}}.Encode()
 	if !strings.Contains(ms[1].Text, link) || !strings.Contains(ms[1].HTML, strings.ReplaceAll(link, "&", "&amp;")) || !strings.Contains(ms[1].HTML, "Anmeldung bestätigen") {
 		t.Fatalf("link %s missing:\n%s", link, ms[1].Text)
 	}
@@ -62,7 +63,8 @@ func TestNewsletterConfirmationEmail(t *testing.T) {
 	capt.Fail = errors.New("resend: HTTP 500")
 	n.Notify(ctx, notify.Booked, b3, engine.Online, "", true)
 	capt.Fail = nil
-	if _, _, err := s.NewsletterAction(ctx, b3.ID, booking.NewsletterToken(b3), booking.NewsletterConfirm); err != nil {
+	tok3, _ := s.NewsletterToken(ctx, b3)
+	if _, _, err := s.NewsletterAction(ctx, b3.ID, tok3, booking.NewsletterConfirm); err != nil {
 		t.Fatal(err)
 	}
 	c.set(c.now().Add(15 * time.Minute))

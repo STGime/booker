@@ -1,6 +1,8 @@
 package booking_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"testing"
 	"time"
@@ -11,6 +13,21 @@ import (
 )
 
 func newsletterOn(v *engine.Venue) { v.Newsletter = &engine.Newsletter{On: true} }
+
+func nlToken(t *testing.T, s *booking.Service, b store.Booking) string {
+	t.Helper()
+	tok, err := s.NewsletterToken(ctx, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tok
+}
+
+// what the guest who books can compute from the booking API's answer
+func bookerToken(b store.Booking) string {
+	h := sha256.Sum256([]byte("newsletter\x00" + b.ID + "\x00" + b.ManageToken))
+	return hex.EncodeToString(h[:16])
+}
 
 func consentOf(t *testing.T, s *booking.Service, b store.Booking) *store.Consent {
 	t.Helper()
@@ -56,16 +73,26 @@ func TestNewsletterDoubleOptIn(t *testing.T) {
 	}
 
 	// a wrong token or another booking's token changes nothing
-	tok := booking.NewsletterToken(b)
-	if _, _, err := s.NewsletterAction(ctx, b.ID, tok[:31]+"0", booking.NewsletterConfirm); !errors.Is(err, booking.ErrNewsletterLink) {
-		t.Fatalf("wrong token: %v", err)
+	tok := nlToken(t, s, b)
+	if tok == "" || nlToken(t, s, b0) != "" {
+		t.Fatalf("tokens: %q %q", tok, nlToken(t, s, b0))
 	}
-	if _, _, err := s.NewsletterAction(ctx, b.ID, booking.NewsletterToken(b0), booking.NewsletterConfirm); !errors.Is(err, booking.ErrNewsletterLink) {
-		t.Fatalf("other booking's token: %v", err)
+	wrong := "0" + tok[1:]
+	if wrong == tok {
+		wrong = "1" + tok[1:]
 	}
-	// the other booking's own link can't confirm what this one asked
-	if _, _, err := s.NewsletterAction(ctx, b0.ID, booking.NewsletterToken(b0), booking.NewsletterConfirm); !errors.Is(err, booking.ErrNewsletterLink) {
-		t.Fatalf("confirm via another booking: %v", err)
+	for _, bad := range []struct{ id, tok string }{
+		{b.ID, wrong},            // wrong token
+		{b.ID, bookerToken(b)},   // built from what the booker knows
+		{b.ID, ""},               // none
+		{b0.ID, tok},             // another booking
+		{b0.ID, bookerToken(b0)}, // another booking's own data
+	} {
+		for _, a := range []string{booking.NewsletterConfirm, booking.NewsletterUnsubscribe} {
+			if _, _, err := s.NewsletterAction(ctx, bad.id, bad.tok, a); !errors.Is(err, booking.ErrNewsletterLink) {
+				t.Fatalf("%s %+v: %v", a, bad, err)
+			}
+		}
 	}
 	// looking at the link changes nothing
 	if _, st, err := s.NewsletterLink(ctx, b.ID, tok); err != nil || st != store.ConsentPending {
@@ -96,8 +123,8 @@ func TestNewsletterDoubleOptIn(t *testing.T) {
 		t.Fatalf("re-asked: %+v", c)
 	}
 
-	// any of the guest's links unsubscribes
-	if _, st, err := s.NewsletterAction(ctx, b0.ID, booking.NewsletterToken(b0), booking.NewsletterUnsubscribe); err != nil || st != store.ConsentUnsubscribed {
+	// the link unsubscribes too
+	if _, st, err := s.NewsletterAction(ctx, b.ID, tok, booking.NewsletterUnsubscribe); err != nil || st != store.ConsentUnsubscribed {
 		t.Fatalf("unsubscribe: %s %v", st, err)
 	}
 	if c := consentOf(t, s, b); c.UnsubscribedAt == nil {
@@ -156,7 +183,7 @@ func TestNewsletterForgotten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tok := booking.NewsletterToken(b)
+	tok := nlToken(t, s, b)
 	clock.add(48 * time.Hour)
 	if _, err := s.ForgetGuest(ctx, "schwarzlicht-insel", b.GuestKey); err != nil {
 		t.Fatal(err)
@@ -164,4 +191,63 @@ func TestNewsletterForgotten(t *testing.T) {
 	if _, _, err := s.NewsletterAction(ctx, b.ID, tok, booking.NewsletterConfirm); !errors.Is(err, booking.ErrNewsletterLink) {
 		t.Fatalf("link after deletion: %v", err)
 	}
+}
+
+func TestNewsletterSurvivesRestoreAndMerge(t *testing.T) {
+	s, mem, _ := setup(t, newsletterOn)
+	const venue = "schwarzlicht-insel"
+	r := req("bowling", 4, 60, at(16, 0))
+	r.Newsletter = true
+	b, err := s.Book(ctx, venue, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok := nlToken(t, s, b)
+	if _, _, err := s.NewsletterAction(ctx, b.ID, tok, booking.NewsletterConfirm); err != nil {
+		t.Fatal(err)
+	}
+	// the memory store hands out copies
+	g, _, _ := s.GuestDetail(ctx, venue, b.GuestKey)
+	g.Profile.Newsletter.Status = store.ConsentPending
+	if c := consentOf(t, s, b); c.Status != store.ConsentConfirmed {
+		t.Fatalf("store changed through a copy: %+v", c)
+	}
+
+	// a backup with the subscription; the guest unsubscribes later
+	info, err := s.CreateBackup(ctx, venue, "manual")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := s.BackupFile(ctx, venue, info.Name)
+	if _, _, err := s.NewsletterAction(ctx, b.ID, tok, booking.NewsletterUnsubscribe); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RestoreBackup(ctx, venue, data); err != nil {
+		t.Fatal(err)
+	}
+	if c := consentOf(t, s, b); c.Status != store.ConsentUnsubscribed {
+		t.Fatalf("restore brought the subscription back: %+v", c)
+	}
+
+	// merging: a decision beats a request
+	r2 := req("bowling", 4, 60, at(18, 0))
+	r2.Email, r2.Newsletter = "other@example.com", true
+	b2, err := s.Book(ctx, venue, r2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r3 := req("bowling", 4, 60, at(20, 0))
+	r3.Email, r3.Newsletter = "third@example.com", true
+	b3, _ := s.Book(ctx, venue, r3)
+	if _, _, err := s.NewsletterAction(ctx, b3.ID, nlToken(t, s, b3), booking.NewsletterConfirm); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.MergeGuests(ctx, venue, b3.GuestKey, b2.GuestKey); err != nil { // keep the confirmed one, drop the newer pending one
+		t.Fatal(err)
+	}
+	g, _, _ = s.GuestDetail(ctx, venue, b3.GuestKey)
+	if c := g.Profile.Newsletter; c.Status != store.ConsentConfirmed || c.Email != "third@example.com" {
+		t.Fatalf("merge lost the confirmation: %+v", c)
+	}
+	_ = mem
 }

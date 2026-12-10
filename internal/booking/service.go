@@ -55,6 +55,9 @@ type Service struct {
 	// notesCache: per venue, the guest records for the list (same TTL)
 	notesCache     sync.Map
 	keysBackfilled sync.Map
+	// nlKey: the platform's newsletter link key (newsletter.go)
+	nlMu  sync.Mutex
+	nlKey []byte
 }
 
 type cachedEngine struct {
