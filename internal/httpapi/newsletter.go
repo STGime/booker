@@ -174,9 +174,13 @@ func (a *API) newsletterSubscribers(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", `attachment; filename="newsletter-subscribers.csv"`)
 	w.Header().Set("Cache-Control", "no-store")
 	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"email", "name", "language", "confirmed_at"})
+	_ = cw.Write([]string{"email", "name", "language", "confirmed_at", "source"})
 	for _, s := range subs {
-		_ = cw.Write([]string{csvSafe(s.Email), csvSafe(s.Name), s.Lang, s.ConfirmedAt.UTC().Format(time.RFC3339)})
+		src := s.Source
+		if src == "" {
+			src = "double_opt_in"
+		}
+		_ = cw.Write([]string{csvSafe(s.Email), csvSafe(s.Name), s.Lang, s.ConfirmedAt.UTC().Format(time.RFC3339), src})
 	}
 	cw.Flush()
 }

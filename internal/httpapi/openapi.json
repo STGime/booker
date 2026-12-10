@@ -9817,6 +9817,13 @@
      "confirmedAt": {
       "type": "string",
       "format": "date-time"
+     },
+     "source": {
+      "type": "string",
+      "enum": [
+       "centralplanner"
+      ],
+      "description": "taken over from CentralPlanner; absent: confirmed by the link in our email (double opt-in). The CSV has source double_opt_in or centralplanner"
      }
     }
    },

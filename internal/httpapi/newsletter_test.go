@@ -166,7 +166,7 @@ func TestNewsletterPage(t *testing.T) {
 	}
 	csvBody, _ := io.ReadAll(res.Body)
 	res.Body.Close()
-	if !strings.HasPrefix(string(csvBody), "email,name,language,confirmed_at\nanna@example.com,Anna,de,2026-12-01T09:00:00Z") {
+	if !strings.HasPrefix(string(csvBody), "email,name,language,confirmed_at,source\nanna@example.com,Anna,de,2026-12-01T09:00:00Z,double_opt_in") {
 		t.Fatalf("csv: %q", csvBody)
 	}
 	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/newsletter/subscribers", "", nil, nil); code != 401 {

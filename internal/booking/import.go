@@ -217,10 +217,11 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 
 // newsletterState reads CentralPlanner's newsletter column (its labels, de
 // and en, and its API's status names): confirmed, pending, unsubscribed,
-// none, or unknown. Only confirmed is taken over, so anything unclear
-// counts as not subscribed.
+// none, or unknown. Only an exact confirmed label counts as confirmed;
+// anything else that isn't clearly a no is unknown (reported, and the
+// guest is not subscribed).
 func newsletterState(v string) string {
-	v = strings.ToLower(strings.TrimSpace(v))
+	v = strings.Join(strings.Fields(strings.ToLower(v)), " ")
 	has := func(words ...string) bool {
 		for _, w := range words {
 			if strings.Contains(v, w) {
@@ -236,12 +237,18 @@ func newsletterState(v string) string {
 		return "unsubscribed"
 	case has("warte", "waiting", "opt-in", "opt_in", "optin", "ausstehend", "unbestätigt", "nicht bestätigt", "pending", "angefragt"):
 		return "pending"
-	case has("kein", "nicht", "not", "none") || v == "no" || v == "nein" || v == "false" || v == "0":
-		return "none"
-	case has("abonniert", "angemeldet", "bestätigt", "subscribed", "confirmed") || v == "newsletter" || v == "ja" || v == "yes" || v == "true" || v == "1" || v == "x":
+	case cpConfirmed[v]:
 		return "confirmed"
+	case has("kein", "nicht", "not_", "not ", "none") || v == "no" || v == "nein" || v == "false" || v == "0":
+		return "none"
 	}
 	return "unknown"
+}
+
+// cpConfirmed: CentralPlanner's labels for a confirmed subscription.
+var cpConfirmed = map[string]bool{
+	"newsletter": true, "abonniert": true, "newsletter abonniert": true, "angemeldet": true, "newsletter angemeldet": true,
+	"bestätigt": true, "newsletter bestätigt": true, "subscribed": true, "confirmed": true,
 }
 
 // blank: a row without any text.

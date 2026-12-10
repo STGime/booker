@@ -166,7 +166,7 @@ schemas = {
     "Consent": obj({"status": {**S, "enum": ["pending", "confirmed", "unsubscribed"]}, "email": S, "name": S, "bookingId": S, "lang": S, "source": {**S, "enum": ["centralplanner"], "description": "set when taken over from a CentralPlanner export"},
                     "text": {**S, "description": "the consent text the guest ticked"}, "nonce": {**S, "description": "internal: part of the email link (useless without the server key)"}, "proof": {**S, "description": "internal: proves the confirmation came from the email link"}, "askedAt": DT, "confirmedAt": DT, "unsubscribedAt": DT},
                    desc="a guest's newsletter consent and its proof"),
-    "Subscriber": obj({"key": S, "name": S, "email": S, "lang": S, "confirmedAt": DT}),
+    "Subscriber": obj({"key": S, "name": S, "email": S, "lang": S, "confirmedAt": DT, "source": {**S, "enum": ["centralplanner"], "description": "taken over from CentralPlanner; absent: confirmed by the link in our email (double opt-in). The CSV has source double_opt_in or centralplanner"}}),
     "Webhook": obj({"id": S, "url": S, "events": arr({**S, "enum": ["booking.created", "booking.confirmed", "booking.changed", "booking.cancelled", "booking.paid"]}),
                     "description": S, "disabled": B, "createdBy": S, "createdAt": DT,
                     "secret": {**S, "description": "whsec_…, only when created or rotated"}}),

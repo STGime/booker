@@ -89,7 +89,8 @@ func TestParseCentralPlanner(t *testing.T) {
 	}
 	// CentralPlanner's newsletter states: only a confirmed one is taken over
 	states := [][]string{{"Vorname", "Newsletter"}, {"A", "Newsletter"}, {"B", "Kein Newsletter"}, {"C", "Abgemeldet"},
-		{"D", "Warte auf Opt-in"}, {"E", "not_subscribed"}, {"F", "subscribed"}, {"G", "vielleicht"}}
+		{"D", "Warte auf Opt-in"}, {"E", "not_subscribed"}, {"F", "subscribed"}, {"G", "vielleicht"},
+		{"H", "Abonniert: Nein"}, {"I", "Ehemals abonniert"}, {"J", "ja"}, {"K", "x"}, {"L", "confirmed: false"}}
 	cs, probs, _ = booking.ParseCentralPlanner(states)
 	var subscribed []string
 	for _, c := range cs {
@@ -97,7 +98,7 @@ func TestParseCentralPlanner(t *testing.T) {
 			subscribed = append(subscribed, c.Profile.Name)
 		}
 	}
-	if !reflect.DeepEqual(subscribed, []string{"A", "F"}) || len(probs) != 1 || probs[0].Code != "newsletter_unknown" || probs[0].Value != "vielleicht" {
+	if !reflect.DeepEqual(subscribed, []string{"A", "F"}) || len(probs) != 6 || probs[0].Code != "newsletter_unknown" || probs[0].Value != "vielleicht" {
 		t.Fatalf("newsletter states: %v %+v", subscribed, probs)
 	}
 	// over-long values are cut and reported
@@ -169,7 +170,7 @@ func TestImportGuests(t *testing.T) {
 	if c := gs[0].Profile.Newsletter; c == nil || c.Status != store.ConsentConfirmed || c.Source != "centralplanner" || c.Email != "n@example.com" || !strings.Contains(c.Text, "contact 5") {
 		t.Fatalf("newsletter: %+v", c)
 	}
-	if subs, err := s.NewsletterSubscribers(ctx, venue); err != nil || len(subs) != 1 || subs[0].Email != "n@example.com" {
+	if subs, err := s.NewsletterSubscribers(ctx, venue); err != nil || len(subs) != 1 || subs[0].Email != "n@example.com" || subs[0].Source != "centralplanner" {
 		t.Fatalf("subscribers: %+v %v", subs, err)
 	}
 	// once withdrawn here, a later import doesn't subscribe them again
