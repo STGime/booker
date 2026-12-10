@@ -160,8 +160,12 @@ func (s *Service) SetGuestProfile(ctx context.Context, venueID, key string, p st
 	if p.Fields, err = s.guestFields(ctx, venueID, p.Fields); err != nil {
 		return Guest{}, err
 	}
-	if _, _, err := s.GuestDetail(ctx, venueID, key); err != nil {
+	cur, _, err := s.GuestDetail(ctx, venueID, key)
+	if err != nil {
 		return Guest{}, err
+	}
+	if p.Phone != "" && !engine.ValidPhone(p.Phone) {
+		return Guest{}, fmt.Errorf("%w: that doesn't look like a phone number", ErrInvalid)
 	}
 	n, err := s.Store.GetGuestNote(ctx, venueID, key)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
@@ -178,6 +182,13 @@ func (s *Service) SetGuestProfile(ctx context.Context, venueID, key string, p st
 		p.Newsletter = n.Profile.Newsletter // changed by the guest (or withdrawn on its own)
 	}
 	old := n.Profile
+	// a guest from bookings: a corrected phone number is corrected on
+	// their bookings (where it is shown and exported); the guest key stays
+	if !p.Manual && p.Phone != "" && p.Phone != cur.Phone {
+		if err := s.correctPhone(ctx, venueID, key, p.Phone); err != nil {
+			return Guest{}, err
+		}
+	}
 	n.VenueID, n.Key, n.Profile, n.UpdatedAt = venueID, key, &p, s.Now()
 	if p.Manual && p.Name == "" && p.Company == "" {
 		return Guest{}, fmt.Errorf("%w: a guest needs a name or a company", ErrInvalid)
@@ -518,4 +529,23 @@ func (s *Service) SetBookingFields(ctx context.Context, bookingID string, values
 		return b, err
 	}
 	return b, nil
+}
+
+// correctPhone sets the phone number on all of a guest's bookings
+// (anonymised ones stay empty).
+func (s *Service) correctPhone(ctx context.Context, venueID, key, phone string) error {
+	bs, err := s.Store.GuestBookings(ctx, venueID, key)
+	if err != nil {
+		return err
+	}
+	for _, b := range bs {
+		if b.Phone == phone || (b.Name == "" && b.Email == "" && b.Phone == "") {
+			continue
+		}
+		b.Phone = phone
+		if err := s.Store.UpdateBooking(ctx, b, "phone"); err != nil {
+			return err
+		}
+	}
+	return nil
 }

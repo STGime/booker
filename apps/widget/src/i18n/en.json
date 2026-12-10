@@ -111,5 +111,6 @@
   "bankAmount": "Amount",
   "bankReference": "Reference",
   "bankDue": "Pay by",
-  "status_awaiting_transfer": "Waiting for your transfer"
+  "status_awaiting_transfer": "Waiting for your transfer",
+  "phoneInvalid": "Please check your phone number (digits, spaces and + ( ) - / only)."
 }

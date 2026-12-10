@@ -651,7 +651,7 @@
   "createGuest": "Create guest",
   "guestCreated": "Guest created.",
   "guestSaved": "Saved.",
-  "guestRecord": "Details (salutation, company, address)",
+  "guestRecord": "Details (phone, salutation, company, address)",
   "salutation": "Salutation",
   "salutation_ms": "Ms",
   "salutation_mr": "Mr",
@@ -967,5 +967,6 @@
   "email_kind_transfer_cancelled": "Cancelled: transfer missing",
   "email_desc_transfer_cancelled": "When a booking is cancelled because the transfer didn't arrive in time.",
   "cfg_transfer_bank": "Bank transfer: the bank name is one line of at most 70 characters.",
-  "err_transfers_outstanding": "Bookings are still waiting for a transfer to this account. Mark them as paid or cancel them before removing the account."
+  "err_transfers_outstanding": "Bookings are still waiting for a transfer to this account. Mark them as paid or cancel them before removing the account.",
+  "phoneFixHint": "A changed phone number is also corrected on this guest's bookings."
 }

@@ -74,3 +74,21 @@ func CleanText(s string) string {
 	}
 	return strings.TrimSpace(strings.Join(out, "\n"))
 }
+
+var phoneRe = regexp.MustCompile(`^\+?[0-9 ()./-]+$`)
+
+// ValidPhone: a phone number as people write it: digits with spaces and
+// ( ) - / . between them, a + only in front; 3 to 20 digits.
+func ValidPhone(s string) bool {
+	s = strings.TrimSpace(s)
+	if len(s) > 40 || !phoneRe.MatchString(s) {
+		return false
+	}
+	n := 0
+	for _, r := range s {
+		if r >= '0' && r <= '9' {
+			n++
+		}
+	}
+	return n >= 3 && n <= 20
+}

@@ -38,3 +38,16 @@ func TestCleanText(t *testing.T) {
 		}
 	}
 }
+
+func TestValidPhone(t *testing.T) {
+	for _, p := range []string{"+49 30 1234567", "030/123 45 67", "(0)176-000000", "0176.000.000", "0301"} {
+		if !engine.ValidPhone(p) {
+			t.Errorf("%q refused", p)
+		}
+	}
+	for _, p := range []string{"2234e5r65643", "call me", "12", "++49 1234", "49+1234", "<script>", "0176 0000 0000 0000 0000 0000 0000 0000 0000 00"} {
+		if engine.ValidPhone(p) {
+			t.Errorf("%q accepted", p)
+		}
+	}
+}

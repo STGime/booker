@@ -30,3 +30,12 @@ export function today(tz, now = new Date()) {
 export function durationKey(min) {
   return min % 60 === 0 ? ['hours', { n: min / 60 }] : ['minutes', { n: min }];
 }
+
+// phoneOk: a phone number as people write it (the server checks the same):
+// digits with spaces and ( ) - / . between them, a + only in front, 3 to 20 digits.
+export function phoneOk(s) {
+  const t = String(s || '').trim();
+  if (t.length > 40 || !/^\+?[0-9 ()./-]+$/.test(t)) return false;
+  const n = (t.match(/[0-9]/g) || []).length;
+  return n >= 3 && n <= 20;
+}

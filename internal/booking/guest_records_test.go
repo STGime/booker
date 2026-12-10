@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/engine"
@@ -200,5 +201,34 @@ func TestManualGuestNewEmail(t *testing.T) {
 	other, _ := s.Book(ctx, venue, staffReq("Other", "other@example.com", "", at(16, 0)))
 	if _, err := s.SetGuestProfile(ctx, venue, ng.Key, store.GuestProfile{Name: "Kegelclub", Email: "other@example.com"}); !errors.Is(err, booking.ErrGuestExists) {
 		t.Fatalf("taken email: %v (other %s)", err, other.GuestKey)
+	}
+}
+
+// UC: staff correct a guest's phone number; it is corrected on the
+// guest's bookings (day plan, exports) and the guest stays one guest.
+func TestCorrectGuestPhone(t *testing.T) {
+	s, mem, c := setup(t)
+	venue := "schwarzlicht-insel"
+	b1, _ := s.Book(ctx, venue, staffReq("Lena", "lena@example.com", "0170 111", at(14, 0)))
+	b2, _ := s.Book(ctx, venue, staffReq("Lena", "lena@example.com", "0170 111", at(16, 0)))
+	c.add(time.Minute)
+	g, err := s.SetGuestProfile(ctx, venue, b1.GuestKey, store.GuestProfile{Phone: "+49 176 000000"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Phone != "+49 176 000000" || g.Key != b1.GuestKey {
+		t.Fatalf("guest: %+v", g)
+	}
+	for _, id := range []string{b1.ID, b2.ID} {
+		if b, _ := mem.GetBooking(ctx, id); b.Phone != "+49 176 000000" || b.GuestKey != b1.GuestKey {
+			t.Fatalf("booking %s: %q %q", id, b.Phone, b.GuestKey)
+		}
+	}
+	if _, err := s.SetGuestProfile(ctx, venue, b1.GuestKey, store.GuestProfile{Phone: "2234e5r65643"}); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("bad phone: %v", err)
+	}
+	// new bookings check the phone too
+	if _, err := s.Book(ctx, venue, staffReq("Max", "max@example.com", "call me", at(18, 0))); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("booking with a bad phone: %v", err)
 	}
 }
