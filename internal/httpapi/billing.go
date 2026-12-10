@@ -296,21 +296,16 @@ func (a *API) invoicePaid(ctx context.Context, p store.BillingPayment) {
 		now := a.svc.Now().UTC()
 		mailed := inv.MailedAt == nil && (inv.BuyerEmail == "" || send(inv.BuyerEmail, "invoice-"+inv.ID, d))
 		copied := inv.CopiedAt == nil && send(billing.AccountingCopy, "invoice-"+inv.ID+"-copy", withPDF)
-		if mailed || copied {
-			// as stored now (another sender may have recorded the other one)
-			cur, err := a.svc.Store.InvoiceByPayment(ctx, inv.PaymentID)
-			if err != nil {
-				cur = inv
-			}
-			if mailed {
-				cur.MailedAt = &now
-			}
-			if copied {
-				cur.CopiedAt = &now
-			}
-			if err := a.svc.Store.UpdateInvoice(ctx, cur); err != nil {
-				slog.Warn("billing: invoice mailed", "invoice", inv.ID, "err", err)
-			}
+		var m, c *time.Time
+		if mailed {
+			m = &now
+		}
+		if copied {
+			c = &now
+		}
+		// only these fields (a concurrent sender's or a chargeback's stay)
+		if err := a.svc.Store.MarkInvoiceMailed(ctx, inv.ID, m, c); err != nil {
+			slog.Warn("billing: invoice mailed", "invoice", inv.ID, "err", err)
 		}
 	}()
 }

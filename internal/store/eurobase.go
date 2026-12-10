@@ -156,7 +156,9 @@ func (s *Eurobase) schema() map[string][]col {
 		s.t("billing_payments"): {id, txt("venue_id"), txt("purpose"), txt("tier"), num("amount"), txt("currency"), txt("status"),
 			ts("created_at"), tsN("paid_at"), tsN("period_start"), tsN("period_end"), txt("venue_name"), txt("payer_email"),
 			{Name: "net", Type: "bigint", Nullable: true, Added: true}, {Name: "vat", Type: "bigint", Nullable: true, Added: true},
-			{Name: "vat_rate", Type: "bigint", Nullable: true, Added: true}, {Name: "reverse_charge", Type: "boolean", Nullable: true, Added: true}, owner},
+			{Name: "vat_rate", Type: "bigint", Nullable: true, Added: true}, {Name: "reverse_charge", Type: "boolean", Nullable: true, Added: true},
+			{Name: "buyer_vat_id", Type: "text", Nullable: true, Added: true}, {Name: "seller_vat_id", Type: "text", Nullable: true, Added: true},
+			{Name: "tax_note", Type: "text", Nullable: true, Added: true}, owner},
 		s.t("invoices"): {id, num("number"), txt("payment_id"), txt("venue_id"), txt("buyer_name"), txt("buyer_email"), txt("buyer_street"),
 			txt("buyer_city"), txt("buyer_country"), txt("description"), ts("period_from"), ts("period_to"), num("amount"), txt("currency"),
 			ts("issued_at"), ts("paid_at"), txt("status"), tsN("mailed_at"), txt("product"), txt("seller"), txt("tax_note"),
@@ -995,7 +997,7 @@ func (s *Eurobase) PutBillingPayment(ctx context.Context, p BillingPayment) erro
 			map[string]any{"venue_id": p.VenueID, "purpose": p.Purpose, "tier": p.Tier, "amount": p.Amount, "currency": p.Currency,
 				"status": p.Status, "created_at": p.CreatedAt, "paid_at": p.PaidAt, "period_start": p.PeriodStart, "period_end": p.PeriodEnd,
 				"venue_name": p.VenueName, "payer_email": p.PayerEmail, "net": p.Net, "vat": p.VAT, "vat_rate": p.VATRate,
-				"reverse_charge": p.ReverseCharge}, nil)
+				"reverse_charge": p.ReverseCharge, "buyer_vat_id": p.BuyerVATID, "seller_vat_id": p.SellerVATID, "tax_note": p.TaxNote}, nil)
 	}
 	return err
 }
@@ -1021,7 +1023,21 @@ func (s *Eurobase) InsertInvoice(ctx context.Context, inv Invoice) error {
 
 func (s *Eurobase) UpdateInvoice(ctx context.Context, inv Invoice) error {
 	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("invoices")+"/"+url.PathEscape(inv.ID), nil,
-		map[string]any{"status": inv.Status, "mailed_at": inv.MailedAt, "copied_at": inv.CopiedAt}, nil)
+		map[string]any{"status": inv.Status}, nil)
+}
+
+func (s *Eurobase) MarkInvoiceMailed(ctx context.Context, id string, mailed, copied *time.Time) error {
+	m := map[string]any{}
+	if mailed != nil {
+		m["mailed_at"] = mailed
+	}
+	if copied != nil {
+		m["copied_at"] = copied
+	}
+	if len(m) == 0 {
+		return nil
+	}
+	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("invoices")+"/"+url.PathEscape(id), nil, m, nil)
 }
 
 func (s *Eurobase) LastInvoiceNumber(ctx context.Context) (int64, error) {

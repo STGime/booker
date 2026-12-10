@@ -77,6 +77,16 @@ func ValidVATID(v string) bool {
 	return digits >= 2
 }
 
+// BillingCountries: the countries a venue's billing details may name (the
+// EU and its neighbours; the admin app lists the same).
+var BillingCountries = func() map[string]bool {
+	m := map[string]bool{"CH": true, "GB": true, "IS": true, "LI": true, "NO": true, "US": true}
+	for c := range euCountries {
+		m[c] = true
+	}
+	return m
+}()
+
 // EUCountry: an EU member state (ISO code).
 func EUCountry(c string) bool { return euCountries[c] }
 
@@ -95,10 +105,11 @@ func (c TaxConfig) For(net int, country, vatID string) TaxLine {
 	}
 	country = strings.ToUpper(strings.TrimSpace(country))
 	vatID = NormVATID(vatID)
-	if country == "" && len(vatID) > 2 { // the VAT number says where
-		country = vatID[:2]
-		if country == "EL" {
+	if country == "" && len(vatID) > 2 { // an EU VAT number says where
+		if c := vatID[:2]; c == "EL" {
 			country = "GR"
+		} else if euCountries[c] {
+			country = c
 		}
 	}
 	switch {

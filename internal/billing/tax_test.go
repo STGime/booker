@@ -16,15 +16,16 @@ func TestTax(t *testing.T) {
 		reverse          bool
 		note             string
 	}{
-		"off":                       {off, "DE", "", 0, 2900, 0, false, "Not VAT-registered"},
-		"Estonia":                   {on, "EE", "EE100000001", 696, 3596, 2400, false, ""},
-		"no country: Estonian":      {on, "", "", 696, 3596, 2400, false, ""},
-		"EU business":               {on, "DE", "DE123456789", 0, 2900, 0, true, "Reverse charge"},
-		"Greece (EL)":               {on, "GR", "EL123456789", 0, 2900, 0, true, "Reverse charge"},
-		"EU without a VAT ID":       {on, "DE", "", 696, 3596, 2400, false, ""},
-		"VAT ID of another country": {on, "DE", "FR12345678901", 696, 3596, 2400, false, ""},
-		"country from the VAT ID":   {on, "", "ATU12345678", 0, 2900, 0, true, "Reverse charge"},
-		"outside the EU":            {on, "CH", "CHE123456789", 0, 2900, 0, false, "Outside the scope"},
+		"off":                         {off, "DE", "", 0, 2900, 0, false, "Not VAT-registered"},
+		"Estonia":                     {on, "EE", "EE100000001", 696, 3596, 2400, false, ""},
+		"no country: Estonian":        {on, "", "", 696, 3596, 2400, false, ""},
+		"EU business":                 {on, "DE", "DE123456789", 0, 2900, 0, true, "Reverse charge"},
+		"Greece (EL)":                 {on, "GR", "EL123456789", 0, 2900, 0, true, "Reverse charge"},
+		"EU without a VAT ID":         {on, "DE", "", 696, 3596, 2400, false, ""},
+		"VAT ID of another country":   {on, "DE", "FR12345678901", 696, 3596, 2400, false, ""},
+		"country from the VAT ID":     {on, "", "ATU12345678", 0, 2900, 0, true, "Reverse charge"},
+		"non-EU VAT prefix: Estonian": {on, "", "US12345678", 696, 3596, 2400, false, ""},
+		"outside the EU":              {on, "CH", "CHE123456789", 0, 2900, 0, false, "Outside the scope"},
 	} {
 		l := c.cfg.For(2900, c.country, c.vatID)
 		if l.Net != 2900 || l.VAT != c.vat || l.Gross != c.gross || l.RateBP != c.rate || l.ReverseCharge != c.reverse ||

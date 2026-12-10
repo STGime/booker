@@ -303,7 +303,7 @@ func TestVAT(t *testing.T) {
 	}
 
 	// invalid details: refused
-	for _, d := range []billing.Details{{Country: "Germany"}, {Country: "DE", VATID: "123"}} {
+	for _, d := range []billing.Details{{Country: "Germany"}, {Country: "ZZ"}, {Country: "EL"}, {Country: "DE", VATID: "123"}} {
 		if _, err := r.bill.SetDetails(ctx, r.venue, d); err != billing.ErrBadDetails {
 			t.Fatalf("%+v: %v", d, err)
 		}
@@ -324,8 +324,12 @@ func TestVAT(t *testing.T) {
 	if err := r.bill.Webhook(ctx, r.mol.Charge(p.MollieSubscription, "paid")); err != nil {
 		t.Fatal(err)
 	}
-	if x := r.paid[1]; x.Amount != 2900 || x.Net != 2900 || x.VAT != 0 || !x.ReverseCharge {
+	if x := r.paid[1]; x.Amount != 2900 || x.Net != 2900 || x.VAT != 0 || !x.ReverseCharge || x.BuyerVATID != "DE123456789" ||
+		x.SellerVATID != "EE102345678" || x.TaxNote != billing.NoteReverseCharge {
 		t.Fatalf("reverse charge: %+v", x)
+	}
+	if x := r.paid[0]; x.TaxNote != "" || x.SellerVATID != "EE102345678" || x.BuyerVATID != "" {
+		t.Fatalf("Estonian VAT details: %+v", x)
 	}
 
 	// a charge still at the old price (sync failed): VAT worked out of it
@@ -337,6 +341,10 @@ func TestVAT(t *testing.T) {
 	}
 	if x := r.paid[2]; x.Amount != 2900 || x.Net != 2339 || x.VAT != 561 {
 		t.Fatalf("old price: %+v", x)
+	}
+	// the invoice is as charged, whatever the details are now
+	if inv, err := r.bill.Issue(ctx, r.paid[1]); err != nil || !inv.ReverseCharge || inv.BuyerVATID != "DE123456789" || inv.TaxNote != billing.NoteReverseCharge {
+		t.Fatalf("invoice as charged: %+v %v", inv, err)
 	}
 
 	// VAT switched off (or on) at a start: the subscriptions follow

@@ -127,6 +127,11 @@ func (s *Service) invoiceTax(ctx context.Context, inv *store.Invoice, p store.Bi
 	if inv.Net == 0 && inv.VAT == 0 { // recorded before the split was kept
 		inv.Net = p.Amount
 	}
+	if p.TaxNote != "" || p.SellerVATID != "" { // as charged
+		inv.BuyerVATID, inv.SellerVATID, inv.TaxNote = p.BuyerVATID, p.SellerVATID, p.TaxNote
+		return
+	}
+	// recorded before the details were kept with the payment
 	plan, _ := s.Svc.Plan(ctx, p.VenueID)
 	inv.BuyerVATID = plan.VATID
 	switch {

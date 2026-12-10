@@ -330,7 +330,10 @@ type Store interface {
 	// ErrConflict when the number is taken (take the next one);
 	// LastInvoiceNumber is 0 without any.
 	InsertInvoice(ctx context.Context, inv Invoice) error
-	UpdateInvoice(ctx context.Context, inv Invoice) error // status, mailed_at, copied_at
+	UpdateInvoice(ctx context.Context, inv Invoice) error // the status only
+	// MarkInvoiceMailed sets mailed_at and/or copied_at (the non-nil ones)
+	// and nothing else.
+	MarkInvoiceMailed(ctx context.Context, id string, mailed, copied *time.Time) error
 	LastInvoiceNumber(ctx context.Context) (int64, error)
 	InvoiceByPayment(ctx context.Context, paymentID string) (Invoice, error)
 	VenueInvoices(ctx context.Context, venueID string) ([]Invoice, error)
@@ -669,6 +672,12 @@ type BillingPayment struct {
 	VAT           int  `json:"vat"`
 	VATRate       int  `json:"vat_rate"`
 	ReverseCharge bool `json:"reverse_charge"`
+	// As charged (the invoice is built from these, not from the plan's
+	// details later): the buyer's VAT number, our VAT number ("" while
+	// not registered), the invoice's tax note.
+	BuyerVATID  string `json:"buyer_vat_id"`
+	SellerVATID string `json:"seller_vat_id"`
+	TaxNote     string `json:"tax_note"`
 }
 
 // Invoice is an invoice for a billing payment. The register outlives the

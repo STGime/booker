@@ -108,9 +108,16 @@ func (s *Service) split(p store.Plan, t Tier, gross int) TaxLine {
 	return l
 }
 
-// setSplit records a payment's split.
-func setSplit(rec *store.BillingPayment, l TaxLine) {
+// setSplit records a payment's split and the tax details as charged (the
+// invoice is built from these).
+func (s *Service) setSplit(rec *store.BillingPayment, p store.Plan, l TaxLine) {
 	rec.Amount, rec.Net, rec.VAT, rec.VATRate, rec.ReverseCharge = l.Gross, l.Net, l.VAT, l.RateBP, l.ReverseCharge
+	rec.BuyerVATID, rec.TaxNote, rec.SellerVATID = p.VATID, l.Note, ""
+	if s.Tax.Enabled {
+		rec.SellerVATID = s.Tax.SellerVATID
+	} else {
+		rec.TaxNote = SellerVATNote
+	}
 }
 
 // taxMeta: a price's split in Mollie's metadata (for the books).
@@ -209,7 +216,7 @@ func (s *Service) firstPayment(ctx context.Context, p *store.Plan, venueName str
 	}
 	rec := store.BillingPayment{ID: pay.ID, VenueID: p.ID, Purpose: purpose, Tier: t.ID, Currency: t.Currency,
 		Status: "open", CreatedAt: s.Svc.Now().UTC(), VenueName: venueName, PayerEmail: payer.Email}
-	setSplit(&rec, price)
+	s.setSplit(&rec, *p, price)
 	if err := s.Svc.Store.PutBillingPayment(ctx, rec); err != nil {
 		return "", err
 	}
@@ -480,8 +487,7 @@ type Details struct {
 // VAT number ("" for none); the running subscription's amount follows.
 func (s *Service) SetDetails(ctx context.Context, venueID string, d Details) (store.Plan, error) {
 	d.Country, d.VATID = strings.ToUpper(strings.TrimSpace(d.Country)), NormVATID(d.VATID)
-	if d.Country != "" && (len(d.Country) != 2 || d.Country[0] < 'A' || d.Country[0] > 'Z' || d.Country[1] < 'A' || d.Country[1] > 'Z') ||
-		d.VATID != "" && !ValidVATID(d.VATID) {
+	if d.Country != "" && !BillingCountries[d.Country] || d.VATID != "" && !ValidVATID(d.VATID) {
 		return store.Plan{}, ErrBadDetails
 	}
 	unlock, err := s.lock(ctx, venueID)
@@ -564,7 +570,7 @@ func (s *Service) payment(ctx context.Context, pay *mollie.Payment) error {
 		t, _ := TierByID(pay.Metadata["tier"])
 		rec = store.BillingPayment{ID: pay.ID, VenueID: p.ID, Purpose: PurposeRecurring, Tier: t.ID,
 			Currency: pay.Amount.Currency, Status: "open", CreatedAt: pay.CreatedAt.UTC()}
-		setSplit(&rec, s.split(p, t, pay.Amount.Cents()))
+		s.setSplit(&rec, p, s.split(p, t, pay.Amount.Cents()))
 		if name, err := s.venueName(ctx, p.ID); err == nil {
 			rec.VenueName = name
 		}

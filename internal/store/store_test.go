@@ -1231,7 +1231,7 @@ func TestStoreBillingPayments(t *testing.T) {
 			}
 			end := now.AddDate(0, 1, 0)
 			p.Status, p.PaidAt, p.PeriodStart, p.PeriodEnd = "paid", &now, &now, &end
-			p.Amount, p.Net, p.VAT, p.VATRate = 3596, 2900, 696, 2400
+			p.Amount, p.Net, p.VAT, p.VATRate, p.SellerVATID, p.TaxNote = 3596, 2900, 696, 2400, "EE102345678", "note"
 			if err := s.PutBillingPayment(ctx, p); err != nil {
 				t.Fatal(err)
 			}
@@ -1241,7 +1241,7 @@ func TestStoreBillingPayments(t *testing.T) {
 			}
 			got, err := s.GetBillingPayment(ctx, "tr_1")
 			if err != nil || got.Status != "paid" || !got.PeriodEnd.Equal(end) || got.VenueName != "Kegel & Co" ||
-				got.Amount != 3596 || got.Net != 2900 || got.VAT != 696 || got.VATRate != 2400 || got.ReverseCharge {
+				got.Amount != 3596 || got.Net != 2900 || got.VAT != 696 || got.VATRate != 2400 || got.ReverseCharge || got.SellerVATID != "EE102345678" || got.TaxNote != "note" {
 				t.Fatalf("get: %+v %v", got, err)
 			}
 			ps, _ := s.VenueBillingPayments(ctx, "bv")
@@ -1290,7 +1290,13 @@ func TestStoreInvoices(t *testing.T) {
 				got.Net != 2900 || !got.ReverseCharge || got.BuyerVATID != "DE123456789" || got.SellerVATID != "EE102345678" {
 				t.Fatalf("by payment: %+v %v", got, err)
 			}
-			got.Status, got.MailedAt, got.CopiedAt = "charged_back", &now, &now
+			if err := s.MarkInvoiceMailed(ctx, got.ID, &now, nil); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.MarkInvoiceMailed(ctx, got.ID, nil, &now); err != nil {
+				t.Fatal(err)
+			}
+			got.Status, got.MailedAt = "charged_back", nil // the status only
 			if err := s.UpdateInvoice(ctx, got); err != nil {
 				t.Fatal(err)
 			}
