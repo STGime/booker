@@ -117,5 +117,6 @@ func (a *API) Housekeeping(ctx context.Context) (errs []error) {
 			errs = append(errs, err)
 		}
 	}
+	a.heartbeat(ctx, "housekeeping")
 	return errs
 }

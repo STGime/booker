@@ -227,6 +227,19 @@ func (m *Memory) Bookings(_ context.Context, venueID string, from, to time.Time)
 	return out, nil
 }
 
+func (m *Memory) BookingsCreated(_ context.Context, from, to time.Time) ([]Booking, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Booking
+	for _, b := range m.bookings {
+		if !b.CreatedAt.Before(from) && b.CreatedAt.Before(to) {
+			out = append(out, b)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	return out, nil
+}
+
 func (m *Memory) GuestBookings(_ context.Context, venueID, guestKey string) ([]Booking, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

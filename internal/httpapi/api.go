@@ -95,6 +95,7 @@ type Config struct {
 
 // API is the HTTP handler.
 type API struct {
+	started    time.Time // this process (overdue housekeeping)
 	svc        *booking.Service
 	cfg        Config
 	push       pushKeys
@@ -129,7 +130,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	if cfg.BookingsPerMinute == 0 {
 		cfg.BookingsPerMinute = 20
 	}
-	a := &API{svc: svc, cfg: cfg, mux: http.NewServeMux(), lim: newLimiter(cfg.BookingsPerMinute, time.Minute),
+	a := &API{started: time.Now(), svc: svc, cfg: cfg, mux: http.NewServeMux(), lim: newLimiter(cfg.BookingsPerMinute, time.Minute),
 		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute), badKey: newLimiter(20, time.Minute),
 		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
 		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour),
@@ -278,6 +279,8 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("PUT /v1/admin/bookings/{id}/fields", a.book(a.adminFields))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/change", a.book(a.adminChange))
 	m.HandleFunc("GET /v1/platform/venues", a.super(a.platformVenues))
+	m.HandleFunc("GET /v1/platform/overview", a.super(a.platformOverview))
+	m.HandleFunc("POST /v1/platform/attention/snooze", a.super(a.platformSnooze))
 	m.HandleFunc("PUT /v1/platform/venues/{venue}/plan", a.super(a.setPlan))
 	m.HandleFunc("GET /v1/platform/users", a.super(a.platformUsers))
 	m.HandleFunc("POST /v1/platform/users/{user}/suspend", a.super(a.suspendUser))
@@ -455,6 +458,19 @@ type limiter struct {
 
 func newLimiter(n int, window time.Duration) *limiter {
 	return &limiter{n: n, window: window, hits: map[string][]time.Time{}}
+}
+
+// used: key's hits in the current window, and the limit.
+func (l *limiter) used(key string) (int, int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n, cut := 0, time.Now().Add(-l.window)
+	for _, t := range l.hits[key] {
+		if t.After(cut) {
+			n++
+		}
+	}
+	return n, l.n
 }
 
 // full: whether key is at its limit, without counting a hit.

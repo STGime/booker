@@ -436,6 +436,13 @@ func (s *Eurobase) Bookings(ctx context.Context, venueID string, from, to time.T
 	return list[Booking](ctx, s, s.t("bookings"), q)
 }
 
+func (s *Eurobase) BookingsCreated(ctx context.Context, from, to time.Time) ([]Booking, error) {
+	q := url.Values{"order": {"created_at.asc"}}
+	q.Add("created_at", "gte."+ts(from))
+	q.Add("created_at", "lt."+ts(to))
+	return list[Booking](ctx, s, s.t("bookings"), q)
+}
+
 func (s *Eurobase) GuestBookings(ctx context.Context, venueID, guestKey string) ([]Booking, error) {
 	if guestKey == "" {
 		return nil, nil
