@@ -123,6 +123,7 @@
     </table>
   {/if}
   <p class="hint">{t('apiHowTo', { header: 'Authorization: Bearer vk_…', venue: venueId })} <a href={docs} target="_blank" rel="noopener">{t('apiDocs')}</a></p>
+  <p class="hint">{t('apiCpHint', { header: 'x-api-key: vk_…' })}</p>
 </section>
 
 <style>

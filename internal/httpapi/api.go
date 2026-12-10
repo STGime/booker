@@ -153,6 +153,7 @@ func New(svc *booking.Service, cfg Config) *API {
 		writeJSON(w, 200, map[string]string{"status": "ok", "product": brand.Get().Name})
 	})
 	m.HandleFunc("GET /v1/openapi.json", a.openapi)
+	a.cpRoutes(m) // CentralPlanner-shaped /api/… (cpcompat.go)
 	m.HandleFunc("GET /v1/venues/{venue}", a.venue)
 	m.HandleFunc("GET /v1/venues/{venue}/availability", a.availability)
 	m.HandleFunc("GET /v1/venues/{venue}/availability/range", a.availabilityRange)
@@ -312,7 +313,7 @@ func (a *API) cors(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Manage-Token")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Manage-Token, X-Api-Key")
 			w.Header().Set("Access-Control-Max-Age", "600")
 			return
 		}
