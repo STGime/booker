@@ -1325,3 +1325,69 @@ func TestStoreInvoices(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreInbox(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			th := store.Thread{ID: "th1", VenueID: "iv", Subject: "Hilfe", Status: store.ThreadOpen, CreatedAt: at(9), CreatedBy: "o@x.test", UpdatedAt: at(9), LastFrom: "venue"}
+			ann := store.Thread{ID: "th2", Subject: "Neu", Announcement: true, Status: store.ThreadClosed, CreatedAt: at(10), UpdatedAt: at(10), LastFrom: "platform"}
+			other := store.Thread{ID: "th3", VenueID: "ov", Subject: "x", Status: store.ThreadOpen, CreatedAt: at(8), UpdatedAt: at(8), LastFrom: "venue"}
+			for _, x := range []store.Thread{th, ann, other} {
+				if err := s.PutThread(ctx, x); err != nil {
+					t.Fatal(err)
+				}
+			}
+			th.Status, th.UpdatedAt, th.LastFrom = store.ThreadWaiting, at(11), "platform"
+			if err := s.PutThread(ctx, th); err != nil { // replace
+				t.Fatal(err)
+			}
+			if got, err := s.GetThread(ctx, "th1"); err != nil || got.Status != store.ThreadWaiting || !got.UpdatedAt.Equal(at(11)) || got.Subject != "Hilfe" {
+				t.Fatalf("get: %+v %v", got, err)
+			}
+			if _, err := s.GetThread(ctx, "nope"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatal(err)
+			}
+			if ts, _ := s.Threads(ctx, "iv"); len(ts) != 1 || ts[0].ID != "th1" {
+				t.Fatalf("venue: %+v", ts)
+			}
+			if ts, _ := s.Threads(ctx, ""); len(ts) != 1 || ts[0].ID != "th2" || !ts[0].Announcement {
+				t.Fatalf("announcements: %+v", ts)
+			}
+			if ts, _ := s.AllThreads(ctx); len(ts) != 3 || ts[0].ID != "th1" || ts[2].ID != "th3" {
+				t.Fatalf("all, newest first: %+v", ts)
+			}
+			for i, m := range []store.ThreadMessage{
+				{ID: "m2", ThreadID: "th1", VenueID: "iv", From: "platform", Author: "b@x.test", Body: "Antwort", CreatedAt: at(11)},
+				{ID: "m1", ThreadID: "th1", VenueID: "iv", From: "venue", Author: "o@x.test", Body: "Frage", CreatedAt: at(9)},
+				{ID: "m3", ThreadID: "th1", VenueID: "iv", From: "platform", Author: "b@x.test", Body: "Notiz", Internal: true, CreatedAt: at(11)},
+				{ID: "m4", ThreadID: "th3", VenueID: "ov", From: "venue", Body: "x", CreatedAt: at(8)},
+			} {
+				if err := s.InsertThreadMessage(ctx, m); err != nil {
+					t.Fatal(i, err)
+				}
+			}
+			ms, err := s.ThreadMessages(ctx, "th1")
+			if err != nil || len(ms) != 3 || ms[0].ID != "m1" || ms[1].ID != "m2" || !ms[2].Internal || ms[0].From != "venue" {
+				t.Fatalf("messages: %+v %v", ms, err)
+			}
+			for _, r := range []store.ThreadRead{
+				{ID: store.ThreadReadID("th1", "iv"), ThreadID: "th1", Party: "iv", ReadAt: at(9)},
+				{ID: store.ThreadReadID("th2", "iv"), ThreadID: "th2", Party: "iv", ReadAt: at(10)},
+				{ID: store.ThreadReadID("th1", store.PlatformParty), ThreadID: "th1", Party: store.PlatformParty, ReadAt: at(11)},
+				{ID: store.ThreadReadID("th1", "iv"), ThreadID: "th1", Party: "iv", ReadAt: at(12)}, // again: later
+			} {
+				if err := s.PutThreadRead(ctx, r); err != nil {
+					t.Fatal(err)
+				}
+			}
+			rs, err := s.ThreadReads(ctx, "iv")
+			if err != nil || len(rs) != 2 || !rs["th1"].Equal(at(12)) || !rs["th2"].Equal(at(10)) {
+				t.Fatalf("reads: %+v %v", rs, err)
+			}
+			if rs, _ := s.ThreadReads(ctx, store.PlatformParty); len(rs) != 1 {
+				t.Fatalf("platform reads: %+v", rs)
+			}
+		})
+	}
+}

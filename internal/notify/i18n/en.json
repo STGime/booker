@@ -119,6 +119,14 @@
     "platform_invoice": {
       "subject": "Your invoice {invoice_no} for {venue}",
       "body": "Hello,\n\nthank you for your payment of {amount} for {venue}. Your invoice {invoice_no} is ready to download in the app under Settings → Plan & billing.\n\n{button}\n\nThe {brand} team"
+    },
+    "platform_inbox_message": {
+      "subject": "{subject}",
+      "body": "Hello,\n\nthere is a new message for {venue} from the {brand} team:\n\n{message}\n\nAnswer it in the app under Messages:\n\n{button}\n\nThe {brand} team"
+    },
+    "platform_inbox_venue": {
+      "subject": "Message from {venue}: {subject}",
+      "body": "{venue} wrote:\n\n{message}\n\nAnswer it in the platform inbox:\n\n{button}"
     }
   },
   "labels": {

@@ -50,6 +50,9 @@ type Backup struct {
 	Allocations []store.Allocation `json:"allocations"`
 	GuestNotes  []store.GuestNote  `json:"guestNotes"`
 	Attachments []store.Attachment `json:"attachments"`
+	// Conversations with the platform (inbox; without internal notes):
+	// part of the venue's data, not restored (they are the platform's too).
+	Conversations []ThreadDetail `json:"conversations,omitempty"`
 }
 
 // BackupInfo describes a stored backup.
@@ -93,6 +96,9 @@ func (s *Service) snapshot(ctx context.Context, venueID, kind string) (Backup, e
 		return b, err
 	}
 	if b.GuestNotes, err = s.Store.GuestNotes(ctx, venueID); err != nil {
+		return b, err
+	}
+	if b.Conversations, err = s.VenueConversations(ctx, venueID); err != nil {
 		return b, err
 	}
 	have := make(map[string]bool, len(b.Bookings)+len(b.Blocks))

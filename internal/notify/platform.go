@@ -21,7 +21,7 @@ import (
 // venue owners and staff. They are sent on any plan; superusers edit their
 // texts (stored as the "platform-emails" setting).
 var PlatformKinds = []string{"platform_welcome", "platform_trial_ending", "platform_trial_ended", "platform_payment_failed", "platform_payment_overdue", "platform_invoice", "platform_locked",
-	"platform_plan_ended", "platform_member_added", "platform_invite", "platform_message"}
+	"platform_plan_ended", "platform_member_added", "platform_invite", "platform_message", "platform_inbox_message", "platform_inbox_venue"}
 
 // PlatformPlaceholders can be used in platform emails. button is a block:
 // a button that opens the admin app.
@@ -108,8 +108,8 @@ type PlatformData struct {
 	Venue     string
 	Role      string // owner | staff
 	TrialEnds *time.Time
-	Subject   string         // platform_message
-	Message   string         // platform_message
+	Subject   string         // platform_message, platform_inbox_*: the subject
+	Message   string         // platform_message, platform_inbox_*: the text
 	Loc       *time.Location // the venue's time zone (dates); nil = Berlin
 	Email     string         // platform_invite: the invited address
 	By        string         // platform_invite: who invited

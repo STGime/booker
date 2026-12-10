@@ -25,7 +25,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unconfirmed_account", "too_soon", "unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_seating", "invalid_fields", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "payment_required", "venue_paused", "billing_offline", "invalid_vat_id", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "payment_required", "venue_paused", "billing_offline", "invalid_vat_id", "announcement", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -380,6 +380,30 @@ paths = {
         resp=ok({"type": "object"}))},
     "/v1/platform/attention/snooze": {"post": op("platform", "Superusers: hide a needs-attention entry (its key) for 1 to 90 days; 0 shows it again. Answers the overview.", [],
         {"required": True, "content": {"application/json": {"schema": obj({"key": S, "days": I}, ["key", "days"])}}}, ok({"type": "object"}))},
+    "/v1/admin/venues/{venue}/messages": {
+        "get": op("admin", "Messages: the venue's conversations with the platform and the platform's announcements, newest first, each with unread; unread: how many have something the venue hasn't read. Reachable while the venue is closed.", [P_VENUE],
+            resp=ok(obj({"threads": arr({"type": "object"}), "unread": I})), admin=True),
+        "post": op("admin", "Contact support: start a conversation (subject, body). The platform's superusers are emailed. Answers the thread with its messages.", [P_VENUE],
+            {"required": True, "content": {"application/json": {"schema": obj({"subject": S, "body": S}, ["subject", "body"])}}}, ok({"type": "object"}), admin=True)},
+    "/v1/admin/venues/{venue}/messages/{thread}": {
+        "get": op("admin", "A conversation (or announcement) with its messages; marks it read for the venue.", [P_VENUE, {"name": "thread", "in": "path", "required": True, "schema": S}], resp=ok({"type": "object"}), admin=True),
+        "post": op("admin", "Answer in a conversation (body); it waits for the platform again. 409 announcement for an announcement.", [P_VENUE, {"name": "thread", "in": "path", "required": True, "schema": S}],
+            {"required": True, "content": {"application/json": {"schema": obj({"body": S}, ["body"])}}}, ok({"type": "object"}), admin=True)},
+    "/v1/platform/inbox": {
+        "get": op("platform", "Superusers: every conversation and announcement, newest first, with the venue's name and unread; counts by status. status=open|waiting|closed|announcements filters.", [q("status", S)],
+            resp=ok(obj({"threads": arr({"type": "object"}), "unread": I, "counts": {"type": "object"}}))),
+        "post": op("platform", "Superusers: start a conversation with a venue's admins (venueId, subject, body; they are emailed), or without venueId an announcement every venue sees (email: also email every venue's admins).", [],
+            {"required": True, "content": {"application/json": {"schema": obj({"venueId": S, "subject": S, "body": S, "email": B}, ["subject", "body"])}}}, ok({"type": "object"}))},
+    "/v1/platform/inbox/{thread}": {
+        "get": op("platform", "Superusers: a conversation with all its messages, internal notes included; marks it read for the platform.", [{"name": "thread", "in": "path", "required": True, "schema": S}], resp=ok({"type": "object"})),
+        "post": op("platform", "Superusers: answer (emailed to the venue's admins; the thread then waits for the venue) or add an internal note (internal: true; only superusers see it).", [{"name": "thread", "in": "path", "required": True, "schema": S}],
+            {"required": True, "content": {"application/json": {"schema": obj({"body": S, "internal": B}, ["body"])}}}, ok({"type": "object"})),
+        "put": op("platform", "Superusers: set a conversation open, waiting or closed.", [{"name": "thread", "in": "path", "required": True, "schema": S}],
+            {"required": True, "content": {"application/json": {"schema": obj({"status": {**S, "enum": ["open", "waiting", "closed"]}}, ["status"])}}}, ok({"type": "object"}))},
+    "/v1/platform/saved-replies": {
+        "get": op("platform", "Superusers: the saved replies (id, title, body).", [], resp=ok(obj({"replies": arr(obj({"id": S, "title": S, "body": S}))}))),
+        "put": op("platform", "Superusers: replace the saved replies (at most 100; unique ids).", [],
+            {"required": True, "content": {"application/json": {"schema": obj({"replies": arr(obj({"id": S, "title": S, "body": S}))}, ["replies"])}}}, ok({"type": "object"}))},
     "/v1/billing/mollie": {"post": op("billing", "Mollie's webhook (form field id: a payment id tr_…). Mollie doesn't sign it: the state is read back from Mollie; ids that aren't ours change nothing. 120 per minute per address.", resp={"200": {"description": "taken"}})},
     "/v1/admin/venues/{venue}/bookings/import": {"post": op("admin", "Import bookings from a CentralPlanner bookings export (.xlsx). Without mapping: the file's areas and tables with suggested offers and resources. With mapping: upcoming bookings are checked like staff bookings and booked (the rest listed in failed), past ones become history, cancelled ones stay cancelled, deleted ones are skipped; guest records are completed from the rows. No emails to guests. Importing the same file again adds nothing twice.", [P_VENUE,
         q("dry", {**S, "enum": ["1"]}, desc="1: only say what would happen")],

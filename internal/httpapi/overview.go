@@ -57,12 +57,12 @@ type Overview struct {
 // Venue is set when it is about a venue.
 type Attention struct {
 	Key       string     `json:"key"`
-	Kind      string     `json:"kind"` // trial_ending, payment, closed, inactive, setup, dpa, email_failures, question, backup, housekeeping
+	Kind      string     `json:"kind"` // trial_ending, payment, closed, inactive, setup, dpa, email_failures, message, question, backup, housekeeping
 	Venue     string     `json:"venue,omitempty"`
 	VenueName string     `json:"venueName,omitempty"`
 	Detail    string     `json:"detail,omitempty"` // a date, a count, what is missing (comma separated)
 	Since     *time.Time `json:"since,omitempty"`
-	ID        string     `json:"id,omitempty"` // a question's id
+	ID        string     `json:"id,omitempty"` // a question's or a thread's id
 }
 
 const (
@@ -284,6 +284,18 @@ func (a *API) overview(ctx context.Context) (Overview, error) {
 		}
 	}
 
+	// conversations waiting for our answer
+	ths, _, err := a.svc.PlatformThreads(ctx)
+	if err != nil {
+		return o, err
+	}
+	for _, th := range ths {
+		if th.Status == store.ThreadOpen && !th.Announcement {
+			t := th.UpdatedAt
+			add(Attention{Key: "message:" + th.ID, Kind: "message", Venue: th.VenueID, VenueName: th.VenueName, ID: th.ID, Detail: th.Subject, Since: &t})
+		}
+	}
+
 	// the waiting list
 	if es, err := a.svc.Store.WaitlistEntries(ctx); err == nil {
 		for _, e := range es {
@@ -322,7 +334,7 @@ func (a *API) overview(ctx context.Context) (Overview, error) {
 		kept = append(kept, x)
 	}
 	o.Attention = kept
-	order := map[string]int{"housekeeping": 0, "backup": 1, "payment": 2, "email_failures": 3, "closed": 4, "trial_ending": 5, "question": 6, "dpa": 7, "setup": 8, "inactive": 9}
+	order := map[string]int{"housekeeping": 0, "backup": 1, "payment": 2, "email_failures": 3, "closed": 4, "trial_ending": 5, "message": 6, "question": 6, "dpa": 7, "setup": 8, "inactive": 9}
 	sort.SliceStable(o.Attention, func(i, j int) bool { return order[o.Attention[i].Kind] < order[o.Attention[j].Kind] })
 	return o, nil
 }
