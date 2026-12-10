@@ -298,6 +298,9 @@ type Subscriber struct {
 	Email       string    `json:"email"`
 	Lang        string    `json:"lang"`
 	ConfirmedAt time.Time `json:"confirmedAt"`
+	// Source: "centralplanner" when taken over from there, else empty
+	// (confirmed by the link in our email).
+	Source string `json:"source,omitempty"`
 }
 
 // NewsletterSubscribers lists the venue's confirmed subscribers (for the
@@ -328,7 +331,7 @@ func (s *Service) NewsletterSubscribers(ctx context.Context, venueID string) ([]
 		if n.Profile.Name != "" {
 			name = n.Profile.Name
 		}
-		out = append(out, Subscriber{Key: k, Name: name, Email: c.Email, Lang: c.Lang, ConfirmedAt: *c.ConfirmedAt})
+		out = append(out, Subscriber{Key: k, Name: name, Email: c.Email, Lang: c.Lang, ConfirmedAt: *c.ConfirmedAt, Source: c.Source})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if !out[i].ConfirmedAt.Equal(out[j].ConfirmedAt) {
@@ -424,15 +427,20 @@ func (s *Service) optOuts(ctx context.Context, venueID string) (map[string]time.
 }
 
 // consentProof: a MAC under the server's newsletter key over what the
-// guest confirmed (venue, address, booking, nonce, times, text). Only a
-// real confirmation (the link from the email) makes one, so a confirmed
-// consent typed into a backup is recognised. Name, language and the guest
+// guest confirmed (venue, address, booking, nonce, times, text, source).
+// Only a real confirmation (the link from the email) or a subscription a
+// venue admin took over from CentralPlanner (Source set, Text naming the
+// contact) makes one, so a confirmed consent typed into a backup is
+// recognised. Name, language and the guest
 // record it sits on are not covered (they don't change who agreed).
 func (s *Service) consentProof(ctx context.Context, key []byte, venueID string, c *store.Consent) string {
 	text := sha256.Sum256([]byte(c.Text))
 	m := hmac.New(sha256.New, key)
 	fmt.Fprintf(m, "consent\x00%s\x00%s\x00%s\x00%s\x00%d\x00%d\x00%x", venueID, strings.ToLower(c.Email), c.BookingID, c.Nonce,
 		c.AskedAt.Truncate(time.Microsecond).UnixMicro(), c.ConfirmedAt.Truncate(time.Microsecond).UnixMicro(), text)
+	if c.Source != "" { // taken over from another system (older proofs have none)
+		fmt.Fprintf(m, "\x00source\x00%s", c.Source)
+	}
 	return hex.EncodeToString(m.Sum(nil))
 }
 

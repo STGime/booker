@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/STGime/booker/internal/engine"
@@ -18,8 +19,11 @@ import (
 // later bookings; the rest get a key from their CentralPlanner id, so
 // importing the same file twice creates no twins. Existing records keep
 // what staff entered: an import only fills empty fields, adds tags and
-// a note it doesn't have yet. Newsletter consent is not taken over
-// (guests give and confirm it themselves).
+// a note it doesn't have yet. A newsletter subscription that CentralPlanner
+// shows as confirmed is taken over as confirmed (the venue, as controller,
+// had it confirmed there), marked as taken over, for guests with an email
+// address who have no consent here and never unsubscribed here; pending,
+// withdrawn or unclear ones are not.
 
 // MaxImportContacts: contacts per import.
 const MaxImportContacts = 20000
@@ -33,13 +37,15 @@ type ImportContact struct {
 	SourceID   string             `json:"sourceId"` // CentralPlanner Kontakt ID
 	Profile    store.GuestProfile `json:"profile"`
 	Note       string             `json:"note,omitempty"`
-	Newsletter bool               `json:"newsletter,omitempty"` // subscribed in CentralPlanner
+	Newsletter bool               `json:"newsletter,omitempty"` // subscription confirmed in CentralPlanner
 }
 
 // ImportProblem: something in a row that wasn't imported as it was.
 // Codes: invalid_email, invalid_phone (left out), too_long (cut),
 // too_many_tags (the rest left out), no_name, invalid (row skipped),
-// erased (the guest's data was deleted: not brought back).
+// erased (the guest's data was deleted: not brought back),
+// newsletter_unknown, newsletter_no_email, newsletter_opted_out (the
+// subscription is not taken over).
 type ImportProblem struct {
 	Row   int    `json:"row"`
 	Code  string `json:"code"`
@@ -52,7 +58,7 @@ type ImportResult struct {
 	Created    int             `json:"created"`
 	Updated    int             `json:"updated"`
 	Unchanged  int             `json:"unchanged"`
-	Newsletter int             `json:"newsletter"` // subscribed in CentralPlanner, not taken over
+	Newsletter int             `json:"newsletter"` // subscriptions taken over (dry run: that would be)
 	Problems   []ImportProblem `json:"problems"`
 }
 
@@ -198,11 +204,51 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 			}
 			p.Tags = append(p.Tags, cut(t, MaxTagLen))
 		}
-		nl := strings.ToLower(get("newsletter"))
-		c.Newsletter = nl != "" && !strings.HasPrefix(nl, "kein") && !strings.HasPrefix(nl, "no") && nl != "false" && nl != "0" && nl != "nein"
+		switch nl := get("newsletter"); newsletterState(nl) {
+		case "confirmed":
+			c.Newsletter = true
+		case "unknown":
+			report(ImportProblem{Row: rowNum, Code: "newsletter_unknown", Value: short(nl)})
+		}
 		out = append(out, c)
 	}
 	return out, probs, nil
+}
+
+// newsletterState reads CentralPlanner's newsletter column (its labels, de
+// and en, and its API's status names): confirmed, pending, unsubscribed,
+// none, or unknown. Only an exact confirmed label counts as confirmed;
+// anything else that isn't clearly a no is unknown (reported, and the
+// guest is not subscribed).
+func newsletterState(v string) string {
+	v = strings.Join(strings.Fields(strings.ToLower(v)), " ")
+	has := func(words ...string) bool {
+		for _, w := range words {
+			if strings.Contains(v, w) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case v == "":
+		return "none"
+	case has("abgemeldet", "abbestellt", "widerruf", "unsubscribed", "ausgetragen"):
+		return "unsubscribed"
+	case has("warte", "waiting", "opt-in", "opt_in", "optin", "ausstehend", "unbestätigt", "nicht bestätigt", "pending", "angefragt"):
+		return "pending"
+	case cpConfirmed[v]:
+		return "confirmed"
+	case has("kein", "nicht", "not_", "not ", "none") || v == "no" || v == "nein" || v == "false" || v == "0":
+		return "none"
+	}
+	return "unknown"
+}
+
+// cpConfirmed: CentralPlanner's labels for a confirmed subscription.
+var cpConfirmed = map[string]bool{
+	"newsletter": true, "abonniert": true, "newsletter abonniert": true, "angemeldet": true, "newsletter angemeldet": true,
+	"bestätigt": true, "newsletter bestätigt": true, "subscribed": true, "confirmed": true,
 }
 
 // blank: a row without any text.
@@ -292,6 +338,9 @@ type importGuest struct {
 	row     int
 	profile store.GuestProfile
 	note    string
+	// newsletter: the address and contact of a subscription to take over
+	// ("" if none)
+	newsletter, sourceID string
 }
 
 // apply adds g to the record n (fill empty fields, add tags and note);
@@ -348,6 +397,10 @@ func (s *Service) ImportGuests(ctx context.Context, venueID string, cs []ImportC
 		}
 	}
 
+	optedOut, err := s.optOutCheck(ctx, venueID)
+	if err != nil {
+		return res, err
+	}
 	byKey := map[string]*importGuest{}
 	var guests []*importGuest
 	for _, c := range cs {
@@ -361,8 +414,8 @@ func (s *Service) ImportGuests(ctx context.Context, venueID string, cs []ImportC
 			continue
 		}
 		p.Fields = nil
-		if c.Newsletter {
-			res.Newsletter++
+		if c.Newsletter && p.Email == "" {
+			problem(c.Row, "newsletter_no_email")
 		}
 		key := follow(merged, importKey(c, cc))
 		if erased[key] {
@@ -377,6 +430,15 @@ func (s *Service) ImportGuests(ctx context.Context, venueID string, cs []ImportC
 		}
 		fillProfile(&g.profile, p)
 		g.note = addNote(g.note, engine.CleanText(c.Note))
+		if c.Newsletter && p.Email != "" && g.newsletter == "" {
+			if out, err := optedOut(p.Email); err != nil {
+				return res, err
+			} else if out {
+				problem(c.Row, "newsletter_opted_out")
+			} else {
+				g.newsletter, g.sourceID = p.Email, c.SourceID
+			}
+		}
 	}
 
 	if dry {
@@ -384,6 +446,9 @@ func (s *Service) ImportGuests(ctx context.Context, venueID string, cs []ImportC
 		// decided when writing
 		for _, g := range guests {
 			n, had := notes[g.key]
+			if g.newsletter != "" && n.Profile.NewsletterConsent() == nil {
+				res.Newsletter++
+			}
 			switch {
 			case !had:
 				res.Created++
@@ -404,6 +469,10 @@ func (s *Service) ImportGuests(ctx context.Context, venueID string, cs []ImportC
 	// the import goes on if the browser goes away (a half import would
 	// look finished in the list); each write still has its own limits
 	ctx = context.WithoutCancel(ctx)
+	nlKey, err := s.newsletterKey(ctx)
+	if err != nil {
+		return res, err
+	}
 	var mu sync.Mutex
 	for start := 0; start < len(guests); start += importBatch {
 		batch := guests[start:min(start+importBatch, len(guests))]
@@ -427,9 +496,12 @@ func (s *Service) ImportGuests(ctx context.Context, venueID string, cs []ImportC
 			sem <- struct{}{}
 			go func(g *importGuest) {
 				defer func() { <-sem; wg.Done() }()
-				outcome, err := s.importOne(ctx, venueID, g)
+				outcome, subscribed, err := s.importOne(ctx, venueID, g, nlKey)
 				mu.Lock()
 				defer mu.Unlock()
+				if subscribed {
+					res.Newsletter++
+				}
 				switch {
 				case err != nil:
 					if firstErr == nil {
@@ -485,17 +557,17 @@ func (s *Service) erasedKeys(ctx context.Context, venueID string) (map[string]bo
 // completed. Read and write happen under the venue's lock, like every
 // other change of guest records (a staff edit, a newsletter confirmation
 // or a merge in between is kept).
-func (s *Service) importOne(ctx context.Context, venueID string, g *importGuest) (string, error) {
+func (s *Service) importOne(ctx context.Context, venueID string, g *importGuest, nlKey []byte) (string, bool, error) {
 	// outside the lock: is the guest known from bookings (for a new record)
 	_, err := s.Store.GetGuestNote(ctx, venueID, g.key)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return "", err
+		return "", false, err
 	}
 	booked := false
 	if err != nil {
 		bs, err := s.Store.GuestBookings(ctx, venueID, g.key)
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
 		booked = len(bs) > 0
 	}
@@ -504,10 +576,10 @@ func (s *Service) importOne(ctx context.Context, venueID string, g *importGuest)
 	n, err := s.Store.GetGuestNote(ctx, venueID, g.key)
 	had := err == nil
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return "", err
+		return "", false, err
 	}
 	if n.MergedInto != "" { // merged since the import started
-		return "unchanged", nil
+		return "unchanged", false, nil
 	}
 	outcome := "updated" // a guest known from bookings gets their record
 	if !had {
@@ -516,9 +588,46 @@ func (s *Service) importOne(ctx context.Context, venueID string, g *importGuest)
 		}
 		n = store.GuestNote{VenueID: venueID, Key: g.key}
 	}
-	if !g.apply(&n, !had && !booked) {
-		return "unchanged", nil
+	changed := g.apply(&n, !had && !booked)
+	// the subscription, unless the guest has any consent here (given,
+	// asked or withdrawn: theirs stands)
+	subscribed := false
+	if g.newsletter != "" && n.Profile.Newsletter == nil {
+		now := s.Now().UTC().Truncate(time.Microsecond)
+		c := &store.Consent{Status: store.ConsentConfirmed, Email: g.newsletter, Name: n.Profile.Name, Source: "centralplanner",
+			Text:  fmt.Sprintf("Newsletter subscription taken over from CentralPlanner (contact %s), where it was confirmed.", g.sourceID),
+			Nonce: newID(), AskedAt: now, ConfirmedAt: &now}
+		c.Proof = s.consentProof(ctx, nlKey, venueID, c)
+		n.Profile.Newsletter = c
+		changed, subscribed = true, true
+	}
+	if !changed {
+		return "unchanged", false, nil
 	}
 	n.UpdatedAt = s.Now()
-	return outcome, s.Store.PutGuestNote(ctx, n)
+	if err := s.Store.PutGuestNote(ctx, n); err != nil {
+		return "", false, err
+	}
+	return outcome, subscribed, nil
+}
+
+// optOutCheck: a test whether an address unsubscribed from the venue's
+// newsletter here (the opt-out log outlives deleted records and restores).
+func (s *Service) optOutCheck(ctx context.Context, venueID string) (func(email string) (bool, error), error) {
+	key, err := s.existingKey(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if key == nil { // no key: no opt-out was ever logged
+		return func(string) (bool, error) { return false, nil }, nil
+	}
+	gone, err := s.optOuts(ctx, venueID)
+	if err != nil {
+		return nil, err
+	}
+	return func(email string) (bool, error) {
+		h, err := s.optOutHash(ctx, venueID, email)
+		_, out := gone[h]
+		return out, err
+	}, nil
 }

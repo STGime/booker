@@ -82,7 +82,7 @@ func (a *API) importGuests(w http.ResponseWriter, r *http.Request) {
 	if dry {
 		out["preview"] = cs[:min(len(cs), 5)]
 	} else {
-		slog.Info("guests imported", "venue", r.PathValue("venue"), "by", actor(r.Context(), engine.Staff), "created", res.Created, "updated", res.Updated)
+		slog.Info("guests imported", "venue", r.PathValue("venue"), "by", actor(r.Context(), engine.Staff), "created", res.Created, "updated", res.Updated, "newsletter", res.Newsletter)
 	}
 	writeJSON(w, 200, out)
 }

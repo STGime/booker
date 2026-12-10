@@ -87,6 +87,20 @@ func TestParseCentralPlanner(t *testing.T) {
 	if _, probs, _ := booking.ParseCentralPlanner(big[:1000]); len(probs) != 200 {
 		t.Fatalf("problems: %d", len(probs))
 	}
+	// CentralPlanner's newsletter states: only a confirmed one is taken over
+	states := [][]string{{"Vorname", "Newsletter"}, {"A", "Newsletter"}, {"B", "Kein Newsletter"}, {"C", "Abgemeldet"},
+		{"D", "Warte auf Opt-in"}, {"E", "not_subscribed"}, {"F", "subscribed"}, {"G", "vielleicht"},
+		{"H", "Abonniert: Nein"}, {"I", "Ehemals abonniert"}, {"J", "ja"}, {"K", "x"}, {"L", "confirmed: false"}}
+	cs, probs, _ = booking.ParseCentralPlanner(states)
+	var subscribed []string
+	for _, c := range cs {
+		if c.Newsletter {
+			subscribed = append(subscribed, c.Profile.Name)
+		}
+	}
+	if !reflect.DeepEqual(subscribed, []string{"A", "F"}) || len(probs) != 6 || probs[0].Code != "newsletter_unknown" || probs[0].Value != "vielleicht" {
+		t.Fatalf("newsletter states: %v %+v", subscribed, probs)
+	}
 	// over-long values are cut and reported
 	long := [][]string{{"Vorname", "Stadt", "Bemerkung"}, {"Al", strings.Repeat("x", 300), strings.Repeat("y", booking.MaxGuestNote+5)}}
 	cs, probs, _ = booking.ParseCentralPlanner(long)
@@ -147,18 +161,40 @@ func TestImportGuests(t *testing.T) {
 	if gs, _ := s.Guests(ctx, venue, "ohne kontakt", 0); len(gs) != 1 {
 		t.Fatalf("without contact: %+v", gs)
 	}
-	// newsletter consent is not taken over: guests confirm it themselves
-	if gs, _ := s.Guests(ctx, venue, "newsletter", 0); len(gs) != 1 || gs[0].Profile.Newsletter != nil {
-		t.Fatalf("newsletter: %+v", gs)
+	// a subscription confirmed in CentralPlanner is taken over as confirmed
+	// (marked as such) and is in the subscriber export
+	if r.Newsletter != 1 {
+		t.Fatalf("newsletter count: %+v", r)
+	}
+	gs, _ = s.Guests(ctx, venue, "newsletter", 0)
+	if c := gs[0].Profile.Newsletter; c == nil || c.Status != store.ConsentConfirmed || c.Source != "centralplanner" || c.Email != "n@example.com" || !strings.Contains(c.Text, "contact 5") {
+		t.Fatalf("newsletter: %+v", c)
+	}
+	if subs, err := s.NewsletterSubscribers(ctx, venue); err != nil || len(subs) != 1 || subs[0].Email != "n@example.com" || subs[0].Source != "centralplanner" {
+		t.Fatalf("subscribers: %+v %v", subs, err)
+	}
+	// once withdrawn here, a later import doesn't subscribe them again
+	if _, err := s.WithdrawNewsletter(ctx, venue, gs[0].Key); err != nil {
+		t.Fatal(err)
 	}
 
 	// importing the same file again changes nothing, and creates no twins
 	r, err = s.ImportGuests(ctx, venue, cs, false)
-	if err != nil || r.Created != 0 || r.Updated != 0 || r.Unchanged != 4 {
+	if err != nil || r.Created != 0 || r.Updated != 0 || r.Unchanged != 4 || r.Newsletter != 0 {
 		t.Fatalf("again: %+v %v", r, err)
 	}
 	if gs, _ := s.Guests(ctx, venue, "ohne kontakt", 0); len(gs) != 1 {
 		t.Fatalf("twin: %+v", gs)
+	}
+	if subs, _ := s.NewsletterSubscribers(ctx, venue); len(subs) != 0 {
+		t.Fatalf("subscribed again: %+v", subs)
+	}
+	// nor when their record is gone: the opt-out log remembers the address
+	if _, err := s.ForgetGuest(ctx, venue, gs[0].Key); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ := s.ImportGuests(ctx, venue, cs[4:], true); r.Newsletter != 0 || len(r.Problems) != 1 || r.Problems[0].Code != "erased" {
+		t.Fatalf("after forget: %+v", r)
 	}
 	if g, _, _ := s.GuestDetail(ctx, venue, b.GuestKey); g.Note != "kommt oft" {
 		t.Fatalf("note repeated: %q", g.Note)
@@ -173,7 +209,7 @@ func TestImportGuests(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, err = s.ImportGuests(ctx, venue, cs, false)
-	if err != nil || r.Created != 0 || len(r.Problems) != 1 || r.Problems[0].Code != "erased" || r.Problems[0].Row != 4 {
+	if err != nil || r.Created != 0 || len(r.Problems) != 2 || r.Problems[0].Code != "erased" || r.Problems[0].Row != 4 {
 		t.Fatalf("erased: %+v %v", r, err)
 	}
 	if gs, _ := s.Guests(ctx, venue, "ohne kontakt", 0); len(gs) != 0 {

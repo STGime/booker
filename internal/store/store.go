@@ -439,6 +439,10 @@ type Consent struct {
 	BookingID string `json:"bookingId"`
 	Lang      string `json:"lang,omitempty"`
 	Text      string `json:"text"` // the consent text the guest ticked
+	// Source: "centralplanner" for a consent taken over from a
+	// CentralPlanner export (the venue confirmed it there; Text says so
+	// and the proof covers Text); empty for one given here.
+	Source string `json:"source,omitempty"`
 	// Nonce: with the server's newsletter key it gives the link's secret
 	// (booking.Service.NewsletterToken); useless without that key.
 	Nonce string `json:"nonce,omitempty"`
