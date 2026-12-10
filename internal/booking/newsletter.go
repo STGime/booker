@@ -276,7 +276,7 @@ func (s *Service) WithdrawNewsletter(ctx context.Context, venueID, key string) (
 		return Guest{}, err
 	}
 	if c := n.Profile.NewsletterConsent(); c != nil && c.Status != store.ConsentUnsubscribed {
-		now := s.Now().UTC()
+		now := s.Now().UTC().Truncate(time.Microsecond)
 		if err := s.optOut(ctx, venueID, c.Email, now); err != nil {
 			return Guest{}, err
 		}
