@@ -141,6 +141,17 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
       return data;
     },
     restore: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/restore`),
+    // CentralPlanner's bookings export: without mapping its areas and
+    // tables; with mapping the import (dry: only what would happen)
+    importBookings: async (file, mapping, dry) => {
+      const fd = new FormData();
+      fd.append('file', file, file.name);
+      if (mapping) fd.append('mapping', JSON.stringify(mapping));
+      const res = await authed(`${v}/bookings/import${dry ? '?dry=1' : ''}`, { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(res.status, data);
+      return data;
+    },
     // CentralPlanner's contacts export; dry: only what an import would do
     importGuests: async (file, dry) => {
       const fd = new FormData();

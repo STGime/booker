@@ -51,6 +51,7 @@
 
   {#if done}
     <p class="msg" role="status">{t('importDone', { created: done.created, updated: done.updated })}</p>
+    <p class="hint">{t('importNextBookings')}</p>
     <div class="buttons"><button class="primary" onclick={onClose}>{t('close')}</button></div>
   {:else if plan}
     {@const r = plan.result}
