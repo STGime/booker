@@ -119,6 +119,14 @@
     "platform_invoice": {
       "subject": "Deine Rechnung {invoice_no} für {venue}",
       "body": "Hallo,\n\nvielen Dank für deine Zahlung von {amount} für {venue}. Deine Rechnung {invoice_no} liegt in der App unter Einstellungen → Tarif & Abrechnung zum Herunterladen bereit.\n\n{button}\n\nDein {brand}-Team"
+    },
+    "platform_inbox_message": {
+      "subject": "{subject}",
+      "body": "Hallo,\n\nes gibt eine neue Nachricht für {venue} vom {brand}-Team:\n\n{message}\n\nAntworten Sie in der App unter Nachrichten:\n\n{button}\n\nIhr {brand}-Team"
+    },
+    "platform_inbox_venue": {
+      "subject": "Nachricht von {venue}: {subject}",
+      "body": "{venue} schreibt:\n\n{message}\n\nAntworten Sie im Posteingang der Plattform:\n\n{button}"
     }
   },
   "labels": {

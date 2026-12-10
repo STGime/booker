@@ -14,6 +14,9 @@ import (
 
 // Memory is an in-memory Store for tests and local demos.
 type Memory struct {
+	threads   map[string]Thread
+	tmsgs     map[string]ThreadMessage
+	treads    map[string]ThreadRead
 	mu        sync.Mutex
 	venues    map[string][]byte
 	allocs    []Allocation
@@ -46,7 +49,8 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, audit: map[string]AuditEntry{}, push: map[string]PushSub{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, invites: map[string]Invite{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, payments: map[string]BillingPayment{}, invoices: map[string]Invoice{}, settings: map[string][]byte{}, members: map[string]Membership{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, audit: map[string]AuditEntry{}, push: map[string]PushSub{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, invites: map[string]Invite{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, payments: map[string]BillingPayment{}, invoices: map[string]Invoice{}, settings: map[string][]byte{}, members: map[string]Membership{},
+		threads: map[string]Thread{}, tmsgs: map[string]ThreadMessage{}, treads: map[string]ThreadRead{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -1338,4 +1342,104 @@ func (m *Memory) DeletePushSub(_ context.Context, id string) error {
 	defer m.mu.Unlock()
 	delete(m.push, id)
 	return nil
+}
+
+func (m *Memory) PutThread(_ context.Context, t Thread) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.threads[t.ID] = t
+	return nil
+}
+
+func (m *Memory) GetThread(_ context.Context, id string) (Thread, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.threads[id]
+	if !ok {
+		return t, ErrNotFound
+	}
+	return t, nil
+}
+
+func (m *Memory) threadList(keep func(Thread) bool) []Thread {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []Thread{}
+	for _, t := range m.threads {
+		if keep(t) {
+			out = append(out, t)
+		}
+	}
+	sortThreads(out)
+	return out
+}
+
+func (m *Memory) Threads(_ context.Context, venueID string) ([]Thread, error) {
+	return m.threadList(func(t Thread) bool { return t.VenueID == venueID }), nil
+}
+
+func (m *Memory) AllThreads(_ context.Context) ([]Thread, error) {
+	return m.threadList(func(Thread) bool { return true }), nil
+}
+
+func (m *Memory) InsertThreadMessage(_ context.Context, x ThreadMessage) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.tmsgs[x.ID]; ok {
+		return ErrConflict
+	}
+	m.tmsgs[x.ID] = x
+	return nil
+}
+
+func (m *Memory) ThreadMessages(_ context.Context, threadID string) ([]ThreadMessage, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []ThreadMessage{}
+	for _, x := range m.tmsgs {
+		if x.ThreadID == threadID {
+			out = append(out, x)
+		}
+	}
+	sortMessages(out)
+	return out, nil
+}
+
+func (m *Memory) PutThreadRead(_ context.Context, r ThreadRead) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.treads[r.ID] = r
+	return nil
+}
+
+func (m *Memory) ThreadReads(_ context.Context, party string) (map[string]time.Time, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]time.Time{}
+	for _, r := range m.treads {
+		if r.Party == party {
+			out[r.ThreadID] = r.ReadAt
+		}
+	}
+	return out, nil
+}
+
+// newest first (ties: id)
+func sortThreads(ts []Thread) {
+	sort.Slice(ts, func(i, j int) bool {
+		if !ts[i].UpdatedAt.Equal(ts[j].UpdatedAt) {
+			return ts[i].UpdatedAt.After(ts[j].UpdatedAt)
+		}
+		return ts[i].ID < ts[j].ID
+	})
+}
+
+// oldest first (ties: id)
+func sortMessages(ms []ThreadMessage) {
+	sort.Slice(ms, func(i, j int) bool {
+		if !ms[i].CreatedAt.Equal(ms[j].CreatedAt) {
+			return ms[i].CreatedAt.Before(ms[j].CreatedAt)
+		}
+		return ms[i].ID < ms[j].ID
+	})
 }

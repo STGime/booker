@@ -175,9 +175,14 @@ func (s *Eurobase) schema() map[string][]col {
 			txt("prev_token_hash"), {Name: "sends", Type: "bigint", Nullable: true}, tsN("sends_since"), tsN("token_sent_at"), tsN("confirmed_at"), ts("created_at"),
 			{Name: "demo_hash", Type: "text", Nullable: true, Added: true}, {Name: "demo_prev_hash", Type: "text", Nullable: true, Added: true},
 			{Name: "demo_venue", Type: "text", Nullable: true, Added: true}, owner},
-		s.t("claims"):    {id, ts("expires_at"), owner},
-		s.t("questions"): {id, txt("email"), txt("message"), txt("page"), txt("lang"), ts("created_at"), tsN("answered_at"), owner},
-		s.t("settings"):  {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
+		s.t("claims"): {id, ts("expires_at"), owner},
+		s.t("threads"): {id, txt("venue_id"), txt("subject"), {Name: "announcement", Type: "boolean", Nullable: true}, txt("status"),
+			ts("created_at"), txt("created_by"), ts("updated_at"), txt("last_from"), owner},
+		s.t("thread_messages"): {id, txt("thread_id"), txt("venue_id"), txt("from_side"), txt("author"), txt("body"),
+			{Name: "internal", Type: "boolean", Nullable: true}, ts("created_at"), owner},
+		s.t("thread_reads"): {id, txt("thread_id"), txt("party"), ts("read_at"), owner},
+		s.t("questions"):    {id, txt("email"), txt("message"), txt("page"), txt("lang"), ts("created_at"), tsN("answered_at"), owner},
+		s.t("settings"):     {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
 		s.t("emails"): {id, txt("venue_id"), txt("booking_id"), txt("kind"), txt("status"), num("attempts"),
 			txt("error"), txt("provider_id"), ts("created_at"), tsN("sent_at"), owner},
 		s.t("webhooks"): {id, txt("venue_id"), txt("url"), {Name: "events", Type: "jsonb", Nullable: true}, txt("description"),
@@ -1473,4 +1478,68 @@ func (s *Eurobase) PushSubs(ctx context.Context, venueID string) ([]PushSub, err
 
 func (s *Eurobase) DeletePushSub(ctx context.Context, id string) error {
 	return s.bulkDelete(ctx, "push_subs", []string{id})
+}
+
+func (s *Eurobase) PutThread(ctx context.Context, t Thread) error {
+	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("threads"), nil, t, nil)
+	if errors.Is(err, ErrConflict) {
+		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("threads")+"/"+url.PathEscape(t.ID), nil,
+			map[string]any{"venue_id": t.VenueID, "subject": t.Subject, "announcement": t.Announcement, "status": t.Status,
+				"created_at": t.CreatedAt, "created_by": t.CreatedBy, "updated_at": t.UpdatedAt, "last_from": t.LastFrom}, nil)
+	}
+	return err
+}
+
+func (s *Eurobase) GetThread(ctx context.Context, id string) (Thread, error) {
+	ts, err := list[Thread](ctx, s, s.t("threads"), url.Values{"id": eq(id)})
+	if err != nil {
+		return Thread{}, err
+	}
+	if len(ts) == 0 {
+		return Thread{}, ErrNotFound
+	}
+	return ts[0], nil
+}
+
+func (s *Eurobase) Threads(ctx context.Context, venueID string) ([]Thread, error) {
+	q := url.Values{"venue_id": eq(venueID)}
+	if venueID == "" { // announcements: no venue (an empty or a null one)
+		q = url.Values{"announcement": {"eq.true"}}
+	}
+	ts, err := list[Thread](ctx, s, s.t("threads"), q)
+	sortThreads(ts)
+	return ts, err
+}
+
+func (s *Eurobase) AllThreads(ctx context.Context) ([]Thread, error) {
+	ts, err := list[Thread](ctx, s, s.t("threads"), url.Values{})
+	sortThreads(ts)
+	return ts, err
+}
+
+func (s *Eurobase) InsertThreadMessage(ctx context.Context, m ThreadMessage) error {
+	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("thread_messages"), nil, m, nil)
+}
+
+func (s *Eurobase) ThreadMessages(ctx context.Context, threadID string) ([]ThreadMessage, error) {
+	ms, err := list[ThreadMessage](ctx, s, s.t("thread_messages"), url.Values{"thread_id": eq(threadID)})
+	sortMessages(ms)
+	return ms, err
+}
+
+func (s *Eurobase) PutThreadRead(ctx context.Context, r ThreadRead) error {
+	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("thread_reads"), nil, r, nil)
+	if errors.Is(err, ErrConflict) {
+		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("thread_reads")+"/"+url.PathEscape(r.ID), nil, map[string]any{"read_at": r.ReadAt}, nil)
+	}
+	return err
+}
+
+func (s *Eurobase) ThreadReads(ctx context.Context, party string) (map[string]time.Time, error) {
+	rs, err := list[ThreadRead](ctx, s, s.t("thread_reads"), url.Values{"party": eq(party)})
+	out := map[string]time.Time{}
+	for _, r := range rs {
+		out[r.ThreadID] = r.ReadAt
+	}
+	return out, err
 }

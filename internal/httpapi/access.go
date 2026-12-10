@@ -67,6 +67,11 @@ var closedOK = map[string]bool{
 	"GET /v1/admin/venues/{venue}/backups/{name}":      true,
 	"GET /v1/admin/venues/{venue}/members":             true,
 	"DELETE /v1/admin/venues/{venue}/members/{user}":   true,
+	// talking to us (support) while closed
+	"GET /v1/admin/venues/{venue}/messages":           true,
+	"POST /v1/admin/venues/{venue}/messages":          true,
+	"GET /v1/admin/venues/{venue}/messages/{thread}":  true,
+	"POST /v1/admin/venues/{venue}/messages/{thread}": true,
 }
 
 // paywalled: whether an admin request to a frozen or locked venue is

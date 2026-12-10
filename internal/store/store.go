@@ -341,6 +341,22 @@ type Store interface {
 	InvoiceByPayment(ctx context.Context, paymentID string) (Invoice, error)
 	VenueInvoices(ctx context.Context, venueID string) ([]Invoice, error)
 
+	// Inbox: conversations between the platform and a venue's admins
+	// (VenueID "" for announcements to every venue). PutThread inserts or
+	// replaces; Threads(venueID) lists a venue's (or, with "", the
+	// announcements), AllThreads every one; newest first.
+	PutThread(ctx context.Context, t Thread) error
+	GetThread(ctx context.Context, id string) (Thread, error)
+	Threads(ctx context.Context, venueID string) ([]Thread, error)
+	AllThreads(ctx context.Context) ([]Thread, error)
+	InsertThreadMessage(ctx context.Context, m ThreadMessage) error
+	// ThreadMessages lists a thread's messages, oldest first.
+	ThreadMessages(ctx context.Context, threadID string) ([]ThreadMessage, error)
+	// Read marks: when a party (a venue id, or PlatformParty) last read a
+	// thread. ThreadReads: the party's marks by thread id.
+	PutThreadRead(ctx context.Context, r ThreadRead) error
+	ThreadReads(ctx context.Context, party string) (map[string]time.Time, error)
+
 	// Settings: platform-wide JSON values by key (e.g. the platform's email
 	// texts); GetSetting answers ErrNotFound for a missing key.
 	GetSetting(ctx context.Context, key string) ([]byte, error)
@@ -866,3 +882,53 @@ func PushSubID(venueID, endpoint string) string {
 	sum := sha256.Sum256([]byte(venueID + "\x00" + endpoint))
 	return hex.EncodeToString(sum[:16])
 }
+
+// Thread: a conversation between the platform and a venue's admins, or an
+// announcement (VenueID "", Announcement) every venue sees.
+type Thread struct {
+	ID           string `json:"id"`
+	VenueID      string `json:"venue_id"`
+	Subject      string `json:"subject"`
+	Announcement bool   `json:"announcement"`
+	// Status: open (waits for the platform), waiting (for the venue),
+	// closed.
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
+	CreatedBy string    `json:"created_by"` // an email
+	UpdatedAt time.Time `json:"updated_at"` // the last message
+	// LastFrom: who wrote the last message the venue sees (venue | platform).
+	LastFrom string `json:"last_from"`
+}
+
+// Thread statuses.
+const (
+	ThreadOpen    = "open"
+	ThreadWaiting = "waiting"
+	ThreadClosed  = "closed"
+)
+
+// ThreadMessage: one message; Internal ones are notes only superusers see.
+type ThreadMessage struct {
+	ID        string    `json:"id"`
+	ThreadID  string    `json:"thread_id"`
+	VenueID   string    `json:"venue_id"`
+	From      string    `json:"from_side"` // venue | platform
+	Author    string    `json:"author"`    // an email
+	Body      string    `json:"body"`
+	Internal  bool      `json:"internal"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// ThreadRead: when a party last read a thread.
+type ThreadRead struct {
+	ID       string    `json:"id"` // ThreadReadID(thread, party)
+	ThreadID string    `json:"thread_id"`
+	Party    string    `json:"party"`
+	ReadAt   time.Time `json:"read_at"`
+}
+
+// PlatformParty: the superusers' read marks.
+const PlatformParty = "_platform"
+
+// ThreadReadID: the key of a party's read mark on a thread.
+func ThreadReadID(thread, party string) string { return thread + "|" + party }

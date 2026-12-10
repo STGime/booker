@@ -110,6 +110,7 @@ type API struct {
 	askDay     *limiter
 	askTrial   *limiter
 	askAll     *limiter
+	msgLim     *limiter // inbox messages per venue and day
 	imgLim     *limiter // email images per client address
 	imgUp      *limiter // email image uploads per venue
 	demoIP     *limiter // demo sign-ins per client address
@@ -133,7 +134,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	a := &API{started: time.Now(), svc: svc, cfg: cfg, mux: http.NewServeMux(), lim: newLimiter(cfg.BookingsPerMinute, time.Minute),
 		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute), badKey: newLimiter(20, time.Minute),
 		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
-		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour),
+		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour), msgLim: newLimiter(30, 24*time.Hour),
 		askIP: newLimiter(30, 24*time.Hour), transferIP: newLimiter(5, 24*time.Hour), imgLim: newLimiter(300, time.Minute), imgUp: newLimiter(EmailImagesPerHour, time.Hour), demoIP: newLimiter(20, 10*time.Minute), demoMail: newLimiter(10, time.Hour), questLim: newLimiter(QuestionsPerHour, time.Hour), chLim: newLimiter(30, time.Minute), mollieLim: newLimiter(120, time.Minute),
 		wlJoin: newLimiter(5, 10*time.Minute), wlConfirm: newLimiter(20, 10*time.Minute), wlWide: newLimiter(30, time.Hour), wlMails: newLimiter(300, time.Hour)}
 	a.sessionKey = a.cfg.SessionKey
@@ -183,6 +184,10 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/checkout", a.person(a.billingCheckout))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/pay-now", a.person(a.billingPayNow))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/billing/details", a.person(a.billingDetails))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/messages", a.person(a.venueInbox))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/messages", a.person(a.venueStartThread))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/messages/{thread}", a.person(a.venueReadThread))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/messages/{thread}", a.person(a.venueReply))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/dpa", a.person(a.dpaView))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/dpa", a.person(a.dpaAccept))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/payment-method", a.person(a.billingMethod))
@@ -280,6 +285,13 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/bookings/{id}/change", a.book(a.adminChange))
 	m.HandleFunc("GET /v1/platform/venues", a.super(a.platformVenues))
 	m.HandleFunc("GET /v1/platform/overview", a.super(a.platformOverview))
+	m.HandleFunc("GET /v1/platform/inbox", a.super(a.platformInbox))
+	m.HandleFunc("POST /v1/platform/inbox", a.super(a.platformStartThread))
+	m.HandleFunc("GET /v1/platform/inbox/{thread}", a.super(a.platformReadThread))
+	m.HandleFunc("POST /v1/platform/inbox/{thread}", a.super(a.platformReply))
+	m.HandleFunc("PUT /v1/platform/inbox/{thread}", a.super(a.platformThreadStatus))
+	m.HandleFunc("GET /v1/platform/saved-replies", a.super(a.savedReplies))
+	m.HandleFunc("PUT /v1/platform/saved-replies", a.super(a.putSavedReplies))
 	m.HandleFunc("POST /v1/platform/attention/snooze", a.super(a.platformSnooze))
 	m.HandleFunc("PUT /v1/platform/venues/{venue}/plan", a.super(a.setPlan))
 	m.HandleFunc("GET /v1/platform/users", a.super(a.platformUsers))

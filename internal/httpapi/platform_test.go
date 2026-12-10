@@ -154,7 +154,7 @@ func TestPlatformArea(t *testing.T) {
 	// platform email texts
 	upd := map[string]any{"templates": map[string]any{"platform_welcome": map[string]any{"subject": map[string]string{"en": "Hi from {brand}"}}}}
 	var pe httpapi.PlatformEmails
-	if code := call(t, "PUT", base+"/v1/platform/emails", "tok-boss", upd, &pe); code != 200 || pe.Templates["platform_welcome"].Subject["en"] != "Hi from {brand}" || len(pe.Kinds) != 11 {
+	if code := call(t, "PUT", base+"/v1/platform/emails", "tok-boss", upd, &pe); code != 200 || pe.Templates["platform_welcome"].Subject["en"] != "Hi from {brand}" || len(pe.Kinds) != 13 {
 		t.Fatalf("put emails: %d %+v", code, pe)
 	}
 	if code := call(t, "PUT", base+"/v1/platform/emails", "tok-boss", map[string]any{"templates": map[string]any{"confirmation": map[string]any{}}}, nil); code != 400 {
