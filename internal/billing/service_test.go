@@ -2,17 +2,13 @@ package billing_test
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
-	"net/http"
 	"net/http/httptest"
-	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/STGime/booker/internal/billing"
 	"github.com/STGime/booker/internal/billing/mollie"
+	"github.com/STGime/booker/internal/billing/mollietest"
 	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/store"
@@ -21,112 +17,10 @@ import (
 
 var ctx = context.Background()
 
-// fakeMollie keeps customers, payments and subscriptions in memory.
-type fakeMollie struct {
-	mu       sync.Mutex
-	n        int
-	payments map[string]*mollie.Payment
-	subs     map[string]*mollie.Subscription
-	refunds  []string
-	keys     map[string]string // idempotency key → id it created
-}
-
-func (f *fakeMollie) id(prefix string) string { f.n++; return fmt.Sprintf("%s_%d", prefix, f.n) }
-
-func (f *fakeMollie) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	out := func(v any) { w.Header().Set("Content-Type", "application/json"); json.NewEncoder(w).Encode(v) }
-	key := r.Header.Get("Idempotency-Key")
-	p := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	switch {
-	case r.Method == "POST" && r.URL.Path == "/customers":
-		out(mollie.Customer{ID: f.id("cst")})
-	case r.Method == "POST" && r.URL.Path == "/payments":
-		var req mollie.PaymentCreateRequest
-		json.NewDecoder(r.Body).Decode(&req)
-		pay := &mollie.Payment{ID: f.id("tr"), Status: "open", Amount: req.Amount, CustomerID: req.CustomerID, SequenceType: req.SequenceType,
-			Metadata: req.Metadata, CreatedAt: time.Now(), Links: mollie.PaymentLinks{Checkout: &mollie.LinkObject{Href: "https://mollie.test/checkout"}}}
-		f.payments[pay.ID] = pay
-		out(pay)
-	case r.Method == "GET" && len(p) == 2 && p[0] == "payments":
-		pay, ok := f.payments[p[1]]
-		if !ok {
-			w.WriteHeader(404)
-			out(map[string]any{"status": 404, "title": "Not Found"})
-			return
-		}
-		out(pay)
-	case r.Method == "POST" && len(p) == 3 && p[2] == "refunds":
-		f.refunds = append(f.refunds, p[1])
-		out(mollie.Refund{ID: f.id("re"), PaymentID: p[1]})
-	case r.Method == "POST" && len(p) == 3 && p[2] == "subscriptions":
-		if id, ok := f.keys[key]; ok && key != "" {
-			out(f.subs[id])
-			return
-		}
-		var req mollie.SubscriptionCreateRequest
-		json.NewDecoder(r.Body).Decode(&req)
-		sub := &mollie.Subscription{ID: f.id("sub"), CustomerID: p[1], Status: "active", Amount: req.Amount, Interval: req.Interval,
-			StartDate: req.StartDate, NextPaymentDate: req.StartDate, MandateID: req.MandateID, Metadata: req.Metadata}
-		f.subs[sub.ID] = sub
-		f.keys[key] = sub.ID
-		out(sub)
-	case len(p) == 4 && p[2] == "subscriptions":
-		sub, ok := f.subs[p[3]]
-		if !ok {
-			w.WriteHeader(404)
-			out(map[string]any{"status": 404, "title": "Not Found"})
-			return
-		}
-		switch r.Method {
-		case "DELETE":
-			sub.Status = "canceled"
-		case "PATCH":
-			var req mollie.SubscriptionUpdateRequest
-			json.NewDecoder(r.Body).Decode(&req)
-			sub.MandateID = req.MandateID
-		}
-		out(sub)
-	default:
-		w.WriteHeader(404)
-		out(map[string]any{"status": 404})
-	}
-}
-
-// pay: Mollie says the payment went through (or not).
-func (f *fakeMollie) set(id, status, mandate string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	p := f.payments[id]
-	p.Status, p.MandateID = status, mandate
-	if status == "paid" {
-		now := time.Now()
-		p.PaidAt = &now
-	}
-}
-
-// charge: the subscription's monthly payment.
-func (f *fakeMollie) charge(subID, status string) string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	sub := f.subs[subID]
-	pay := &mollie.Payment{ID: f.id("tr"), Status: status, Amount: sub.Amount, CustomerID: sub.CustomerID, SubscriptionID: subID,
-		MandateID: sub.MandateID, SequenceType: mollie.SequenceTypeRecurring, Metadata: sub.Metadata, CreatedAt: time.Now()}
-	if status == "paid" {
-		now := time.Now()
-		pay.PaidAt = &now
-		next, _ := time.Parse("2006-01-02", sub.NextPaymentDate)
-		sub.NextPaymentDate = next.AddDate(0, 1, 0).Format("2006-01-02")
-	}
-	f.payments[pay.ID] = pay
-	return pay.ID
-}
-
 type rig struct {
 	svc   *booking.Service
 	bill  *billing.Service
-	mol   *fakeMollie
+	mol   *mollietest.Fake
 	now   time.Time
 	mails []string
 	paid  []store.BillingPayment
@@ -136,7 +30,7 @@ type rig struct {
 
 func setup(t *testing.T) *rig {
 	t.Helper()
-	r := &rig{mol: &fakeMollie{payments: map[string]*mollie.Payment{}, subs: map[string]*mollie.Subscription{}, keys: map[string]string{}},
+	r := &rig{mol: mollietest.New(),
 		now: time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC), venue: "schwarzlicht-insel", payer: billing.Payer{Email: "owner@x.test", Lang: "de"}}
 	r.svc = booking.New(store.NewMemory())
 	r.svc.Now = func() time.Time { return r.now }
@@ -165,11 +59,7 @@ func (r *rig) plan(t *testing.T) store.Plan {
 	return p
 }
 
-func (r *rig) lastPayment() string {
-	r.mol.mu.Lock()
-	defer r.mol.mu.Unlock()
-	return fmt.Sprintf("tr_%d", r.mol.n)
-}
+func (r *rig) lastPayment() string { return r.mol.LastPayment() }
 
 func TestSubscriptionLifecycle(t *testing.T) {
 	r := setup(t)
@@ -181,11 +71,11 @@ func TestSubscriptionLifecycle(t *testing.T) {
 		t.Fatalf("checkout: %q %v", url, err)
 	}
 	first := r.lastPayment()
-	if p := r.mol.payments[first]; p.Amount.Value != "29.00" || p.SequenceType != mollie.SequenceTypeFirst || p.Metadata["venue"] != r.venue {
+	if p := r.mol.Payments[first]; p.Amount.Value != "29.00" || p.SequenceType != mollie.SequenceTypeFirst || p.Metadata["venue"] != r.venue {
 		t.Fatalf("first payment: %+v", p)
 	}
 	// abandoned: nothing changes
-	r.mol.set(first, "expired", "")
+	r.mol.Set(first, "expired", "")
 	if err := r.bill.Webhook(ctx, first); err != nil || r.plan(t).Plan != store.PlanTrial {
 		t.Fatalf("expired: %v %+v", err, r.plan(t))
 	}
@@ -193,7 +83,7 @@ func TestSubscriptionLifecycle(t *testing.T) {
 	// paid: the subscription starts a month later, the venue is open
 	r.bill.Checkout(ctx, r.venue, "basic", r.payer)
 	first = r.lastPayment()
-	r.mol.set(first, "paid", "mdt_1")
+	r.mol.Set(first, "paid", "mdt_1")
 	for i := 0; i < 2; i++ { // twice: once
 		if err := r.bill.Webhook(ctx, first); err != nil {
 			t.Fatal(err)
@@ -207,7 +97,7 @@ func TestSubscriptionLifecycle(t *testing.T) {
 	if len(r.paid) != 1 || r.paid[0].Purpose != "checkout" || r.paid[0].Amount != 2900 || r.paid[0].PayerEmail != "owner@x.test" {
 		t.Fatalf("paid hook: %+v", r.paid)
 	}
-	if sub := r.mol.subs[p.MollieSubscription]; sub.StartDate != "2027-01-10" || sub.MandateID != "mdt_1" || sub.Amount.Value != "29.00" {
+	if sub := r.mol.Subs[p.MollieSubscription]; sub.StartDate != "2027-01-10" || sub.MandateID != "mdt_1" || sub.Amount.Value != "29.00" {
 		t.Fatalf("subscription: %+v", sub)
 	}
 	// a second checkout while it runs: refused
@@ -217,7 +107,7 @@ func TestSubscriptionLifecycle(t *testing.T) {
 
 	// a month later: charged
 	r.now = r.now.AddDate(0, 1, 0)
-	ch := r.mol.charge(p.MollieSubscription, "paid")
+	ch := r.mol.Charge(p.MollieSubscription, "paid")
 	if err := r.bill.Webhook(ctx, ch); err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +117,7 @@ func TestSubscriptionLifecycle(t *testing.T) {
 
 	// the next charge fails: past due, an email right away
 	r.now = r.now.AddDate(0, 1, 0)
-	ch = r.mol.charge(p.MollieSubscription, "failed")
+	ch = r.mol.Charge(p.MollieSubscription, "failed")
 	r.bill.Webhook(ctx, ch)
 	r.bill.Webhook(ctx, ch)
 	p = r.plan(t)
@@ -243,19 +133,19 @@ func TestSubscriptionLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	pn := r.lastPayment()
-	r.mol.set(pn, "paid", "mdt_2")
+	r.mol.Set(pn, "paid", "mdt_2")
 	if err := r.bill.Webhook(ctx, pn); err != nil {
 		t.Fatal(err)
 	}
 	p = r.plan(t)
-	if p.PastDueSince != nil || p.MollieSubscription == old || p.MollieMandate != "mdt_2" || r.mol.subs[old].Status != "canceled" || len(r.paid) != 3 {
+	if p.PastDueSince != nil || p.MollieSubscription == old || p.MollieMandate != "mdt_2" || r.mol.Subs[old].Status != "canceled" || len(r.paid) != 3 {
 		t.Fatalf("pay now: %+v", p)
 	}
 	// a late success of the old charge is refunded
-	late := r.mol.charge(old, "paid")
+	late := r.mol.Charge(old, "paid")
 	r.bill.Webhook(ctx, late)
-	if len(r.mol.refunds) != 1 || r.mol.refunds[0] != late || len(r.paid) != 3 {
-		t.Fatalf("late charge: %v", r.mol.refunds)
+	if len(r.mol.Refunds) != 1 || r.mol.Refunds[0] != late || len(r.paid) != 3 {
+		t.Fatalf("late charge: %v", r.mol.Refunds)
 	}
 
 	// a new payment method: nothing charged, the subscription moves
@@ -263,22 +153,22 @@ func TestSubscriptionLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	pm := r.lastPayment()
-	if r.mol.payments[pm].Amount.Value != "0.00" {
-		t.Fatalf("method payment: %+v", r.mol.payments[pm])
+	if r.mol.Payments[pm].Amount.Value != "0.00" {
+		t.Fatalf("method payment: %+v", r.mol.Payments[pm])
 	}
-	r.mol.set(pm, "paid", "mdt_3")
+	r.mol.Set(pm, "paid", "mdt_3")
 	r.bill.Webhook(ctx, pm)
-	if p = r.plan(t); p.MollieMandate != "mdt_3" || r.mol.subs[p.MollieSubscription].MandateID != "mdt_3" || len(r.paid) != 3 {
+	if p = r.plan(t); p.MollieMandate != "mdt_3" || r.mol.Subs[p.MollieSubscription].MandateID != "mdt_3" || len(r.paid) != 3 {
 		t.Fatalf("method: %+v", p)
 	}
 
 	// cancel: open until the paid period ends, then frozen; resume before
 	p, err = r.bill.Cancel(ctx, r.venue)
-	if err != nil || p.CanceledAt == nil || r.mol.subs[p.MollieSubscription].Status != "canceled" || !booking.AccessOf(p, r.now).Open() {
+	if err != nil || p.CanceledAt == nil || r.mol.Subs[p.MollieSubscription].Status != "canceled" || !booking.AccessOf(p, r.now).Open() {
 		t.Fatalf("cancel: %+v %v", p, err)
 	}
 	p, err = r.bill.Resume(ctx, r.venue)
-	if err != nil || p.CanceledAt != nil || r.mol.subs[p.MollieSubscription].StartDate != p.PaidUntil.In(time.UTC).Add(2*time.Hour).Format("2006-01-02") {
+	if err != nil || p.CanceledAt != nil || r.mol.Subs[p.MollieSubscription].StartDate != p.PaidUntil.In(time.UTC).Add(2*time.Hour).Format("2006-01-02") {
 		t.Fatalf("resume: %+v %v", p, err)
 	}
 	r.bill.Cancel(ctx, r.venue)
@@ -296,27 +186,27 @@ func TestChargebackAndForeignIDs(t *testing.T) {
 	r := setup(t)
 	r.bill.Checkout(ctx, r.venue, "pro", r.payer)
 	first := r.lastPayment()
-	r.mol.set(first, "paid", "mdt_1")
+	r.mol.Set(first, "paid", "mdt_1")
 	r.bill.Webhook(ctx, first)
 	p := r.plan(t)
 	// the bank takes the first payment back
-	r.mol.mu.Lock()
-	r.mol.payments[first].AmountChargedBack = &mollie.Amount{Currency: "EUR", Value: "59.00"}
-	r.mol.mu.Unlock()
+	r.mol.Mu.Lock()
+	r.mol.Payments[first].AmountChargedBack = &mollie.Amount{Currency: "EUR", Value: "59.00"}
+	r.mol.Mu.Unlock()
 	r.bill.Webhook(ctx, first)
 	r.bill.Webhook(ctx, first)
 	got, _ := r.svc.Store.GetBillingPayment(ctx, first)
-	if p2 := r.plan(t); p2.PastDueSince == nil || r.mol.subs[p.MollieSubscription].Status != "canceled" || got.Status != "charged_back" || len(r.mails) != 1 {
+	if p2 := r.plan(t); p2.PastDueSince == nil || r.mol.Subs[p.MollieSubscription].Status != "canceled" || got.Status != "charged_back" || len(r.mails) != 1 {
 		t.Fatalf("chargeback: %+v %+v %v", p2, got, r.mails)
 	}
 
 	// ids that aren't ours change nothing: unknown, another product's, another venue's customer
 	before := r.plan(t)
 	r.bill.Webhook(ctx, "tr_999")
-	r.mol.mu.Lock()
-	r.mol.payments["tr_x1"] = &mollie.Payment{ID: "tr_x1", Status: "paid", CustomerID: "cst_other", Metadata: map[string]string{"venue": r.venue, "product": brand.Get().Slug, "purpose": "checkout", "tier": "pro"}}
-	r.mol.payments["tr_x2"] = &mollie.Payment{ID: "tr_x2", Status: "paid", CustomerID: before.MollieCustomer, Metadata: map[string]string{"project_id": "p1"}}
-	r.mol.mu.Unlock()
+	r.mol.Mu.Lock()
+	r.mol.Payments["tr_x1"] = &mollie.Payment{ID: "tr_x1", Status: "paid", CustomerID: "cst_other", Metadata: map[string]string{"venue": r.venue, "product": brand.Get().Slug, "purpose": "checkout", "tier": "pro"}}
+	r.mol.Payments["tr_x2"] = &mollie.Payment{ID: "tr_x2", Status: "paid", CustomerID: before.MollieCustomer, Metadata: map[string]string{"project_id": "p1"}}
+	r.mol.Mu.Unlock()
 	r.bill.Webhook(ctx, "tr_x1")
 	r.bill.Webhook(ctx, "tr_x2")
 	if after := r.plan(t); after.MollieSubscription != before.MollieSubscription || after.PastDueSince == nil {
@@ -337,24 +227,24 @@ func TestChargebackOfRefundedAndCheckoutWhilePaid(t *testing.T) {
 	r := setup(t)
 	r.bill.Checkout(ctx, r.venue, "basic", r.payer)
 	first := r.lastPayment()
-	r.mol.set(first, "paid", "mdt_1")
+	r.mol.Set(first, "paid", "mdt_1")
 	r.bill.Webhook(ctx, first)
 	old := r.plan(t).MollieSubscription
 	// fail, pay now: a new subscription
-	r.bill.Webhook(ctx, r.mol.charge(old, "failed"))
+	r.bill.Webhook(ctx, r.mol.Charge(old, "failed"))
 	r.bill.PayNow(ctx, r.venue, r.payer)
 	pn := r.lastPayment()
-	r.mol.set(pn, "paid", "mdt_2")
+	r.mol.Set(pn, "paid", "mdt_2")
 	r.bill.Webhook(ctx, pn)
 	cur := r.plan(t)
 	// the old charge comes through late: refunded; then the bank takes it back too
-	late := r.mol.charge(old, "paid")
+	late := r.mol.Charge(old, "paid")
 	r.bill.Webhook(ctx, late)
-	r.mol.mu.Lock()
-	r.mol.payments[late].AmountChargedBack = &mollie.Amount{Currency: "EUR", Value: "29.00"}
-	r.mol.mu.Unlock()
+	r.mol.Mu.Lock()
+	r.mol.Payments[late].AmountChargedBack = &mollie.Amount{Currency: "EUR", Value: "29.00"}
+	r.mol.Mu.Unlock()
 	r.bill.Webhook(ctx, late)
-	if p := r.plan(t); p.PastDueSince != nil || p.MollieSubscription != cur.MollieSubscription || r.mol.subs[cur.MollieSubscription].Status != "active" {
+	if p := r.plan(t); p.PastDueSince != nil || p.MollieSubscription != cur.MollieSubscription || r.mol.Subs[cur.MollieSubscription].Status != "active" {
 		t.Fatalf("running plan touched: %+v", p)
 	}
 

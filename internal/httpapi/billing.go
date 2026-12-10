@@ -3,9 +3,11 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/STGime/booker/internal/store"
 	"log/slog"
 	"net/http"
 	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/STGime/booker/internal/billing"
@@ -31,6 +33,17 @@ type BillingView struct {
 	Payments []BillingPaymentView `json:"payments"`
 }
 
+// InvoiceView: an invoice as the venue sees it (the PDF from
+// …/billing/invoices/{number}).
+type InvoiceView struct {
+	Number   int64     `json:"number"`
+	No       string    `json:"no"` // as printed, e.g. TB-2026-000001
+	Amount   int       `json:"amount"`
+	Currency string    `json:"currency"`
+	IssuedAt time.Time `json:"issuedAt"`
+	Status   string    `json:"status"`
+}
+
 // BillingPaymentView: one payment as the venue sees it.
 type BillingPaymentView struct {
 	ID        string     `json:"id"`
@@ -41,6 +54,8 @@ type BillingPaymentView struct {
 	Status    string     `json:"status"`
 	CreatedAt time.Time  `json:"createdAt"`
 	PaidAt    *time.Time `json:"paidAt,omitempty"`
+	// Invoice of a paid payment.
+	Invoice *InvoiceView `json:"invoice,omitempty"`
 }
 
 func (a *API) billingView(w http.ResponseWriter, r *http.Request) {
@@ -57,6 +72,15 @@ func (a *API) billingView(w http.ResponseWriter, r *http.Request) {
 	}
 	out := BillingView{Access: booking.AccessOf(p, a.svc.Now()), Plan: p.Plan, Tier: p.Tier, TrialEnds: p.TrialEnds, PaidUntil: p.PaidUntil,
 		CanceledAt: p.CanceledAt, Subscribed: p.MollieSubscription != "", Tiers: billing.Tiers, Online: a.cfg.Billing.Online(), Payments: []BillingPaymentView{}}
+	invs, err := a.svc.Store.VenueInvoices(r.Context(), venueID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	byPay := map[string]*InvoiceView{}
+	for _, inv := range invs {
+		byPay[inv.PaymentID] = &InvoiceView{Number: inv.Number, No: billing.InvoiceNo(inv), Amount: inv.Amount, Currency: inv.Currency, IssuedAt: inv.IssuedAt, Status: inv.Status}
+	}
 	for _, x := range ps {
 		if len(out.Payments) == 24 {
 			break
@@ -65,7 +89,7 @@ func (a *API) billingView(w http.ResponseWriter, r *http.Request) {
 			continue // setting up a method, abandoned checkouts
 		}
 		out.Payments = append(out.Payments, BillingPaymentView{ID: x.ID, Purpose: x.Purpose, Tier: x.Tier, Amount: x.Amount, Currency: x.Currency,
-			Status: x.Status, CreatedAt: x.CreatedAt, PaidAt: x.PaidAt})
+			Status: x.Status, CreatedAt: x.CreatedAt, PaidAt: x.PaidAt, Invoice: byPay[x.ID]})
 	}
 	writeJSON(w, 200, out)
 }
@@ -143,7 +167,7 @@ func (a *API) billingResume(w http.ResponseWriter, r *http.Request) {
 }
 
 // mollieID: a payment id as Mollie writes them.
-var mollieID = regexp.MustCompile(`^tr_[A-Za-z0-9]{4,40}$`)
+var mollieID = regexp.MustCompile(`^tr_[A-Za-z0-9]{1,40}$`)
 
 // mollieWebhook: Mollie posts an id (form field "id"). Always 200: Mollie
 // retries anything else, and an id that isn't ours changes nothing.
@@ -188,4 +212,112 @@ func (a *API) billingNotify(ctx context.Context, venueID, kind string) {
 			a.sendPlatform(ctx, kind, v.DefaultLang, m.Email, venueID, d)
 		}
 	}
+}
+
+// invoicePaid issues the invoice of a payment that went through and emails
+// it to who paid, with a copy to accounting (once each).
+func (a *API) invoicePaid(ctx context.Context, p store.BillingPayment) {
+	inv, err := a.cfg.Billing.Issue(ctx, p)
+	if err != nil {
+		slog.Error("billing: invoice", "payment", p.ID, "err", err)
+		return
+	}
+	n := a.cfg.Notifier
+	if n == nil || inv.MailedAt != nil {
+		return
+	}
+	lang := "en"
+	if e, err := a.svc.Engine(ctx, p.VenueID); err == nil {
+		lang = e.Venue().DefaultLang
+	}
+	d := notify.PlatformData{Venue: inv.BuyerName, InvoiceNo: billing.InvoiceNo(inv), Amount: billing.FormatMoney(inv.Amount, inv.Currency), Path: "#settings/billing"}
+	a.mails.Add(1)
+	go func() {
+		defer a.mails.Done()
+		ctx := context.WithoutCancel(ctx)
+		sent := false
+		for _, to := range []struct{ addr, id string }{{inv.BuyerEmail, "invoice-" + inv.ID}, {billing.AccountingCopy, "invoice-" + inv.ID + "-copy"}} {
+			if to.addr == "" {
+				continue
+			}
+			err := n.SendPlatform(ctx, "platform_invoice", lang, to.addr, p.VenueID, to.id, d)
+			if err != nil && !errors.Is(err, store.ErrConflict) {
+				slog.Warn("billing: invoice email", "invoice", inv.ID, "to", to.id, "err", err)
+				continue
+			}
+			sent = sent || to.addr == inv.BuyerEmail
+		}
+		if sent {
+			now := a.svc.Now().UTC()
+			inv.MailedAt = &now
+			_ = a.svc.Store.UpdateInvoice(ctx, inv)
+		}
+	}()
+}
+
+// invoicePDF: one of the venue's invoices as a PDF.
+func (a *API) invoicePDF(w http.ResponseWriter, r *http.Request) {
+	num, err := strconv.ParseInt(r.PathValue("number"), 10, 64)
+	if err != nil || num <= 0 {
+		fail(w, store.ErrNotFound)
+		return
+	}
+	invs, err := a.svc.Store.VenueInvoices(r.Context(), r.PathValue("venue"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	for _, inv := range invs {
+		if inv.Number != num {
+			continue
+		}
+		pdf, err := billing.RenderInvoice(inv)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Content-Disposition", `attachment; filename="`+billing.InvoiceNo(inv)+`.pdf"`)
+		w.Header().Set("Cache-Control", "private, no-store")
+		_, _ = w.Write(pdf)
+		return
+	}
+	fail(w, store.ErrNotFound)
+}
+
+// missingInvoices: paid payments of the last days without an invoice (the
+// issuer failed, or its email didn't go out) get it now.
+func (a *API) missingInvoices(ctx context.Context) (errs []error) {
+	if !a.cfg.Billing.Online() {
+		return nil
+	}
+	ps, err := a.svc.Store.Plans(ctx)
+	if err != nil {
+		return []error{err}
+	}
+	for _, p := range ps {
+		if p.MollieCustomer == "" {
+			continue
+		}
+		pays, err := a.svc.Store.VenueBillingPayments(ctx, p.ID)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		for _, x := range pays {
+			if x.Status != "paid" || x.Amount <= 0 || x.PaidAt == nil || a.svc.Now().Sub(*x.PaidAt) > 30*24*time.Hour || a.svc.Now().Sub(*x.PaidAt) < 15*time.Minute {
+				continue
+			}
+			inv, err := a.svc.Store.InvoiceByPayment(ctx, x.ID)
+			if err == nil && inv.MailedAt != nil {
+				continue
+			}
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				errs = append(errs, err)
+				continue
+			}
+			a.invoicePaid(ctx, x)
+		}
+	}
+	return errs
 }

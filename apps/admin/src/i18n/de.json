@@ -1147,5 +1147,10 @@
   "payStatus_failed": "fehlgeschlagen",
   "payStatus_charged_back": "zurückgebucht",
   "payStatus_refunded": "erstattet",
-  "billingReturned": "Danke! Deine Zahlung wird bestätigt – das dauert ein paar Sekunden."
+  "billingReturned": "Danke! Deine Zahlung wird bestätigt – das dauert ein paar Sekunden.",
+  "email_kind_platform_invoice": "Rechnung",
+  "email_desc_platform_invoice": "An die zahlende Person nach jeder Zahlung, mit der Rechnungsnummer (eine Kopie geht an die Buchhaltung).",
+  "ph_invoice_no": "Rechnungsnummer",
+  "ph_amount": "Bezahlter Betrag",
+  "billingInvoice": "Rechnung"
 }

@@ -144,7 +144,7 @@ func (s *Service) firstPayment(ctx context.Context, p *store.Plan, venueName str
 	if err != nil {
 		return "", err
 	}
-	desc := fmt.Sprintf("%s %s – %s", brand.Get().Name, strings.ToUpper(t.ID[:1])+t.ID[1:], venueName)
+	desc := fmt.Sprintf("%s %s – %s", brand.Get().Name, title(t.ID), venueName)
 	if purpose == PurposeMethod {
 		desc = fmt.Sprintf("%s – %s (new payment method)", brand.Get().Name, venueName)
 	}
@@ -357,7 +357,7 @@ func (s *Service) subscribe(ctx context.Context, p store.Plan, t Tier, mandate, 
 	}
 	sub, err := s.Mollie.CreateSubscription(ctx, p.MollieCustomer, mollie.SubscriptionCreateRequest{
 		Amount: mollie.AmountFromCents(t.Amount, t.Currency), Interval: "1 month", StartDate: start, MandateID: mandate,
-		Description: fmt.Sprintf("%s %s – %s", brand.Get().Name, strings.ToUpper(t.ID[:1])+t.ID[1:], name), WebhookURL: s.WebhookURL,
+		Description: fmt.Sprintf("%s %s – %s", brand.Get().Name, title(t.ID), name), WebhookURL: s.WebhookURL,
 		Metadata: map[string]string{"venue": p.ID, "tier": t.ID, "purpose": PurposeRecurring, "product": brand.Get().Slug},
 	}, mollie.WithIdempotencyKey(key))
 	if err != nil {
@@ -597,6 +597,9 @@ func (s *Service) chargeback(ctx context.Context, p store.Plan, rec store.Billin
 		(rec.Purpose == PurposeCheckout || rec.Purpose == PurposePayNow) && pay.MandateID != "" && pay.MandateID == p.MollieMandate
 	rec.Status = "charged_back"
 	if err := s.Svc.Store.PutBillingPayment(ctx, rec); err != nil {
+		return err
+	}
+	if err := s.MarkInvoice(ctx, pay.ID, "charged_back"); err != nil {
 		return err
 	}
 	if refunded || !current {

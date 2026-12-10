@@ -1147,5 +1147,10 @@
   "payStatus_failed": "failed",
   "payStatus_charged_back": "charged back",
   "payStatus_refunded": "refunded",
-  "billingReturned": "Thanks! Your payment is being confirmed – this takes a few seconds."
+  "billingReturned": "Thanks! Your payment is being confirmed – this takes a few seconds.",
+  "email_kind_platform_invoice": "Invoice",
+  "email_desc_platform_invoice": "To whoever paid, after each payment, with the invoice number (a copy goes to accounting).",
+  "ph_invoice_no": "Invoice number",
+  "ph_amount": "Amount paid",
+  "billingInvoice": "Invoice"
 }
