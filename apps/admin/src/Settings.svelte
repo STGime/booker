@@ -895,9 +895,12 @@
   .hint, .muted { color: var(--muted); font-size: 0.85rem; }
   .hint { margin: -8px 0 16px; }
   .label + .hint { margin: 3px 0 8px; }
+  /* a hint under a checkbox: below it, lined up with the label text */
+  .check + .hint { margin: 6px 0 16px 28px; font-size: 0.95rem; line-height: 1.5; max-width: 72ch; }
   .fieldnote { margin: 10px 0 0; max-width: 70ch; }  /* under a field label: no overlap */
   label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); }
-  .check { flex-direction: row; align-items: center; gap: 6px; color: var(--ink); font-size: 0.88rem; }
+  .check { flex-direction: row; align-items: center; gap: 10px; color: var(--ink); font-size: 0.95rem; line-height: 1.4; }
+  .check input[type='checkbox'] { width: 18px; height: 18px; margin: 0; flex: none; }
   .inline { flex-direction: row; align-items: center; gap: 6px; }
   .grid3 input:not([type=checkbox]), .grid3 select { height: 42px; box-sizing: border-box; }
   .grid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px 20px; align-items: end; }
