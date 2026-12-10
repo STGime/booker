@@ -75,6 +75,7 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     decline: (id, notify) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/decline${qs({ notify: mail(notify) })}`),
     stage: (id, stage) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/stage`, { stage }),
     emails: (id) => req('GET', `${a}/bookings/${encodeURIComponent(id)}/emails`),
+    history: (id) => req('GET', `${a}/bookings/${encodeURIComponent(id)}/history`).then((d) => d.history || []),
     resendEmail: (id, kind) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/emails`, { kind }),
     emailDefaults: () => req('GET', `${v}/emails/defaults`),
     platformVenues: () => req('GET', `${root}/v1/platform/venues`).then((d) => d.venues),

@@ -178,6 +178,27 @@ func TestAccountsAndRoles(t *testing.T) {
 	if code := call(t, "POST", base+"/v1/admin/bookings/"+b.ID+"/cancel", "tok-staff", nil, nil); code != 200 {
 		t.Fatalf("staff cancels: %d", code)
 	}
+	// the booking's history says who did it (#29); a stranger can't read it
+	var hist struct {
+		History []struct{ Actor, Action, Detail string }
+	}
+	for i := 0; i < 50; i++ { // written in the background
+		call(t, "GET", base+"/v1/admin/bookings/"+b.ID+"/history", "tok-staff", nil, &hist)
+		if len(hist.History) >= 2 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(hist.History) != 2 || hist.History[0].Action != "created" || hist.History[1].Action != "cancelled" ||
+		hist.History[0].Actor != "staff@x.test" || hist.History[1].Actor != "staff@x.test" || !strings.Contains(hist.History[0].Detail, "2026-12-05") {
+		t.Fatalf("history: %+v", hist)
+	}
+	if strings.Contains(hist.History[0].Detail, "Anna") || strings.Contains(hist.History[0].Detail, "anna@") {
+		t.Fatal("guest data in the history")
+	}
+	if code := call(t, "GET", base+"/v1/admin/bookings/"+b.ID+"/history", "tok-other", nil, nil); code != 403 {
+		t.Fatalf("stranger reads history: %d", code)
+	}
 	if code := call(t, "POST", base+"/v1/admin/bookings/"+b.ID+"/cancel", "tok-other", nil, nil); code != 403 {
 		t.Fatalf("stranger cancels via booking route: %d", code)
 	}

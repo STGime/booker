@@ -107,6 +107,7 @@ func (a *API) transfers(ctx context.Context) (errs []error) {
 				continue
 			}
 			a.fireHooks(ctx, vid, webhook.Cancelled, got.ID)
+			a.audit(ctx, AuditTransferMissed, "system", got)
 			if n != nil && engine.ValidEmail(got.Email) {
 				if _, err := n.Send(ctx, got, "transfer_cancelled", "tcan-"+got.ID); err != nil &&
 					!errors.Is(err, store.ErrConflict) && !errors.Is(err, notify.ErrSkipped) && !errors.Is(err, notify.ErrNotPaid) {
