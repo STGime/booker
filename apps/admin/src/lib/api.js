@@ -83,6 +83,9 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     emailDefaults: () => req('GET', `${v}/emails/defaults`),
     platformVenues: () => req('GET', `${root}/v1/platform/venues`).then((d) => d.venues),
     platformOverview: () => req('GET', `${root}/v1/platform/overview`),
+    // superusers open a venue they don't belong to with a reason (logged)
+    grantAccess: (venue, reason) => req('POST', `${root}/v1/platform/venues/${encodeURIComponent(venue)}/access`, { reason }),
+    accessLog: () => req('GET', `${v}/access-log`).then((d) => d.entries),
     platformSnooze: (key, days) => req('POST', `${root}/v1/platform/attention/snooze`, { key, days }),
     setPlan: (venue, plan, trialEndDate) => req('PUT', `${root}/v1/platform/venues/${encodeURIComponent(venue)}/plan`, { plan, trialEndDate }),
     removeWaitlist: (id) => req('DELETE', `${root}/v1/platform/waitlist/${encodeURIComponent(id)}`),

@@ -78,7 +78,8 @@ func TestClosedVenue(t *testing.T) {
 	if code := call(t, "GET", adminURL+"/billingx", "tok-owner", nil, nil); code != 402 && code != 404 {
 		t.Fatalf("billingx: %d", code)
 	}
-	// the platform still gets in
+	// the platform still gets in (with a logged reason)
+	call(t, "POST", strings.Replace(adminURL, "/admin/venues/", "/platform/venues/", 1)+"/access", "tok-boss", map[string]string{"reason": "Zahlung prüfen"}, nil)
 	if code := call(t, "GET", adminURL+"/bookings?from=2026-12-12&to=2026-12-13", "tok-boss", nil, nil); code != 200 {
 		t.Fatalf("superuser: %d", code)
 	}

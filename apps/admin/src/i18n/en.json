@@ -1208,5 +1208,15 @@
   "attnReason_payment_failed": "payment failed",
   "attnOpenQuestion": "Open questions",
   "attnSnooze1": "Snooze 1 day",
-  "attnSnooze7": "Snooze 7 days"
+  "attnSnooze7": "Snooze 7 days",
+  "accessReasonTitle": "Opening {venue}",
+  "accessReasonLead": "You are not on this venue's team. Say why you open its data: the reason is logged, the venue's admins can see it, and access lasts two hours.",
+  "accessReason": "Reason",
+  "accessReasonOpen": "Open venue",
+  "accessLogTitle": "Access by the platform team",
+  "accessLogLead": "Each time someone of the {product} team opens your venue's data, they first say why. This is the log.",
+  "accessLogNone": "Nobody of the platform team has opened your venue's data.",
+  "accessLogWhen": "When",
+  "accessLogWho": "Who",
+  "accessLogWhy": "Why"
 }

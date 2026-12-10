@@ -14,6 +14,7 @@ import (
 
 // Memory is an in-memory Store for tests and local demos.
 type Memory struct {
+	accessLog map[string]AccessLogEntry
 	threads   map[string]Thread
 	tmsgs     map[string]ThreadMessage
 	treads    map[string]ThreadRead
@@ -50,7 +51,7 @@ type Memory struct {
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
 	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, audit: map[string]AuditEntry{}, push: map[string]PushSub{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, invites: map[string]Invite{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, payments: map[string]BillingPayment{}, invoices: map[string]Invoice{}, settings: map[string][]byte{}, members: map[string]Membership{},
-		threads: map[string]Thread{}, tmsgs: map[string]ThreadMessage{}, treads: map[string]ThreadRead{}}
+		threads: map[string]Thread{}, accessLog: map[string]AccessLogEntry{}, tmsgs: map[string]ThreadMessage{}, treads: map[string]ThreadRead{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -1441,5 +1442,38 @@ func sortMessages(ms []ThreadMessage) {
 			return ms[i].CreatedAt.Before(ms[j].CreatedAt)
 		}
 		return ms[i].ID < ms[j].ID
+	})
+}
+
+func (m *Memory) InsertAccessLog(_ context.Context, e AccessLogEntry) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.accessLog[e.ID]; ok {
+		return ErrConflict
+	}
+	m.accessLog[e.ID] = e
+	return nil
+}
+
+func (m *Memory) VenueAccessLog(_ context.Context, venueID string) ([]AccessLogEntry, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []AccessLogEntry{}
+	for _, e := range m.accessLog {
+		if e.VenueID == venueID {
+			out = append(out, e)
+		}
+	}
+	sortAccessLog(out)
+	return out, nil
+}
+
+// newest first (ties: id)
+func sortAccessLog(es []AccessLogEntry) {
+	sort.Slice(es, func(i, j int) bool {
+		if !es[i].At.Equal(es[j].At) {
+			return es[i].At.After(es[j].At)
+		}
+		return es[i].ID < es[j].ID
 	})
 }

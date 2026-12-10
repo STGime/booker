@@ -189,11 +189,7 @@ func (a *API) person(h http.HandlerFunc) http.HandlerFunc {
 func (a *API) venueAccess(need string, keys bool, h http.HandlerFunc) http.HandlerFunc {
 	return a.auth(keys, func(w http.ResponseWriter, r *http.Request) {
 		p := who(r)
-		if p.Super {
-			h(w, r)
-			return
-		}
-		if p.DemoVenue != "" {
+		if p.DemoVenue != "" && !p.Super {
 			a.demoAccess(w, r, keys, h)
 			return
 		}
@@ -205,6 +201,14 @@ func (a *API) venueAccess(need string, keys bool, h http.HandlerFunc) http.Handl
 				return
 			}
 			venueID = b.VenueID
+		}
+		if p.Super {
+			// a venue they don't belong to: only with a logged reason
+			if !a.superMayOpen(w, r, p, venueID) {
+				return
+			}
+			h(w, r)
+			return
 		}
 		role := ""
 		if p.Key != nil {
