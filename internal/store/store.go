@@ -219,6 +219,11 @@ type Store interface {
 	// one); Erasures lists a venue's.
 	PutErasure(ctx context.Context, e Erasure) error
 	Erasures(ctx context.Context, venueID string) ([]Erasure, error)
+	// PutOptOut records a newsletter withdrawal (again: its time moves to
+	// the later one); OptOuts lists a venue's. Kept outside backups and
+	// when a venue's data is wiped, like erasures.
+	PutOptOut(ctx context.Context, o OptOut) error
+	OptOuts(ctx context.Context, venueID string) ([]OptOut, error)
 	// API keys for integrators: InsertAPIKey (ErrConflict for an existing
 	// id), GetAPIKey by id (the secret's hash), a venue's keys, and
 	// UpdateAPIKey of the named fields (revoked_at, last_used_at).
@@ -410,7 +415,9 @@ type Consent struct {
 	Text      string `json:"text"` // the consent text the guest ticked
 	// Nonce: with the server's newsletter key it gives the link's secret
 	// (booking.Service.NewsletterToken); useless without that key.
-	Nonce          string     `json:"nonce,omitempty"`
+	Nonce string `json:"nonce,omitempty"`
+	// Proof: a MAC over the confirmation (booking.Service.ConsentValid).
+	Proof          string     `json:"proof,omitempty"`
 	AskedAt        time.Time  `json:"askedAt"`
 	ConfirmedAt    *time.Time `json:"confirmedAt,omitempty"`
 	UnsubscribedAt *time.Time `json:"unsubscribedAt,omitempty"`
@@ -452,6 +459,22 @@ type Erasure struct {
 	VenueID   string    `json:"venue_id"`
 	Key       string    `json:"guest_key"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+// OptOut records that an email address withdrew its newsletter consent at
+// a venue, so a restore of an older backup can't bring the subscription
+// back. It holds a hash of the address only (OptOutHash).
+type OptOut struct {
+	ID        string    `json:"id"` // venue id + "-" + email hash
+	VenueID   string    `json:"venue_id"`
+	EmailHash string    `json:"email_hash"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// OptOutHash: the hash an OptOut keeps of an email address.
+func OptOutHash(email string) string {
+	h := sha256.Sum256([]byte("optout\x00" + strings.ToLower(strings.TrimSpace(email))))
+	return hex.EncodeToString(h[:16])
 }
 
 // Email statuses.

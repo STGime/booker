@@ -22,6 +22,7 @@ type Memory struct {
 	locks     map[string]LockRow
 	notes     map[string]GuestNote
 	erasures  map[string]Erasure
+	optOuts   map[string]OptOut
 	apiKeys   map[string]APIKey
 	waitlist  map[string]WaitlistEntry
 	claims    map[string]time.Time
@@ -40,7 +41,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, settings: map[string][]byte{}, members: map[string]Membership{}}
 }
 
 func (m *Memory) GetVenue(_ context.Context, id string) (engine.Venue, error) {
@@ -361,6 +362,29 @@ func (m *Memory) Erasures(_ context.Context, venueID string) ([]Erasure, error) 
 	for _, e := range m.erasures {
 		if e.VenueID == venueID {
 			out = append(out, e)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func (m *Memory) PutOptOut(_ context.Context, o OptOut) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	o.ID = o.VenueID + "-" + o.EmailHash
+	if old, ok := m.optOuts[o.ID]; !ok || o.CreatedAt.After(old.CreatedAt) {
+		m.optOuts[o.ID] = o
+	}
+	return nil
+}
+
+func (m *Memory) OptOuts(_ context.Context, venueID string) ([]OptOut, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []OptOut{}
+	for _, o := range m.optOuts {
+		if o.VenueID == venueID {
+			out = append(out, o)
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
@@ -894,6 +918,11 @@ func (m *Memory) DeleteVenue(ctx context.Context, venueID string) error {
 	for k, x := range m.erasures {
 		if x.VenueID == venueID {
 			delete(m.erasures, k)
+		}
+	}
+	for k, x := range m.optOuts {
+		if x.VenueID == venueID {
+			delete(m.optOuts, k)
 		}
 	}
 	for k, x := range m.hooks {

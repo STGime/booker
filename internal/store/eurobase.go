@@ -135,6 +135,7 @@ func (s *Eurobase) schema() map[string][]col {
 		// member_id, not user_id: that column is the RLS owner
 		s.t("memberships"): {id, txt("venue_id"), txt("member_id"), txt("email"), txt("role"), ts("created_at"), owner},
 		s.t("erasures"):    {id, txt("venue_id"), txt("guest_key"), ts("created_at"), owner},
+		s.t("optouts"):     {id, txt("venue_id"), txt("email_hash"), ts("created_at"), owner},
 		s.t("plans"):       {id, txt("plan"), tsN("trial_ends"), ts("updated_at"), owner},
 		s.t("api_keys"): {id, txt("venue_id"), txt("name"), txt("prefix"), txt("scope"), txt("created_by"), ts("created_at"),
 			tsN("last_used_at"), tsN("revoked_at"), owner},
@@ -563,6 +564,24 @@ func (s *Eurobase) PutErasure(ctx context.Context, e Erasure) error {
 
 func (s *Eurobase) Erasures(ctx context.Context, venueID string) ([]Erasure, error) {
 	return list[Erasure](ctx, s, s.t("erasures"), url.Values{"venue_id": eq(venueID)})
+}
+
+func (s *Eurobase) PutOptOut(ctx context.Context, o OptOut) error {
+	o.ID = o.VenueID + "-" + o.EmailHash
+	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("optouts"), nil, o, nil)
+	if errors.Is(err, ErrConflict) { // recorded before: move the time forward, never back
+		old, err := list[OptOut](ctx, s, s.t("optouts"), url.Values{"id": eq(o.ID)})
+		if err != nil || len(old) == 1 && !o.CreatedAt.After(old[0].CreatedAt) {
+			return err
+		}
+		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("optouts")+"/"+url.PathEscape(o.ID), nil,
+			map[string]any{"created_at": o.CreatedAt}, nil)
+	}
+	return err
+}
+
+func (s *Eurobase) OptOuts(ctx context.Context, venueID string) ([]OptOut, error) {
+	return list[OptOut](ctx, s, s.t("optouts"), url.Values{"venue_id": eq(venueID)})
 }
 
 // Leases live in the locks table: id lease-<id>, key lease-<scope>.
@@ -1135,7 +1154,7 @@ func (s *Eurobase) DeleteVenue(ctx context.Context, venueID string) error {
 		}
 	}
 	// rows that DeleteVenueData keeps (the venue lives on there)
-	for _, table := range []string{"emails", "api_keys", "erasures", "webhooks", "webhook_deliveries"} {
+	for _, table := range []string{"emails", "api_keys", "erasures", "optouts", "webhooks", "webhook_deliveries"} {
 		type row struct {
 			ID string `json:"id"`
 		}

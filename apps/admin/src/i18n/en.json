@@ -874,5 +874,8 @@
   "hook_booking_confirmed": "Request confirmed",
   "hook_booking_changed": "Booking changed",
   "hook_booking_cancelled": "Booking cancelled",
-  "hook_booking_paid": "Deposit paid"
+  "hook_booking_paid": "Deposit paid",
+  "newsletterResend": "Send confirmation again",
+  "newsletterResent": "Confirmation email sent again.",
+  "err_too_soon": "Just sent – please try again in a few minutes."
 }

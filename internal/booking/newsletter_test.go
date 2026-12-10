@@ -251,3 +251,94 @@ func TestNewsletterSurvivesRestoreAndMerge(t *testing.T) {
 	}
 	_ = mem
 }
+
+func TestNewsletterOptOutLogAndProof(t *testing.T) {
+	s, mem, _ := setup(t, newsletterOn)
+	const venue = "schwarzlicht-insel"
+	r := req("bowling", 4, 60, at(16, 0))
+	r.Newsletter = true
+	b, err := s.Book(ctx, venue, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok := nlToken(t, s, b)
+	if _, _, err := s.NewsletterAction(ctx, b.ID, tok, booking.NewsletterConfirm); err != nil {
+		t.Fatal(err)
+	}
+	if c := consentOf(t, s, b); c.Proof == "" || !s.ConsentValid(ctx, venue, c) {
+		t.Fatalf("no proof: %+v", c)
+	}
+	subs, _ := s.NewsletterSubscribers(ctx, venue)
+	if len(subs) != 1 {
+		t.Fatalf("subscribers: %+v", subs)
+	}
+	info, _ := s.CreateBackup(ctx, venue, "manual")
+	data, _ := s.BackupFile(ctx, venue, info.Name)
+
+	// unsubscribed after the backup: logged outside the venue's data
+	if _, _, err := s.NewsletterAction(ctx, b.ID, tok, booking.NewsletterUnsubscribe); err != nil {
+		t.Fatal(err)
+	}
+	if os, _ := mem.OptOuts(ctx, venue); len(os) != 1 || os[0].EmailHash != store.OptOutHash(b.Email) {
+		t.Fatalf("opt-out log: %+v", os)
+	}
+	// restored twice (as after a restore that failed halfway): still unsubscribed
+	for i := 0; i < 2; i++ {
+		if _, err := s.RestoreBackup(ctx, venue, data); err != nil {
+			t.Fatal(err)
+		}
+		if c := consentOf(t, s, b); c.Status != store.ConsentUnsubscribed {
+			t.Fatalf("restore %d: %+v", i, c)
+		}
+	}
+
+	// a confirmed consent typed into a backup has no proof: dropped on restore
+	r2 := req("bowling", 4, 60, at(18, 0))
+	r2.Email, r2.Newsletter = "forged@example.com", true
+	b2, _ := s.Book(ctx, venue, r2)
+	n, _ := mem.GetGuestNote(ctx, venue, b2.GuestKey)
+	now := s.Now().UTC()
+	n.Profile.Newsletter.Status, n.Profile.Newsletter.ConfirmedAt = store.ConsentConfirmed, &now
+	_ = mem.PutGuestNote(ctx, n)
+	if subs, _ := s.NewsletterSubscribers(ctx, venue); len(subs) != 0 {
+		t.Fatalf("forged consent exported: %+v", subs)
+	}
+	info2, _ := s.CreateBackup(ctx, venue, "manual")
+	data2, _ := s.BackupFile(ctx, venue, info2.Name)
+	if _, err := s.RestoreBackup(ctx, venue, data2); err != nil {
+		t.Fatal(err)
+	}
+	if c := consentOf(t, s, b2); c != nil {
+		t.Fatalf("forged consent kept: %+v", c)
+	}
+
+	// staff withdrawals are logged too
+	r3 := req("bowling", 4, 60, at(20, 0))
+	r3.Email, r3.Newsletter = "third@example.com", true
+	b3, _ := s.Book(ctx, venue, r3)
+	if _, err := s.WithdrawNewsletter(ctx, venue, b3.GuestKey); err != nil {
+		t.Fatal(err)
+	}
+	if os, _ := mem.OptOuts(ctx, venue); len(os) != 2 {
+		t.Fatalf("staff opt-out: %+v", os)
+	}
+}
+
+func TestNewsletterResendBooking(t *testing.T) {
+	s, _, _ := setup(t, newsletterOn)
+	const venue = "schwarzlicht-insel"
+	r := req("bowling", 4, 60, at(16, 0))
+	r.Newsletter = true
+	b, _ := s.Book(ctx, venue, r)
+	got, err := s.NewsletterResendBooking(ctx, venue, b.GuestKey)
+	if err != nil || got.ID != b.ID {
+		t.Fatalf("resend: %+v %v", got, err)
+	}
+	_, _, _ = s.NewsletterAction(ctx, b.ID, nlToken(t, s, b), booking.NewsletterConfirm)
+	if _, err := s.NewsletterResendBooking(ctx, venue, b.GuestKey); !errors.Is(err, booking.ErrNotPending) || booking.ErrorCode(err) != "wrong_state" {
+		t.Fatalf("confirmed: %v", err)
+	}
+	if _, err := s.NewsletterResendBooking(ctx, venue, "0000000000000000000000ff"); !errors.Is(err, booking.ErrNotPending) {
+		t.Fatalf("unknown guest: %v", err)
+	}
+}

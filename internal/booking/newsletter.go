@@ -226,9 +226,15 @@ func (s *Service) NewsletterAction(ctx context.Context, bookingID, token, action
 		return b, c.Status, ErrNewsletterLink // withdrawn: only a new request subscribes again
 	case action == NewsletterConfirm:
 		c.Status, c.ConfirmedAt = store.ConsentConfirmed, &now
+		if c.Proof, err = s.consentProof(ctx, b.VenueID, c); err != nil {
+			return b, "", err
+		}
 	case c.Status == store.ConsentUnsubscribed:
 		return b, c.Status, nil
 	default:
+		if err := s.optOut(ctx, b.VenueID, c.Email, now); err != nil {
+			return b, "", err
+		}
 		c.Status, c.UnsubscribedAt = store.ConsentUnsubscribed, &now
 	}
 	n.UpdatedAt = s.Now()
@@ -256,6 +262,9 @@ func (s *Service) WithdrawNewsletter(ctx context.Context, venueID, key string) (
 	}
 	if c := n.Profile.NewsletterConsent(); c != nil && c.Status != store.ConsentUnsubscribed {
 		now := s.Now().UTC()
+		if err := s.optOut(ctx, venueID, c.Email, now); err != nil {
+			return Guest{}, err
+		}
 		c.Status, c.UnsubscribedAt = store.ConsentUnsubscribed, &now
 		n.UpdatedAt = s.Now()
 		if err := s.Store.PutGuestNote(ctx, n); err != nil {
@@ -286,7 +295,7 @@ func (s *Service) NewsletterSubscribers(ctx context.Context, venueID string) ([]
 	out := []Subscriber{}
 	for k, n := range ns {
 		c := n.Profile.NewsletterConsent()
-		if c == nil || c.Status != store.ConsentConfirmed || c.ConfirmedAt == nil {
+		if !s.ConsentValid(ctx, venueID, c) {
 			continue
 		}
 		name := c.Name
@@ -349,18 +358,53 @@ func consentTime(c *store.Consent) time.Time {
 	return t
 }
 
-// keepWithdrawals: after a restore, consents withdrawn since the backup
-// stay withdrawn (by email address: keys may have changed). before: the
-// venue's records just before the restore.
-func (s *Service) keepWithdrawals(ctx context.Context, venueID string, before []store.GuestNote) error {
-	gone := map[string]*store.Consent{}
-	for _, n := range before {
-		if c := n.Profile.NewsletterConsent(); c != nil && c.Status == store.ConsentUnsubscribed {
-			gone[strings.ToLower(c.Email)] = c
-		}
-	}
-	if len(gone) == 0 {
+// optOut records a withdrawal outside the venue's data (and its backups),
+// so no restore can undo it.
+func (s *Service) optOut(ctx context.Context, venueID, email string, at time.Time) error {
+	if strings.TrimSpace(email) == "" {
 		return nil
+	}
+	return s.Store.PutOptOut(ctx, store.OptOut{VenueID: venueID, EmailHash: store.OptOutHash(email), CreatedAt: at.UTC()})
+}
+
+// consentProof: a MAC under the server's newsletter key over what the
+// guest confirmed. Only a real confirmation (the link from the email) can
+// make one, so a confirmed consent typed into a backup is recognised.
+func (s *Service) consentProof(ctx context.Context, venueID string, c *store.Consent) (string, error) {
+	key, err := s.newsletterKey(ctx)
+	if err != nil {
+		return "", err
+	}
+	if c.ConfirmedAt == nil {
+		return "", nil
+	}
+	text := sha256.Sum256([]byte(c.Text))
+	m := hmac.New(sha256.New, key)
+	fmt.Fprintf(m, "consent\x00%s\x00%s\x00%s\x00%s\x00%d\x00%d\x00%x", venueID, strings.ToLower(c.Email), c.BookingID, c.Nonce,
+		c.AskedAt.UnixNano(), c.ConfirmedAt.UnixNano(), text)
+	return hex.EncodeToString(m.Sum(nil)), nil
+}
+
+// ConsentValid reports whether a confirmed consent carries its proof.
+func (s *Service) ConsentValid(ctx context.Context, venueID string, c *store.Consent) bool {
+	if c == nil || c.Status != store.ConsentConfirmed || c.Proof == "" {
+		return false
+	}
+	want, err := s.consentProof(ctx, venueID, c)
+	return err == nil && hmac.Equal([]byte(want), []byte(c.Proof))
+}
+
+// keepWithdrawals: after a restore, consents withdrawn since (by the
+// opt-out log) stay withdrawn, and confirmed consents without a valid
+// proof (typed into a backup) are dropped.
+func (s *Service) keepWithdrawals(ctx context.Context, venueID string) error {
+	outs, err := s.Store.OptOuts(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	gone := map[string]time.Time{}
+	for _, o := range outs {
+		gone[o.EmailHash] = o.CreatedAt
 	}
 	ns, err := s.Store.GuestNotes(ctx, venueID)
 	if err != nil {
@@ -371,12 +415,42 @@ func (s *Service) keepWithdrawals(ctx context.Context, venueID string, before []
 		if c == nil || c.Status == store.ConsentUnsubscribed {
 			continue
 		}
-		if g := gone[strings.ToLower(c.Email)]; g != nil && !consentTime(g).Before(consentTime(c)) {
-			n.Profile.Newsletter = g
-			if err := s.Store.PutGuestNote(ctx, n); err != nil {
-				return err
-			}
+		switch at, ok := gone[store.OptOutHash(c.Email)]; {
+		case ok && !at.Before(consentTime(c)):
+			c.Status, c.UnsubscribedAt = store.ConsentUnsubscribed, &at
+		case c.Status == store.ConsentConfirmed && !s.ConsentValid(ctx, venueID, c):
+			slog.Warn("newsletter: restored consent without proof dropped", "venue", venueID)
+			n.Profile.Newsletter = nil
+		default:
+			continue
+		}
+		if err := s.Store.PutGuestNote(ctx, n); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// ErrNotPending: there is no unconfirmed newsletter request to remind of.
+var ErrNotPending = fmt.Errorf("%w: no unconfirmed newsletter request", ErrWrongState)
+
+// NewsletterResendBooking: the booking whose confirmation email a guest's
+// pending consent waits for (staff send it again with it).
+func (s *Service) NewsletterResendBooking(ctx context.Context, venueID, key string) (store.Booking, error) {
+	n, err := s.Store.GetGuestNote(ctx, venueID, key)
+	if errors.Is(err, store.ErrNotFound) {
+		return store.Booking{}, ErrNotPending
+	}
+	if err != nil {
+		return store.Booking{}, err
+	}
+	c := n.Profile.NewsletterConsent()
+	if c == nil || c.Status != store.ConsentPending || c.Nonce == "" {
+		return store.Booking{}, ErrNotPending
+	}
+	b, err := s.Store.GetBooking(ctx, c.BookingID)
+	if errors.Is(err, store.ErrNotFound) || err == nil && b.VenueID != venueID {
+		return store.Booking{}, ErrNotPending
+	}
+	return b, err
 }

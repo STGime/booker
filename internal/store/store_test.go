@@ -1041,3 +1041,42 @@ func TestStoreWebhooks(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreOptOuts(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			h := store.OptOutHash(" Ada@Example.com ")
+			if h != store.OptOutHash("ada@example.com") || strings.Contains(h, "ada") {
+				t.Fatalf("hash: %s", h)
+			}
+			if err := s.PutOptOut(ctx, store.OptOut{VenueID: "oa", EmailHash: h, CreatedAt: now}); err != nil {
+				t.Fatal(err)
+			}
+			// an earlier time never moves it back; a later one moves it on
+			_ = s.PutOptOut(ctx, store.OptOut{VenueID: "oa", EmailHash: h, CreatedAt: now.Add(-time.Hour)})
+			os, err := s.OptOuts(ctx, "oa")
+			if err != nil || len(os) != 1 || !os[0].CreatedAt.Equal(now) {
+				t.Fatalf("back: %+v %v", os, err)
+			}
+			_ = s.PutOptOut(ctx, store.OptOut{VenueID: "oa", EmailHash: h, CreatedAt: now.Add(time.Hour)})
+			if os, _ := s.OptOuts(ctx, "oa"); len(os) != 1 || !os[0].CreatedAt.Equal(now.Add(time.Hour)) {
+				t.Fatalf("forward: %+v", os)
+			}
+			if os, _ := s.OptOuts(ctx, "ob"); len(os) != 0 {
+				t.Fatalf("other venue: %+v", os)
+			}
+			_ = s.DeleteVenueData(ctx, "oa") // kept when the data is wiped (restores)
+			if os, _ := s.OptOuts(ctx, "oa"); len(os) != 1 {
+				t.Fatalf("after wipe: %+v", os)
+			}
+			if err := s.DeleteVenue(ctx, "oa"); err != nil {
+				t.Fatal(err)
+			}
+			if os, _ := s.OptOuts(ctx, "oa"); len(os) != 0 {
+				t.Fatalf("after delete: %+v", os)
+			}
+		})
+	}
+}

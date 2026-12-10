@@ -92,3 +92,41 @@ func TestNoNewsletterEmailWithoutPublicURL(t *testing.T) {
 		t.Fatalf("sent: %s", subjectsOf(got))
 	}
 }
+
+func TestResendNewsletter(t *testing.T) {
+	n, capt, s, c := setup(t, func(v *engine.Venue) {
+		v.Emails.StaffTo = nil
+		v.Newsletter = &engine.Newsletter{On: true}
+	})
+	n.PublicURL = "https://book.example"
+	r := bowl(sat(16), "anna@example.com", "en")
+	r.Newsletter = true
+	b, _ := s.Book(ctx, "schwarzlicht-insel", r)
+	n.Notify(ctx, notify.Booked, b, engine.Online, "", true)
+	if _, err := n.ResendNewsletter(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := n.ResendNewsletter(ctx, b); !errors.Is(err, notify.ErrTooSoon) {
+		t.Fatalf("again at once: %v", err)
+	}
+	c.set(c.now().Add(notify.ResendEvery))
+	if _, err := n.ResendNewsletter(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	ms := capt.To("anna@example.com")
+	nl := 0
+	for _, m := range ms {
+		if strings.Contains(m.Subject, "newsletter") {
+			nl++
+		}
+	}
+	if nl != 3 {
+		t.Fatalf("newsletter emails: %d (%s)", nl, subjectsOf(ms))
+	}
+	tok, _ := s.NewsletterToken(ctx, b)
+	_, _, _ = s.NewsletterAction(ctx, b.ID, tok, booking.NewsletterConfirm)
+	c.set(c.now().Add(notify.ResendEvery))
+	if _, err := n.ResendNewsletter(ctx, b); !errors.Is(err, booking.ErrNotPending) {
+		t.Fatalf("after confirming: %v", err)
+	}
+}

@@ -212,6 +212,33 @@ func (n *Notifier) newsletter(ctx context.Context, b store.Booking) {
 	}
 }
 
+// ResendNewsletter sends the newsletter confirmation of a pending consent
+// again (staff, when the guest says it never arrived). At most once per
+// ResendEvery: a repeat within it answers ErrTooSoon.
+// A send that failed is logged (the returned record) and retried later.
+func (n *Notifier) ResendNewsletter(ctx context.Context, b store.Booking) (store.Email, error) {
+	if n == nil || n.PublicURL == "" {
+		return store.Email{}, ErrSkipped
+	}
+	if ok, err := n.Svc.NewsletterPending(ctx, b); err != nil {
+		return store.Email{}, err
+	} else if !ok {
+		return store.Email{}, booking.ErrNotPending
+	}
+	id := fmt.Sprintf("nl-%s-r%d", b.ID, n.now().Unix()/int64(ResendEvery/time.Second))
+	rec, err := n.Send(ctx, b, "newsletter_confirm", id)
+	if errors.Is(err, store.ErrConflict) {
+		return rec, ErrTooSoon
+	}
+	return rec, err
+}
+
+// ResendEvery: the shortest time between two re-sends of a confirmation.
+const ResendEvery = 10 * time.Minute
+
+// ErrTooSoon: the same email was just sent again.
+var ErrTooSoon = errors.New("sent again a moment ago")
+
 // newsletterURL: the guest's page to confirm (or withdraw) the newsletter.
 func (n *Notifier) newsletterURL(ctx context.Context, b store.Booking) (string, error) {
 	t, err := n.Svc.NewsletterToken(ctx, b)

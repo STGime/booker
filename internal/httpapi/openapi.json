@@ -3884,12 +3884,61 @@
     "description": "Access: book."
    }
   },
+  "/v1/admin/venues/{venue}/guests/{key}/newsletter/resend": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Send the guest's newsletter confirmation email again (an unconfirmed request only; at most once per 10 minutes)",
+    "responses": {
+     "204": {
+      "description": "done"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "guest key from the guest list"
+     }
+    ],
+    "description": "Access: book. 409 wrong_state without an unconfirmed request; 429 too_soon right after another re-send.",
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "book"
+   }
+  },
   "/v1/admin/venues/{venue}/newsletter/subscribers": {
    "get": {
     "tags": [
      "admin"
     ],
-    "summary": "Guests who confirmed the newsletter (admin only), newest first: JSON, or with format=csv a file for a newsletter tool",
+    "summary": "Guests who confirmed the newsletter through the email link (admin only), newest first: JSON, or with format=csv a file for a newsletter tool",
     "responses": {
      "200": {
       "description": "OK",
@@ -7121,6 +7170,7 @@
      "error": {
       "type": "string",
       "enum": [
+       "too_soon",
        "unauthorized",
        "rate_limited",
        "not_found",
@@ -8837,6 +8887,10 @@
      "nonce": {
       "type": "string",
       "description": "internal: part of the email link (useless without the server key)"
+     },
+     "proof": {
+      "type": "string",
+      "description": "internal: proves the confirmation came from the email link"
      },
      "askedAt": {
       "type": "string",

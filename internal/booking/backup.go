@@ -337,11 +337,6 @@ func (s *Service) RestoreBackup(ctx context.Context, venueID string, data []byte
 		keepMark = true // half-restored: keep writes out until it is run again
 		return safety, err
 	}
-	// newsletter withdrawals made since the backup must survive it
-	before, err := s.Store.GuestNotes(ctx, venueID)
-	if err != nil {
-		return failed(err)
-	}
 	if err := s.Store.DeleteVenueData(ctx, venueID); err != nil {
 		return failed(err)
 	}
@@ -379,7 +374,8 @@ func (s *Service) RestoreBackup(ctx context.Context, venueID string, data []byte
 	if _, err := s.reapplyErasures(ctx, venueID); err != nil {
 		return failed(err)
 	}
-	if err := s.keepWithdrawals(ctx, venueID, before); err != nil {
+	// newsletter withdrawals made since the backup stay (opt-out log)
+	if err := s.keepWithdrawals(ctx, venueID); err != nil {
 		return failed(err)
 	}
 	return safety, nil

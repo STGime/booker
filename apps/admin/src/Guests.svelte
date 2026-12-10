@@ -163,6 +163,9 @@
       sel = { ...sel, guest: g };
     }, t('newsletterWithdrawn'));
   }
+  function resendNewsletter() {
+    act(() => client.resendNewsletter(sel.guest.key), t('newsletterResent'));
+  }
   async function subscribersCsv() {
     await act(async () => download(await client.newsletterCsv(), 'newsletter-subscribers.csv'), t('newsletterExported'));
   }
@@ -345,6 +348,7 @@
       {#if consent}
         <p class="consent" class:on={consent.status === 'confirmed'}>
           {t(`newsletter_${consent.status}`, { date: instant((consent.status === 'unsubscribed' && consent.unsubscribedAt) || (consent.status === 'confirmed' && consent.confirmedAt) || consent.askedAt) })}
+          {#if consent.status === 'pending'}<button class="link" disabled={busy} onclick={resendNewsletter}>{t('newsletterResend')}</button>{/if}
           {#if consent.status !== 'unsubscribed'}<button class="link" disabled={busy} onclick={withdrawNewsletter}>{t('newsletterWithdraw')}</button>{/if}
         </p>
       {/if}

@@ -152,6 +152,7 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
       const m = /filename\*=UTF-8''([^;]+)/i.exec(cd);
       return { blob: await res.blob(), name: m ? decodeURIComponent(m[1]) : 'export.xlsx' };
     },
+    resendNewsletter: (key) => req('POST', `${v}/guests/${encodeURIComponent(key)}/newsletter/resend`),
     withdrawNewsletter: (key) => req('POST', `${v}/guests/${encodeURIComponent(key)}/newsletter/withdraw`),
     // the confirmed newsletter subscribers as a CSV file (admin)
     newsletterCsv: async () => {

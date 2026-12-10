@@ -23,7 +23,7 @@ def obj(props, req=None, desc=None):
     if desc: o["description"] = desc
     return o
 
-ERROR_CODES = ["unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
+ERROR_CODES = ["too_soon", "unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_seating", "invalid_fields", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
                "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
@@ -157,7 +157,7 @@ schemas = {
                          "newsletter": {**ref("Consent"), "description": "read-only: only the guest gives consent (staff can withdraw it)"}},
                         desc="what staff keep about a guest beyond the bookings; one line of at most 200 characters per field"),
     "Consent": obj({"status": {**S, "enum": ["pending", "confirmed", "unsubscribed"]}, "email": S, "name": S, "bookingId": S, "lang": S,
-                    "text": {**S, "description": "the consent text the guest ticked"}, "nonce": {**S, "description": "internal: part of the email link (useless without the server key)"}, "askedAt": DT, "confirmedAt": DT, "unsubscribedAt": DT},
+                    "text": {**S, "description": "the consent text the guest ticked"}, "nonce": {**S, "description": "internal: part of the email link (useless without the server key)"}, "proof": {**S, "description": "internal: proves the confirmation came from the email link"}, "askedAt": DT, "confirmedAt": DT, "unsubscribedAt": DT},
                    desc="a guest's newsletter consent and its proof"),
     "Subscriber": obj({"key": S, "name": S, "email": S, "lang": S, "confirmedAt": DT}),
     "Webhook": obj({"id": S, "url": S, "events": arr({**S, "enum": ["booking.created", "booking.confirmed", "booking.changed", "booking.cancelled", "booking.paid"]}),
@@ -363,7 +363,9 @@ paths = {
         resp=ok(obj({"tags": arr(obj({"tag": S, "guests": I}))})), admin=True)},
     "/v1/admin/venues/{venue}/guests/{key}/newsletter/withdraw": {"post": op("admin", "Record that the guest no longer wants the newsletter (staff can't subscribe anyone)",
         [P_VENUE, P_KEY], resp=ok(ref("Guest")), admin=True)},
-    "/v1/admin/venues/{venue}/newsletter/subscribers": {"get": op("admin", "Guests who confirmed the newsletter (admin only), newest first: JSON, or with format=csv a file for a newsletter tool",
+    "/v1/admin/venues/{venue}/guests/{key}/newsletter/resend": {"post": op("admin", "Send the guest's newsletter confirmation email again (an unconfirmed request only; at most once per 10 minutes)",
+        [P_VENUE, P_KEY], admin=True, desc="409 wrong_state without an unconfirmed request; 429 too_soon right after another re-send.")},
+    "/v1/admin/venues/{venue}/newsletter/subscribers": {"get": op("admin", "Guests who confirmed the newsletter through the email link (admin only), newest first: JSON, or with format=csv a file for a newsletter tool",
         [P_VENUE, q("format", {**S, "enum": ["json", "csv"]})], resp=ok(obj({"subscribers": arr(ref("Subscriber"))})), admin=True)},
     "/v1/admin/venues/{venue}/guests/{key}/merge": {"post": op("admin", "Merge another guest into this one: bookings move, empty fields and the note are taken over, later bookings with the other email/phone land here",
         [P_VENUE, P_KEY], json_body(obj({"from": {**S, "description": "key of the guest to merge in"}}, ["from"])), ok(ref("Guest")), admin=True)},
