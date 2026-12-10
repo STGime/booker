@@ -778,5 +778,17 @@
   "cfg_alternatives_max": "{offer}: höchstens {max} Alternativen je Teil.",
   "cfg_alternative_twice": "{offer}: {type} steht doppelt da.",
   "cfg_alternative_rule": "{offer}: {type} kann {main} nicht ersetzen: Beide brauchen dieselbe Art, denselben Startabstand und dieselbe Einheit.",
-  "err_invalid_seating": "Diese Platzwahl gibt es für dieses Angebot nicht."
+  "err_invalid_seating": "Diese Platzwahl gibt es für dieses Angebot nicht.",
+  "offline": "offline",
+  "online": "online",
+  "offlineHint": "An diesem Tag nicht online buchbar; das Team kann es weiter buchen.",
+  "onlineBookable": "Online buchbar",
+  "offUntil": "Aus bis (einschl.)",
+  "offNote": "Notiz fürs Team",
+  "offNotePlaceholder": "z. B. Regen, Reparatur",
+  "offHint": "Gäste können es bis zum Datum nicht online buchen (oder bis ihr es wieder einschaltet: Datum leer lassen). Das Team kann es weiter buchen, bestehende Buchungen bleiben.",
+  "unitOnline": "Online buchbar: klicken zum Ausschalten (z. B. eine kaputte Bahn)",
+  "unitOffline": "Nicht online buchbar: klicken zum Einschalten",
+  "cfg_online_off_date": "{what}: „{date}“ ist kein gültiges Datum.",
+  "cfg_online_off_note": "{what}: Die Notiz darf höchstens {max} Zeichen haben."
 }

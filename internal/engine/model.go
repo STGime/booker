@@ -46,6 +46,39 @@ type ResourceType struct {
 	// combined only within one group; without, any tables may be combined and
 	// neighbours in the venue's order are preferred.
 	Combos [][]string `json:"combos,omitempty"`
+	// OnlineOff takes the whole type out of online booking (staff can still
+	// book it), e.g. the terrace when it rains.
+	OnlineOff *OnlineOff `json:"onlineOff,omitempty"`
+}
+
+// OnlineOff: not bookable online, open-ended or until and including a date
+// (YYYY-MM-DD, venue time); Note says why, for the team.
+type OnlineOff struct {
+	Until string `json:"until,omitempty"`
+	Note  string `json:"note,omitempty"`
+}
+
+// MaxOffNote: the longest note on an OnlineOff.
+const MaxOffNote = 200
+
+// On reports whether it applies on the business date (YYYY-MM-DD).
+func (o *OnlineOff) On(date string) bool {
+	return o != nil && (o.Until == "" || date <= o.Until)
+}
+
+func (o *OnlineOff) validate(what string) error {
+	if o == nil {
+		return nil
+	}
+	if o.Until != "" {
+		if d, err := time.Parse("2006-01-02", o.Until); err != nil || d.Format("2006-01-02") != o.Until {
+			return cfgErr("online_off_date", A{"what": what, "date": o.Until})
+		}
+	}
+	if len([]rune(o.Note)) > MaxOffNote {
+		return cfgErr("online_off_note", A{"what": what, "max": MaxOffNote})
+	}
+	return nil
 }
 
 // MaxComboSize: the most tables one combination group may hold;
@@ -68,6 +101,8 @@ type Resource struct {
 	Seats int `json:"seats,omitempty"`
 	// Sort decides allocation preference (lower first).
 	Sort int `json:"sort"`
+	// OnlineOff takes this unit out of online booking (a broken lane).
+	OnlineOff *OnlineOff `json:"onlineOff,omitempty"`
 }
 
 // Quantity says how many resources a requirement needs.
@@ -509,6 +544,9 @@ func (v *Venue) Validate() error {
 		if _, dup := types[t.ID]; dup {
 			return cfgErr("duplicate_type", A{"type": t.ID})
 		}
+		if err := t.OnlineOff.validate(t.ID); err != nil {
+			return err
+		}
 		types[t.ID] = t
 	}
 	counts := map[string]int{}
@@ -524,6 +562,9 @@ func (v *Venue) Validate() error {
 		t, ok := types[r.TypeID]
 		if !ok {
 			return cfgErr("resource_unknown_type", A{"resource": r.ID, "type": r.TypeID})
+		}
+		if err := r.OnlineOff.validate(r.ID); err != nil {
+			return err
 		}
 		if t.Pool && r.Capacity <= 0 {
 			return cfgErr("pool_capacity", A{"resource": r.ID})

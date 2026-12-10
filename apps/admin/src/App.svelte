@@ -541,6 +541,10 @@
     } catch {}
   }
 
+  // switched off for online booking on the shown day (type or unit)
+  const offOn = (o) => !!o && (!o.until || o.until >= day?.date);
+  const offOnline = (r) => offOn(r.type.onlineOff) || offOn(r.onlineOff);
+  const offNote = (r) => (offOn(r.onlineOff) ? r.onlineOff.note : r.type.onlineOff?.note) || '';
   function clickRow(e, r) {
     if (e.target !== e.currentTarget || justDragged || !canBook) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -651,7 +655,7 @@
           <div class="group">{name(r.type.name)}</div>
         {/if}
         <div class="row" role="row">
-          <div class="label">{r.name}{#if r.type.pool}<small> · {r.capacity}</small>{/if}</div>
+          <div class="label">{r.name}{#if r.type.pool}<small> · {r.capacity}</small>{/if}{#if offOnline(r)}<span class="offline" title={offNote(r) || t('offlineHint')}>{t('offline')}</span>{/if}</div>
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
           <div class="track" data-resource={r.id} onclick={(e) => clickRow(e, r)}>
             {#each labels as l}<span class="grid" style:left="{l.left}%"></span>{/each}
@@ -978,6 +982,7 @@
 
 <style>
   .demobar .linkish { background: none; border: 0; padding: 0; min-height: 0; color: var(--primary-ink); text-decoration: underline; cursor: pointer; font: inherit; }
+  .row .label .offline { margin-left: 6px; font-size: 0.7rem; padding: 1px 6px; border-radius: 999px; background: var(--paper-2); color: var(--muted); border: 1px solid var(--line); }
   .trialbar { background: #fff6d6; border-radius: 10px; padding: 8px 14px; margin: 10px 0 0; font-size: 0.9rem; }
   .trialbar.demobar { background: var(--primary-soft); display: flex; gap: 4px 12px; flex-wrap: wrap; align-items: center; }
   :global(body) { margin: 0; font: 400 16px/1.5 var(--sans); color: var(--ink); background: var(--paper); }
