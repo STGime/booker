@@ -92,6 +92,13 @@ func (a *API) cpAuth(need string, h http.HandlerFunc) http.HandlerFunc {
 			cpErr(w, 403, "forbidden", "this API key needs "+need+" access")
 			return
 		}
+		if acc, err := a.accessOf(r.Context(), k.VenueID); err != nil {
+			fail(w, err)
+			return
+		} else if !acc.Open() {
+			cpErr(w, 402, "payment-required", "this venue's plan has ended or a payment is overdue")
+			return
+		}
 		ctx := context.WithValue(r.Context(), cpKey{}, k)
 		ctx = context.WithValue(ctx, ctxKey{}, principal{UserID: "key:" + k.ID[:12], Email: "API key " + k.Name, Key: &k})
 		h(w, r.WithContext(ctx))

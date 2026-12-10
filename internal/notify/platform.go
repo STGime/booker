@@ -20,11 +20,12 @@ import (
 // Platform emails come from the product itself (not from a venue): to
 // venue owners and staff. They are sent on any plan; superusers edit their
 // texts (stored as the "platform-emails" setting).
-var PlatformKinds = []string{"platform_welcome", "platform_trial_ending", "platform_member_added", "platform_invite", "platform_message"}
+var PlatformKinds = []string{"platform_welcome", "platform_trial_ending", "platform_trial_ended", "platform_payment_overdue", "platform_locked",
+	"platform_plan_ended", "platform_member_added", "platform_invite", "platform_message"}
 
 // PlatformPlaceholders can be used in platform emails. button is a block:
 // a button that opens the admin app.
-var PlatformPlaceholders = []string{"venue", "role", "days", "trial_end", "subject", "message", "button", "brand", "email", "by"}
+var PlatformPlaceholders = []string{"venue", "role", "days", "trial_end", "lock_date", "subject", "message", "button", "brand", "email", "by"}
 
 const platformSetting = "platform-emails"
 
@@ -114,6 +115,7 @@ type PlatformData struct {
 	By        string         // platform_invite: who invited
 	Days      int            // platform_invite: days the invite is valid
 	Path      string         // the button's link: the app's address plus this (e.g. "?a=signup&email=…")
+	LockAt    *time.Time     // platform_payment_overdue: when the venue locks
 }
 
 // PlatformDailyLimit: automatic platform emails about one venue per day.
@@ -159,8 +161,16 @@ func (n *Notifier) RenderPlatform(ts map[string]engine.EmailTemplate, kind, lang
 	if kind == "platform_welcome" {
 		days = fmt.Sprint(booking.TrialDays)
 	}
+	lockDate := ""
+	if d.LockAt != nil {
+		loc := d.Loc
+		if loc == nil {
+			loc = berlin()
+		}
+		lockDate = w.date(d.LockAt.In(loc))
+	}
 	role := l["role_"+store.NormRole(d.Role)]
-	values := map[string]string{"venue": d.Venue, "role": role, "days": days, "trial_end": trialEnd,
+	values := map[string]string{"venue": d.Venue, "role": role, "days": days, "trial_end": trialEnd, "lock_date": lockDate,
 		"subject": d.Subject, "message": d.Message, "brand": br.Name, "button": "", "email": d.Email, "by": d.By}
 	if d.Days > 0 {
 		values["days"] = fmt.Sprint(d.Days)
@@ -331,6 +341,61 @@ func (n *Notifier) trialReminders(ctx context.Context) error {
 			err := n.SendPlatform(ctx, "platform_trial_ending", v.DefaultLang, m.Email, p.ID, id, PlatformData{Venue: v.Name, TrialEnds: p.TrialEnds, Loc: loc})
 			if err != nil && !errors.Is(err, store.ErrConflict) && !errors.Is(err, ErrSkipped) {
 				slog.Warn("trial reminder", "venue", p.ID, "err", err)
+			}
+		}
+	}
+	return nil
+}
+
+// billingNotices tells a venue's admins when it closes or will close:
+// the trial ended, the paid period of a cancelled plan ended, a charge is
+// overdue (day 1 and day 3, with the date it locks) and when it locked.
+// Once each (the email id says which).
+func (n *Notifier) billingNotices(ctx context.Context) error {
+	ps, err := n.Svc.Store.Plans(ctx)
+	if err != nil {
+		return err
+	}
+	now := n.now()
+	day := 24 * time.Hour
+	for _, p := range ps {
+		if store.IsSandbox(p.ID) {
+			continue
+		}
+		a := booking.AccessOf(p, now)
+		var kind, id string
+		d := PlatformData{TrialEnds: p.TrialEnds, LockAt: a.LockAt}
+		switch {
+		case a.Reason == "trial_ended" && now.Sub(*p.TrialEnds) < 7*day:
+			kind, id = "platform_trial_ended", fmt.Sprintf("trial-ended-%s-%d", p.ID, p.TrialEnds.Unix())
+		case a.Reason == "cancelled" && now.Sub(*p.PaidUntil) < 7*day:
+			kind, id = "platform_plan_ended", fmt.Sprintf("plan-ended-%s-%d", p.ID, p.PaidUntil.Unix())
+		case a.State == booking.AccessLocked && now.Sub(*p.PastDueSince) < (booking.GraceDays+7)*day:
+			kind, id = "platform_locked", fmt.Sprintf("locked-%s-%d", p.ID, p.PastDueSince.Unix())
+		case a.State == booking.AccessGrace && now.Sub(*p.PastDueSince) >= 3*day:
+			kind, id = "platform_payment_overdue", fmt.Sprintf("overdue-%s-%d-3", p.ID, p.PastDueSince.Unix())
+		case a.State == booking.AccessGrace && now.Sub(*p.PastDueSince) >= day:
+			kind, id = "platform_payment_overdue", fmt.Sprintf("overdue-%s-%d-1", p.ID, p.PastDueSince.Unix())
+		default:
+			continue
+		}
+		v, err := n.Svc.Store.GetVenue(ctx, p.ID)
+		if err != nil {
+			continue
+		}
+		ms, err := n.Svc.Members(ctx, p.ID)
+		if err != nil {
+			return err
+		}
+		d.Venue = v.Name
+		d.Loc, _ = time.LoadLocation(v.TimeZone)
+		for _, m := range ms {
+			if m.Role != booking.RoleAdmin {
+				continue
+			}
+			err := n.SendPlatform(ctx, kind, v.DefaultLang, m.Email, p.ID, id+"-"+m.UserID, d)
+			if err != nil && !errors.Is(err, store.ErrConflict) && !errors.Is(err, ErrSkipped) {
+				slog.Warn("billing notice", "kind", kind, "venue", p.ID, "err", err)
 			}
 		}
 	}

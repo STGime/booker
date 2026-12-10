@@ -595,6 +595,9 @@ func (n *Notifier) Retry(ctx context.Context) []error {
 	if err := n.trialReminders(ctx); err != nil {
 		errs = append(errs, fmt.Errorf("trial reminders: %w", err))
 	}
+	if err := n.billingNotices(ctx); err != nil {
+		errs = append(errs, fmt.Errorf("billing notices: %w", err))
+	}
 	for _, vid := range ids {
 		if paid, err := n.Svc.Paid(ctx, vid); err != nil {
 			errs = append(errs, fmt.Errorf("%s: plan: %w", vid, err))

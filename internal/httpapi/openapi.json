@@ -3489,6 +3489,123 @@
     "x-person-only": true
    }
   },
+  "/v1/admin/venues/{venue}/billing": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "The venue's plan and payments: access (ok, grace, frozen, locked and why), plan, tier, paid period, the paid tiers with their monthly price, and whether online payment is set up. Reachable while the venue is closed (every other admin route answers 402 payment_required then; the widget routes 403 venue_paused).",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "access": {
+           "type": "object",
+           "properties": {
+            "state": {
+             "type": "string",
+             "enum": [
+              "ok",
+              "grace",
+              "frozen",
+              "locked"
+             ]
+            },
+            "reason": {
+             "type": "string",
+             "enum": [
+              "trial_ended",
+              "cancelled",
+              "payment_failed"
+             ]
+            },
+            "lockAt": {
+             "type": "string",
+             "format": "date-time"
+            }
+           }
+          },
+          "plan": {
+           "type": "string"
+          },
+          "tier": {
+           "type": "string"
+          },
+          "trialEnds": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "paidUntil": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "canceledAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "subscribed": {
+           "type": "boolean"
+          },
+          "online": {
+           "type": "boolean"
+          },
+          "tiers": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "tier": {
+              "type": "string"
+             },
+             "amount": {
+              "type": "integer"
+             },
+             "currency": {
+              "type": "string"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
   "/v1/admin/venues/{venue}/bookings/import": {
    "post": {
     "tags": [
@@ -8086,6 +8203,8 @@
        "guest_exists",
        "not_contact_export",
        "not_booking_export",
+       "payment_required",
+       "venue_paused",
        "no_account",
        "too_large",
        "not_an_image",

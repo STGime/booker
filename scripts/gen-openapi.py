@@ -25,7 +25,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unconfirmed_account", "too_soon", "unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_seating", "invalid_fields", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "payment_required", "venue_paused", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -355,6 +355,10 @@ paths = {
     "/v1/admin/venues/{venue}/restore": {"post": op("admin", "Restore an uploaded backup file", [P_VENUE],
         {"required": True, "content": {"multipart/form-data": {"schema": obj({"file": {"type": "string", "format": "binary"}}, ["file"])}}},
         ok(obj({"restored": B, "safetyBackup": ref("BackupInfo")})), admin=True, desc="400 invalid_backup when the file is not a backup of this venue.")},
+    "/v1/admin/venues/{venue}/billing": {"get": op("admin", "The venue's plan and payments: access (ok, grace, frozen, locked and why), plan, tier, paid period, the paid tiers with their monthly price, and whether online payment is set up. Reachable while the venue is closed (every other admin route answers 402 payment_required then; the widget routes 403 venue_paused).", [P_VENUE],
+        resp=ok(obj({"access": obj({"state": {**S, "enum": ["ok", "grace", "frozen", "locked"]}, "reason": {**S, "enum": ["trial_ended", "cancelled", "payment_failed"]}, "lockAt": DT}),
+            "plan": S, "tier": S, "trialEnds": DT, "paidUntil": DT, "canceledAt": DT, "subscribed": B, "online": B,
+            "tiers": arr(obj({"tier": S, "amount": I, "currency": S}))})), admin=True)},
     "/v1/admin/venues/{venue}/bookings/import": {"post": op("admin", "Import bookings from a CentralPlanner bookings export (.xlsx). Without mapping: the file's areas and tables with suggested offers and resources. With mapping: upcoming bookings are checked like staff bookings and booked (the rest listed in failed), past ones become history, cancelled ones stay cancelled, deleted ones are skipped; guest records are completed from the rows. No emails to guests. Importing the same file again adds nothing twice.", [P_VENUE,
         q("dry", {**S, "enum": ["1"]}, desc="1: only say what would happen")],
         {"required": True, "content": {"multipart/form-data": {"schema": obj({"file": {"type": "string", "format": "binary"},

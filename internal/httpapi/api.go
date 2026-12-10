@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/STGime/booker/internal/billing"
 	"io"
 	"log/slog"
 	"mime"
@@ -39,6 +40,9 @@ import (
 
 // Config for the API server.
 type Config struct {
+	// Mollie: the venues' subscriptions (nil: payments not set up; the
+	// paywall then says so).
+	Mollie         *billing.Mollie
 	AdminToken     string
 	AllowedOrigins []string // "*" allows any origin (widget on any site)
 	// SimulatePayments enables POST /v1/bookings/{id}/pay for development
@@ -98,6 +102,7 @@ type API struct {
 	lim        *limiter
 	quoteLim   *limiter
 	roles      roleCache
+	access     accessCache
 	mails      sync.WaitGroup
 	askLim     *limiter
 	askDay     *limiter
@@ -160,21 +165,22 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/openapi.json", a.openapi)
 	a.cpRoutes(m) // CentralPlanner-shaped /api/… (cpcompat.go)
 	m.HandleFunc("GET /v1/venues/{venue}", a.venue)
-	m.HandleFunc("GET /v1/venues/{venue}/availability", a.availability)
-	m.HandleFunc("GET /v1/venues/{venue}/availability/range", a.availabilityRange)
+	m.HandleFunc("GET /v1/venues/{venue}/availability", a.open(a.availability))
+	m.HandleFunc("GET /v1/venues/{venue}/availability/range", a.open(a.availabilityRange))
 	m.HandleFunc("GET /v1/docs", a.docs)
 	m.HandleFunc("GET /v1/docs/{file}", a.docsAsset)
 	m.HandleFunc("GET /v1/admin/venues/{venue}/bookings", a.view(a.listBookings))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/bookings/export", a.person(a.bookingsExport))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/bookings/import", a.person(a.importBookings))
-	m.HandleFunc("GET /v1/venues/{venue}/suggest", a.suggest)
-	m.HandleFunc("POST /v1/venues/{venue}/bookings", a.limited(a.createBooking))
-	m.HandleFunc("POST /v1/venues/{venue}/quote", a.limitedBy(a.quoteLim, a.quote))
-	m.HandleFunc("GET /v1/venues/{venue}/challenge", a.limitedBy(a.chLim, a.challenge))
-	m.HandleFunc("POST /v1/venues/{venue}/ask", a.limitedBy(a.askLim, a.ask))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/billing", a.person(a.billingView))
+	m.HandleFunc("GET /v1/venues/{venue}/suggest", a.open(a.suggest))
+	m.HandleFunc("POST /v1/venues/{venue}/bookings", a.limited(a.open(a.createBooking)))
+	m.HandleFunc("POST /v1/venues/{venue}/quote", a.limitedBy(a.quoteLim, a.open(a.quote)))
+	m.HandleFunc("GET /v1/venues/{venue}/challenge", a.limitedBy(a.chLim, a.open(a.challenge)))
+	m.HandleFunc("POST /v1/venues/{venue}/ask", a.limitedBy(a.askLim, a.open(a.ask)))
 	m.HandleFunc("GET /v1/bookings/{id}", a.getBooking)
 	m.HandleFunc("POST /v1/bookings/{id}/cancel", a.cancelBooking)
-	m.HandleFunc("PATCH /v1/bookings/{id}", a.limited(a.changeBooking))
+	m.HandleFunc("PATCH /v1/bookings/{id}", a.limited(a.open(a.changeBooking)))
 	m.HandleFunc("POST /v1/bookings/{id}/pay", a.simulatePay)
 	m.HandleFunc("POST /v1/bookings/{id}/transfer", a.limitedBy(a.transferIP, a.chooseTransfer))
 	m.HandleFunc("GET /v1/newsletter/{id}", a.limited(a.newsletterPage))
@@ -496,6 +502,8 @@ type PublicVenue struct {
 	// Newsletter: the consent text by language when the widget offers the
 	// venue's newsletter; absent otherwise.
 	Newsletter engine.I18n `json:"newsletter,omitempty"`
+	// Paused: the venue takes no online bookings right now (its plan).
+	Paused bool `json:"paused,omitempty"`
 }
 
 func (a *API) venue(w http.ResponseWriter, r *http.Request) {
@@ -505,7 +513,12 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := e.Venue()
-	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: publicOffers(v.Offers), Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
+	acc, err := a.accessOf(r.Context(), v.ID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, PublicVenue{Paused: !acc.Open(), ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: publicOffers(v.Offers), Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
 		Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff, Newsletter: a.newsletterOffer(v)})
 }
 

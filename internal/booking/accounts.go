@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/STGime/booker/internal/engine"
@@ -53,10 +54,81 @@ type MyVenue struct {
 	// Plan: trial or paid; TrialEnds for a trial.
 	Plan      string     `json:"plan"`
 	TrialEnds *time.Time `json:"trialEnds,omitempty"`
+	Tier      string     `json:"tier,omitempty"`
+	// Access: whether the venue can be used (see AccessOf).
+	Access Access `json:"access"`
 }
 
 // TrialDays: the test period of a new venue.
 const TrialDays = 7
+
+// GraceDays: how long a venue stays open after a charge failed.
+const GraceDays = 5
+
+// Access states of a venue.
+const (
+	AccessOK     = "ok"
+	AccessGrace  = "grace"  // a charge failed: open until LockAt
+	AccessFrozen = "frozen" // the trial or a cancelled plan ended
+	AccessLocked = "locked" // a charge failed GraceDays ago
+)
+
+// Access says whether a venue can be used. Frozen and locked venues are
+// closed: the team sees only the paywall, the booking widget is paused,
+// existing bookings stay.
+type Access struct {
+	State  string     `json:"state"`
+	Reason string     `json:"reason,omitempty"` // trial_ended, cancelled, payment_failed
+	LockAt *time.Time `json:"lockAt,omitempty"` // grace: when it locks
+}
+
+// Open: the venue can be used.
+func (a Access) Open() bool { return a.State == AccessOK || a.State == AccessGrace }
+
+// AccessOf works out a plan's access at now.
+func AccessOf(p store.Plan, now time.Time) Access {
+	switch {
+	case p.Plan != store.PlanPaid:
+		if p.TrialEnds != nil && !now.Before(*p.TrialEnds) {
+			return Access{State: AccessFrozen, Reason: "trial_ended"}
+		}
+	case p.PastDueSince != nil:
+		lock := p.PastDueSince.Add(GraceDays * 24 * time.Hour)
+		if !now.Before(lock) {
+			return Access{State: AccessLocked, Reason: "payment_failed"}
+		}
+		return Access{State: AccessGrace, Reason: "payment_failed", LockAt: &lock}
+	case p.CanceledAt != nil && p.PaidUntil != nil && !now.Before(*p.PaidUntil):
+		return Access{State: AccessFrozen, Reason: "cancelled"}
+	}
+	return Access{State: AccessOK}
+}
+
+// LockPlan serialises changes of a venue's plan in this process (the
+// platform's and the payment provider's).
+func (s *Service) LockPlan(venueID string) func() {
+	s.planMu.Lock()
+	if s.planLocks == nil {
+		s.planLocks = map[string]*sync.Mutex{}
+	}
+	l := s.planLocks[venueID]
+	if l == nil {
+		l = &sync.Mutex{}
+		s.planLocks[venueID] = l
+	}
+	s.planMu.Unlock()
+	l.Lock()
+	return l.Unlock
+}
+
+// VenueAccess is AccessOf for a venue's plan now.
+func (s *Service) VenueAccess(ctx context.Context, venueID string) (Access, error) {
+	p, err := s.Plan(ctx, venueID)
+	if err != nil {
+		return Access{}, err
+	}
+	return AccessOf(p, s.Now()), nil
+}
 
 // Plan returns the venue's plan; a venue without one is on trial.
 func (s *Service) Plan(ctx context.Context, venueID string) (store.Plan, error) {
@@ -82,17 +154,27 @@ func (s *Service) SetPlan(ctx context.Context, venueID, plan string, trialEnds *
 	if _, err := s.Store.GetVenue(ctx, venueID); err != nil {
 		return store.Plan{}, err
 	}
+	defer s.LockPlan(venueID)()
 	old, err := s.Plan(ctx, venueID)
 	if err != nil {
 		return store.Plan{}, err
 	}
-	p := store.Plan{ID: venueID, Plan: plan, UpdatedAt: s.Now().UTC()}
+	if plan == store.PlanTrial && old.MollieSubscription != "" && old.CanceledAt == nil {
+		return store.Plan{}, fmt.Errorf("%w: the venue pays by subscription; it has to be cancelled first", ErrWrongState)
+	}
+	// the billing fields stay; setting paid (or a new trial end) by hand
+	// also opens a frozen or locked venue again
+	p := old
+	p.ID, p.Plan, p.UpdatedAt = venueID, plan, s.Now().UTC()
+	p.TrialEnds = nil
 	if plan == store.PlanTrial {
 		p.TrialEnds = old.TrialEnds
 		if trialEnds != nil {
 			t := trialEnds.UTC()
 			p.TrialEnds = &t
 		}
+	} else {
+		p.PastDueSince, p.CanceledAt = nil, nil
 	}
 	return p, s.Store.PutPlan(ctx, p)
 }
@@ -100,7 +182,10 @@ func (s *Service) SetPlan(ctx context.Context, venueID, plan string, trialEnds *
 func (s *Service) myVenue(ctx context.Context, v engine.Venue, role string) MyVenue {
 	mv := MyVenue{ID: v.ID, Name: v.Name, Role: role, Plan: store.PlanTrial}
 	if p, err := s.Plan(ctx, v.ID); err == nil {
-		mv.Plan, mv.TrialEnds = p.Plan, p.TrialEnds
+		mv.Plan, mv.TrialEnds, mv.Tier = p.Plan, p.TrialEnds, p.Tier
+		mv.Access = AccessOf(p, s.Now())
+	} else {
+		mv.Access = Access{State: AccessOK}
 	}
 	return mv
 }

@@ -49,6 +49,9 @@ type Service struct {
 	guestCache sync.Map
 	// importing: venues with a guest import running on this instance
 	importing sync.Map
+	// plan locks (LockPlan)
+	planMu    sync.Mutex
+	planLocks map[string]*sync.Mutex
 	// keyCache: API key hash -> keyCacheEntry (apikeys.go)
 	keyCache sync.Map
 	// keyRevoked: ids of keys revoked on this instance (never trusted again here)

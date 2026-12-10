@@ -61,6 +61,9 @@ type PlatformVenue struct {
 	Members   int        `json:"members"`
 	TimeZone  string     `json:"timeZone"`
 	Demo      bool       `json:"demo,omitempty"` // the website's demo venue: not a customer
+	Tier      string     `json:"tier,omitempty"`
+	// Access: open, in grace (a charge failed), frozen or locked.
+	Access booking.Access `json:"access"`
 }
 
 func (a *API) platformVenues(w http.ResponseWriter, r *http.Request) {
@@ -88,7 +91,8 @@ func (a *API) platformVenues(w http.ResponseWriter, r *http.Request) {
 			fail(w, err)
 			return
 		}
-		pv := PlatformVenue{ID: id, Name: v.Name, Plan: p.Plan, TrialEnds: p.TrialEnds, Owners: []string{}, Members: len(ms), TimeZone: v.TimeZone, Demo: id == a.cfg.DemoVenue && id != ""}
+		pv := PlatformVenue{ID: id, Name: v.Name, Plan: p.Plan, TrialEnds: p.TrialEnds, Owners: []string{}, Members: len(ms), TimeZone: v.TimeZone, Demo: id == a.cfg.DemoVenue && id != "",
+			Tier: p.Tier, Access: booking.AccessOf(p, a.svc.Now())}
 		for _, m := range ms {
 			if m.Role == booking.RoleAdmin {
 				pv.Owners = append(pv.Owners, m.Email)
@@ -131,6 +135,7 @@ func (a *API) setPlan(w http.ResponseWriter, r *http.Request) {
 		in.TrialEnds = &end
 	}
 	p, err := a.svc.SetPlan(r.Context(), r.PathValue("venue"), in.Plan, in.TrialEnds)
+	a.access.forget(r.PathValue("venue"))
 	if err != nil {
 		fail(w, err)
 		return

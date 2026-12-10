@@ -706,6 +706,24 @@ func TestStorePlansAndSettings(t *testing.T) {
 			if err != nil || p.Plan != store.PlanPaid || p.TrialEnds != nil {
 				t.Fatalf("plan: %+v %v", p, err)
 			}
+			// the billing fields, set and cleared again
+			until := now.Add(30 * 24 * time.Hour)
+			billed := store.Plan{ID: "pa", Plan: store.PlanPaid, Tier: "pro", PaidUntil: &until, PastDueSince: &now, CanceledAt: &now,
+				MollieCustomer: "cst_1", MollieSubscription: "sub_1", MollieMandate: "mdt_1", UpdatedAt: now}
+			if err := s.PutPlan(ctx, billed); err != nil {
+				t.Fatal(err)
+			}
+			if p, _ := s.GetPlan(ctx, "pa"); p.Tier != "pro" || !p.PaidUntil.Equal(until) || !p.PastDueSince.Equal(now) || !p.CanceledAt.Equal(now) ||
+				p.MollieCustomer != "cst_1" || p.MollieSubscription != "sub_1" || p.MollieMandate != "mdt_1" {
+				t.Fatalf("billing fields: %+v", p)
+			}
+			billed.PastDueSince, billed.CanceledAt = nil, nil
+			if err := s.PutPlan(ctx, billed); err != nil {
+				t.Fatal(err)
+			}
+			if p, _ := s.GetPlan(ctx, "pa"); p.PastDueSince != nil || p.CanceledAt != nil || p.Tier != "pro" {
+				t.Fatalf("cleared: %+v", p)
+			}
 			ps, _ := s.Plans(ctx)
 			if len(ps) != 1 {
 				t.Fatalf("plans %+v", ps)
