@@ -31,8 +31,9 @@ server {
 
     # The API has its own sign-in (a Bearer token in the same Authorization
     # header a login would use), and the widget on venues' sites calls it:
-    # outside the staging login.
-    location /v1/ {
+    # outside the staging login. /api/ is the CentralPlanner-shaped API
+    # (venue API keys), for integrations moving over.
+    location ~ ^/(v1|api)/ {
         auth_basic off;
         proxy_pass ${API_UPSTREAM};
         proxy_ssl_server_name on;            # https upstream: send its name (SNI)
