@@ -272,6 +272,17 @@ func (s *Service) Deliveries(ctx context.Context, venueID, id string, limit int)
 // Parallel: deliveries sent at once (per Fire call, and per Retry run).
 const Parallel = 4
 
+// FireBudget: how long Fire keeps sending one endpoint's queue; the rest
+// is left to Retry. PendingGrace: Retry leaves untried deliveries alone
+// this long (Fire may still be sending them), well above FireBudget.
+const (
+	FireBudget   = 2 * time.Minute
+	PendingGrace = 15 * time.Minute
+)
+
+// sendSlots caps outgoing sends across the process.
+var sendSlots = make(chan struct{}, 16)
+
 // RetryBudget: the longest a Retry run sends (the rest waits for the next
 // run), so one venue's slow endpoints never hold up other jobs.
 var RetryBudget = 3 * time.Minute
@@ -334,7 +345,11 @@ func (s *Service) Fire(ctx context.Context, venueID, event string, bookingIDs ..
 	for _, id := range order {
 		q := byHook[id]
 		queues = append(queues, func() {
+			start := time.Now()
 			for _, j := range q {
+				if time.Since(start) > FireBudget {
+					return // the rest is Retry's
+				}
 				if d := s.deliver(ctx, j.w, j.d); d.Status != store.EmailSent {
 					return // this endpoint is failing: the rest waits for Retry
 				}
@@ -428,6 +443,8 @@ func (s *Service) payload(ctx context.Context, d store.Delivery) ([]byte, error)
 
 // deliver sends one try and logs it.
 func (s *Service) deliver(ctx context.Context, w store.Webhook, d store.Delivery) store.Delivery {
+	sendSlots <- struct{}{}
+	defer func() { <-sendSlots }()
 	now := s.now().UTC()
 	d.Attempts++
 	d.TriedAt = &now
@@ -585,6 +602,10 @@ func (s *Service) Retry(ctx context.Context) []error {
 	var errs []error
 	now := s.now()
 	var queues []func()
+	if len(ids) > 1 { // a different start each run: no venue always last
+		k := int(now.UnixNano() % int64(len(ids)))
+		ids = append(ids[k:], ids[:k]...)
+	}
 	for _, vid := range ids {
 		if ctx.Err() != nil {
 			break
@@ -638,11 +659,11 @@ func (s *Service) Retry(ctx context.Context) []error {
 	return errs
 }
 
-// due: a pending delivery not tried yet (after a minute: it may still be
-// sending), or a failed one whose backoff has passed.
+// due: a pending delivery not tried yet (after PendingGrace: Fire may
+// still be sending it), or a failed one whose backoff has passed.
 func due(d store.Delivery, now time.Time) bool {
 	if d.TriedAt == nil {
-		return now.Sub(d.CreatedAt) >= time.Minute
+		return now.Sub(d.CreatedAt) >= PendingGrace
 	}
 	n := max(d.Attempts, 1)
 	if n > len(Backoff) {
