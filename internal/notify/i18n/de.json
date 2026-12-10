@@ -70,7 +70,7 @@
     },
     "platform_trial_ending": {
       "subject": "Dein {brand}-Testzeitraum endet am {trial_end}",
-      "body": "Hallo,\n\nder Testzeitraum von {venue} endet am {trial_end}. Um {brand} weiter zu nutzen und E-Mails an deine Gäste zu verschicken, wähle einen bezahlten Tarif – antworte einfach auf diese E-Mail.\n\n{button}\n\nDein {brand}-Team"
+      "body": "Hallo,\n\nder Testzeitraum von {venue} endet am {trial_end}. Danach wird {venue} pausiert: Das Buchungs-Widget nimmt keine Buchungen mehr an, deine Daten bleiben erhalten. Wähle vorher einen Tarif, dann läuft alles ohne Unterbrechung weiter.\n\n{button}\n\nDein {brand}-Team"
     },
     "platform_member_added": {
       "subject": "Du hast jetzt Zugang zu {venue}",
@@ -95,6 +95,22 @@
     "transfer_cancelled": {
       "subject": "Deine Buchung für den {date} wurde storniert",
       "body": "Hallo {name},\n\nleider ist deine Anzahlung von {deposit} bis {due} nicht bei uns eingegangen. Deshalb haben wir deine Buchung storniert und die Plätze wieder freigegeben.\n\n{details}\n\nFalls du doch schon überwiesen hast, antworte einfach auf diese E-Mail – wir kümmern uns darum.\n\n{venue}"
+    },
+    "platform_trial_ended": {
+      "subject": "Dein {brand}-Testzeitraum ist vorbei",
+      "body": "Hallo,\n\nder Testzeitraum von {venue} ist zu Ende. Deine Daten und alle Buchungen bleiben erhalten, aber das Buchungs-Widget nimmt gerade keine Buchungen an und die App ist pausiert.\n\nWähle einen Tarif, dann geht es sofort weiter:\n\n{button}\n\nDein {brand}-Team"
+    },
+    "platform_payment_overdue": {
+      "subject": "Zahlung für {venue} offen – bitte bis {lock_date} begleichen",
+      "body": "Hallo,\n\ndie letzte Abbuchung für {venue} hat nicht geklappt. Bitte bezahle den offenen Betrag oder hinterlege eine neue Zahlungsart bis {lock_date}. Danach wird {venue} gesperrt, bis die Zahlung da ist: Das Buchungs-Widget nimmt dann keine Buchungen mehr an.\n\n{button}\n\nDein {brand}-Team"
+    },
+    "platform_locked": {
+      "subject": "{venue} ist gesperrt – Zahlung offen",
+      "body": "Hallo,\n\nweil die Zahlung für {venue} weiterhin offen ist, ist {venue} jetzt gesperrt: Das Buchungs-Widget nimmt keine Buchungen an. Deine Daten und alle Buchungen bleiben erhalten.\n\nSobald du bezahlst oder eine neue Zahlungsart hinterlegst, geht es sofort weiter:\n\n{button}\n\nDein {brand}-Team"
+    },
+    "platform_plan_ended": {
+      "subject": "Dein {brand}-Tarif für {venue} ist beendet",
+      "body": "Hallo,\n\nwie gewünscht ist dein Tarif für {venue} beendet. Deine Daten und alle Buchungen bleiben erhalten, das Buchungs-Widget nimmt keine Buchungen mehr an.\n\nDu kannst jederzeit wieder einsteigen:\n\n{button}\n\nDein {brand}-Team"
     }
   },
   "labels": {

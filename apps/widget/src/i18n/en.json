@@ -112,5 +112,7 @@
   "bankReference": "Reference",
   "bankDue": "Pay by",
   "status_awaiting_transfer": "Waiting for your transfer",
-  "phoneInvalid": "Please check your phone number (digits, spaces and + ( ) - / only)."
+  "phoneInvalid": "Please check your phone number (digits, spaces and + ( ) - / only).",
+  "paused": "Online booking isn't available at the moment.",
+  "pausedContact": "To book, please get in touch:"
 }

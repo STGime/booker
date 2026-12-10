@@ -216,6 +216,8 @@
                 <td><strong>{v.name}</strong>{#if v.demo} <span class="badge">{t('demoBadge')}</span>{/if}<br /><span class="muted">{v.id} · {t('membersCount', { n: v.members })}</span></td>
                 <td>{v.owners.join(', ') || '–'}</td>
                 <td>
+                  {#if v.access && v.access.state !== 'ok'}<span class="badge warn">{t(`access_${v.access.state}`)}</span><br />{/if}
+                  {#if v.tier}<span class="muted">{t(`tier_${v.tier}`)}</span><br />{/if}
                   <select bind:value={v.edit.plan} aria-label={t('plan')}>
                     <option value="trial">{t('plan_trial')}</option>
                     <option value="paid">{t('plan_paid')}</option>

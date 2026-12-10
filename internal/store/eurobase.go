@@ -143,7 +143,14 @@ func (s *Eurobase) schema() map[string][]col {
 		s.t("push_subs"):   {id, txt("venue_id"), txt("member_id"), txt("endpoint"), txt("p256dh"), txt("auth"), txt("lang"), ts("created_at"), owner},
 		s.t("invites"):     {id, txt("venue_id"), txt("email"), txt("email_key"), txt("role"), txt("invited_by"), ts("created_at"), ts("expires_at"), owner},
 		s.t("optouts"):     {id, txt("venue_id"), txt("email_hash"), ts("created_at"), owner},
-		s.t("plans"):       {id, txt("plan"), tsN("trial_ends"), ts("updated_at"), owner},
+		s.t("plans"): {id, txt("plan"), tsN("trial_ends"), ts("updated_at"),
+			{Name: "tier", Type: "text", Nullable: true, Added: true},
+			{Name: "paid_until", Type: "timestamptz", Nullable: true, Added: true},
+			{Name: "past_due_since", Type: "timestamptz", Nullable: true, Added: true},
+			{Name: "canceled_at", Type: "timestamptz", Nullable: true, Added: true},
+			{Name: "mollie_customer", Type: "text", Nullable: true, Added: true},
+			{Name: "mollie_subscription", Type: "text", Nullable: true, Added: true},
+			{Name: "mollie_mandate", Type: "text", Nullable: true, Added: true}, owner},
 		s.t("api_keys"): {id, txt("venue_id"), txt("name"), txt("prefix"), txt("scope"), txt("created_by"), ts("created_at"),
 			tsN("last_used_at"), tsN("revoked_at"), owner},
 		s.t("waitlist"): {id, txt("email"), txt("lang"), txt("kind"), txt("source"), txt("consent"), txt("token_hash"),
@@ -961,7 +968,9 @@ func (s *Eurobase) PutPlan(ctx context.Context, p Plan) error {
 	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("plans"), nil, p, nil)
 	if errors.Is(err, ErrConflict) {
 		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("plans")+"/"+url.PathEscape(p.ID), nil,
-			map[string]any{"plan": p.Plan, "trial_ends": p.TrialEnds, "updated_at": p.UpdatedAt}, nil)
+			map[string]any{"plan": p.Plan, "trial_ends": p.TrialEnds, "updated_at": p.UpdatedAt, "tier": p.Tier, "paid_until": p.PaidUntil,
+				"past_due_since": p.PastDueSince, "canceled_at": p.CanceledAt, "mollie_customer": p.MollieCustomer,
+				"mollie_subscription": p.MollieSubscription, "mollie_mandate": p.MollieMandate}, nil)
 	}
 	return err
 }

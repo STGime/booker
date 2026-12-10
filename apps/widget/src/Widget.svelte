@@ -134,6 +134,7 @@
       date = today(v.timeZone);
       const m = manageParams();
       if (m) await openManage(m.id, m.token);
+      else if (v.paused) step = 'paused';
       else startBooking();
     } catch (e) {
       step = 'error';
@@ -170,7 +171,7 @@
 
   const manageError = (err) => {
     const code = err instanceof ApiError ? err.code : '';
-    return t({ too_late: 'tooLate', unavailable: 'taken', busy: 'busy', forbidden: 'manageNotFound', not_found: 'manageNotFound', wrong_state: 'cannotChange' }[code] || 'error');
+    return t({ venue_paused: 'paused', too_late: 'tooLate', unavailable: 'taken', busy: 'busy', forbidden: 'manageNotFound', not_found: 'manageNotFound', wrong_state: 'cannotChange' }[code] || 'error');
   };
 
   async function openManage(id, token) {
@@ -406,6 +407,8 @@
         slots = [];
         step = 'pick';
         refresh();
+      } else if (err instanceof ApiError && err.code === 'venue_paused') {
+        step = 'paused';
       } else {
         formError = t('error');
       }
@@ -594,7 +597,10 @@
       </label>
     </header>
 
-    {#if step === 'pick'}
+    {#if step === 'paused'}
+      <p class="note" role="status">{t('paused')}</p>
+      {#if v.contact?.phone || v.contact?.email}<p class="muted">{t('pausedContact')} {[v.contact.phone, v.contact.email].filter(Boolean).join(' · ')}</p>{/if}
+    {:else if step === 'pick'}
       {#if v.assistant && robotReady}
         <section class="ask">
           <form onsubmit={ask}>

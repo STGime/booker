@@ -12,6 +12,7 @@
   import Tour from './Tour.svelte';
   import { createSession } from './lib/session.js';
   import brand from '../../../packages/brand/brand.json';
+  import Paywall from './Paywall.svelte';
   import TimeInput from './TimeInput.svelte';
   import WeekStrip from './WeekStrip.svelte';
   import GuestSearch from './GuestSearch.svelte';
@@ -57,6 +58,8 @@
   let me = $state(null); // { user, super, venues }
   let creating = $state(false);
   const myVenue = $derived(me?.venues?.find((v) => v.id === venueId));
+  // a closed venue (trial over, plan ended, payment overdue): the paywall
+  const closed = $derived(!!myVenue && !me?.super && ['frozen', 'locked'].includes(myVenue.access?.state));
   const role = $derived(normRole(myVenue?.role));
   const isAdmin = $derived(role === 'admin');
   const canBook = $derived(roleLevel(role) >= 2); // view only sees the day plan
@@ -130,6 +133,12 @@
     const days = Math.ceil((new Date(v.trialEnds) - Date.now()) / 86400000);
     return days > 0 ? t('trialBanner', { days }) : t('trialEndedBanner');
   };
+  // a day as the venue writes it (dd.mm.yyyy / dd/mm/yyyy)
+  const fmtDay = (iso) => {
+    if (!iso) return '';
+    const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso)).split('-');
+    return lang === 'de' ? `${d}.${m}.${y}` : `${d}/${m}/${y}`;
+  };
   const isAdminOf = (id) => normRole(me?.venues?.find((v) => v.id === id)?.role) === 'admin';
 
   function signOut() {
@@ -187,6 +196,7 @@
   let loadSeq = 0;
   let loadVersion = $state(0); // bumps the week strip after each refresh
   async function load() {
+    if (closed) { status = ''; return; }
     const seq = ++loadSeq;
     status = t('loading');
     try {
@@ -199,6 +209,7 @@
       status = '';
     } catch (e) {
       if (seq !== loadSeq) return;
+      if (e instanceof ApiError && e.status === 402) { start(); return; } // closed meanwhile: the paywall
       status = e instanceof ApiError && e.status === 401 ? t('unauthorized') : t('error');
       if (e instanceof ApiError && e.status === 401) { connected = false; start(); }
     }
@@ -648,7 +659,7 @@
         </select>
       </label>
     {/if}
-    {#if connected && !creating}
+    {#if connected && !creating && !closed}
       <nav class="tabs" aria-label="tabs">
         <button data-tour="day" data-label={t('tabDay')} class:active={tab === 'day'} aria-current={tab === 'day'} onclick={() => { tab = 'day'; load(); }}>{t('tabDay')}</button>
         {#if canBook}<button data-tour="guests" data-label={t('tabGuests')} class:active={tab === 'guests'} aria-current={tab === 'guests'} onclick={() => { guestQuery = ''; tab = 'guests'; }}>{t('tabGuests')}</button>{/if}
@@ -671,7 +682,7 @@
       <button class="signout" onclick={signOut}>{t('signOut')}</button>
     {/if}
   </header>
-  {#if me}<div class="pagebar">
+  {#if me && !closed}<div class="pagebar">
     <h1>{creating ? t('createVenue') : tab === 'settings' && connected ? t('tabSettings') : tab === 'guests' && connected ? t('tabGuests') : tab === 'team' && connected ? t('team') : tab === 'platform' && connected ? t('platformTab') : t('title')}</h1>
     {#if connected && !creating && tab === 'day'}
       <div class="nav">
@@ -691,18 +702,22 @@
       {/if}
     {/if}
   </div>{/if}
-  {#if me && connected && !creating && tab === 'day'}
+  {#if me && connected && !creating && !closed && tab === 'day'}
     <WeekStrip client={c} {date} {lang} today={todayIn(tz)} {t} version={loadVersion} onpick={(d) => { date = d; load(); }} />
   {/if}
   {#if demo}
     <p class="trialbar demobar" role="note">{t('demoBanner', { time: demoEnds })} <button class="linkish" onclick={() => (touring = true)}>{t('tourAgain')}</button></p>
-  {:else if me && myVenue && myVenue.plan !== 'paid'}
+  {:else if me && myVenue && !closed && myVenue.access?.state === 'grace'}
+    <p class="trialbar overdue" role="alert">{t('overdueBanner', { date: fmtDay(myVenue.access.lockAt) })}{#if isAdmin} <button class="linkish" onclick={async () => { try { const r = await c.billingPayNow(); if (r?.url) location.href = r.url; } catch (e) { status = errText(e); } }}>{t('paywallPayNow')}</button>{/if}</p>
+  {:else if me && myVenue && !closed && myVenue.plan !== 'paid'}
     <p class="trialbar" role="note">{trialText(myVenue)}</p>
   {/if}
 
   {#if !me}
     <Login {session} {t} {lang} bind:apiUrl onDone={() => { save('admin.api', apiUrl); status = ''; start(); }} />
     {#if status}<p class="status">{status}</p>{/if}
+  {:else if closed && !creating}
+    <Paywall client={c} {t} {lang} venue={myVenue} isAdmin={isAdmin} {errText} onPaid={start} onSignOut={signOut} />
   {:else if creating}
     <CreateVenue client={c} {t} {lang} onCancel={me.venues.length ? () => (creating = false) : null}
       onCreated={async (v) => { venueId = v.id; save('admin.venue', v.id); tab = 'settings'; await start(); }} />
@@ -1109,6 +1124,7 @@
   .row .label .offline { margin-left: 6px; font-size: 0.7rem; padding: 1px 6px; border-radius: 999px; background: var(--paper-2); color: var(--muted); border: 1px solid var(--line); }
   .fieldedit { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 12px; }
   .trialbar { background: #fff6d6; border-radius: 10px; padding: 8px 14px; margin: 10px 0 0; font-size: 0.9rem; }
+  .trialbar.overdue { background: #fde2e0; color: #8c1d18; }
   .trialbar.demobar { background: var(--primary-soft); display: flex; gap: 4px 12px; flex-wrap: wrap; align-items: center; }
   :global(body) { margin: 0; font: 400 16px/1.5 var(--sans); color: var(--ink); background: var(--paper); }
   .app { max-width: var(--wrap); margin: 0 auto; padding: 28px 32px 56px; }

@@ -70,7 +70,7 @@
     },
     "platform_trial_ending": {
       "subject": "Your {brand} test period ends on {trial_end}",
-      "body": "Hello,\n\nthe test period of {venue} ends on {trial_end}. To keep using {brand} and to send emails to your guests, choose a paid plan – just reply to this email.\n\n{button}\n\nThe {brand} team"
+      "body": "Hello,\n\nthe test period of {venue} ends on {trial_end}. After that, {venue} is paused: the booking widget takes no more bookings, your data is kept. Choose a plan before then and everything carries on without a break.\n\n{button}\n\nThe {brand} team"
     },
     "platform_member_added": {
       "subject": "You now have access to {venue}",
@@ -95,6 +95,22 @@
     "transfer_cancelled": {
       "subject": "Your booking for {date} was cancelled",
       "body": "Hello {name},\n\nunfortunately your deposit of {deposit} did not reach us by {due}, so we have cancelled your booking and released the places.\n\n{details}\n\nIf you did transfer the money, just reply to this email and we will sort it out.\n\n{venue}"
+    },
+    "platform_trial_ended": {
+      "subject": "Your {brand} test period has ended",
+      "body": "Hello,\n\nthe test period of {venue} has ended. Your data and all bookings are kept, but the booking widget isn't taking bookings and the app is paused.\n\nChoose a plan and everything continues right away:\n\n{button}\n\nThe {brand} team"
+    },
+    "platform_payment_overdue": {
+      "subject": "Payment for {venue} overdue – please settle it by {lock_date}",
+      "body": "Hello,\n\nthe last charge for {venue} didn't go through. Please pay the amount due or add a new payment method by {lock_date}. After that, {venue} is locked until the payment is in: the booking widget then takes no bookings.\n\n{button}\n\nThe {brand} team"
+    },
+    "platform_locked": {
+      "subject": "{venue} is locked – payment overdue",
+      "body": "Hello,\n\nas the payment for {venue} is still open, {venue} is now locked: the booking widget takes no bookings. Your data and all bookings are kept.\n\nAs soon as you pay or add a new payment method, everything continues right away:\n\n{button}\n\nThe {brand} team"
+    },
+    "platform_plan_ended": {
+      "subject": "Your {brand} plan for {venue} has ended",
+      "body": "Hello,\n\nas you asked, your plan for {venue} has ended. Your data and all bookings are kept; the booking widget takes no more bookings.\n\nYou can come back any time:\n\n{button}\n\nThe {brand} team"
     }
   },
   "labels": {

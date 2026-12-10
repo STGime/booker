@@ -143,6 +143,10 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     restore: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/restore`),
     // CentralPlanner's bookings export: without mapping its areas and
     // tables; with mapping the import (dry: only what would happen)
+    // the venue's plan and payments (admins; reachable while closed)
+    billing: () => req('GET', `${v}/billing`),
+    billingCheckout: (tier) => req('POST', `${v}/billing/checkout`, { tier }),
+    billingPayNow: () => req('POST', `${v}/billing/pay-now`),
     importBookings: async (file, mapping, dry) => {
       const fd = new FormData();
       fd.append('file', file, file.name);

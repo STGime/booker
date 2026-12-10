@@ -597,13 +597,27 @@ const (
 	PlanPaid  = "paid"
 )
 
-// Plan is a venue's account plan. Only the platform (superusers) sets it;
-// a venue without one is on trial.
+// Plan is a venue's account plan: a trial, or paid (by Mollie
+// subscription, or set by the platform without one). A venue without one
+// is on trial.
 type Plan struct {
 	ID        string     `json:"id"` // the venue id
 	Plan      string     `json:"plan"`
 	TrialEnds *time.Time `json:"trial_ends"`
 	UpdatedAt time.Time  `json:"updated_at"`
+	// Tier of a paid plan: basic or pro.
+	Tier string `json:"tier,omitempty"`
+	// PaidUntil: the end of the period paid for (the next charge).
+	PaidUntil *time.Time `json:"paid_until,omitempty"`
+	// PastDueSince: a charge failed (or was charged back) and isn't paid
+	// yet; the venue is locked GraceDays later.
+	PastDueSince *time.Time `json:"past_due_since,omitempty"`
+	// CanceledAt: the owner cancelled; the plan ends at PaidUntil.
+	CanceledAt *time.Time `json:"canceled_at,omitempty"`
+	// Mollie: the customer, the subscription and the mandate it charges.
+	MollieCustomer     string `json:"mollie_customer,omitempty"`
+	MollieSubscription string `json:"mollie_subscription,omitempty"`
+	MollieMandate      string `json:"mollie_mandate,omitempty"`
 }
 
 // FileInfo describes a stored file.

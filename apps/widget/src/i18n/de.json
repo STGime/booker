@@ -112,5 +112,7 @@
   "bankReference": "Verwendungszweck",
   "bankDue": "Zahlbar bis",
   "status_awaiting_transfer": "Wartet auf deine Überweisung",
-  "phoneInvalid": "Bitte prüfe deine Telefonnummer (nur Ziffern, Leerzeichen und + ( ) - /)."
+  "phoneInvalid": "Bitte prüfe deine Telefonnummer (nur Ziffern, Leerzeichen und + ( ) - /).",
+  "paused": "Online-Buchung ist gerade nicht möglich.",
+  "pausedContact": "Zum Buchen melde dich bitte direkt:"
 }

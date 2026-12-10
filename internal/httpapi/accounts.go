@@ -232,6 +232,9 @@ func (a *API) venueAccess(need string, keys bool, h http.HandlerFunc) http.Handl
 			writeJSON(w, 403, apiError{Code: "forbidden", Message: "this needs " + need + " access; you have " + role})
 			return
 		}
+		if a.paywalled(w, r, venueID) {
+			return
+		}
 		h(w, r)
 	})
 }

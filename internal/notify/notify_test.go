@@ -789,3 +789,66 @@ func TestNoRemindersForImported(t *testing.T) {
 		t.Fatalf("reminded: %+v", capt.Sent())
 	}
 }
+
+// A venue's admins hear when a charge is overdue (day 1 and day 3, with
+// the lock date), when it locked, and when the trial or a cancelled plan
+// ended; each once.
+func TestBillingNotices(t *testing.T) {
+	n, capt, s, c := setup(t)
+	n.AppURL = "https://app.example"
+	now := c.now()
+	for _, m := range []store.Membership{
+		{VenueID: "schwarzlicht-insel", UserID: "o", Email: "owner@x.test", Role: booking.RoleAdmin, CreatedAt: now},
+		{VenueID: "schwarzlicht-insel", UserID: "s", Email: "staff@x.test", Role: booking.RoleBook, CreatedAt: now},
+	} {
+		if err := s.Store.PutMembership(ctx, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	failed := now.Add(-2 * time.Hour)
+	p, _ := s.Plan(ctx, "schwarzlicht-insel")
+	p.PastDueSince = &failed
+	if err := s.Store.PutPlan(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	subjects := func() []string {
+		var out []string
+		for _, m := range capt.Sent() {
+			out = append(out, m.Subject)
+		}
+		return out
+	}
+	n.Retry(ctx) // not a day yet
+	if len(capt.To("owner@x.test")) != 0 {
+		t.Fatalf("too early: %v", subjects())
+	}
+	for _, step := range []struct {
+		at   time.Duration
+		want int
+	}{{25 * time.Hour, 1}, {30 * time.Hour, 1}, {3*24*time.Hour + time.Hour, 2}, {5*24*time.Hour + time.Hour, 3}, {6 * 24 * time.Hour, 3}} {
+		c.set(failed.Add(step.at))
+		n.Retry(ctx)
+		n.Retry(ctx)
+		if got := capt.To("owner@x.test"); len(got) != step.want {
+			t.Fatalf("after %v: %v", step.at, subjects())
+		}
+	}
+	got := capt.To("owner@x.test")
+	if !strings.Contains(got[0].Subject, "bitte bis So., 06.12.2026 begleichen") || !strings.Contains(got[2].Subject, "gesperrt") || !strings.Contains(got[0].HTML, "https://app.example") {
+		t.Fatalf("texts: %v", subjects())
+	}
+	if len(capt.To("staff@x.test")) != 0 {
+		t.Fatal("staff got billing emails")
+	}
+
+	// a trial that ended
+	end := c.now().Add(-time.Hour)
+	if err := s.Store.PutPlan(ctx, store.Plan{ID: "schwarzlicht-insel", Plan: store.PlanTrial, TrialEnds: &end, UpdatedAt: c.now()}); err != nil {
+		t.Fatal(err)
+	}
+	n.Retry(ctx)
+	n.Retry(ctx)
+	if got := capt.To("owner@x.test"); len(got) != 4 || !strings.Contains(got[3].Subject, "Testzeitraum ist vorbei") {
+		t.Fatalf("trial ended: %v", subjects())
+	}
+}
