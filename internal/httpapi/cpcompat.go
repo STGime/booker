@@ -165,12 +165,13 @@ func (a *API) cpAreaJSON(v engine.Venue, o engine.Offer, pos int, withTables boo
 		dur = int(o.Durations[0])
 	}
 	m := map[string]any{"id": o.ID, "account_id": v.ID, "name": cpOfferName(o, v.DefaultLang), "position": pos + 1,
-		"default_duration": dur, "max_slots": o.MaxGuests, "online_status": true}
+		"default_duration": dur, "max_slots": o.MaxGuests, "online_status": cpBookable(o)} // what this API can book
 	if withTables {
+		today := a.cpToday(v)
 		var ts []map[string]any
 		for i, res := range v.Resources {
 			if o.Needs(res.TypeID) {
-				ts = append(ts, cpTableJSON(v, res, i))
+				ts = append(ts, cpTableJSON(v, res, i, today))
 			}
 		}
 		m["tables"] = ts
@@ -178,8 +179,7 @@ func (a *API) cpAreaJSON(v engine.Venue, o engine.Offer, pos int, withTables boo
 	return m
 }
 
-func cpTableJSON(v engine.Venue, res engine.Resource, pos int) map[string]any {
-	today := time.Now().In(locOf(v)).Format("2006-01-02")
+func cpTableJSON(v engine.Venue, res engine.Resource, pos int, today string) map[string]any {
 	area := ""
 	for _, o := range v.Offers {
 		if o.Needs(res.TypeID) {
@@ -238,9 +238,10 @@ func (a *API) cpTables(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := e.Venue()
+	today := a.svc.Now().In(e.Location()).Format("2006-01-02")
 	out := []map[string]any{}
 	for i, res := range v.Resources {
-		out = append(out, cpTableJSON(v, res, i))
+		out = append(out, cpTableJSON(v, res, i, today))
 	}
 	writeJSON(w, 200, cpPage(r, out))
 }
@@ -252,9 +253,10 @@ func (a *API) cpTable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := e.Venue()
+	today := a.svc.Now().In(e.Location()).Format("2006-01-02")
 	for i, res := range v.Resources {
 		if res.ID == r.PathValue("id") {
-			writeJSON(w, 200, cpTableJSON(v, res, i))
+			writeJSON(w, 200, cpTableJSON(v, res, i, today))
 			return
 		}
 	}
@@ -513,6 +515,7 @@ func (a *API) cpBookingJSON(ctx context.Context, e *engine.Engine, b store.Booki
 		}
 	}
 	if inc("tables") {
+		today := a.svc.Now().In(e.Location()).Format("2006-01-02")
 		ts := []map[string]any{}
 		var byBooking map[string][]store.Allocation
 		if len(allocs) > 0 {
@@ -525,7 +528,7 @@ func (a *API) cpBookingJSON(ctx context.Context, e *engine.Engine, b store.Booki
 			for i, res := range v.Resources {
 				if res.ID == al.ResourceID && !seen[res.ID] {
 					seen[res.ID] = true
-					ts = append(ts, cpTableJSON(v, res, i))
+					ts = append(ts, cpTableJSON(v, res, i, today))
 				}
 			}
 		}
@@ -733,11 +736,18 @@ func (a *API) cpGuests(r *http.Request) ([]booking.Guest, engine.Venue, error) {
 		has := map[string]string{"mail": g.Email, "phone": g.Phone, "last": last, "first": first, "company": g.Company}
 		ok := true
 		for k, want := range terms {
-			got := strings.ToLower(has[k])
-			if k == "phone" {
-				got, want = digits(got), digits(want)
+			if k == "phone" { // national or international, either phone
+				d := strings.TrimLeft(digits(want), "0")
+				p2 := ""
+				if g.Profile != nil {
+					p2 = g.Profile.Phone2
+				}
+				if d == "" || !strings.Contains(digits(g.Phone), d) && !strings.Contains(digits(p2), d) {
+					ok = false
+				}
+				continue
 			}
-			if !strings.Contains(got, want) {
+			if !strings.Contains(strings.ToLower(has[k]), want) {
 				ok = false
 			}
 		}
@@ -887,6 +897,9 @@ func (a *API) cpFieldTypes(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, cpPage(r, out))
 }
+
+// cpToday: the venue's date now.
+func (a *API) cpToday(v engine.Venue) string { return a.svc.Now().In(locOf(v)).Format("2006-01-02") }
 
 func locOf(v engine.Venue) *time.Location {
 	if l, err := time.LoadLocation(v.TimeZone); err == nil {

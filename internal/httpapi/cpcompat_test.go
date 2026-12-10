@@ -174,6 +174,9 @@ func TestCentralPlannerAPI(t *testing.T) {
 	if code := cp(t, "GET", api+"/contacts/search?first=Ada&last=Lovelace&mail=ada@example.com", book, nil, &cs); code != 200 || len(cs) != 1 || cs[0]["contact"]["mail"] != "ada@example.com" || cs[0]["contact"]["newsletter"] != "not_subscribed" {
 		t.Fatalf("search: %d %+v", code, cs)
 	}
+	if cp(t, "GET", api+"/contacts/search?phone=030%201234&last=lovelace", book, nil, &cs); len(cs) != 1 {
+		t.Fatalf("national phone: %+v", cs)
+	}
 	if cp(t, "GET", api+"/contacts/search?first=Grace&last=Lovelace", book, nil, &cs); len(cs) != 0 {
 		t.Fatalf("all terms must match: %+v", cs)
 	}
