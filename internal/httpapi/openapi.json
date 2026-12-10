@@ -3,7 +3,7 @@
  "info": {
   "title": "{{PRODUCT_NAME}} API",
   "version": "1",
-  "description": "Reservation API: availability and booking for the widget, guest manage links, and the venue admin. Times are RFC 3339 with offset; dates are the venue's business dates; money is in euro cents."
+  "description": "Reservation API: availability and booking for the widget, guest manage links, and the venue admin. Times are RFC 3339 with offset; dates are the venue's business dates; money is in euro cents.\n\n**Webhooks.** A venue's admins register endpoints (Settings → API, or /v1/admin/venues/{venue}/webhooks) for booking.created, booking.confirmed (a request confirmed), booking.changed, booking.cancelled and booking.paid. Each event is a JSON POST (schema WebhookEvent) signed like Standard Webhooks: headers webhook-id, webhook-timestamp (Unix seconds) and webhook-signature = \"v1,\" + base64(HMAC-SHA256(key, id + \".\" + timestamp + \".\" + body)), where key is the base64 part of the secret after \"whsec_\". Verify the signature, reject old timestamps (e.g. over 5 minutes), and use webhook-id to drop repeats (a delivery can arrive twice). Endpoints must be https on port 443 or 8443. Answer 2xx within 10 seconds; anything else is retried after 1 min, 5 min, 30 min, 2 h, 6 h and 12 h, then given up. Events can arrive out of order: data.booking is always the current state."
  },
  "servers": [
   {
@@ -457,6 +457,413 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/APIKey"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
+  "/v1/admin/venues/{venue}/webhooks": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "The venue's webhooks (never the secret) and the events they can get",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "webhooks": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Webhook"
+           }
+          },
+          "events": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   },
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Add a webhook (at most 10); the secret is in this answer only",
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Webhook"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WebhookInput"
+       }
+      }
+     }
+    },
+    "description": "Access: admin, signed-in person only (API keys cannot). The URL must be https:// on a public address, port 443 or 8443; redirects are not followed.",
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true
+   }
+  },
+  "/v1/admin/venues/{venue}/webhooks/{id}": {
+   "patch": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Change a webhook (fields left out stay)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Webhook"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WebhookInput"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   },
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Remove a webhook",
+    "responses": {
+     "204": {
+      "description": "done"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
+  "/v1/admin/venues/{venue}/webhooks/{id}/secret": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Give a webhook a new secret (in this answer only); the old one stops at once",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Webhook"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
+  "/v1/admin/venues/{venue}/webhooks/{id}/test": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Send a ping now and return the logged delivery (never retried)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WebhookDelivery"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
+  "/v1/admin/venues/{venue}/webhooks/{id}/deliveries": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "The webhook's last 50 deliveries, newest first (kept 30 days)",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "deliveries": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/WebhookDelivery"
+           }
+          }
+         }
         }
        }
       }
@@ -7890,6 +8297,154 @@
       "format": "date-time"
      }
     }
+   },
+   "Webhook": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     },
+     "events": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "booking.created",
+        "booking.confirmed",
+        "booking.changed",
+        "booking.cancelled",
+        "booking.paid"
+       ]
+      }
+     },
+     "description": {
+      "type": "string"
+     },
+     "disabled": {
+      "type": "boolean"
+     },
+     "createdBy": {
+      "type": "string"
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "secret": {
+      "type": "string",
+      "description": "whsec_…, only when created or rotated"
+     }
+    }
+   },
+   "WebhookInput": {
+    "type": "object",
+    "properties": {
+     "url": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "events": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "description": {
+      "type": "string",
+      "maxLength": 100
+     },
+     "disabled": {
+      "type": "boolean"
+     }
+    },
+    "description": "create: url and events required"
+   },
+   "WebhookDelivery": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "the event id (webhook-id header)"
+     },
+     "webhook_id": {
+      "type": "string"
+     },
+     "event": {
+      "type": "string"
+     },
+     "booking_id": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "sent",
+       "failed",
+       "gave_up"
+      ]
+     },
+     "attempts": {
+      "type": "integer"
+     },
+     "code": {
+      "type": "integer",
+      "description": "the endpoint's last HTTP status (0: no answer)"
+     },
+     "error": {
+      "type": "string"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "tried_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "sent_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "WebhookEvent": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "booking.created",
+       "booking.confirmed",
+       "booking.changed",
+       "booking.cancelled",
+       "booking.paid",
+       "ping"
+      ]
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "venueId": {
+      "type": "string"
+     },
+     "data": {
+      "type": "object",
+      "properties": {
+       "booking": {
+        "$ref": "#/components/schemas/Booking"
+       }
+      }
+     }
+    },
+    "description": "what a webhook receives (POST, JSON). data.booking is the booking as it is when sent; ping has empty data"
    },
    "APIKey": {
     "type": "object",

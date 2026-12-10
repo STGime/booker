@@ -82,8 +82,9 @@ func (a *API) cron(w http.ResponseWriter, r *http.Request) {
 // Housekeeping: deletes waiting-list sign-ups never confirmed and frees the
 // demo venue of bookings older than an hour. Run with the emails job (or a
 // loop in the process when there is no cron).
-func (a *API) Housekeeping(ctx context.Context) []error {
-	var errs []error
+func (a *API) Housekeeping(ctx context.Context) (errs []error) {
+	// failed webhook deliveries, last and on their own time budget
+	defer func() { errs = append(errs, a.cfg.Webhooks.Retry(context.WithoutCancel(ctx))...) }()
 	if a.cfg.Waitlist != nil {
 		if n, err := a.cfg.Waitlist.Purge(ctx); err != nil {
 			errs = append(errs, err)

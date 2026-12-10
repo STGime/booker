@@ -147,6 +147,10 @@ func (s *Eurobase) schema() map[string][]col {
 		s.t("settings"):  {id, {Name: "value", Type: "jsonb"}, ts("updated_at"), owner},
 		s.t("emails"): {id, txt("venue_id"), txt("booking_id"), txt("kind"), txt("status"), num("attempts"),
 			txt("error"), txt("provider_id"), ts("created_at"), tsN("sent_at"), owner},
+		s.t("webhooks"): {id, txt("venue_id"), txt("url"), {Name: "events", Type: "jsonb", Nullable: true}, txt("description"),
+			txt("secret"), {Name: "disabled", Type: "boolean", Nullable: true}, txt("created_by"), ts("created_at"), owner},
+		s.t("webhook_deliveries"): {id, txt("venue_id"), txt("webhook_id"), txt("event"), txt("booking_id"), txt("status"),
+			num("attempts"), num("code"), txt("error"), ts("created_at"), tsN("tried_at"), tsN("sent_at"), owner},
 		s.t("locks"): {id, txt("token"), ts("expires_at"), owner,
 			{Name: "key", Type: "text", Nullable: true, Added: true}, {Name: "gen", Type: "bigint", Nullable: true, Added: true}},
 	}
@@ -1131,7 +1135,7 @@ func (s *Eurobase) DeleteVenue(ctx context.Context, venueID string) error {
 		}
 	}
 	// rows that DeleteVenueData keeps (the venue lives on there)
-	for _, table := range []string{"emails", "api_keys", "erasures"} {
+	for _, table := range []string{"emails", "api_keys", "erasures", "webhooks", "webhook_deliveries"} {
 		type row struct {
 			ID string `json:"id"`
 		}
@@ -1185,4 +1189,84 @@ func (s *Eurobase) DeleteQuestion(ctx context.Context, id string) error {
 		return nil
 	}
 	return err
+}
+
+func (s *Eurobase) Webhooks(ctx context.Context, venueID string) ([]Webhook, error) {
+	ws, err := list[Webhook](ctx, s, s.t("webhooks"), url.Values{"venue_id": eq(venueID), "order": {"created_at.asc"}})
+	if ws == nil && err == nil {
+		ws = []Webhook{}
+	}
+	return ws, err
+}
+
+func (s *Eurobase) PutWebhook(ctx context.Context, w Webhook) error {
+	err := s.do(ctx, http.MethodPost, "/v1/db/"+s.t("webhooks"), nil, w, nil)
+	if !errors.Is(err, ErrConflict) {
+		return err
+	}
+	old, err := list[Webhook](ctx, s, s.t("webhooks"), url.Values{"id": eq(w.ID)})
+	if err != nil {
+		return err
+	}
+	if len(old) != 1 || old[0].VenueID != w.VenueID {
+		return ErrConflict
+	}
+	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("webhooks")+"/"+url.PathEscape(w.ID), nil, map[string]any{
+		"url": w.URL, "events": w.Events, "description": w.Description, "secret": w.Secret, "disabled": w.Disabled}, nil)
+}
+
+func (s *Eurobase) DeleteWebhook(ctx context.Context, venueID, id string) error {
+	old, err := list[Webhook](ctx, s, s.t("webhooks"), url.Values{"id": eq(id), "venue_id": eq(venueID)})
+	if err != nil {
+		return err
+	}
+	if len(old) == 0 {
+		return ErrNotFound
+	}
+	return s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("webhooks")+"/"+url.PathEscape(id), nil, nil, nil)
+}
+
+func (s *Eurobase) InsertDelivery(ctx context.Context, d Delivery) error {
+	return s.do(ctx, http.MethodPost, "/v1/db/"+s.t("webhook_deliveries"), nil, d, nil)
+}
+
+func (s *Eurobase) UpdateDelivery(ctx context.Context, d Delivery) error {
+	return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("webhook_deliveries")+"/"+url.PathEscape(d.ID), nil, map[string]any{
+		"status": d.Status, "attempts": d.Attempts, "code": d.Code, "error": d.Error, "tried_at": d.TriedAt, "sent_at": d.SentAt}, nil)
+}
+
+func (s *Eurobase) OpenDeliveries(ctx context.Context, venueID string) ([]Delivery, error) {
+	var out []Delivery
+	for _, st := range []string{EmailPending, EmailFailed} {
+		ds, err := list[Delivery](ctx, s, s.t("webhook_deliveries"), url.Values{"venue_id": eq(venueID), "status": eq(st), "order": {"created_at.asc"}})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ds...)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	return out, nil
+}
+
+func (s *Eurobase) WebhookDeliveries(ctx context.Context, venueID, webhookID string) ([]Delivery, error) {
+	ds, err := list[Delivery](ctx, s, s.t("webhook_deliveries"), url.Values{"venue_id": eq(venueID), "webhook_id": eq(webhookID), "order": {"created_at.desc"}})
+	if ds == nil && err == nil {
+		ds = []Delivery{}
+	}
+	return ds, err
+}
+
+func (s *Eurobase) DeleteDeliveries(ctx context.Context, venueID string, before time.Time) error {
+	type row struct {
+		ID string `json:"id"`
+	}
+	rs, err := list[row](ctx, s, s.t("webhook_deliveries"), url.Values{"venue_id": eq(venueID), "created_at": {"lt." + ts(before)}})
+	if err != nil {
+		return err
+	}
+	ids := make([]string, len(rs))
+	for i, r := range rs {
+		ids[i] = r.ID
+	}
+	return s.bulkDelete(ctx, "webhook_deliveries", ids)
 }

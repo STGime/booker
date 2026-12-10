@@ -6,6 +6,7 @@
   import Widget from '../../widget/src/Widget.svelte';
   import Backups from './Backups.svelte';
   import ApiKeys from './ApiKeys.svelte';
+  import Webhooks from './Webhooks.svelte';
   import Emails from './Emails.svelte';
   import { parseRoute, showRoute, SETTINGS_TABS } from './lib/route.js';
   import brand from '../../../packages/brand/brand.json';
@@ -820,6 +821,7 @@
     {/if}
     {#if sub === 'api'}
     <ApiKeys {client} {lang} {t} tz={cfg.timeZone} {fmt} venueId={cfg.id} />
+    <Webhooks {client} {lang} {t} tz={cfg.timeZone} {fmt} />
     {/if}
     </div>
 
