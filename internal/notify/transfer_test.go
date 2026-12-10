@@ -48,3 +48,19 @@ func TestTransferEmails(t *testing.T) {
 		t.Fatalf("kinds: %v", got)
 	}
 }
+
+// cancelling a booking reserved for a transfer is a real cancellation
+// (the guest was told it is reserved); an unpaid online hold is not
+func TestTransferCancelKinds(t *testing.T) {
+	b := store.Booking{Status: store.Cancelled, PayMethod: store.PayTransfer}
+	if got := notify.Kinds(notify.Cancelled, b, engine.Staff, store.PendingPayment, true); strings.Join(got, ",") != "cancelled" {
+		t.Fatalf("staff cancel: %v", got)
+	}
+	if got := notify.Kinds(notify.Cancelled, b, engine.Online, store.PendingPayment, true); strings.Join(got, ",") != "cancelled,staff_cancelled" {
+		t.Fatalf("guest cancel: %v", got)
+	}
+	b.PayMethod = ""
+	if got := notify.Kinds(notify.Cancelled, b, engine.Online, store.PendingPayment, true); len(got) != 0 {
+		t.Fatalf("hold: %v", got)
+	}
+}

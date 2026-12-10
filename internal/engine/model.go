@@ -485,7 +485,7 @@ func (e *ConfigError) Error() string {
 }
 
 // ConfigErrorCodes lists every code Validate can return.
-var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "exception_date", "type_rule", "type_color", "transfer_holder", "transfer_iban", "transfer_bic", "transfer_days", "transfer_remind", "transfer_on_missed", "transfer_no_account", "transfer_no_deposit", "duplicate_type",
+var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "exception_date", "type_rule", "type_color", "transfer_holder", "transfer_bank", "transfer_iban", "transfer_bic", "transfer_days", "transfer_remind", "transfer_on_missed", "transfer_no_account", "transfer_no_deposit", "duplicate_type",
 	"duplicate_resource", "resource_unknown_type", "pool_capacity", "duplicate_offer", "no_durations", "bad_duration",
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",

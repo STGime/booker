@@ -161,15 +161,16 @@ func Kinds(ev Event, b store.Booking, by engine.Channel, before store.Status, gu
 		if before == store.Cancelled {
 			return nil
 		}
+		reserved := before == store.PendingPayment && b.PayMethod == store.PayTransfer // told it is reserved
 		switch {
-		case before == store.PendingPayment:
+		case before == store.PendingPayment && !reserved:
 			// an unpaid hold: nothing was confirmed
 		case before == store.Requested && by == engine.Staff:
 			g = "request_declined"
 		default:
 			g = "cancelled"
 		}
-		if by == engine.Online && before != store.PendingPayment {
+		if by == engine.Online && (before != store.PendingPayment || reserved) {
 			staff = "staff_cancelled"
 		}
 	}

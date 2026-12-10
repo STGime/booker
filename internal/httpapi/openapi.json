@@ -7586,6 +7586,7 @@
        "busy",
        "too_late",
        "future_bookings",
+       "transfers_outstanding",
        "file_type",
        "invalid_backup",
        "last_owner",

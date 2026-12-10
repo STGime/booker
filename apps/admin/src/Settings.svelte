@@ -364,6 +364,8 @@
     if (!tr.bic) delete tr.bic;
     if (!tr.bank) delete tr.bank;
     cfg.transfer = tr.holder?.trim() || tr.iban?.trim() ? tr : undefined;
+    // no account, no transfer on offers
+    if (!cfg.transfer?.iban?.trim()) for (const o of cfg.offers) delete o.price.transfer;
   }
   function setDeposit(o, cents) {
     o.price.deposit = cents;

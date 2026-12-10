@@ -33,6 +33,11 @@ const (
 // MaxPayWithinDays: the longest time a transfer may take.
 const MaxPayWithinDays = 60
 
+// MaxTransferAheadDays: the transfer is offered for bookings starting at
+// most this many days after they are made (the job that reminds and
+// cancels looks that far ahead).
+const MaxTransferAheadDays = 365
+
 var (
 	ibanShape = regexp.MustCompile(`^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$`)
 	bicShape  = regexp.MustCompile(`^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$`)
@@ -84,7 +89,7 @@ func (t *BankTransfer) validate() error {
 	if strings.TrimSpace(t.IBAN) == "" && strings.TrimSpace(t.Holder) == "" {
 		return nil // nothing entered: no account
 	}
-	if strings.TrimSpace(t.Holder) == "" || len([]rune(t.Holder)) > 70 {
+	if strings.TrimSpace(t.Holder) == "" || len([]rune(t.Holder)) > 70 || CleanLine(t.Holder) != strings.TrimSpace(t.Holder) {
 		return cfgErr("transfer_holder", A{})
 	}
 	if !ValidIBAN(t.IBAN) {
@@ -93,8 +98,8 @@ func (t *BankTransfer) validate() error {
 	if t.BIC != "" && !bicShape.MatchString(compact(t.BIC)) {
 		return cfgErr("transfer_bic", A{"bic": t.BIC})
 	}
-	if len([]rune(t.Bank)) > 70 {
-		return cfgErr("transfer_holder", A{})
+	if len([]rune(t.Bank)) > 70 || CleanLine(t.Bank) != strings.TrimSpace(t.Bank) {
+		return cfgErr("transfer_bank", A{})
 	}
 	if t.PayWithinDays < 1 || t.PayWithinDays > MaxPayWithinDays {
 		return cfgErr("transfer_days", A{"max": MaxPayWithinDays})
@@ -150,5 +155,5 @@ func (v Venue) TransferOffered(o Offer, booked, start time.Time) bool {
 	if !o.Price.Transfer || o.Price.Deposit <= 0 || !v.Transfer.HasAccount() {
 		return false
 	}
-	return start.After(v.TransferDue(booked))
+	return start.After(v.TransferDue(booked)) && !start.After(booked.AddDate(0, 0, MaxTransferAheadDays))
 }

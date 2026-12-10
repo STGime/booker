@@ -106,6 +106,7 @@ type API struct {
 	questLim   *limiter // questions per demo session
 	sessionKey []byte
 	askIP      *limiter // questions per client address and day (per instance, like all limiters here)
+	transferIP *limiter // bank transfers chosen per client address and day
 	chLim      *limiter // challenges per client address
 	// the waiting list: sign-ups and confirmations per address, emails per hour
 	wlJoin, wlConfirm, wlWide, wlMails *limiter
@@ -122,7 +123,7 @@ func New(svc *booking.Service, cfg Config) *API {
 		quoteLim: newLimiter(240, time.Minute), keyLim: newLimiter(600, time.Minute), badKey: newLimiter(20, time.Minute),
 		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
 		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour),
-		askIP: newLimiter(30, 24*time.Hour), imgLim: newLimiter(300, time.Minute), imgUp: newLimiter(EmailImagesPerHour, time.Hour), demoIP: newLimiter(20, 10*time.Minute), demoMail: newLimiter(10, time.Hour), questLim: newLimiter(QuestionsPerHour, time.Hour), chLim: newLimiter(30, time.Minute),
+		askIP: newLimiter(30, 24*time.Hour), transferIP: newLimiter(5, 24*time.Hour), imgLim: newLimiter(300, time.Minute), imgUp: newLimiter(EmailImagesPerHour, time.Hour), demoIP: newLimiter(20, 10*time.Minute), demoMail: newLimiter(10, time.Hour), questLim: newLimiter(QuestionsPerHour, time.Hour), chLim: newLimiter(30, time.Minute),
 		wlJoin: newLimiter(5, 10*time.Minute), wlConfirm: newLimiter(20, 10*time.Minute), wlWide: newLimiter(30, time.Hour), wlMails: newLimiter(300, time.Hour)}
 	a.sessionKey = a.cfg.SessionKey
 	if len(a.sessionKey) == 0 {
@@ -170,7 +171,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/bookings/{id}/cancel", a.cancelBooking)
 	m.HandleFunc("PATCH /v1/bookings/{id}", a.limited(a.changeBooking))
 	m.HandleFunc("POST /v1/bookings/{id}/pay", a.simulatePay)
-	m.HandleFunc("POST /v1/bookings/{id}/transfer", a.limited(a.chooseTransfer))
+	m.HandleFunc("POST /v1/bookings/{id}/transfer", a.limitedBy(a.transferIP, a.chooseTransfer))
 	m.HandleFunc("GET /v1/newsletter/{id}", a.limited(a.newsletterPage))
 	m.HandleFunc("POST /v1/newsletter/{id}", a.limited(a.newsletterPage))
 
@@ -345,7 +346,7 @@ var statusOf = map[string]int{
 	"rate_limited": 429,
 	"not_found":    404, "unknown_offer": 404, "unavailable": 409, "in_past": 409, "block_overlap": 409,
 	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400, "invalid_seating": 400, "invalid_fields": 400,
-	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "file_type": 415, "invalid_backup": 400, "wrong_state": 409, "busy": 409, "too_late": 409,
+	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "transfers_outstanding": 409, "file_type": 415, "invalid_backup": 400, "wrong_state": 409, "busy": 409, "too_late": 409,
 	"last_owner": 409, "too_many_venues": 409, "guest_exists": 409, "no_account": 404, "unauthorized": 401, "account_suspended": 403, "email_not_confirmed": 403,
 }
 

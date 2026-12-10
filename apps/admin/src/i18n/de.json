@@ -965,5 +965,7 @@
   "email_kind_transfer_reminder": "Erinnerung Überweisung",
   "email_desc_transfer_reminder": "Wenn die Überweisung nach den eingestellten Tagen noch nicht da ist.",
   "email_kind_transfer_cancelled": "Storniert: Überweisung fehlt",
-  "email_desc_transfer_cancelled": "Wenn eine Buchung storniert wird, weil die Überweisung nicht rechtzeitig kam."
+  "email_desc_transfer_cancelled": "Wenn eine Buchung storniert wird, weil die Überweisung nicht rechtzeitig kam.",
+  "cfg_transfer_bank": "Überweisung: Der Bankname ist eine Zeile mit höchstens 70 Zeichen.",
+  "err_transfers_outstanding": "Es warten noch Buchungen auf eine Überweisung auf dieses Konto. Markiert sie als bezahlt oder storniert sie, bevor ihr das Konto entfernt."
 }

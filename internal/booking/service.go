@@ -118,6 +118,18 @@ func (s *Service) SetVenue(ctx context.Context, v engine.Venue) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
+	// the account stays while guests are told to transfer to it
+	if !v.Transfer.HasAccount() {
+		if old, err := s.Store.GetVenue(ctx, v.ID); err == nil && old.Transfer.HasAccount() {
+			open, err := s.openTransfers(ctx, v.ID)
+			if err != nil {
+				return err
+			}
+			if len(open) > 0 {
+				return ErrTransfersOutstanding
+			}
+		}
+	}
 	if err := s.Store.PutVenue(ctx, v); err != nil {
 		return err
 	}
@@ -869,6 +881,7 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	switch {
 	case b.Status == store.Confirmed, b.Status == store.Requested:
 	case b.Status == store.PendingPayment && b.HoldExpires != nil && b.HoldExpires.After(now):
+	case b.Status == store.PendingPayment && b.PayMethod == store.PayTransfer: // reserved until the transfer is due
 	default:
 		return b, ErrWrongState
 	}

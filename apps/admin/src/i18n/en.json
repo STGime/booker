@@ -965,5 +965,7 @@
   "email_kind_transfer_reminder": "Transfer reminder",
   "email_desc_transfer_reminder": "If the transfer hasn't arrived after the days you set.",
   "email_kind_transfer_cancelled": "Cancelled: transfer missing",
-  "email_desc_transfer_cancelled": "When a booking is cancelled because the transfer didn't arrive in time."
+  "email_desc_transfer_cancelled": "When a booking is cancelled because the transfer didn't arrive in time.",
+  "cfg_transfer_bank": "Bank transfer: the bank name is one line of at most 70 characters.",
+  "err_transfers_outstanding": "Bookings are still waiting for a transfer to this account. Mark them as paid or cancel them before removing the account."
 }

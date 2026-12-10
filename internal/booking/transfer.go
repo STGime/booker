@@ -2,6 +2,7 @@ package booking
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -90,12 +91,28 @@ func (s *Service) ChooseTransfer(ctx context.Context, bookingID string) (store.B
 	if b.Status != store.PendingPayment {
 		return b, ErrWrongState
 	}
-	if b.HoldExpires == nil || !b.HoldExpires.After(s.Now()) {
+	// a margin: once the hold runs out, its lanes may be sold; turning it
+	// into a reservation must finish well before that
+	if b.HoldExpires == nil || b.HoldExpires.Sub(s.Now()) < TransferMargin {
 		return b, ErrTooLate
 	}
 	info := s.Transfer(ctx, b)
 	if info == nil {
 		return b, fmt.Errorf("%w: bank transfer is not available for this booking", ErrInvalid)
+	}
+	// unpaid reservations hold lanes for days: a guest has only a few open
+	open, err := s.openTransfers(ctx, b.VenueID)
+	if err != nil {
+		return b, err
+	}
+	n := 0
+	for _, o := range open {
+		if o.GuestKey == b.GuestKey || strings.EqualFold(o.Email, b.Email) {
+			n++
+		}
+	}
+	if n >= MaxOpenTransfers {
+		return b, fmt.Errorf("%w: at most %d bookings awaiting a transfer per guest", ErrRateLimited, MaxOpenTransfers)
 	}
 	if err := s.Store.ClearExpiry(ctx, b.ID); err != nil {
 		return b, err
@@ -108,6 +125,40 @@ func (s *Service) ChooseTransfer(ctx context.Context, bookingID string) (store.B
 	s.guestsChanged(b.VenueID)
 	return b, nil
 }
+
+// TransferMargin: the hold time that must be left to choose a transfer.
+const TransferMargin = 2 * time.Minute
+
+// MaxOpenTransfers: bookings one guest may have awaiting a transfer.
+const MaxOpenTransfers = 2
+
+// transferWindow: the bookings that can await a transfer start between
+// two days ago and MaxTransferAheadDays plus the longest payment time
+// from now.
+func (s *Service) transferWindow() (time.Time, time.Time) {
+	now := s.Now()
+	return now.Add(-48 * time.Hour), now.AddDate(0, 0, engine.MaxTransferAheadDays+engine.MaxPayWithinDays+1)
+}
+
+// openTransfers: the venue's bookings awaiting a transfer.
+func (s *Service) openTransfers(ctx context.Context, venueID string) ([]store.Booking, error) {
+	from, to := s.transferWindow()
+	bs, err := s.Store.Bookings(ctx, venueID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	var out []store.Booking
+	for _, b := range bs {
+		if b.Status == store.PendingPayment && b.PayMethod == store.PayTransfer {
+			out = append(out, b)
+		}
+	}
+	return out, nil
+}
+
+// ErrTransfersOutstanding: the bank account can't be removed while
+// bookings await a transfer to it.
+var ErrTransfersOutstanding = errors.New("bookings are awaiting a bank transfer to this account")
 
 // TransferReceived: staff saw the transfer arrive; the booking is confirmed.
 func (s *Service) TransferReceived(ctx context.Context, bookingID string) (store.Booking, error) {
@@ -137,16 +188,13 @@ func (s *Service) DueTransfers(ctx context.Context, venueID string) (remind, mis
 		return nil, nil, nil
 	}
 	now := s.Now()
-	// outstanding transfers start a day after they are due, and are due at
-	// most MaxPayWithinDays after booking; bookings further ahead were
-	// made long before and are found as long as they start within a year
-	bs, err := s.Store.Bookings(ctx, venueID, now.Add(-48*time.Hour), now.AddDate(1, 0, 0))
+	bs, err := s.openTransfers(ctx, venueID)
 	if err != nil {
 		return nil, nil, err
 	}
 	t := v.Transfer
 	for _, b := range bs {
-		if b.Status != store.PendingPayment || b.PayMethod != store.PayTransfer || b.TransferDue == nil {
+		if b.TransferDue == nil {
 			continue
 		}
 		switch {

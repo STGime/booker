@@ -165,3 +165,60 @@ func TestDueTransfers(t *testing.T) {
 		t.Fatal("missed listed though the venue does nothing")
 	}
 }
+
+// review follow-ups: limits and edges of the transfer reservation
+func TestTransferLimits(t *testing.T) {
+	s, _, c := setup(t, withTransfer(engine.MissedNothing))
+	at := func(days int) booking.Request {
+		r := req("kids-party", 9, 120, at(16, 0).AddDate(0, 0, days))
+		r.Date = at(16, 0).AddDate(0, 0, days).Format("2006-01-02")
+		return r
+	}
+	// a guest has at most MaxOpenTransfers waiting
+	var last store.Booking
+	for i := 0; i <= booking.MaxOpenTransfers; i++ {
+		b, err := s.Book(ctx, "schwarzlicht-insel", at(14+7*i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		last, err = s.ChooseTransfer(ctx, b.ID)
+		if i < booking.MaxOpenTransfers && err != nil {
+			t.Fatalf("transfer %d: %v", i, err)
+		}
+		if i == booking.MaxOpenTransfers && !errors.Is(err, booking.ErrRateLimited) {
+			t.Fatalf("one too many: %v", err)
+		}
+	}
+	// not with less than the margin of the hold left
+	r := at(14)
+	r.Email, r.Name = "other@example.com", "Other"
+	b, _ := s.Book(ctx, "schwarzlicht-insel", r)
+	c.set(b.HoldExpires.Add(-booking.TransferMargin + time.Second))
+	if _, err := s.ChooseTransfer(ctx, b.ID); !errors.Is(err, booking.ErrTooLate) {
+		t.Fatalf("at the end of the hold: %v", err)
+	}
+	// bookings more than a year ahead: no transfer
+	far := at(400)
+	far.Email = "far@example.com"
+	if fb, err := s.Book(ctx, "schwarzlicht-insel", far); err == nil && s.Transfer(ctx, fb) != nil {
+		t.Fatal("offered more than a year ahead")
+	}
+	_ = last
+	// a reserved booking can be changed (moved) like a confirmed one
+	open, _ := s.Book(ctx, "schwarzlicht-insel", func() booking.Request { r := at(21); r.Email = "mover@example.com"; return r }())
+	open, _ = s.ChooseTransfer(ctx, open.ID)
+	c.set(open.CreatedAt.Add(3 * time.Hour))
+	if _, err := s.Change(ctx, open.ID, booking.ChangeRequest{Start: open.Start.Add(time.Hour), Channel: engine.Staff}); err != nil {
+		t.Fatalf("change: %v", err)
+	}
+	// the account can't be removed while transfers are waiting
+	e, _ := s.Engine(ctx, "schwarzlicht-insel")
+	v := e.Venue()
+	v.Transfer = nil
+	for i := range v.Offers {
+		v.Offers[i].Price.Transfer = false
+	}
+	if err := s.SetVenue(ctx, v); !errors.Is(err, booking.ErrTransfersOutstanding) {
+		t.Fatalf("account removed: %v", err)
+	}
+}
