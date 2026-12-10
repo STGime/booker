@@ -16,6 +16,7 @@ import (
 	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/store"
+	"github.com/STGime/booker/packages/brand"
 )
 
 var ctx = context.Background()
@@ -313,7 +314,7 @@ func TestChargebackAndForeignIDs(t *testing.T) {
 	before := r.plan(t)
 	r.bill.Webhook(ctx, "tr_999")
 	r.mol.mu.Lock()
-	r.mol.payments["tr_x1"] = &mollie.Payment{ID: "tr_x1", Status: "paid", CustomerID: "cst_other", Metadata: map[string]string{"venue": r.venue, "product": "tobelo", "purpose": "checkout", "tier": "pro"}}
+	r.mol.payments["tr_x1"] = &mollie.Payment{ID: "tr_x1", Status: "paid", CustomerID: "cst_other", Metadata: map[string]string{"venue": r.venue, "product": brand.Get().Slug, "purpose": "checkout", "tier": "pro"}}
 	r.mol.payments["tr_x2"] = &mollie.Payment{ID: "tr_x2", Status: "paid", CustomerID: before.MollieCustomer, Metadata: map[string]string{"project_id": "p1"}}
 	r.mol.mu.Unlock()
 	r.bill.Webhook(ctx, "tr_x1")
