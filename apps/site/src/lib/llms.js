@@ -26,9 +26,9 @@ export function llmsTxt() {
     '## Comparisons',
     '',
     link('compare', 'Overview', p.compare.description),
-    link('vs-centralplanner', p['vs-centralplanner'].h1, p['vs-centralplanner'].description),
-    link('vs-bookingkit', p['vs-bookingkit'].h1, p['vs-bookingkit'].description),
-    link('vs-resmio', p['vs-resmio'].h1, p['vs-resmio'].description),
+    link('vs-a', p['vs-a'].h1, p['vs-a'].description),
+    link('vs-b', p['vs-b'].h1, p['vs-b'].description),
+    link('vs-c', p['vs-c'].h1, p['vs-c'].description),
     '',
     '## For kinds of venue',
     '',
@@ -70,10 +70,9 @@ export function llmsFull() {
   out.push(`## ${p.eu.h1}`, '', p.eu.lead, '', ...p.eu.table.map((r) => `- ${r[0]}: ${r[1]} (${r[2]})`), '', p.eu.honest, '', ...items(p.eu.points), '');
   out.push(`## ${p.compare.h1}`, '', en.common.asOf, '');
   for (const row of p.compare.rows) out.push(`- ${row[0]}: ${p.compare.tableHead.slice(1).map((h, i) => `${h}: ${row[i + 1]}`).join('; ')}`);
-  for (const k of ['vs-centralplanner', 'vs-bookingkit', 'vs-resmio']) {
+  for (const k of ['vs-a', 'vs-b', 'vs-c']) {
     out.push('', `### ${p[k].h1}`, '', p[k].lead, '', ...p[k].them.map((t) => `- ${t}`), '', `What ${BRAND.name} adds:`, ...p[k].us.map((t) => `- ${t}`));
     if (p[k].example) out.push('', p[k].example);
-    out.push('', `Sources: ${p[k].sources.map((s) => s[1]).join(', ')}`);
   }
   for (const k of ['for-bowling', 'for-minigolf', 'for-activities', 'for-party']) out.push('', `## ${p[k].h1}`, '', p[k].lead, '', ...items(p[k].points));
   out.push('', `## ${en.faqTitle}`, '', ...p.home.faq.map((q) => `**${q.q}** ${q.a}`), '');
