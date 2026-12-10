@@ -901,5 +901,14 @@
   "email_desc_platform_invite": "To someone invited to a venue's team who has no account yet.",
   "inviteSaved": "Invitation for {email} saved. No email this time: one goes out at most once a day per address, or emails are off.",
   "err_unconfirmed_account": "There is an account with this address that isn't confirmed yet. Ask them to confirm their email first, then add them.",
-  "err_rate_limited": "Too many at once – please try again later."
+  "err_rate_limited": "Too many at once – please try again later.",
+  "weekStrip": "Week overview",
+  "prevWeek": "Previous week",
+  "nextWeek": "Next week",
+  "loadFree": "mostly free",
+  "loadMedium": "medium",
+  "loadBusy": "busy",
+  "loadClosed": "Closed",
+  "loadTitle": "{pct}% booked (fullest area) · {n} bookings · {g} guests",
+  "loadType": "{name}: {pct}%"
 }

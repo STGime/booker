@@ -448,6 +448,122 @@
     "x-person-only": true
    }
   },
+  "/v1/admin/venues/{venue}/load": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "How full each date is (at most 42 days): per resource type the share of opening time taken, the day as full as its fullest type; bookings and guests",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "days": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "date": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-12-05"
+             },
+             "open": {
+              "type": "boolean"
+             },
+             "rate": {
+              "type": "number",
+              "description": "0 free … 1 full (its fullest resource type)"
+             },
+             "types": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "type": {
+                 "type": "string"
+                },
+                "name": {
+                 "type": "object",
+                 "additionalProperties": {
+                  "type": "string"
+                 }
+                },
+                "rate": {
+                 "type": "number"
+                }
+               }
+              }
+             },
+             "bookings": {
+              "type": "integer"
+             },
+             "guests": {
+              "type": "integer"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "example": "2026-12-05"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "example": "2026-12-05"
+      },
+      "description": "included"
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "view",
+    "description": "Access: view."
+   }
+  },
   "/v1/admin/venues/{venue}/invites/{id}": {
    "delete": {
     "tags": [

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -172,4 +173,61 @@ func (s *Service) ListBookings(ctx context.Context, venueID string, from, to tim
 		page.Bookings = append(page.Bookings, b)
 	}
 	return page, nil
+}
+
+// DayLoad is how full one date is (for the admin's week strip).
+type DayLoad struct {
+	Date     string            `json:"date"`
+	Open     bool              `json:"open"`
+	Rate     float64           `json:"rate"` // 0 free … 1 full: its fullest resource type
+	Types    []engine.TypeLoad `json:"types,omitempty"`
+	Bookings int               `json:"bookings"`
+	Guests   int               `json:"guests"`
+}
+
+// MaxLoadDays: dates one load request may cover.
+const MaxLoadDays = 42
+
+// DayLoads answers how full each date from fromDate to toDate is.
+func (s *Service) DayLoads(ctx context.Context, venueID, fromDate, toDate string) ([]DayLoad, error) {
+	e, err := s.Engine(ctx, venueID)
+	if err != nil {
+		return nil, err
+	}
+	first, err1 := time.ParseInLocation("2006-01-02", fromDate, e.Location())
+	last, err2 := time.ParseInLocation("2006-01-02", toDate, e.Location())
+	if err1 != nil || err2 != nil || last.Before(first) {
+		return nil, fmt.Errorf("%w: from and to are dates (YYYY-MM-DD), to not before from", ErrInvalid)
+	}
+	n := int(last.Sub(first).Hours()/24+0.5) + 1
+	if n > MaxLoadDays {
+		return nil, fmt.Errorf("%w: at most %d days at once", ErrInvalid, MaxLoadDays)
+	}
+	from, _, _ := dayRange(e, fromDate)
+	_, to, _ := dayRange(e, toDate)
+	occ, err := s.occupancy(ctx, venueID, from, to, "")
+	if err != nil {
+		return nil, err
+	}
+	bs, err := s.Store.Bookings(ctx, venueID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DayLoad, 0, n)
+	for i := 0; i < n; i++ {
+		d := time.Date(first.Year(), first.Month(), first.Day()+i, 0, 0, 0, 0, e.Location()).Format("2006-01-02")
+		rate, types, open := e.DayLoad(d, occ)
+		for i := range types {
+			types[i].Rate = math.Round(types[i].Rate*1000) / 1000
+		}
+		dl := DayLoad{Date: d, Open: open, Rate: math.Round(rate*1000) / 1000, Types: types}
+		for _, b := range bs {
+			if b.Date == d && b.Status != store.Cancelled {
+				dl.Bookings++
+				dl.Guests += b.Guests
+			}
+		}
+		out = append(out, dl)
+	}
+	return out, nil
 }

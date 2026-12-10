@@ -901,5 +901,14 @@
   "email_desc_platform_invite": "An jemanden, der ins Team einer Location eingeladen wurde und noch kein Konto hat.",
   "inviteSaved": "Einladung für {email} gespeichert. Diesmal ohne E-Mail: pro Adresse geht höchstens eine am Tag raus, oder E-Mails sind aus.",
   "err_unconfirmed_account": "Zu dieser Adresse gibt es ein Konto, das noch nicht bestätigt ist. Die Person soll zuerst ihre E-Mail bestätigen, dann könnt ihr sie hinzufügen.",
-  "err_rate_limited": "Zu viele auf einmal – bitte später noch einmal."
+  "err_rate_limited": "Zu viele auf einmal – bitte später noch einmal.",
+  "weekStrip": "Wochenübersicht",
+  "prevWeek": "Vorherige Woche",
+  "nextWeek": "Nächste Woche",
+  "loadFree": "überwiegend frei",
+  "loadMedium": "mittel",
+  "loadBusy": "stark gebucht",
+  "loadClosed": "Geschlossen",
+  "loadTitle": "{pct} % belegt (vollster Bereich) · {n} Buchungen · {g} Gäste",
+  "loadType": "{name}: {pct} %"
 }

@@ -203,6 +203,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/invites/{id}", a.person(a.withdrawInvite))
 
 	m.HandleFunc("GET /v1/admin/venues/{venue}/day", a.view(a.day))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/load", a.view(a.dayLoads))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/config", a.view(a.getConfig))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/config", a.admin(a.putConfig))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/config/validate", a.admin(a.validateConfig))
@@ -1560,4 +1561,14 @@ func onlineFields(fs []engine.Field) []engine.Field {
 		}
 	}
 	return out
+}
+
+// dayLoads: how full each date is (the day plan's week strip).
+func (a *API) dayLoads(w http.ResponseWriter, r *http.Request) {
+	ds, err := a.svc.DayLoads(r.Context(), r.PathValue("venue"), r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"days": ds})
 }
