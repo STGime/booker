@@ -214,7 +214,7 @@ func ParseCentralPlannerBookings(rows [][]string) ([]ImportBooking, []ImportFail
 			}
 		}
 	}
-	for _, need := range []string{"date", "time", "area"} {
+	for _, need := range []string{"id", "date", "time", "area"} {
 		if _, ok := col[need]; !ok {
 			return nil, nil, ErrNotBookingExport
 		}
@@ -264,6 +264,10 @@ func ParseCentralPlannerBookings(rows [][]string) ([]ImportBooking, []ImportFail
 			if len(bad) < maxImportProblems {
 				bad = append(bad, ImportFailure{Row: b.Row, SourceID: b.SourceID, Date: get("date", 40), Time: get("time", 40), Name: b.Name, Area: b.Area, Code: code})
 			}
+		}
+		if b.SourceID == "" { // without its id it can't be told apart on a second import
+			fail("no_id")
+			continue
 		}
 		var ok bool
 		if b.Date, ok = cpDate(get("date", 40)); !ok {
@@ -417,6 +421,9 @@ func (s *Service) ScanBookingImport(ctx context.Context, venueID string, bs []Im
 	if len(out.Tables) > 500 {
 		out.Tables = out.Tables[:500]
 	}
+	if len(out.Areas) > 500 {
+		out.Areas = out.Areas[:500]
+	}
 	return out, nil
 }
 
@@ -436,8 +443,40 @@ type planned struct {
 	allocs []engine.Allocation
 	q      engine.Query // upcoming: checked again when written
 	start  time.Time
-	future bool
+	future bool   // not over yet: booked under the lock, verified
+	kind   string // what it counts as: upcoming, history, historyOnly, cancelled
 	src    ImportBooking
+}
+
+// errImported: the booking was imported meanwhile (by another import).
+var errImported = errors.New("imported meanwhile")
+
+// Dates an import takes: some years back, a little ahead.
+const (
+	importYearsBack  = 15
+	importYearsAhead = 2
+)
+
+// guestKeys: every guest key the booking's details lead to (email, phone,
+// the booking itself), so a deleted guest is found by any of them.
+func guestKeys(b store.Booking, cc string) []string {
+	keys := []string{b.GuestKey}
+	if b.Email != "" {
+		keys = append(keys, GuestKey(store.Booking{ID: b.ID, Email: b.Email}, cc))
+	}
+	if b.Phone != "" {
+		keys = append(keys, GuestKey(store.Booking{ID: b.ID, Phone: b.Phone}, cc))
+	}
+	return keys
+}
+
+func anyErased(erased map[string]bool, keys []string) bool {
+	for _, k := range keys {
+		if erased[k] {
+			return true
+		}
+	}
+	return false
 }
 
 // ImportBookings imports the bookings with the mapping (every area must be
@@ -466,8 +505,12 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 	if err != nil {
 		return res, err
 	}
+	loc := e.Location()
 	cc := CountryCode(e.Venue().TimeZone)
 	now := s.Now()
+	today := now.In(loc)
+	earliest := time.Date(today.Year()-importYearsBack, 1, 1, 0, 0, 0, 0, loc).Format("2006-01-02")
+	latest := today.AddDate(importYearsAhead, 0, 0).Format("2006-01-02")
 	failed := func(b ImportBooking, code string) {
 		if len(res.Failed) < 1000 {
 			h := int(b.Time)
@@ -476,41 +519,37 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 		}
 	}
 
-	// the day's occupancy, read once and grown by the file's own bookings
-	occ := map[string][]engine.Allocation{}
-	dayOcc := func(date string) ([]engine.Allocation, error) {
-		if o, ok := occ[date]; ok {
-			return o, nil
-		}
-		from, to, err := dayRange(e, date)
-		if err != nil {
-			return nil, err
-		}
-		o, err := s.occupancy(ctx, venueID, from, to, "")
-		if err != nil {
-			return nil, err
-		}
-		occ[date] = o
-		return o, nil
+	// per month: the occupancy and the bookings there (read once; the
+	// occupancy grows by the file's own bookings)
+	type month struct {
+		occ  []engine.Allocation
+		have map[string]bool
 	}
-	// bookings imported before: read once for the file's dates
-	have := map[string]bool{}
-	if len(bs) > 0 {
-		first, last := bs[0].Date, bs[0].Date
-		for _, b := range bs {
-			first, last = min(first, b.Date), max(last, b.Date)
+	months := map[string]*month{}
+	monthOf := func(date string) (*month, error) {
+		key := date[:7]
+		if mo, ok := months[key]; ok {
+			return mo, nil
 		}
-		from, _, err1 := dayRange(e, first)
-		_, to, err2 := dayRange(e, last)
-		if err1 == nil && err2 == nil {
-			old, err := s.Store.Bookings(ctx, venueID, from, to)
-			if err != nil {
-				return res, err
-			}
-			for _, b := range old {
-				have[b.ID] = true
-			}
+		first, err := time.ParseInLocation("2006-01-02", key+"-01", loc)
+		if err != nil {
+			return nil, err
 		}
+		from, to := first.Add(-6*time.Hour), first.AddDate(0, 1, 0).Add(36*time.Hour)
+		occ, err := s.occupancy(ctx, venueID, from, to, "")
+		if err != nil {
+			return nil, err
+		}
+		old, err := s.Store.Bookings(ctx, venueID, from, to)
+		if err != nil {
+			return nil, err
+		}
+		mo := &month{occ: occ, have: map[string]bool{}}
+		for _, b := range old {
+			mo.have[b.ID] = true
+		}
+		months[key] = mo
+		return mo, nil
 	}
 	seen := map[string]bool{}
 	var plan []planned
@@ -527,6 +566,9 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 		case offerID == "":
 			res.Skipped++
 			continue
+		case ib.Date < earliest || ib.Date > latest:
+			failed(ib, "out_of_range")
+			continue
 		}
 		o, _ := e.Offer(offerID)
 		id := importBookingID(venueID, ib.SourceID)
@@ -534,7 +576,11 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 			continue
 		}
 		seen[id] = true
-		if have[id] {
+		mo, err := monthOf(ib.Date)
+		if err != nil {
+			return res, err
+		}
+		if mo.have[id] {
 			res.Existing++
 			continue
 		}
@@ -542,12 +588,13 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 		if d == 0 && len(o.Durations) > 0 {
 			d = o.Durations[0]
 		}
-		day, err := time.ParseInLocation("2006-01-02", ib.Date, e.Location())
+		day, err := time.ParseInLocation("2006-01-02", ib.Date, loc)
 		if err != nil {
 			failed(ib, "invalid_date")
 			continue
 		}
-		start := day.Add(time.Duration(ib.Time) * time.Minute)
+		// wall-clock time (on days the clocks change, not midnight + minutes)
+		start := time.Date(day.Year(), day.Month(), day.Day(), 0, int(ib.Time), 0, 0, loc)
 		name := ib.Name
 		if name == "" {
 			name = "#" + ib.SourceID
@@ -558,18 +605,20 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 		}
 		b := store.Booking{ID: id, VenueID: venueID, OfferID: offerID, Channel: channel, Guests: ib.Guests, Date: ib.Date,
 			Duration: d, Start: start, End: start.Add(time.Duration(d) * time.Minute), Name: name, Email: ib.Email, Phone: ib.Phone,
-			Notes: ib.Note, Lang: e.Venue().DefaultLang, ManageToken: newID() + newID(), CreatedAt: now, Status: store.Confirmed}
+			Notes: ib.Note, Lang: e.Venue().DefaultLang, ManageToken: newID() + newID(), CreatedAt: now, Status: store.Confirmed,
+			Source: "centralplanner"}
 		if b.Lang != "de" {
 			b.Lang = "en"
 		}
-		b.GuestKey = GuestKey(b, cc)
-		if erased[b.GuestKey] {
+		b.GuestKey = s.resolveGuest(ctx, venueID, GuestKey(b, cc))
+		if anyErased(erased, guestKeys(b, cc)) {
 			failed(ib, "erased")
 			continue
 		}
-		future := start.After(now)
+		// not over yet (upcoming, or running now): booked under the lock
+		future := b.End.After(now)
 		status := ib.Status
-		if !future && status == "requested" { // never accepted
+		if !start.After(now) && status == "requested" { // never accepted
 			status = "cancelled"
 		}
 		switch status {
@@ -579,7 +628,7 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 				b.Stage = store.StageDeclined
 			}
 			res.Cancelled++
-			plan = append(plan, planned{b: b, start: start, src: ib})
+			plan = append(plan, planned{b: b, start: start, kind: "cancelled", src: ib})
 			continue
 		case "requested":
 			b.Status = store.Requested
@@ -600,14 +649,10 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 			exact = nil
 		}
 		q := engine.Query{OfferID: offerID, Guests: ib.Guests, Date: ib.Date, Duration: d, Channel: engine.Staff, Exact: exact, Prefer: exact}
-		if future {
+		if start.After(now) { // a running one isn't "in the past"
 			q.Now = now
 		}
-		day0, err := dayOcc(ib.Date)
-		if err != nil {
-			return res, err
-		}
-		opt, err := e.Check(q, start, day0)
+		opt, err := e.Check(q, start, mo.occ)
 		if err == nil {
 			err = hasResources(opt, exact)
 		}
@@ -617,10 +662,12 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 				continue
 			}
 			res.HistoryOnly++ // a visit, not in the day plan
-			plan = append(plan, planned{b: b, start: start, src: ib})
+			plan = append(plan, planned{b: b, start: start, kind: "historyOnly", src: ib})
 			continue
 		}
+		kind := "history"
 		if future {
+			kind = "upcoming"
 			quote, err := e.QuoteBooked(o, ib.Guests, d, engine.Selection{}, exact, opt.Allocations)
 			if err == nil {
 				b.Price, b.Lines, b.Selection = quote.Total, quote.Lines, quote.Selection
@@ -630,8 +677,8 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 			res.History++
 		}
 		b.Start, b.End = opt.Start, opt.End
-		occ[ib.Date] = append(day0, opt.Allocations...)
-		plan = append(plan, planned{b: b, allocs: opt.Allocations, q: q, start: start, future: future, src: ib})
+		mo.occ = append(mo.occ, opt.Allocations...)
+		plan = append(plan, planned{b: b, allocs: opt.Allocations, q: q, start: start, future: future, kind: kind, src: ib})
 	}
 
 	if dry {
@@ -646,11 +693,25 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 	defer s.guestsChanged(venueID)
 	ctx = context.WithoutCancel(ctx)
 
-	// past and cancelled ones: written as they are, several at a time;
-	// upcoming ones: one by one, checked again under the venue's lock
+	uncount := func(kind string) {
+		switch kind {
+		case "upcoming":
+			res.Upcoming--
+		case "history":
+			res.History--
+		case "historyOnly":
+			res.HistoryOnly--
+		case "cancelled":
+			res.Cancelled--
+		}
+	}
+	var written []store.Booking
+	var mu sync.Mutex
+	// over (and cancelled) ones: written as they are, several at a time;
+	// the rest one by one, checked again under the venue's lock
 	var history, upcoming []planned
 	for _, p := range plan {
-		if p.future {
+		if p.future && p.kind != "cancelled" {
 			upcoming = append(upcoming, p)
 		} else {
 			history = append(history, p)
@@ -663,7 +724,6 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 			return res, err
 		}
 		var wg sync.WaitGroup
-		var mu sync.Mutex
 		var firstErr error
 		sem := make(chan struct{}, importParallel)
 		for _, p := range batch {
@@ -671,12 +731,19 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 			sem <- struct{}{}
 			go func(p planned) {
 				defer func() { <-sem; wg.Done() }()
-				if err := s.writeImported(ctx, p); err != nil {
-					mu.Lock()
+				err := s.writeImported(ctx, p)
+				mu.Lock()
+				defer mu.Unlock()
+				switch {
+				case errors.Is(err, errImported):
+					uncount(p.kind)
+					res.Existing++
+				case err != nil:
 					if firstErr == nil {
 						firstErr = err
 					}
-					mu.Unlock()
+				default:
+					written = append(written, p.b)
 				}
 			}(p)
 		}
@@ -687,13 +754,30 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 		}
 	}
 	for _, p := range upcoming {
-		if err := s.bookImported(ctx, e, p); err != nil {
-			if code := ErrorCode(err); code == "unavailable" || code == "in_past" || code == "busy" {
-				res.Upcoming--
-				failed(p.src, code)
-				continue
-			}
+		err := s.bookImported(ctx, e, p)
+		switch code := ErrorCode(err); {
+		case err == nil:
+			written = append(written, p.b)
+		case errors.Is(err, errImported):
+			uncount(p.kind)
+			res.Existing++
+		case code == "unavailable" || code == "in_past" || code == "busy":
+			uncount(p.kind)
+			failed(p.src, code)
+		default:
 			return res, err
+		}
+	}
+	// verify after write: a guest deleted (GDPR) while the import ran
+	if now, err := s.erasedKeys(ctx, venueID); err != nil {
+		return res, err
+	} else {
+		for _, b := range written {
+			if keys := guestKeys(b, cc); anyErased(now, keys) && !anyErased(erased, keys) {
+				if err := s.anonymize(ctx, b); err != nil {
+					return res, err
+				}
+			}
 		}
 	}
 	r, err := s.importGuests(ctx, venueID, contacts, false, true)
@@ -710,28 +794,38 @@ func contains(xs []string, x string) bool {
 	return false
 }
 
-// writeImported writes a past or cancelled booking (an existing id: it was
-// imported meanwhile, nothing to do).
+// writeImported writes a past or cancelled booking (errImported: it was
+// imported meanwhile). Allocations first under the booking's id: a
+// failure in between leaves no booking without its place.
 func (s *Service) writeImported(ctx context.Context, p planned) error {
-	if err := s.Store.InsertBooking(ctx, p.b); errors.Is(err, store.ErrConflict) {
-		return nil
-	} else if err != nil {
+	if _, err := s.Store.GetBooking(ctx, p.b.ID); err == nil {
+		return errImported
+	} else if !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
-	if len(p.allocs) == 0 {
-		return nil
+	if len(p.allocs) > 0 {
+		stamp := s.Now()
+		as := make([]store.Allocation, len(p.allocs))
+		for i, a := range p.allocs {
+			as[i] = store.Allocation{ID: newID(), VenueID: p.b.VenueID, BookingID: p.b.ID, ResourceID: a.ResourceID,
+				Start: a.Start, End: a.End, Units: a.Units, CreatedAt: stamp}
+		}
+		if err := s.Store.InsertAllocations(ctx, as); err != nil {
+			return err
+		}
 	}
-	stamp := s.Now()
-	as := make([]store.Allocation, len(p.allocs))
-	for i, a := range p.allocs {
-		as[i] = store.Allocation{ID: newID(), VenueID: p.b.VenueID, BookingID: p.b.ID, ResourceID: a.ResourceID,
-			Start: a.Start, End: a.End, Units: a.Units, CreatedAt: stamp}
+	err := s.Store.InsertBooking(ctx, p.b)
+	if errors.Is(err, store.ErrConflict) {
+		return errImported
 	}
-	return s.Store.InsertAllocations(ctx, as)
+	if err != nil && len(p.allocs) > 0 {
+		_ = s.Store.DeleteBookingAllocations(context.WithoutCancel(ctx), p.b.ID)
+	}
+	return err
 }
 
-// bookImported books an upcoming booking like a staff booking: checked
-// again against what is booked now, written, verified.
+// bookImported books a booking that isn't over yet like a staff booking:
+// checked again against what is booked now, written, verified.
 func (s *Service) bookImported(ctx context.Context, e *engine.Engine, p planned) error {
 	endWrite, err := s.beginWrite(ctx, p.b.VenueID)
 	if err != nil {
@@ -748,7 +842,11 @@ func (s *Service) bookImported(ctx context.Context, e *engine.Engine, p planned)
 	if err != nil {
 		return err
 	}
-	p.q.Now = s.Now()
+	if p.start.After(s.Now()) {
+		p.q.Now = s.Now()
+	} else {
+		p.q.Now = time.Time{} // running: not "in the past"
+	}
 	opt, err := e.Check(p.q, p.start, occ)
 	if err == nil {
 		err = hasResources(opt, p.q.Exact)
@@ -759,7 +857,7 @@ func (s *Service) bookImported(ctx context.Context, e *engine.Engine, p planned)
 	b := p.b
 	b.Start, b.End = opt.Start, opt.End
 	if err := s.Store.InsertBooking(ctx, b); errors.Is(err, store.ErrConflict) {
-		return nil
+		return errImported
 	} else if err != nil {
 		return err
 	}

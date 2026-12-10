@@ -36,6 +36,7 @@ func TestParseCentralPlannerBookings(t *testing.T) {
 		cpBook(map[string]string{"ID": "5", "Datum": "12.12.2026", "Uhrzeit": "18:00", "Anzahl Gäste": "zwei", "Raum": "Bowling", "Status": "akzeptiert"}),
 		cpBook(map[string]string{"ID": "6", "Datum": "12.12.2026", "Uhrzeit": "18:00", "Anzahl Gäste": "2", "Raum": "Bowling", "Status": "irgendwas"}),
 		cpBook(map[string]string{"ID": "7", "Datum": "12.12.2026", "Uhrzeit": "19:00", "Anzahl Gäste": "2", "Raum": "Bowling", "Status": "Nicht erschienen"}),
+		cpBook(map[string]string{"Datum": "12.12.2026", "Uhrzeit": "19:00", "Anzahl Gäste": "2", "Raum": "Bowling", "Status": "akzeptiert"}),
 	}
 	bs, bad, err := booking.ParseCentralPlannerBookings(rows)
 	if err != nil {
@@ -56,7 +57,7 @@ func TestParseCentralPlannerBookings(t *testing.T) {
 	for _, f := range bad {
 		codes = append(codes, f.Code)
 	}
-	if !reflect.DeepEqual(codes, []string{"invalid_date", "invalid_time", "invalid_guests", "unknown_status"}) {
+	if !reflect.DeepEqual(codes, []string{"invalid_date", "invalid_time", "invalid_guests", "unknown_status", "no_id"}) {
 		t.Fatalf("bad rows: %+v", bad)
 	}
 	// the contacts in the rows: those with email or phone, the remark as note (not the booking note)
@@ -72,7 +73,7 @@ func TestParseCentralPlannerBookings(t *testing.T) {
 func cpHeadOnly() [][]string { return [][]string{cpHead, cpRow(map[string]string{"Vorname": "A"})} }
 
 func TestImportBookings(t *testing.T) {
-	s, mem, _ := setup(t) // now: Fri 2026-12-04 10:00
+	s, mem, clk := setup(t) // now: Fri 2026-12-04 10:00
 	// already booked: lane 1 on Sat 16:00
 	if _, err := s.Book(ctx, venue, req("bowling", 4, 60, at(16, 0))); err != nil {
 		t.Fatal(err)
@@ -178,8 +179,59 @@ func TestImportBookings(t *testing.T) {
 	if err != nil || r.Existing != 6 || r.Upcoming != 0 || r.History != 0 || r.HistoryOnly != 0 || r.Cancelled != 0 {
 		t.Fatalf("again: %+v %v", r, err)
 	}
+	// a guest deleted here (by their phone key) isn't brought back by a row
+	// that also has their email
+	rq := staffReq("Kurt", "", "030 7654321", at(18, 0))
+	kb, err := s.Book(ctx, venue, rq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = kb
+	clk.set(time.Date(2026, 12, 6, 12, 0, 0, 0, berlin)) // after his booking: he can be deleted
+	if _, err := s.ForgetGuest(ctx, venue, kb.GuestKey); err != nil {
+		t.Fatal(err)
+	}
+	more, _, _ := booking.ParseCentralPlannerBookings([][]string{cpBookHead,
+		cpBook(map[string]string{"ID": "20", "Datum": "20.12.2026", "Uhrzeit": "16:00", "Anzahl Gäste": "2", "Dauer in Minuten": "60", "Raum": "Bahnen", "Vorname": "Kurt", "E-Mail": "kurt@example.com", "Telefon": "+49 30 7654321", "Status": "akzeptiert"}),
+		// too far back and too far ahead
+		cpBook(map[string]string{"ID": "21", "Datum": "01.01.1990", "Uhrzeit": "16:00", "Anzahl Gäste": "2", "Raum": "Bahnen", "Vorname": "Alt", "Status": "akzeptiert"}),
+		cpBook(map[string]string{"ID": "22", "Datum": "01.01.2035", "Uhrzeit": "16:00", "Anzahl Gäste": "2", "Raum": "Bahnen", "Vorname": "Neu", "Status": "akzeptiert"}),
+	})
+	r, err = s.ImportBookings(ctx, venue, more, m, nil, false)
+	if err != nil || r.Upcoming != 0 || !reflect.DeepEqual(failedCodes(r), map[string]string{"20": "erased", "21": "out_of_range", "22": "out_of_range"}) {
+		t.Fatalf("erased/out of range: %+v %v", r, err)
+	}
 	// a mapping to an offer or resource that doesn't exist is refused
 	if _, err := s.ImportBookings(ctx, venue, bs, booking.ImportMapping{Areas: map[string]string{"Bahnen": "nope"}}, nil, true); !errors.Is(err, booking.ErrInvalid) {
 		t.Fatalf("bad mapping: %v", err)
+	}
+}
+
+// On the days the clocks change, a booking keeps its wall-clock time; one
+// running right now is booked like an upcoming one (checked, on the lock).
+func TestImportBookingsClockChangeAndRunning(t *testing.T) {
+	s, mem, clk := setup(t)
+	clk.set(time.Date(2027, 3, 20, 12, 0, 0, 0, berlin))
+	bs, _, _ := booking.ParseCentralPlannerBookings([][]string{cpBookHead,
+		cpBook(map[string]string{"ID": "1", "Datum": "28.03.2027", "Uhrzeit": "18:00", "Anzahl Gäste": "2", "Dauer in Minuten": "60", "Raum": "B", "Vorname": "Spring", "Status": "akzeptiert"}),
+		cpBook(map[string]string{"ID": "2", "Datum": "31.10.2027", "Uhrzeit": "18:00", "Anzahl Gäste": "2", "Dauer in Minuten": "60", "Raum": "B", "Vorname": "Autumn", "Status": "akzeptiert"}),
+		cpBook(map[string]string{"ID": "3", "Datum": "20.03.2027", "Uhrzeit": "11:00", "Anzahl Gäste": "2", "Dauer in Minuten": "120", "Raum": "B", "Tisch": "1", "Vorname": "Now", "Status": "akzeptiert"}),
+	})
+	m := booking.ImportMapping{Areas: map[string]string{"B": "bowling"}, Tables: map[string]string{"1": "lane-1"}}
+	r, err := s.ImportBookings(ctx, venue, bs, m, nil, false)
+	if err != nil || r.Upcoming != 3 || len(r.Failed) != 0 {
+		t.Fatalf("import: %+v %v", r, err)
+	}
+	all, _ := mem.Bookings(ctx, venue, time.Date(2027, 3, 1, 0, 0, 0, 0, berlin), time.Date(2027, 11, 30, 0, 0, 0, 0, berlin))
+	for _, b := range all {
+		if h := b.Start.In(berlin).Hour(); b.Name != "Now" && h != 18 {
+			t.Errorf("%s at %s", b.Name, b.Start.In(berlin))
+		}
+	}
+	// the running one holds lane 1: a staff booking on it now fails
+	rq := staffReq("Walk-in", "", "", time.Date(2027, 3, 20, 12, 0, 0, 0, berlin))
+	rq.Resources = []string{"lane-1"}
+	if _, err := s.Book(ctx, venue, rq); err == nil {
+		t.Fatal("lane 1 booked twice")
 	}
 }

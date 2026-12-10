@@ -1073,7 +1073,7 @@
   "time": "Uhrzeit",
   "bookImportReason": "Grund",
   "bookImportDownload": "Liste herunterladen (CSV)",
-  "bookImportNoEmails": "Gäste bekommen zu importierten Buchungen keine E-Mails.",
+  "bookImportNoEmails": "Gäste bekommen zu importierten Buchungen keine E-Mails, auch keine Erinnerungen. Spätere Änderungen hier (Anfrage bestätigen, stornieren) schicken wie gewohnt eine E-Mail. In CentralPlanner bestätigte Newsletter-Anmeldungen werden wie beim Kontakte-Import übernommen.",
   "bookImportRun": "{n} Buchungen importieren",
   "bookImportDone": "Fertig: {upcoming} kommende, {history} vergangene und {cancelled} stornierte Buchungen importiert.",
   "bookImportWhy_unavailable": "passt nicht (belegt, geschlossen oder nicht im Startzeit-Raster)",
@@ -1088,5 +1088,7 @@
   "bookImportWhy_erased": "Gastdaten wurden auf Wunsch gelöscht",
   "bookImportWhy_busy": "gerade beschäftigt, bitte erneut versuchen",
   "err_not_booking_export": "Das sieht nicht nach einem CentralPlanner-Buchungs-Export aus (keine Spalte für Datum, Uhrzeit oder Raum).",
-  "importNextBookings": "Als Nächstes: Ressourcen und Angebote einrichten, dann unter Einstellungen → Import die Buchungen importieren."
+  "importNextBookings": "Als Nächstes: Ressourcen und Angebote einrichten, dann unter Einstellungen → Import die Buchungen importieren.",
+  "bookImportWhy_no_id": "keine CentralPlanner-ID",
+  "bookImportWhy_out_of_range": "Datum mehr als 15 Jahre zurück oder 2 Jahre voraus"
 }

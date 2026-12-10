@@ -1073,7 +1073,7 @@
   "time": "Time",
   "bookImportReason": "Reason",
   "bookImportDownload": "Download the list (CSV)",
-  "bookImportNoEmails": "Guests get no emails about imported bookings.",
+  "bookImportNoEmails": "Guests get no emails about imported bookings, no reminders either. Later changes made here (confirming a request, cancelling) email them as usual. Newsletter subscriptions confirmed in CentralPlanner are taken over as in the contacts import.",
   "bookImportRun": "Import {n} bookings",
   "bookImportDone": "Done: {upcoming} upcoming, {history} past and {cancelled} cancelled bookings imported.",
   "bookImportWhy_unavailable": "doesn't fit (taken, closed, or not on the start-time grid)",
@@ -1088,5 +1088,7 @@
   "bookImportWhy_erased": "guest data was deleted on request",
   "bookImportWhy_busy": "busy, try again",
   "err_not_booking_export": "This doesn't look like a CentralPlanner bookings export (no date, time or area column).",
-  "importNextBookings": "Next: set up your resources and offers, then import your bookings under Settings → Import."
+  "importNextBookings": "Next: set up your resources and offers, then import your bookings under Settings → Import.",
+  "bookImportWhy_no_id": "no CentralPlanner ID",
+  "bookImportWhy_out_of_range": "date more than 15 years back or 2 years ahead"
 }
