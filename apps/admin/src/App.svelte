@@ -160,7 +160,8 @@
     const typeOf = Object.fromEntries((venue.resources || []).map((r) => [r.id, r.typeId]));
     const byBooking = {};
     for (const a of day?.allocations || []) if (a.booking_id) (byBooking[a.booking_id] ||= []).push(typeOf[a.resource_id]);
-    const fallback = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#5b3df5';
+    const primary = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+    const fallback = /^#[0-9a-fA-F]{6}$/.test(primary) ? primary : brand.colors.primary;
     for (const [id, ts] of Object.entries(byBooking)) {
       const cs = bookingColors(ts, venue.resourceTypes || [], fallback);
       if (cs.length) out[id] = { bg: barBackground(cs), ink: barInk(cs) };

@@ -16,6 +16,12 @@ import (
 // MaxExportRows: bookings one export may hold (a narrower period beyond).
 const MaxExportRows = 100000
 
+// An export without a period covers this many years back and ahead.
+const (
+	ExportYearsBack  = 10
+	ExportYearsAhead = 5
+)
+
 // ExportBookingsXLSX is the venue's bookings from fromDate to toDate
 // (YYYY-MM-DD, both included; empty = no limit on that side) as an Excel
 // file, one row per booking with the resources it takes, in time order.
@@ -28,8 +34,10 @@ func (s *Service) ExportBookingsXLSX(ctx context.Context, venueID, fromDate, toD
 	v := e.Venue()
 	loc := e.Location()
 	// the period: whole business dates; open sides reach far enough
-	from := time.Date(2000, 1, 1, 0, 0, 0, 0, loc)
-	to := s.Now().AddDate(20, 0, 0)
+	// (bookings older than ExportYearsBack or further ahead than
+	// ExportYearsAhead need a period)
+	from := s.Now().AddDate(-ExportYearsBack, 0, 0)
+	to := s.Now().AddDate(ExportYearsAhead, 0, 0)
 	if fromDate != "" {
 		f, _, err := dayRange(e, fromDate)
 		if err != nil {
@@ -47,22 +55,50 @@ func (s *Service) ExportBookingsXLSX(ctx context.Context, venueID, fromDate, toD
 	if fromDate != "" && toDate != "" && toDate < fromDate {
 		return nil, "", fmt.Errorf("%w: to is before from", ErrInvalid)
 	}
-	bs, err := s.Store.Bookings(ctx, venueID, from, to)
-	if err != nil {
-		return nil, "", err
-	}
+	// read in slices of a year and stop as soon as there are too many,
+	// so a big venue's history is never loaded whole
 	var rows []store.Booking
-	for _, b := range bs {
-		if (fromDate != "" && b.Date < fromDate) || (toDate != "" && b.Date > toDate) {
-			continue // the wider read covers late nights; dates decide
+	var as []store.Allocation
+	now := s.Now()
+	for lo := from; lo.Before(to); lo = lo.AddDate(1, 0, 0) {
+		hi := lo.AddDate(1, 0, 0)
+		if hi.After(to) {
+			hi = to
 		}
-		if b.Status == store.Cancelled && !cancelled {
+		bs, err := s.Store.Bookings(ctx, venueID, lo, hi)
+		if err != nil {
+			return nil, "", err
+		}
+		keep := map[string]bool{}
+		for _, b := range bs {
+			if b.Start.Before(lo) || !b.Start.Before(hi) {
+				continue // each booking in one slice only
+			}
+			if (fromDate != "" && b.Date < fromDate) || (toDate != "" && b.Date > toDate) {
+				continue // the wider read covers late nights; dates decide
+			}
+			if b.Status == store.Cancelled && !cancelled {
+				continue
+			}
+			rows = append(rows, b)
+			keep[b.ID] = true
+		}
+		if len(rows) > MaxExportRows {
+			return nil, "", fmt.Errorf("%w: more than %d bookings, choose a shorter period", ErrInvalid, MaxExportRows)
+		}
+		if len(keep) == 0 {
 			continue
 		}
-		rows = append(rows, b)
-	}
-	if len(rows) > MaxExportRows {
-		return nil, "", fmt.Errorf("%w: more than %d bookings, choose a shorter period", ErrInvalid, MaxExportRows)
+		// the resources each booking takes (live ones: no expired holds)
+		got, err := s.Store.Allocations(ctx, venueID, lo.Add(-48*time.Hour), hi.Add(48*time.Hour))
+		if err != nil {
+			return nil, "", err
+		}
+		for _, a := range got {
+			if keep[a.BookingID] && (a.ExpiresAt == nil || a.ExpiresAt.After(now)) {
+				as = append(as, a)
+			}
+		}
 	}
 	sort.Slice(rows, func(i, j int) bool {
 		if !rows[i].Start.Equal(rows[j].Start) {
@@ -70,11 +106,6 @@ func (s *Service) ExportBookingsXLSX(ctx context.Context, venueID, fromDate, toD
 		}
 		return rows[i].ID < rows[j].ID
 	})
-	// the resources each booking takes ("Bowlingbahn 3, Partytisch 2")
-	as, err := s.Store.Allocations(ctx, venueID, from, to)
-	if err != nil {
-		return nil, "", err
-	}
 
 	if _, ok := exportTexts()[lang]; !ok {
 		lang = v.DefaultLang
@@ -93,6 +124,13 @@ func (s *Service) ExportBookingsXLSX(ctx context.Context, venueID, fromDate, toD
 		clock = "3:04 PM"
 	}
 	day := func(x time.Time) string { return x.In(loc).Format(dateFmt) }
+	// the business date (a booking at 00:30 belongs to the evening before)
+	bizDay := func(b store.Booking) string {
+		if d, err := time.Parse("2006-01-02", b.Date); err == nil {
+			return d.Format(dateFmt)
+		}
+		return day(b.Start)
+	}
 	hm := func(x time.Time) string { return x.In(loc).Format(clock) }
 
 	typeName := map[string]string{}
@@ -104,11 +142,12 @@ func (s *Service) ExportBookingsXLSX(ctx context.Context, venueID, fromDate, toD
 		resName[r.ID] = strings.TrimSpace(typeName[r.TypeID] + " " + r.Name)
 		order[r.ID] = i
 	}
-	byBooking := map[string][]string{}
+	byBooking, seenAlloc := map[string][]string{}, map[string]bool{}
 	for _, a := range as {
-		if a.BookingID == "" {
+		if seenAlloc[a.ID] { // neighbouring slices overlap
 			continue
 		}
+		seenAlloc[a.ID] = true
 		byBooking[a.BookingID] = append(byBooking[a.BookingID], a.ResourceID)
 	}
 	resources := func(id string) string {
@@ -169,7 +208,7 @@ func (s *Service) ExportBookingsXLSX(ctx context.Context, venueID, fromDate, toD
 	for _, b := range rows {
 		status := firstNonEmpty(tx["st_"+string(b.Status)], string(b.Status))
 		row := []xlsx.Cell{
-			xlsx.Text(day(b.Start)), xlsx.Text(hm(b.Start) + "–" + hm(b.End)), xlsx.Text(firstNonEmpty(offers[b.OfferID], b.OfferID)),
+			xlsx.Text(bizDay(b)), xlsx.Text(hm(b.Start) + "–" + hm(b.End)), xlsx.Text(firstNonEmpty(offers[b.OfferID], b.OfferID)),
 			xlsx.Wrap(resources(b.ID)), xlsx.Num(float64(b.Guests)), xlsx.Text(status), xlsx.Money(b.Price), xlsx.Money(b.Deposit),
 			xlsx.Text(tx["ch_"+string(b.Channel)]), xlsx.Text(b.Name), xlsx.Text(b.Email), xlsx.Text(b.Phone), xlsx.Wrap(b.Notes),
 			xlsx.Text(day(b.CreatedAt) + " " + hm(b.CreatedAt)),
