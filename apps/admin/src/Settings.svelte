@@ -1,4 +1,5 @@
 <script>
+  import OnlineSwitch from './OnlineSwitch.svelte';
   import { ApiError } from './lib/api.js';
   import TimeInput from './TimeInput.svelte';
   import EmbedGuide from './EmbedGuide.svelte';
@@ -635,6 +636,8 @@
         <div class="card">
           <h3 class="cardtitle">{name(type.name) || t('newType')}
             <span class="meta">{type.pool ? t('poolSummary', { n: cfg.resources.filter((r) => r.typeId === type.id).reduce((a, r) => a + (+r.capacity || 0), 0) }) : (cfg.resources.filter((r) => r.typeId === type.id).length === 1 ? t('unitsSummaryOne') : t('unitsSummary', { n: cfg.resources.filter((r) => r.typeId === type.id).length }))} · {t('everyMinutes', { n: type.rule.startEvery })}</span>
+            <OnlineSwitch on={!type.onlineOff} label={t('onlineBookable')} onLabel={t('onlineOn')} offLabel={t('onlineOffLabel')}
+              onchange={(on) => (type.onlineOff = on ? undefined : { until: '', note: '' })} />
           </h3>
           <div class="grid3">
             <label>{t('nameEn')} <input bind:value={type.name.en} /></label>
@@ -647,14 +650,13 @@
               <select bind:value={type.rule.unit}>{#each STEP_CHOICES as m}<option value={m}>{t('minutes', { n: m })}</option>{/each}</select>
             </label>
           </div>
+          {#if type.onlineOff}
           <div class="online">
-            <label class="check"><input type="checkbox" checked={!type.onlineOff} onchange={(e) => (type.onlineOff = e.currentTarget.checked ? undefined : { until: '', note: '' })} /> {t('onlineBookable')}</label>
-            {#if type.onlineOff}
               <div class="until"><span class="label">{t('offUntil')}</span><DateInput bind:value={type.onlineOff.until} label={t('offUntil')} {lang} today={todayLocal} future labels={{ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') }} /></div>
               <label class="note">{t('offNote')} <input bind:value={type.onlineOff.note} maxlength="200" placeholder={t('offNotePlaceholder')} /></label>
               <p class="hint">{t('offHint')}</p>
-            {/if}
           </div>
+          {/if}
           <p class="hint">{type.pool ? t('capacityHint') : t('seatsFieldHint')}</p>
           <div class="chips">
             {#each cfg.resources.filter((r) => r.typeId === type.id) as r (r.id)}
@@ -700,6 +702,8 @@
         <div class="card">
           <h3 class="cardtitle">{name(o.name) || t('newOffer')}
             <span class="meta">{o.requirements.length > 1 ? t('packageOf', { n: o.requirements.length }) : t('singleOffer')} · {t('guestsRange', { min: o.minGuests, max: o.maxGuests })}</span>
+            <OnlineSwitch on={!o.onlineOff} label={t('offerOnlineBookable')} onLabel={t('onlineOn')} offLabel={t('onlineOffLabel')}
+              onchange={(on) => (o.onlineOff = on ? undefined : { until: '', note: '' })} />
           </h3>
           <div class="grid3">
             <label>{t('nameEn')} <input bind:value={o.name.en} /></label>
@@ -725,14 +729,13 @@
             <label class="check"><input type="checkbox" bind:checked={o.price.perHour} /> {t('perHour')}</label>
             <label class="check"><input type="checkbox" bind:checked={o.requestOnly} /> {t('requestOnly')}</label>
           </div>
+          {#if o.onlineOff}
           <div class="online">
-            <label class="check"><input type="checkbox" checked={!o.onlineOff} onchange={(e) => (o.onlineOff = e.currentTarget.checked ? undefined : { until: '', note: '' })} /> {t('offerOnlineBookable')}</label>
-            {#if o.onlineOff}
               <div class="until"><span class="label">{t('offUntil')}</span><DateInput bind:value={o.onlineOff.until} label={t('offUntil')} {lang} today={todayLocal} future labels={{ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') }} /></div>
               <label class="note">{t('offNote')} <input bind:value={o.onlineOff.note} maxlength="200" placeholder={t('offNotePlaceholder')} /></label>
               <p class="hint">{t('offerOffHint')}</p>
-            {/if}
           </div>
+          {/if}
           <div class="field">
             <span class="label">{t('guestCategories')}</span>
             {#if o.price.categories.length}<p class="hint">{t('categoryHint')}</p>{/if}
@@ -862,12 +865,13 @@
   .fieldfoot .grow { flex: 1; }
   .alts { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: -4px 0 10px 4px; font-size: 0.9rem; }
   .alts .hint { flex-basis: 100%; margin: 0; }
-  .online { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; margin: 14px 0 4px; }
+  .online { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; margin: 14px 0 4px; padding: 12px 14px; border-radius: 10px; background: var(--paper-2, #f4f3f8); }
   .online .note { flex: 1 1 240px; }
   .online .hint { flex-basis: 100%; margin: 0 0 6px; }
   .online .until { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); }
   .online > .check { align-self: center; }
   .online + .hint { margin-top: 10px; }
+  .grid3 + .hint { margin-top: 8px; }
   .on-off { font-size: 0.75rem; min-height: 28px; padding: 2px 8px; }
   .on-off.off { background: var(--paper-2); color: var(--bad); border-color: var(--bad); }
   .settings { padding-bottom: 110px; }
@@ -886,7 +890,7 @@
   .panelhead { margin: 40px 0 4px; }
   .panelhead h2 { font-size: 1.9rem; margin: 0 0 6px; }
   .panelhead p { margin: 0; color: var(--muted); max-width: 760px; font-size: 1.05rem; }
-  .cardtitle { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 1.15rem; margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
+  .cardtitle { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 1.15rem; margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
   .cardtitle .meta { font-size: 0.8rem; font-weight: 400; color: var(--muted); }
   .hint, .muted { color: var(--muted); font-size: 0.85rem; }
   .hint { margin: -8px 0 16px; }
