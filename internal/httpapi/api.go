@@ -321,7 +321,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 // statusOf maps the service's error codes (booking.ErrorCode) to HTTP.
 var statusOf = map[string]int{
 	"not_found": 404, "unknown_offer": 404, "unavailable": 409, "in_past": 409, "block_overlap": 409,
-	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400,
+	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400, "invalid_seating": 400,
 	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "file_type": 415, "invalid_backup": 400, "wrong_state": 409, "busy": 409, "too_late": 409,
 	"last_owner": 409, "too_many_venues": 409, "guest_exists": 409, "no_account": 404, "unauthorized": 401, "account_suspended": 403, "email_not_confirmed": 403,
 }
@@ -476,7 +476,7 @@ func parseQuery(r *http.Request) (engine.Query, error) {
 	if err1 != nil || err2 != nil {
 		return engine.Query{}, errors.New("guests and duration must be numbers")
 	}
-	return engine.Query{OfferID: qs.Get("offer"), Guests: guests, Date: qs.Get("date"), Duration: engine.Minutes(dur), Channel: engine.Online}, nil
+	return engine.Query{OfferID: qs.Get("offer"), Guests: guests, Date: qs.Get("date"), Duration: engine.Minutes(dur), Channel: engine.Online, Seating: qs.Get("seating")}, nil
 }
 
 // Slot is one bookable start for the widget (allocations stay internal).
@@ -689,7 +689,7 @@ func (a *API) createBooking(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, engine.ErrUnavailable) {
 		// Offer alternatives right away so the widget can show them.
 		alts, _ := a.svc.Suggest(r.Context(), r.PathValue("venue"),
-			engine.Query{OfferID: req.OfferID, Guests: req.Guests, Date: req.Date, Duration: req.Duration, Channel: engine.Online}, req.Start, 5)
+			engine.Query{OfferID: req.OfferID, Guests: req.Guests, Date: req.Date, Duration: req.Duration, Channel: engine.Online, Seating: req.Seating}, req.Start, 5)
 		writeJSON(w, 409, apiError{Code: "unavailable", Message: "slot no longer available", Details: map[string]any{"alternatives": slots(alts)}})
 		return
 	}

@@ -93,5 +93,7 @@
   "askIncludes": "Enthält:",
   "moreTimes": "Weitere Zeiten ({n})",
   "prevDay": "Vorheriger Tag",
-  "nextDay": "Nächster Tag"
+  "nextDay": "Nächster Tag",
+  "seating": "Wo möchtest du sitzen?",
+  "seatingAny": "Egal"
 }

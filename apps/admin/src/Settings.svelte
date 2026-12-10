@@ -311,6 +311,20 @@
   function setPartType(rq, typeId) {
     rq.typeId = typeId;
     if (isPool(typeId) || rq.count.bySeats) rq.count = { fixed: 1 };
+    rq.alternatives = (rq.alternatives || []).filter((id) => altTypes(rq).some((x) => x.id === id));
+    if (!rq.alternatives.length) delete rq.alternatives;
+  }
+  // Types that can stand in for a part's type (terrace for tables inside):
+  // same kind, start grid and unit. Guests may choose between them.
+  const altTypes = (rq) => {
+    const main = cfg.resourceTypes.find((x) => x.id === rq.typeId);
+    if (!main) return [];
+    return cfg.resourceTypes.filter((x) => x.id !== main.id && !!x.pool === !!main.pool && x.rule.startEvery === main.rule.startEvery && x.rule.unit === main.rule.unit);
+  };
+  function toggleAlt(rq, id) {
+    const alts = rq.alternatives || [];
+    rq.alternatives = alts.includes(id) ? alts.filter((x) => x !== id) : [...alts, id];
+    if (!rq.alternatives.length) delete rq.alternatives;
   }
   // Types an offer takes by capacity (or that have capacities set).
   const seatedType = (typeId) =>
@@ -691,6 +705,15 @@
                 <label class="inline">{t('partDuration')} <input class="num wide" type="number" min="0" step="5" placeholder={t('partDurationHint')} value={rq.duration || ''} onchange={(e) => (rq.duration = Number(e.currentTarget.value) || 0)} /></label>
                 <button class="x" onclick={() => (o.requirements = o.requirements.filter((_, j) => j !== i))} aria-label={t('remove')}>×</button>
               </div>
+              {#if altTypes(rq).length}
+                <div class="alts">
+                  <span class="muted" title={t('altHint')}>{t('altLabel')}</span>
+                  {#each altTypes(rq) as ty (ty.id)}
+                    <button class="tog" class:on={rq.alternatives?.includes(ty.id)} aria-pressed={!!rq.alternatives?.includes(ty.id)} onclick={() => toggleAlt(rq, ty.id)}>{name(ty.name)}</button>
+                  {/each}
+                  {#if rq.alternatives?.length}<span class="hint">{t('altHint')}</span>{/if}
+                </div>
+              {/if}
             {/each}
             <button class="link" onclick={() => addPart(o)} disabled={!cfg.resourceTypes.length}>+ {t('addPart')}</button>
           </div>
@@ -735,6 +758,8 @@
 {/if}
 
 <style>
+  .alts { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: -4px 0 10px 4px; font-size: 0.9rem; }
+  .alts .hint { flex-basis: 100%; margin: 0; }
   .online { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; margin: 14px 0 4px; }
   .online .note { flex: 1 1 240px; }
   .online .hint { flex-basis: 100%; margin: 0 0 6px; }
