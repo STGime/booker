@@ -108,6 +108,7 @@ jobs:
           curl -fs localhost:8080/widget.js | head -c 100 >/dev/null                       # widget without login
           curl -fs localhost:8080/v1/venues/schwarzlicht-insel | grep -q '"id"'             # API through nginx, no login
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/v1/me)" = 401       # API's own sign-in
+          curl -s localhost:8080/api/me | grep -q '"not-authorized"'                          # CentralPlanner-shaped API, no login
           test "$(curl -s -o /dev/null -w '%{http_code}' -XPOST localhost:8080/v1/me/venues)" = 401
           # rate limits count per guest behind the proxy, not per proxy
           for i in $(seq 25); do curl -s -o /dev/null -XPOST -H 'X-Forwarded-For: 10.0.0.1' -H 'Content-Type: application/json' -d '{}' localhost:8080/v1/venues/schwarzlicht-insel/bookings; done
