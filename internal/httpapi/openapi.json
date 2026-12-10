@@ -3889,7 +3889,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "Send the guest's newsletter confirmation email again (an unconfirmed request only; at most once per 10 minutes)",
+    "summary": "Send the guest's newsletter confirmation email again (an unconfirmed request only; at most 3 times, 10 minutes apart)",
     "responses": {
      "204": {
       "description": "done"
@@ -3924,13 +3924,14 @@
       "description": "guest key from the guest list"
      }
     ],
-    "description": "Access: book. 409 wrong_state without an unconfirmed request; 429 too_soon right after another re-send.",
+    "description": "Access: book, signed-in person only (API keys cannot). 409 wrong_state without an unconfirmed request; 429 too_soon right after another re-send.",
     "security": [
      {
       "admin": []
      }
     ],
-    "x-access": "book"
+    "x-access": "book",
+    "x-person-only": true
    }
   },
   "/v1/admin/venues/{venue}/newsletter/subscribers": {

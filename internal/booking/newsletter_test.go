@@ -3,7 +3,9 @@ package booking_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -265,7 +267,9 @@ func TestNewsletterOptOutLogAndProof(t *testing.T) {
 	if _, _, err := s.NewsletterAction(ctx, b.ID, tok, booking.NewsletterConfirm); err != nil {
 		t.Fatal(err)
 	}
-	if c := consentOf(t, s, b); c.Proof == "" || !s.ConsentValid(ctx, venue, c) {
+	if c := consentOf(t, s, b); c.Proof == "" {
+		t.Fatalf("no proof: %+v", c)
+	} else if ok, err := s.ConsentValid(ctx, venue, c); !ok || err != nil {
 		t.Fatalf("no proof: %+v", c)
 	}
 	subs, _ := s.NewsletterSubscribers(ctx, venue)
@@ -279,7 +283,7 @@ func TestNewsletterOptOutLogAndProof(t *testing.T) {
 	if _, _, err := s.NewsletterAction(ctx, b.ID, tok, booking.NewsletterUnsubscribe); err != nil {
 		t.Fatal(err)
 	}
-	if os, _ := mem.OptOuts(ctx, venue); len(os) != 1 || os[0].EmailHash != store.OptOutHash(b.Email) {
+	if os, _ := mem.OptOuts(ctx, venue); len(os) != 1 || strings.Contains(os[0].EmailHash, "example") {
 		t.Fatalf("opt-out log: %+v", os)
 	}
 	// restored twice (as after a restore that failed halfway): still unsubscribed
@@ -308,8 +312,30 @@ func TestNewsletterOptOutLogAndProof(t *testing.T) {
 	if _, err := s.RestoreBackup(ctx, venue, data2); err != nil {
 		t.Fatal(err)
 	}
-	if c := consentOf(t, s, b2); c != nil {
-		t.Fatalf("forged consent kept: %+v", c)
+	// kept as it was (it may be evidence), but never counted as subscribed
+	if ok, err := s.ConsentValid(ctx, venue, consentOf(t, s, b2)); ok || err != nil {
+		t.Fatalf("forged consent valid: %v", err)
+	}
+	if subs, _ := s.NewsletterSubscribers(ctx, venue); len(subs) != 0 {
+		t.Fatalf("forged consent exported after restore: %+v", subs)
+	}
+
+	// an unsubscribed consent edited back to confirmed in a backup (with a
+	// withdrawal time far ahead) stays out
+	n1, _ := mem.GetGuestNote(ctx, venue, b.GuestKey)
+	far := time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)
+	n1.Profile.Newsletter.Status, n1.Profile.Newsletter.UnsubscribedAt = store.ConsentConfirmed, &far
+	_ = mem.PutGuestNote(ctx, n1)
+	info3, _ := s.CreateBackup(ctx, venue, "manual")
+	data3, _ := s.BackupFile(ctx, venue, info3.Name)
+	if _, err := s.RestoreBackup(ctx, venue, data3); err != nil {
+		t.Fatal(err)
+	}
+	if c := consentOf(t, s, b); c.Status != store.ConsentUnsubscribed {
+		t.Fatalf("edited withdrawal undone: %+v", c)
+	}
+	if subs, _ := s.NewsletterSubscribers(ctx, venue); len(subs) != 0 {
+		t.Fatalf("edited withdrawal exported: %+v", subs)
 	}
 
 	// staff withdrawals are logged too
@@ -341,4 +367,36 @@ func TestNewsletterResendBooking(t *testing.T) {
 	if _, err := s.NewsletterResendBooking(ctx, venue, "0000000000000000000000ff"); !errors.Is(err, booking.ErrNotPending) {
 		t.Fatalf("unknown guest: %v", err)
 	}
+}
+
+func TestConsentProofSurvivesRoundTrips(t *testing.T) {
+	s, mem, clock := setup(t, newsletterOn)
+	clock.set(time.Date(2026, 12, 4, 10, 0, 0, 123456789, berlin)) // nanoseconds
+	r := req("bowling", 4, 60, at(16, 0))
+	r.Newsletter = true
+	b, _ := s.Book(ctx, "schwarzlicht-insel", r)
+	clock.add(1234567 * time.Nanosecond)
+	if _, _, err := s.NewsletterAction(ctx, b.ID, nlToken(t, s, b), booking.NewsletterConfirm); err != nil {
+		t.Fatal(err)
+	}
+	c := consentOf(t, s, b)
+	// through JSON (backups, jsonb) and cut to microseconds (timestamp columns)
+	raw, _ := json.Marshal(c)
+	var back store.Consent
+	_ = json.Unmarshal(raw, &back)
+	at, ct := back.AskedAt.Truncate(time.Microsecond), back.ConfirmedAt.Truncate(time.Microsecond)
+	back.AskedAt, back.ConfirmedAt = at, &ct
+	if ok, err := s.ConsentValid(ctx, "schwarzlicht-insel", &back); !ok || err != nil {
+		t.Fatalf("proof lost in a round trip: %v", err)
+	}
+	// copying the proof to another address or venue doesn't work
+	other := back
+	other.Email = "someone@example.com"
+	if ok, _ := s.ConsentValid(ctx, "schwarzlicht-insel", &other); ok {
+		t.Fatal("proof works for another address")
+	}
+	if ok, _ := s.ConsentValid(ctx, "another-venue", &back); ok {
+		t.Fatal("proof works at another venue")
+	}
+	_ = mem
 }

@@ -220,18 +220,42 @@ func (n *Notifier) ResendNewsletter(ctx context.Context, b store.Booking) (store
 	if n == nil || n.PublicURL == "" {
 		return store.Email{}, ErrSkipped
 	}
+	if e, err := n.Svc.Engine(ctx, b.VenueID); err != nil {
+		return store.Email{}, err
+	} else if !e.Venue().NewsletterOn() {
+		return store.Email{}, ErrSkipped
+	}
 	if ok, err := n.Svc.NewsletterPending(ctx, b); err != nil {
 		return store.Email{}, err
 	} else if !ok {
 		return store.Email{}, booking.ErrNotPending
 	}
-	id := fmt.Sprintf("nl-%s-r%d", b.ID, n.now().Unix()/int64(ResendEvery/time.Second))
-	rec, err := n.Send(ctx, b, "newsletter_confirm", id)
-	if errors.Is(err, store.ErrConflict) {
-		return rec, ErrTooSoon
+	es, err := n.Svc.Store.BookingEmails(ctx, b.VenueID, b.ID)
+	if err != nil {
+		return store.Email{}, err
 	}
-	return rec, err
+	prefix := "nl-" + b.ID + "-r"
+	sent := 0
+	for _, e := range es {
+		if e.Kind != "newsletter_confirm" || !strings.HasPrefix(e.ID, prefix) {
+			continue
+		}
+		sent++
+		if n.now().Sub(e.CreatedAt) < ResendEvery {
+			return store.Email{}, ErrTooSoon
+		}
+	}
+	if sent >= MaxResends {
+		return store.Email{}, ErrResendLimit
+	}
+	return n.Send(ctx, b, "newsletter_confirm", fmt.Sprintf("%s%d", prefix, sent+1))
 }
+
+// MaxResends: re-sends of one confirmation email in all.
+const MaxResends = 3
+
+// ErrResendLimit: the confirmation was sent again often enough.
+var ErrResendLimit = errors.New("sent again often enough; the guest can ask again by booking")
 
 // ResendEvery: the shortest time between two re-sends of a confirmation.
 const ResendEvery = 10 * time.Minute

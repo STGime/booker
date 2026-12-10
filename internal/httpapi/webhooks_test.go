@@ -73,6 +73,10 @@ func TestWebhooks(t *testing.T) {
 	}
 	api.WaitEmails()
 	mu.Lock()
+	// events can arrive out of order (each is sent on its own)
+	if len(got) == 2 && got[0]["type"] == "booking.cancelled" {
+		got[0], got[1], heads[0], heads[1], bodies[0], bodies[1] = got[1], got[0], heads[1], heads[0], bodies[1], bodies[0]
+	}
 	if len(got) != 2 || got[0]["type"] != "booking.created" || got[1]["type"] != "booking.cancelled" {
 		t.Fatalf("events: %+v", got)
 	}

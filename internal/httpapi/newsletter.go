@@ -202,6 +202,8 @@ func (a *API) resendNewsletter(w http.ResponseWriter, r *http.Request) {
 	}
 	rec, err := n.ResendNewsletter(r.Context(), b)
 	switch {
+	case errors.Is(err, notify.ErrResendLimit), errors.Is(err, store.ErrConflict):
+		writeJSON(w, 429, apiError{Code: "too_soon", Message: "this confirmation was sent again often enough"})
 	case errors.Is(err, notify.ErrTooSoon):
 		writeJSON(w, 429, apiError{Code: "too_soon", Message: "sent again a moment ago; try in a few minutes"})
 	case errors.Is(err, notify.ErrSkipped):

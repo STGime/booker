@@ -123,6 +123,14 @@ func TestResendNewsletter(t *testing.T) {
 	if nl != 3 {
 		t.Fatalf("newsletter emails: %d (%s)", nl, subjectsOf(ms))
 	}
+	c.set(c.now().Add(notify.ResendEvery))
+	if _, err := n.ResendNewsletter(ctx, b); err != nil { // the third
+		t.Fatal(err)
+	}
+	c.set(c.now().Add(notify.ResendEvery))
+	if _, err := n.ResendNewsletter(ctx, b); !errors.Is(err, notify.ErrResendLimit) {
+		t.Fatalf("fourth: %v", err)
+	}
 	tok, _ := s.NewsletterToken(ctx, b)
 	_, _, _ = s.NewsletterAction(ctx, b.ID, tok, booking.NewsletterConfirm)
 	c.set(c.now().Add(notify.ResendEvery))

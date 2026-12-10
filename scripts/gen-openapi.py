@@ -363,7 +363,7 @@ paths = {
         resp=ok(obj({"tags": arr(obj({"tag": S, "guests": I}))})), admin=True)},
     "/v1/admin/venues/{venue}/guests/{key}/newsletter/withdraw": {"post": op("admin", "Record that the guest no longer wants the newsletter (staff can't subscribe anyone)",
         [P_VENUE, P_KEY], resp=ok(ref("Guest")), admin=True)},
-    "/v1/admin/venues/{venue}/guests/{key}/newsletter/resend": {"post": op("admin", "Send the guest's newsletter confirmation email again (an unconfirmed request only; at most once per 10 minutes)",
+    "/v1/admin/venues/{venue}/guests/{key}/newsletter/resend": {"post": op("admin", "Send the guest's newsletter confirmation email again (an unconfirmed request only; at most 3 times, 10 minutes apart)",
         [P_VENUE, P_KEY], admin=True, desc="409 wrong_state without an unconfirmed request; 429 too_soon right after another re-send.")},
     "/v1/admin/venues/{venue}/newsletter/subscribers": {"get": op("admin", "Guests who confirmed the newsletter through the email link (admin only), newest first: JSON, or with format=csv a file for a newsletter tool",
         [P_VENUE, q("format", {**S, "enum": ["json", "csv"]})], resp=ok(obj({"subscribers": arr(ref("Subscriber"))})), admin=True)},
@@ -518,17 +518,18 @@ spec = {
 # each admin operation says the access level it needs, read from the routes
 import re
 api_go = open(os.path.join(os.path.dirname(__file__), "..", "internal", "httpapi", "api.go")).read()
-LEVEL = {"view": "view", "book": "book", "admin": "admin", "person": "admin, signed-in person only (API keys cannot)"}
+LEVEL = {"view": "view", "book": "book", "admin": "admin", "person": "admin, signed-in person only (API keys cannot)",
+         "bookPerson": "book, signed-in person only (API keys cannot)"}
 admin_routes = re.findall(r'HandleFunc\("\w+ /v1/admin/[^"]+"', api_go)
-levelled = re.findall(r'HandleFunc\("(\w+) (/v1/admin/[^"]+)", a\.(view|book|admin|person)\(', api_go)
+levelled = re.findall(r'HandleFunc\("(\w+) (/v1/admin/[^"]+)", a\.(view|book|admin|person|bookPerson)\(', api_go)
 if len(levelled) != len(admin_routes):
-    raise SystemExit("every /v1/admin route needs a.view, a.book, a.admin or a.person")
+    raise SystemExit("every /v1/admin route needs a.view, a.book, a.admin, a.person or a.bookPerson")
 for method, path, wrap in levelled:
     o = paths.get(path, {}).get(method.lower())
     if o is None:
         raise SystemExit(f"api.go route {method} {path} is not documented")
-    o["x-access"] = wrap if wrap != "person" else "admin"
-    if wrap == "person":
+    o["x-access"] = {"person": "admin", "bookPerson": "book"}.get(wrap, wrap)
+    if wrap in ("person", "bookPerson"):
         o["x-person-only"] = True
     o["description"] = ("Access: " + LEVEL[wrap] + ". " + o.get("description", "")).strip()
 out = os.path.join(os.path.dirname(__file__), "..", "internal", "httpapi", "openapi.json")

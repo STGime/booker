@@ -463,18 +463,12 @@ type Erasure struct {
 
 // OptOut records that an email address withdrew its newsletter consent at
 // a venue, so a restore of an older backup can't bring the subscription
-// back. It holds a hash of the address only (OptOutHash).
+// back. It holds only a keyed hash of the address (booking.Service.optOutHash).
 type OptOut struct {
 	ID        string    `json:"id"` // venue id + "-" + email hash
 	VenueID   string    `json:"venue_id"`
 	EmailHash string    `json:"email_hash"`
 	CreatedAt time.Time `json:"created_at"`
-}
-
-// OptOutHash: the hash an OptOut keeps of an email address.
-func OptOutHash(email string) string {
-	h := sha256.Sum256([]byte("optout\x00" + strings.ToLower(strings.TrimSpace(email))))
-	return hex.EncodeToString(h[:16])
 }
 
 // Email statuses.
