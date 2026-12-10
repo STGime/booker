@@ -203,12 +203,24 @@ func (a *API) venueAccess(need string, keys bool, h http.HandlerFunc) http.Handl
 			venueID = b.VenueID
 		}
 		if p.Super {
-			// a venue they don't belong to: only with a logged reason
-			if !a.superMayOpen(w, r, p, venueID) {
+			// on the venue's team: as that member (the role and the
+			// paywall apply); else only with a logged reason
+			member := false
+			if !p.Dev && venueID != "" {
+				role, err := a.roles.role(r.Context(), a.svc, p.UserID, venueID)
+				if err != nil {
+					fail(w, err)
+					return
+				}
+				member = role != ""
+			}
+			if !member {
+				if !a.superMayOpen(w, r, p, venueID) {
+					return
+				}
+				h(w, r)
 				return
 			}
-			h(w, r)
-			return
 		}
 		role := ""
 		if p.Key != nil {

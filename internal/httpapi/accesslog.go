@@ -22,7 +22,7 @@ import (
 const AccessGrant = 2 * time.Hour
 
 // grantCache: active grants by venue and user (this instance), so a grant
-// is read from the store once.
+// is read from the store once; expired ones are dropped as new ones come.
 type grantCache struct {
 	mu sync.Mutex
 	m  map[string]time.Time
@@ -41,6 +41,13 @@ func (c *grantCache) put(key string, until time.Time) {
 	if c.m == nil {
 		c.m = map[string]time.Time{}
 	}
+	if len(c.m) > 100 {
+		for k, u := range c.m {
+			if time.Since(u) > 0 {
+				delete(c.m, k)
+			}
+		}
+	}
 	c.m[key] = until
 }
 
@@ -51,9 +58,6 @@ func (a *API) superMayOpen(w http.ResponseWriter, r *http.Request, p principal, 
 		return true
 	}
 	ctx := r.Context()
-	if role, err := a.roles.role(ctx, a.svc, p.UserID, venueID); err == nil && role != "" {
-		return true // one of the venue's own team
-	}
 	now := a.svc.Now()
 	key := venueID + "|" + p.UserID
 	if a.grants.get(key, now) {

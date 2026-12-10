@@ -430,11 +430,15 @@ func TestAccessLogForVenue(t *testing.T) {
 	if code := call(t, "GET", day, "tok-boss", nil, nil); code != 403 {
 		t.Fatalf("expired: %d", code)
 	}
-	// a superuser who is on the team: no reason needed
-	svc.Store.PutMembership(ctx, store.Membership{VenueID: "schwarzlicht-insel", UserID: "boss", Email: "boss@x.test", Role: booking.RoleAdmin, CreatedAt: now})
+	// a superuser on the team as a viewer: the day plan, nothing more
+	// without a logged reason
+	svc.Store.PutMembership(ctx, store.Membership{VenueID: "schwarzlicht-insel", UserID: "boss", Email: "boss@x.test", Role: "view", CreatedAt: now})
 	ts2 := httptest.NewServer(httpapi.New(svc, httpapi.Config{Auth: fa, Superusers: []string{"boss@x.test"}}))
 	defer ts2.Close()
 	if code := call(t, "GET", ts2.URL+"/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-12", "tok-boss", nil, nil); code != 200 {
 		t.Fatalf("team member: %d", code)
+	}
+	if code := call(t, "GET", ts2.URL+"/v1/admin/venues/schwarzlicht-insel/backups", "tok-boss", nil, nil); code != 403 {
+		t.Fatalf("viewer's role applies: %d", code)
 	}
 }
