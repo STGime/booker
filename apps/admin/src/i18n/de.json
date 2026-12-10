@@ -874,5 +874,8 @@
   "hook_booking_confirmed": "Anfrage bestätigt",
   "hook_booking_changed": "Buchung geändert",
   "hook_booking_cancelled": "Buchung storniert",
-  "hook_booking_paid": "Anzahlung bezahlt"
+  "hook_booking_paid": "Anzahlung bezahlt",
+  "newsletterResend": "Bestätigung erneut senden",
+  "newsletterResent": "Bestätigungs-E-Mail erneut gesendet.",
+  "err_too_soon": "Gerade erst gesendet – bitte in ein paar Minuten noch einmal."
 }

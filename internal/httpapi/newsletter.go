@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
 )
 
@@ -186,4 +187,34 @@ func csvSafe(s string) string {
 		return "'" + s
 	}
 	return s
+}
+
+// resendNewsletter: staff send a guest's newsletter confirmation again.
+func (a *API) resendNewsletter(w http.ResponseWriter, r *http.Request) {
+	n, ok := a.notifier(w)
+	if !ok {
+		return
+	}
+	b, err := a.svc.NewsletterResendBooking(r.Context(), r.PathValue("venue"), r.PathValue("key"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	rec, err := n.ResendNewsletter(r.Context(), b)
+	switch {
+	case errors.Is(err, notify.ErrResendLimit), errors.Is(err, store.ErrConflict):
+		writeJSON(w, 429, apiError{Code: "too_soon", Message: "this confirmation was sent again often enough"})
+	case errors.Is(err, notify.ErrTooSoon):
+		writeJSON(w, 429, apiError{Code: "too_soon", Message: "sent again a moment ago; try in a few minutes"})
+	case errors.Is(err, notify.ErrSkipped):
+		writeJSON(w, 409, apiError{Code: "email_off", Message: "this email is switched off in the settings"})
+	case errors.Is(err, notify.ErrNotPaid):
+		writeJSON(w, 402, apiError{Code: "plan_required", Message: "emails are sent on a paid plan"})
+	case errors.Is(err, notify.ErrLimit):
+		writeJSON(w, 429, apiError{Code: "email_limit", Message: err.Error()})
+	case err != nil && rec.ID == "":
+		fail(w, err)
+	default:
+		w.WriteHeader(http.StatusNoContent) // sent (a failed send is logged and retried)
+	}
 }

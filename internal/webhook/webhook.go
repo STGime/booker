@@ -62,6 +62,10 @@ const (
 // delivery is given up (about a day after the event).
 var Backoff = []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour, 6 * time.Hour, 12 * time.Hour}
 
+// MaxAge: a delivery not sent by then is given up (the backoff ends
+// about then too).
+const MaxAge = 26 * time.Hour
+
 // MaxAttempts: tries before a delivery is given up.
 var MaxAttempts = len(Backoff) + 1
 
@@ -631,6 +635,11 @@ func (s *Service) Retry(ctx context.Context) []error {
 			i := slices.IndexFunc(ws, func(w store.Webhook) bool { return w.ID == d.WebhookID })
 			if i < 0 || ws[i].Disabled {
 				d.Status, d.Error = store.EmailGaveUp, "webhook removed or switched off"
+				_ = s.Store.UpdateDelivery(ctx, d)
+				continue
+			}
+			if now.Sub(d.CreatedAt) > MaxAge { // also those queued behind a dead endpoint
+				d.Status, d.Error = store.EmailGaveUp, "not delivered within a day"
 				_ = s.Store.UpdateDelivery(ctx, d)
 				continue
 			}

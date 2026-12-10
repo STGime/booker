@@ -3,7 +3,9 @@ package booking_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -248,6 +250,153 @@ func TestNewsletterSurvivesRestoreAndMerge(t *testing.T) {
 	g, _, _ = s.GuestDetail(ctx, venue, b3.GuestKey)
 	if c := g.Profile.Newsletter; c.Status != store.ConsentConfirmed || c.Email != "third@example.com" {
 		t.Fatalf("merge lost the confirmation: %+v", c)
+	}
+	_ = mem
+}
+
+func TestNewsletterOptOutLogAndProof(t *testing.T) {
+	s, mem, _ := setup(t, newsletterOn)
+	const venue = "schwarzlicht-insel"
+	r := req("bowling", 4, 60, at(16, 0))
+	r.Newsletter = true
+	b, err := s.Book(ctx, venue, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok := nlToken(t, s, b)
+	if _, _, err := s.NewsletterAction(ctx, b.ID, tok, booking.NewsletterConfirm); err != nil {
+		t.Fatal(err)
+	}
+	if c := consentOf(t, s, b); c.Proof == "" {
+		t.Fatalf("no proof: %+v", c)
+	} else if ok, err := s.ConsentValid(ctx, venue, c); !ok || err != nil {
+		t.Fatalf("no proof: %+v", c)
+	}
+	subs, _ := s.NewsletterSubscribers(ctx, venue)
+	if len(subs) != 1 {
+		t.Fatalf("subscribers: %+v", subs)
+	}
+	info, _ := s.CreateBackup(ctx, venue, "manual")
+	data, _ := s.BackupFile(ctx, venue, info.Name)
+
+	// unsubscribed after the backup: logged outside the venue's data
+	if _, _, err := s.NewsletterAction(ctx, b.ID, tok, booking.NewsletterUnsubscribe); err != nil {
+		t.Fatal(err)
+	}
+	if os, _ := mem.OptOuts(ctx, venue); len(os) != 1 || strings.Contains(os[0].EmailHash, "example") {
+		t.Fatalf("opt-out log: %+v", os)
+	}
+	// restored twice (as after a restore that failed halfway): still unsubscribed
+	for i := 0; i < 2; i++ {
+		if _, err := s.RestoreBackup(ctx, venue, data); err != nil {
+			t.Fatal(err)
+		}
+		if c := consentOf(t, s, b); c.Status != store.ConsentUnsubscribed {
+			t.Fatalf("restore %d: %+v", i, c)
+		}
+	}
+
+	// a confirmed consent typed into a backup has no proof: dropped on restore
+	r2 := req("bowling", 4, 60, at(18, 0))
+	r2.Email, r2.Newsletter = "forged@example.com", true
+	b2, _ := s.Book(ctx, venue, r2)
+	n, _ := mem.GetGuestNote(ctx, venue, b2.GuestKey)
+	now := s.Now().UTC()
+	n.Profile.Newsletter.Status, n.Profile.Newsletter.ConfirmedAt = store.ConsentConfirmed, &now
+	_ = mem.PutGuestNote(ctx, n)
+	if subs, _ := s.NewsletterSubscribers(ctx, venue); len(subs) != 0 {
+		t.Fatalf("forged consent exported: %+v", subs)
+	}
+	info2, _ := s.CreateBackup(ctx, venue, "manual")
+	data2, _ := s.BackupFile(ctx, venue, info2.Name)
+	if _, err := s.RestoreBackup(ctx, venue, data2); err != nil {
+		t.Fatal(err)
+	}
+	// kept as it was (it may be evidence), but never counted as subscribed
+	if ok, err := s.ConsentValid(ctx, venue, consentOf(t, s, b2)); ok || err != nil {
+		t.Fatalf("forged consent valid: %v", err)
+	}
+	if subs, _ := s.NewsletterSubscribers(ctx, venue); len(subs) != 0 {
+		t.Fatalf("forged consent exported after restore: %+v", subs)
+	}
+
+	// an unsubscribed consent edited back to confirmed in a backup (with a
+	// withdrawal time far ahead) stays out
+	n1, _ := mem.GetGuestNote(ctx, venue, b.GuestKey)
+	far := time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)
+	n1.Profile.Newsletter.Status, n1.Profile.Newsletter.UnsubscribedAt = store.ConsentConfirmed, &far
+	_ = mem.PutGuestNote(ctx, n1)
+	info3, _ := s.CreateBackup(ctx, venue, "manual")
+	data3, _ := s.BackupFile(ctx, venue, info3.Name)
+	if _, err := s.RestoreBackup(ctx, venue, data3); err != nil {
+		t.Fatal(err)
+	}
+	if c := consentOf(t, s, b); c.Status != store.ConsentUnsubscribed {
+		t.Fatalf("edited withdrawal undone: %+v", c)
+	}
+	if subs, _ := s.NewsletterSubscribers(ctx, venue); len(subs) != 0 {
+		t.Fatalf("edited withdrawal exported: %+v", subs)
+	}
+
+	// staff withdrawals are logged too
+	r3 := req("bowling", 4, 60, at(20, 0))
+	r3.Email, r3.Newsletter = "third@example.com", true
+	b3, _ := s.Book(ctx, venue, r3)
+	if _, err := s.WithdrawNewsletter(ctx, venue, b3.GuestKey); err != nil {
+		t.Fatal(err)
+	}
+	if os, _ := mem.OptOuts(ctx, venue); len(os) != 2 {
+		t.Fatalf("staff opt-out: %+v", os)
+	}
+}
+
+func TestNewsletterResendBooking(t *testing.T) {
+	s, _, _ := setup(t, newsletterOn)
+	const venue = "schwarzlicht-insel"
+	r := req("bowling", 4, 60, at(16, 0))
+	r.Newsletter = true
+	b, _ := s.Book(ctx, venue, r)
+	got, err := s.NewsletterResendBooking(ctx, venue, b.GuestKey)
+	if err != nil || got.ID != b.ID {
+		t.Fatalf("resend: %+v %v", got, err)
+	}
+	_, _, _ = s.NewsletterAction(ctx, b.ID, nlToken(t, s, b), booking.NewsletterConfirm)
+	if _, err := s.NewsletterResendBooking(ctx, venue, b.GuestKey); !errors.Is(err, booking.ErrNotPending) || booking.ErrorCode(err) != "wrong_state" {
+		t.Fatalf("confirmed: %v", err)
+	}
+	if _, err := s.NewsletterResendBooking(ctx, venue, "0000000000000000000000ff"); !errors.Is(err, booking.ErrNotPending) {
+		t.Fatalf("unknown guest: %v", err)
+	}
+}
+
+func TestConsentProofSurvivesRoundTrips(t *testing.T) {
+	s, mem, clock := setup(t, newsletterOn)
+	clock.set(time.Date(2026, 12, 4, 10, 0, 0, 123456789, berlin)) // nanoseconds
+	r := req("bowling", 4, 60, at(16, 0))
+	r.Newsletter = true
+	b, _ := s.Book(ctx, "schwarzlicht-insel", r)
+	clock.add(1234567 * time.Nanosecond)
+	if _, _, err := s.NewsletterAction(ctx, b.ID, nlToken(t, s, b), booking.NewsletterConfirm); err != nil {
+		t.Fatal(err)
+	}
+	c := consentOf(t, s, b)
+	// through JSON (backups, jsonb) and cut to microseconds (timestamp columns)
+	raw, _ := json.Marshal(c)
+	var back store.Consent
+	_ = json.Unmarshal(raw, &back)
+	at, ct := back.AskedAt.Truncate(time.Microsecond), back.ConfirmedAt.Truncate(time.Microsecond)
+	back.AskedAt, back.ConfirmedAt = at, &ct
+	if ok, err := s.ConsentValid(ctx, "schwarzlicht-insel", &back); !ok || err != nil {
+		t.Fatalf("proof lost in a round trip: %v", err)
+	}
+	// copying the proof to another address or venue doesn't work
+	other := back
+	other.Email = "someone@example.com"
+	if ok, _ := s.ConsentValid(ctx, "schwarzlicht-insel", &other); ok {
+		t.Fatal("proof works for another address")
+	}
+	if ok, _ := s.ConsentValid(ctx, "another-venue", &back); ok {
+		t.Fatal("proof works at another venue")
 	}
 	_ = mem
 }

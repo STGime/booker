@@ -101,6 +101,17 @@ func TestNewsletterPage(t *testing.T) {
 	if g.Profile.Newsletter.Status != store.ConsentPending {
 		t.Fatalf("GET changed it: %+v", g.Profile.Newsletter)
 	}
+	// staff can send the confirmation again (not twice in a row)
+	resend := ts.URL + "/v1/admin/venues/schwarzlicht-insel/guests/" + bk.GuestKey + "/newsletter/resend"
+	if code := call(t, "POST", resend, "secret", nil, nil); code != 204 {
+		t.Fatalf("resend: %d", code)
+	}
+	if code := call(t, "POST", resend, "secret", nil, nil); code != 429 {
+		t.Fatalf("resend again: %d", code)
+	}
+	if code := call(t, "POST", resend, "", nil, nil); code != 401 {
+		t.Fatalf("resend no auth: %d", code)
+	}
 	u, _ := url.Parse(link)
 	tok := u.Query().Get("t")
 
@@ -134,6 +145,11 @@ func TestNewsletterPage(t *testing.T) {
 	// html is escaped: the venue name can't inject markup
 	if strings.Contains(html, "<script") {
 		t.Fatal("script in page")
+	}
+
+	// a confirmed guest gets no reminder
+	if code := call(t, "POST", ts.URL+"/v1/admin/venues/schwarzlicht-insel/guests/"+bk.GuestKey+"/newsletter/resend", "secret", nil, nil); code != 409 {
+		t.Fatalf("resend after confirm: %d", code)
 	}
 
 	// the subscriber list for the venue's newsletter tool

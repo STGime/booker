@@ -347,3 +347,24 @@ func TestRefusedAddressSaysNothingMore(t *testing.T) {
 		t.Fatalf("dial: %v", err)
 	}
 }
+
+func TestOldDeliveriesAreGivenUp(t *testing.T) {
+	s, mem, rcv, url, now := setup(t)
+	for _, id := range []string{"bk1", "bk2", "bk3"} {
+		_ = mem.InsertBooking(ctx, store.Booking{ID: id, VenueID: "v"})
+	}
+	w, _ := s.Create(ctx, "v", "me", in(url, Changed))
+	rcv.code = 500
+	s.Fire(ctx, "v", Changed, "bk1", "bk2", "bk3") // the first fails, the rest waits behind it
+	*now = now.Add(MaxAge + time.Hour)
+	s.Retry(ctx)
+	ds, _ := s.Deliveries(ctx, "v", w.ID, 50)
+	for _, d := range ds {
+		if d.Status != store.EmailGaveUp {
+			t.Fatalf("still open: %+v", d)
+		}
+	}
+	if rcv.n() != 1 {
+		t.Fatalf("sent %d", rcv.n())
+	}
+}

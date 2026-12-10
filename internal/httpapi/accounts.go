@@ -163,6 +163,12 @@ func (a *API) admin(h http.HandlerFunc) http.HandlerFunc {
 // person: admin routes a key may not use: team and API keys (a leaked key
 // could make new keys), backups (they hold guests' manage tokens), GDPR
 // export and erasure, and the email test (it mails the signed-in person).
+// bookPerson: book access for signed-in people only (not API keys): for
+// actions that email guests on staff's behalf.
+func (a *API) bookPerson(h http.HandlerFunc) http.HandlerFunc {
+	return a.venueAccess(booking.RoleBook, false, h)
+}
+
 func (a *API) person(h http.HandlerFunc) http.HandlerFunc {
 	return a.venueAccess(booking.RoleAdmin, false, h)
 }

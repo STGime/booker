@@ -221,6 +221,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/venues/{venue}/guests/{key}/merge", a.book(a.mergeGuest))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/guests/{key}/tags", a.book(a.guestTags))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/guests/{key}/newsletter/withdraw", a.book(a.withdrawNewsletter))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/guests/{key}/newsletter/resend", a.bookPerson(a.resendNewsletter))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/newsletter/subscribers", a.person(a.newsletterSubscribers))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guest-tags", a.book(a.venueTags))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/guests/{key}/export", a.person(a.guestExport))
