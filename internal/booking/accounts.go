@@ -583,3 +583,28 @@ func (s *Service) VenueAs(ctx context.Context, venueID, role string) (MyVenue, e
 	}
 	return s.myVenue(ctx, v, role), nil
 }
+
+// DPAVersion: the current data processing agreement (Art. 28 GDPR) venues
+// accept; the site shows it (apps/site/src/lib/legal.js DPA_VERSION, kept
+// in step by a test).
+const DPAVersion = "2026-12-10"
+
+// AcceptDPA records that an admin (by: their email) accepted the data
+// processing agreement's version for the venue; only the current version.
+func (s *Service) AcceptDPA(ctx context.Context, venueID, version, by string) (store.Plan, error) {
+	if version != DPAVersion {
+		return store.Plan{}, fmt.Errorf("%w: not the current data processing agreement (%s)", ErrInvalid, DPAVersion)
+	}
+	unlock, err := s.LockPlan(ctx, venueID)
+	if err != nil {
+		return store.Plan{}, err
+	}
+	defer unlock()
+	p, err := s.Plan(ctx, venueID)
+	if err != nil {
+		return p, err
+	}
+	now := s.Now().UTC()
+	p.DPAVersion, p.DPAAcceptedAt, p.DPAAcceptedBy, p.UpdatedAt = version, &now, by, now
+	return p, s.Store.PutPlan(ctx, p)
+}

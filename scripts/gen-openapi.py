@@ -371,6 +371,11 @@ paths = {
     "/v1/admin/venues/{venue}/billing/resume": {"post": op("admin", "Undo a cancel before the paid period ends (charged again from its end). Answers the billing view.", [P_VENUE], resp=ok({"type": "object"}), admin=True)},
     "/v1/admin/venues/{venue}/billing/invoices/{number}": {"get": op("admin", "One of the venue's invoices as a PDF (its number; the billing view lists them with their payments).", [P_VENUE, {"name": "number", "in": "path", "required": True, "schema": I}],
         resp={"200": {"description": "PDF", "content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}}}, admin=True)},
+    "/v1/admin/venues/{venue}/dpa": {
+        "get": op("admin", "The data processing agreement (Art. 28 GDPR): its current version, and which version the venue accepted, when and by whom.", [P_VENUE],
+            resp=ok(obj({"version": S, "accepted": S, "acceptedAt": DT, "acceptedBy": S, "current": B})), admin=True),
+        "post": op("admin", "Accept the current version of the data processing agreement for the venue (an admin of the venue, signed in as a person; not in the demo). 400 when version isn't the current one. Answers the same as GET.", [P_VENUE],
+            {"required": True, "content": {"application/json": {"schema": obj({"version": S}, ["version"])}}}, ok({"type": "object"}), admin=True)},
     "/v1/billing/mollie": {"post": op("billing", "Mollie's webhook (form field id: a payment id tr_…). Mollie doesn't sign it: the state is read back from Mollie; ids that aren't ours change nothing. 120 per minute per address.", resp={"200": {"description": "taken"}})},
     "/v1/admin/venues/{venue}/bookings/import": {"post": op("admin", "Import bookings from a CentralPlanner bookings export (.xlsx). Without mapping: the file's areas and tables with suggested offers and resources. With mapping: upcoming bookings are checked like staff bookings and booked (the rest listed in failed), past ones become history, cancelled ones stay cancelled, deleted ones are skipped; guest records are completed from the rows. No emails to guests. Importing the same file again adds nothing twice.", [P_VENUE,
         q("dry", {**S, "enum": ["1"]}, desc="1: only say what would happen")],

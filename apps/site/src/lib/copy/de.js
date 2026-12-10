@@ -465,5 +465,9 @@ export default {
       title: `Nutzungsbedingungen | ${B}`,
       description: `Die Regeln für die Nutzung von ${B} als Betrieb, in einfachen Worten: Early Access, Ihr Team, Gästedaten, Entgelte, Haftung und Recht.`,
     },
+    dpa: {
+      title: `Auftragsverarbeitungsvertrag | ${B}`,
+      description: 'Der Auftragsverarbeitungsvertrag (Art. 28 DSGVO) zwischen Ihrem Betrieb und uns: was wir für Sie verarbeiten, Sicherheitsmaßnahmen und Unterauftragsverarbeiter.',
+    },
   },
 };

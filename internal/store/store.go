@@ -642,6 +642,11 @@ type Plan struct {
 	VATID string `json:"vat_id,omitempty"`
 	// Country: where the venue's business is (ISO code; VAT).
 	Country string `json:"country,omitempty"`
+	// The data processing agreement the venue accepted: its version, when
+	// and by whom (an admin's email).
+	DPAVersion    string     `json:"dpa_version,omitempty"`
+	DPAAcceptedAt *time.Time `json:"dpa_accepted_at,omitempty"`
+	DPAAcceptedBy string     `json:"dpa_accepted_by,omitempty"`
 }
 
 // BillingPayment is a payment of a venue to the platform: the first one of

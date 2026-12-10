@@ -4046,6 +4046,136 @@
     "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
+  "/v1/admin/venues/{venue}/dpa": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "The data processing agreement (Art. 28 GDPR): its current version, and which version the venue accepted, when and by whom.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "version": {
+           "type": "string"
+          },
+          "accepted": {
+           "type": "string"
+          },
+          "acceptedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "acceptedBy": {
+           "type": "string"
+          },
+          "current": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   },
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Accept the current version of the data processing agreement for the venue (an admin of the venue, signed in as a person; not in the demo). 400 when version isn't the current one. Answers the same as GET.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "version": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "version"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
   "/v1/billing/mollie": {
    "post": {
     "tags": [

@@ -1161,5 +1161,13 @@
   "billingDetailsHint": "For your invoices. EU businesses outside Estonia: enter your VAT number and no VAT is charged (reverse charge).",
   "billingVatId": "VAT number",
   "billingVatIdPlaceholder": "e.g. DE123456789",
-  "billingVatIdInvalid": "That doesn't look like a VAT number: two letters for the country, then the number (e.g. DE123456789)."
+  "billingVatIdInvalid": "That doesn't look like a VAT number: two letters for the country, then the number (e.g. DE123456789).",
+  "dpaTab": "Data protection",
+  "dpaTitle": "Data processing agreement",
+  "dpaLead": "You are the controller for your guests’ data; we process it for you. The data processing agreement (Art. 28 GDPR) sets out how: what we process, our security measures and the services we use. An admin of your venue accepts it once for the venue.",
+  "dpaRead": "Read the agreement",
+  "dpaConfirm": "I have read the data processing agreement and accept it on behalf of this venue.",
+  "dpaAccept": "Accept agreement",
+  "dpaAccepted": "Accepted on {date} by {by}.",
+  "dpaNewVersion": "The agreement has changed since it was accepted on {date}. Please read and accept the new version."
 }

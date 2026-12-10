@@ -71,6 +71,7 @@
         <li><a href={p('legal-notice')}>{c.pages['legal-notice'].title.split(' | ')[0]}</a></li>
         <li><a href={p('privacy')}>{c.pages.privacy.title.split(' | ')[0]}</a></li>
         <li><a href={p('terms')}>{c.pages.terms.title.split(' | ')[0]}</a></li>
+        <li><a href={p('dpa')}>{c.pages.dpa.title.split(' | ')[0]}</a></li>
       </ul>
     </div>
   </div>

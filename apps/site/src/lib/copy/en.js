@@ -465,5 +465,9 @@ export default {
       title: `Terms of use | ${B}`,
       description: `The rules for using ${B} as a venue, in plain words: early access, your team, your guests’ data, fees, liability and law.`,
     },
+    dpa: {
+      title: `Data processing agreement | ${B}`,
+      description: 'The data processing agreement (Art. 28 GDPR) between your venue and us: what we process for you, security measures and sub-processors.',
+    },
   },
 };

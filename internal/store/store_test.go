@@ -709,12 +709,13 @@ func TestStorePlansAndSettings(t *testing.T) {
 			// the billing fields, set and cleared again
 			until := now.Add(30 * 24 * time.Hour)
 			billed := store.Plan{ID: "pa", Plan: store.PlanPaid, Tier: "pro", PaidUntil: &until, PastDueSince: &now, CanceledAt: &now,
-				MollieCustomer: "cst_1", MollieSubscription: "sub_1", MollieMandate: "mdt_1", VATID: "DE123456789", Country: "DE", UpdatedAt: now}
+				MollieCustomer: "cst_1", MollieSubscription: "sub_1", MollieMandate: "mdt_1", VATID: "DE123456789", Country: "DE", DPAVersion: "2026-12-10", DPAAcceptedAt: &now, DPAAcceptedBy: "o@x.test", UpdatedAt: now}
 			if err := s.PutPlan(ctx, billed); err != nil {
 				t.Fatal(err)
 			}
 			if p, _ := s.GetPlan(ctx, "pa"); p.Tier != "pro" || !p.PaidUntil.Equal(until) || !p.PastDueSince.Equal(now) || !p.CanceledAt.Equal(now) ||
-				p.MollieCustomer != "cst_1" || p.MollieSubscription != "sub_1" || p.MollieMandate != "mdt_1" || p.VATID != "DE123456789" || p.Country != "DE" {
+				p.MollieCustomer != "cst_1" || p.MollieSubscription != "sub_1" || p.MollieMandate != "mdt_1" || p.VATID != "DE123456789" || p.Country != "DE" ||
+				p.DPAVersion != "2026-12-10" || p.DPAAcceptedAt == nil || !p.DPAAcceptedAt.Equal(now) || p.DPAAcceptedBy != "o@x.test" {
 				t.Fatalf("billing fields: %+v", p)
 			}
 			billed.PastDueSince, billed.CanceledAt = nil, nil
