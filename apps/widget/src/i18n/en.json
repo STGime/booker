@@ -95,5 +95,6 @@
   "prevDay": "Previous day",
   "nextDay": "Next day",
   "seating": "Where would you like to sit?",
-  "seatingAny": "No preference"
+  "seatingAny": "No preference",
+  "optionalMark": "(optional)"
 }

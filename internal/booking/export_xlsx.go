@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/xlsx"
 )
 
@@ -124,12 +125,46 @@ func (s *Service) ExportGuestXLSX(ctx context.Context, venueID, key, lang string
 		num(t("noShows"), g.NoShows),
 		[]xlsx.Cell{xlsx.Head(t("spent")), xlsx.Text(money(g.Spent, lang))},
 	)
+	// the venue's own fields, as the team named them
+	fieldText := func(f engine.Field, val string) string {
+		switch f.Type {
+		case engine.FieldChoice:
+			for _, o := range f.Options {
+				if o.ID == val {
+					return o.Name.Get(lang)
+				}
+			}
+		case engine.FieldCheck:
+			return tx["yes"]
+		case engine.FieldDate:
+			if d, err := time.Parse("2006-01-02", val); err == nil {
+				return d.Format(dateFmt)
+			}
+		}
+		return val
+	}
+	var bookingFields []engine.Field
+	for _, f := range v.Fields {
+		switch f.For {
+		case engine.ForGuest:
+			if g.Profile != nil && g.Profile.Fields[f.ID] != "" {
+				guest = append(guest, row(f.Name.Get(lang), fieldText(f, g.Profile.Fields[f.ID])))
+			}
+		case engine.ForBooking:
+			bookingFields = append(bookingFields, f)
+		}
+	}
 
 	bookings := [][]xlsx.Cell{{
 		xlsx.Head(t("date")), xlsx.Head(t("time")), xlsx.Head(t("offer")), xlsx.Head(t("guests")), xlsx.Head(t("status")),
 		xlsx.Head(t("price")), xlsx.Head(t("deposit")), xlsx.Head(t("channel")), xlsx.Head(t("name")), xlsx.Head(t("email")),
 		xlsx.Head(t("phone")), xlsx.Head(t("notes")), xlsx.Head(t("created")),
 	}}
+	widths := []float64{12, 14, 30, 9, 16, 11, 13, 13, 22, 28, 18, 40, 18}
+	for _, f := range bookingFields {
+		bookings[0] = append(bookings[0], xlsx.Head(f.Name.Get(lang)))
+		widths = append(widths, 20)
+	}
 	when := map[string]string{}
 	for _, b := range ex.Bookings {
 		when[b.ID] = day(b.Start) + " " + hm(b.Start)
@@ -144,10 +179,18 @@ func (s *Service) ExportGuestXLSX(ctx context.Context, venueID, key, lang string
 			xlsx.Text(b.Name), xlsx.Text(b.Email), xlsx.Text(b.Phone), xlsx.Wrap(b.Notes),
 			xlsx.Text(day(b.CreatedAt) + " " + hm(b.CreatedAt)),
 		})
+		last := len(bookings) - 1
+		for _, f := range bookingFields {
+			cell := xlsx.Cell{}
+			if val := b.Fields[f.ID]; val != "" {
+				cell = xlsx.Wrap(fieldText(f, val))
+			}
+			bookings[last] = append(bookings[last], cell)
+		}
 	}
 	sheets := []xlsx.Sheet{
 		{Name: t("sheetGuest"), Widths: []float64{26, 60}, Rows: dropNil(guest)},
-		{Name: t("sheetBookings"), Widths: []float64{12, 14, 30, 9, 16, 11, 13, 13, 22, 28, 18, 40, 18}, Rows: bookings},
+		{Name: t("sheetBookings"), Widths: widths, Rows: bookings},
 	}
 	if len(ex.Attachments) > 0 {
 		files := [][]xlsx.Cell{{xlsx.Head(t("file")), xlsx.Head(t("fileBooking")), xlsx.Head(t("fileSize")), xlsx.Head(t("fileAdded"))}}

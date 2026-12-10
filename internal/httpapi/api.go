@@ -221,6 +221,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/bookings/{id}/confirm", a.book(a.adminConfirm))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/decline", a.book(a.adminDecline))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/stage", a.book(a.adminStage))
+	m.HandleFunc("PUT /v1/admin/bookings/{id}/fields", a.book(a.adminFields))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/change", a.book(a.adminChange))
 	m.HandleFunc("GET /v1/platform/venues", a.super(a.platformVenues))
 	m.HandleFunc("PUT /v1/platform/venues/{venue}/plan", a.super(a.setPlan))
@@ -321,7 +322,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 // statusOf maps the service's error codes (booking.ErrorCode) to HTTP.
 var statusOf = map[string]int{
 	"not_found": 404, "unknown_offer": 404, "unavailable": 409, "in_past": 409, "block_overlap": 409,
-	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400, "invalid_seating": 400,
+	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400, "invalid_seating": 400, "invalid_fields": 400,
 	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "file_type": 415, "invalid_backup": 400, "wrong_state": 409, "busy": 409, "too_late": 409,
 	"last_owner": 409, "too_many_venues": 409, "guest_exists": 409, "no_account": 404, "unauthorized": 401, "account_suspended": 403, "email_not_confirmed": 403,
 }
@@ -451,9 +452,11 @@ type PublicVenue struct {
 	TimeFormat  string                `json:"timeFormat"`
 	Offers      []engine.Offer        `json:"offers"`
 	Types       []engine.ResourceType `json:"resourceTypes"`
-	Theme       engine.Theme          `json:"theme"`
-	Contact     engine.Contact        `json:"contact"`
-	Description engine.I18n           `json:"description,omitempty"`
+	// Fields: the booking fields asked online.
+	Fields      []engine.Field `json:"fields,omitempty"`
+	Theme       engine.Theme   `json:"theme"`
+	Contact     engine.Contact `json:"contact"`
+	Description engine.I18n    `json:"description,omitempty"`
 	// Assistant: the widget may offer the free-text search.
 	Assistant bool `json:"assistant"`
 }
@@ -465,7 +468,7 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := e.Venue()
-	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: v.Offers, Types: publicTypes(v.ResourceTypes), Theme: v.Theme, Contact: v.Contact,
+	writeJSON(w, 200, PublicVenue{ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: v.Offers, Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
 		Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff})
 }
 
@@ -1029,6 +1032,22 @@ func (a *API) adminStage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, staffView(b))
 }
 
+func (a *API) adminFields(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Fields map[string]string `json:"fields"`
+	}
+	if err := decode(r, &in); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	b, err := a.svc.SetBookingFields(r.Context(), r.PathValue("id"), in.Fields)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, staffView(b))
+}
+
 func (a *API) adminConfirm(w http.ResponseWriter, r *http.Request) {
 	b, err := a.svc.ConfirmRequest(r.Context(), r.PathValue("id"))
 	if err != nil {
@@ -1478,6 +1497,18 @@ func publicTypes(ts []engine.ResourceType) []engine.ResourceType {
 	for i, t := range ts {
 		t.OnlineOff = nil
 		out[i] = t
+	}
+	return out
+}
+
+// onlineFields: the booking fields guests answer in the widget (the
+// others are the team's).
+func onlineFields(fs []engine.Field) []engine.Field {
+	var out []engine.Field
+	for _, f := range fs {
+		if f.For == engine.ForBooking && f.Online {
+			out = append(out, f)
+		}
 	}
 	return out
 }

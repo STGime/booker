@@ -297,8 +297,11 @@ type Request struct {
 	// Resources: staff can book these exact resources (e.g. lanes 1 and 2).
 	Resources []string `json:"resources"`
 	// Seating: the guest's choice of resource type (terrace); empty = any.
-	Seating string         `json:"seating"`
-	Channel engine.Channel `json:"-"`
+	Seating string `json:"seating"`
+	// Fields: answers to the venue's booking fields (online: those asked
+	// in the widget).
+	Fields  map[string]string `json:"fields"`
+	Channel engine.Channel    `json:"-"`
 	// prefer: resources to try first (recurring bookings keep their lanes).
 	prefer   []string
 	seriesID string
@@ -408,13 +411,17 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	if err != nil {
 		return store.Booking{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
+	fields, err := e.Venue().CheckFields(engine.ForBooking, r.Fields, r.Channel != engine.Staff)
+	if err != nil {
+		return store.Booking{}, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
 
 	b := store.Booking{
 		ID: newID(), VenueID: venueID, OfferID: r.OfferID, Channel: r.Channel,
 		Guests: r.Guests, Date: r.Date, Duration: r.Duration, Start: opt.Start, End: opt.End,
 		Name: r.Name, Email: r.Email, Phone: r.Phone, Notes: r.Notes, Lang: r.Lang,
 		Price: quote.Total, Deposit: quote.Deposit, Lines: quote.Lines, Selection: quote.Selection,
-		Seating: r.Seating, ManageToken: newID() + newID(), CreatedAt: now,
+		Seating: r.Seating, Fields: fields, ManageToken: newID() + newID(), CreatedAt: now,
 		Status: store.Confirmed, SeriesID: r.seriesID, SeriesNo: r.seriesNo,
 	}
 	var expires *time.Time

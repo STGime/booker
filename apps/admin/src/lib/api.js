@@ -132,6 +132,7 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     venueTags: () => req('GET', `${v}/guest-tags`).then((d) => d.tags),
     guest: (key) => req('GET', `${v}/guests/${encodeURIComponent(key)}`),
     guestNote: (key, note) => req('PUT', `${v}/guests/${encodeURIComponent(key)}/note`, { note }),
+    setBookingFields: (id, fields) => req('PUT', `${root}/v1/admin/bookings/${encodeURIComponent(id)}/fields`, { fields }),
     guestProfile: (key, profile) => req('PUT', `${v}/guests/${encodeURIComponent(key)}/profile`, profile),
     createGuest: (profile, note) => req('POST', `${v}/guests`, { profile, note }),
     mergeGuest: (key, from) => req('POST', `${v}/guests/${encodeURIComponent(key)}/merge`, { from }),

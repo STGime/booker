@@ -42,5 +42,6 @@
  "fileBooking": "Booking on",
  "fileSize": "Size (KB)",
  "fileAdded": "Added on",
- "fileName": "{venue}-data-{name}"
+ "fileName": "{venue}-data-{name}",
+ "yes": "Yes"
 }

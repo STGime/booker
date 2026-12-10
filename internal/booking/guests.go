@@ -588,9 +588,9 @@ func (s *Service) anonymize(ctx context.Context, b store.Booking) error {
 	if err := s.deleteAllAttachments(ctx, b); err != nil { // files about the guest
 		return err
 	}
-	b.Name, b.Email, b.Phone, b.Notes, b.ManageToken = "", "", "", "", ""
+	b.Name, b.Email, b.Phone, b.Notes, b.ManageToken, b.Fields = "", "", "", "", "", nil
 	b.GuestKey = GuestKey(b, "") // a key of its own: no longer this guest
-	return s.Store.UpdateBooking(ctx, b, "name", "email", "phone", "notes", "manage_token", "guest_key")
+	return s.Store.UpdateBooking(ctx, b, "name", "email", "phone", "notes", "manage_token", "guest_key", "fields")
 }
 
 // reapplyErasures deletes again the personal data a restore brought back:

@@ -78,6 +78,8 @@ type Booking struct {
 	// Seating: the resource type the guest chose (terrace rather than
 	// inside); kept when the booking moves. Empty = no preference.
 	Seating string `json:"seating,omitempty"`
+	// Fields: the venue's own fields (engine.Field) answered for the booking.
+	Fields map[string]string `json:"fields,omitempty"`
 	// RefundDue: deposit amount to pay back after a cancellation (paid out
 	// through the payment provider).
 	RefundDue int64 `json:"refund_due"`
@@ -292,7 +294,7 @@ func BookingFields(b Booking, only ...string) (map[string]any, error) {
 		"status": b.Status, "hold_expires_at": b.HoldExpires, "payment_id": b.PaymentID,
 		"name": b.Name, "email": b.Email, "phone": b.Phone, "notes": b.Notes,
 		"date": b.Date, "start_at": b.Start, "end_at": b.End, "duration": b.Duration, "guests": b.Guests,
-		"price": b.Price, "deposit": b.Deposit, "lines": b.Lines, "selection": b.Selection,
+		"price": b.Price, "deposit": b.Deposit, "lines": b.Lines, "selection": b.Selection, "fields": b.Fields,
 		"refund_due": b.RefundDue, "stage": b.Stage, "series_id": b.SeriesID, "guest_key": b.GuestKey, "manage_token": b.ManageToken,
 	}
 	if len(only) == 0 {
@@ -339,6 +341,8 @@ type GuestProfile struct {
 	Phone2     string `json:"phone2,omitempty"`
 	// Tags: staff's labels for the guest (VIP, regular, company …).
 	Tags []string `json:"tags,omitempty"`
+	// Fields: the venue's own guest fields (engine.Field).
+	Fields map[string]string `json:"fields,omitempty"`
 }
 
 // Empty: nothing recorded.
@@ -346,7 +350,7 @@ func (p *GuestProfile) Empty() bool {
 	if p == nil {
 		return true
 	}
-	return len(p.Tags) == 0 && !p.Manual && p.Salutation == "" && p.Name == "" && p.Company == "" && p.Street == "" &&
+	return len(p.Tags) == 0 && len(p.Fields) == 0 && !p.Manual && p.Salutation == "" && p.Name == "" && p.Company == "" && p.Street == "" &&
 		p.Zip == "" && p.City == "" && p.Country == "" && p.Email == "" && p.Phone == "" && p.Phone2 == ""
 }
 

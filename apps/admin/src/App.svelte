@@ -13,6 +13,7 @@
   import { createSession } from './lib/session.js';
   import brand from '../../../packages/brand/brand.json';
   import TimeInput from './TimeInput.svelte';
+  import FieldInputs from './FieldInputs.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
   import { weekdayName, shownStatus, normRole, roleLevel } from './lib/config.js';
@@ -207,10 +208,28 @@
     const earliest = earliestStart(date, tz, step);
     if (earliest >= rng.to) { status = t('pastDay'); return; }
     const start = Math.max(minute == null ? rng.from : Math.floor(minute / step) * step, earliest);
-    panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', resources: [], repeat: '', every: 1, ends: 'count', count: 10, until: '', check: null, notify: true, seriesId: crypto.randomUUID?.() || `s${Date.now()}${Math.random().toString(36).slice(2)}`, error: '' };
+    panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', fields: {}, resources: [], repeat: '', every: 1, ends: 'count', count: 10, until: '', check: null, notify: true, seriesId: crypto.randomUUID?.() || `s${Date.now()}${Math.random().toString(36).slice(2)}`, error: '' };
   }
 
-  const bookingBody = (p) => ({ offer: p.offer, guests: Number(p.guests), duration: Number(p.duration), date, start: isoAt(date, p.start, tz), name: p.name, phone: p.phone, email: p.email, notes: p.notes, lang, resources: p.resources });
+  // the venue's own booking fields, and what was entered (empty left out)
+  const bookingFields = $derived((venue?.fields || []).filter((f) => f.for === 'booking'));
+  const cleanFields = (v) => Object.fromEntries(Object.entries(v || {}).filter(([, x]) => String(x).trim() !== ''));
+  const fieldText = (f, val) => (f.type === 'choice' ? name(f.options?.find((o) => o.id === val)?.name) || val : f.type === 'check' ? t('yes') : f.type === 'date' ? fmtDate(val) : val);
+  const fmtDate = (d) => { const [y, m, dd] = String(d).split('-'); return y && m && dd ? (lang === 'de' ? `${dd}.${m}.${y}` : `${dd}/${m}/${y}`) : d; };
+  async function saveFields(p) {
+    busy = true;
+    try {
+      const b = await c.setBookingFields(p.bar.booking.id, cleanFields(p.fieldEdit));
+      p.bar.booking.fields = b.fields;
+      p.fieldEdit = null;
+      await load();
+    } catch (err) {
+      p.error = errText(err);
+    } finally {
+      busy = false;
+    }
+  }
+  const bookingBody = (p) => ({ offer: p.offer, guests: Number(p.guests), duration: Number(p.duration), date, start: isoAt(date, p.start, tz), name: p.name, phone: p.phone, email: p.email, notes: p.notes, lang, resources: p.resources, fields: cleanFields(p.fields) });
   // seriesId makes "Book series" safe to retry after a network error
   const seriesBody = (p, dryRun) => ({ ...bookingBody(p), repeat: p.repeat, every: Number(p.every), ...(p.ends === 'until' ? { until: p.until } : { count: Number(p.count) }), dryRun, ...(dryRun ? {} : { seriesId: p.seriesId }) });
   // what the chosen first date offers to repeat on: the 15th, the 2nd
@@ -631,7 +650,7 @@
     {#if status}<p class="status">{status}</p>{/if}
   {:else if tab === 'guests' && canBook}
     {#key guestQuery}
-      <Guests client={c} {lang} {t} {tz} {tf} {errText} canGdpr={isAdmin && !demo} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
+      <Guests client={c} {lang} {t} {tz} {tf} {errText} fields={venue?.fields || []} canGdpr={isAdmin && !demo} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
     {/key}
   {:else if tab === 'settings' && isAdmin}
     <Settings client={c} {lang} {t} {demo} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} />
@@ -701,6 +720,7 @@
           <label>{t('phone')} <input type="tel" bind:value={panel.phone} /></label>
           <label>{t('email')} <input type="email" bind:value={panel.email} /></label>
           <label>{t('notes')} <textarea rows="2" bind:value={panel.notes}></textarea></label>
+          {#if bookingFields.length}<FieldInputs fields={bookingFields} bind:values={panel.fields} {t} {lang} />{/if}
           <fieldset>
             <legend>{t('chooseResources')}</legend>
             <p class="hint-text">{t('chooseResourcesHint')}</p>
@@ -882,6 +902,7 @@
             {#if bk.phone}<dt>{t('phone')}</dt><dd><a href="tel:{bk.phone}">{bk.phone}</a></dd>{/if}
             {#if bk.email}<dt>{t('email')}</dt><dd><a href="mailto:{bk.email}">{bk.email}</a></dd>{/if}
             {#if bk.notes}<dt>{t('notes')}</dt><dd>{bk.notes}</dd>{/if}
+            {#each bookingFields.filter((f) => bk.fields?.[f.id]) as f (f.id)}<dt>{name(f.name)}</dt><dd>{fieldText(f, bk.fields[f.id])}</dd>{/each}
             <dt>{t('price')}</dt><dd>{money(bk.price)}{#if bk.deposit} · {t('deposit')} {money(bk.deposit)}{/if}</dd>
             {#if bk.refund_due}<dt>{t('refundDue')}</dt><dd>{money(bk.refund_due)}</dd>{/if}
             {#if bk.lines?.length}
@@ -893,6 +914,16 @@
               </dd>
             {/if}
           </dl>
+          {#if bookingFields.length && canBook && panel.bar.kind === 'booking'}
+            {#if panel.fieldEdit}
+              <div class="fieldedit">
+                <FieldInputs fields={bookingFields} bind:values={panel.fieldEdit} {t} {lang} />
+                <div class="buttons"><button onclick={() => (panel.fieldEdit = null)}>{t('cancel')}</button><button class="primary" disabled={busy} onclick={() => saveFields(panel)}>{t('save')}</button></div>
+              </div>
+            {:else}
+              <button class="linkish" onclick={() => (panel.fieldEdit = { ...(bk.fields || {}) })}>{t('editFields')}</button>
+            {/if}
+          {/if}
           {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
           {#if panel.bar.kind === 'booking'}
             <section class="files" aria-label={t('attachments')}>
@@ -983,6 +1014,7 @@
 <style>
   .demobar .linkish { background: none; border: 0; padding: 0; min-height: 0; color: var(--primary-ink); text-decoration: underline; cursor: pointer; font: inherit; }
   .row .label .offline { margin-left: 6px; font-size: 0.7rem; padding: 1px 6px; border-radius: 999px; background: var(--paper-2); color: var(--muted); border: 1px solid var(--line); }
+  .fieldedit { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 12px; }
   .trialbar { background: #fff6d6; border-radius: 10px; padding: 8px 14px; margin: 10px 0 0; font-size: 0.9rem; }
   .trialbar.demobar { background: var(--primary-soft); display: flex; gap: 4px 12px; flex-wrap: wrap; align-items: center; }
   :global(body) { margin: 0; font: 400 16px/1.5 var(--sans); color: var(--ink); background: var(--paper); }

@@ -217,8 +217,8 @@
   }
   $effect(() => { if (!TABS.includes(sub)) sub = 'general'; });
   $effect(() => showRoute({ tab: 'settings', sub }));
-  const tabLabel = (x) => t({ general: 'general', resources: 'resources', offers: 'offers', widget: 'widgetTab', emails: 'emailsTab', backups: 'backups', api: 'apiTab' }[x]);
-  const count = (x) => (x === 'resources' ? cfg?.resourceTypes?.length : x === 'offers' ? cfg?.offers?.length : null);
+  const tabLabel = (x) => t({ general: 'general', resources: 'resources', offers: 'offers', fields: 'fieldsTab', widget: 'widgetTab', emails: 'emailsTab', backups: 'backups', api: 'apiTab' }[x]);
+  const count = (x) => (x === 'resources' ? cfg?.resourceTypes?.length : x === 'offers' ? cfg?.offers?.length : x === 'fields' ? cfg?.fields?.length || null : null);
 
   function addType() {
     const id = uniqueId(t('newType'), cfg.resourceTypes.map((x) => x.id));
@@ -227,6 +227,25 @@
   function removeType(id) {
     cfg.resourceTypes = cfg.resourceTypes.filter((x) => x.id !== id);
     cfg.resources = cfg.resources.filter((r) => r.typeId !== id);
+  }
+  // the venue's own fields on bookings and guests
+  const FIELD_TYPES = ['text', 'number', 'date', 'choice', 'check'];
+  function addField(forWhat) {
+    cfg.fields ??= [];
+    const id = uniqueId(t('newField'), cfg.fields.map((f) => f.id)).replace(/[^a-z0-9_-]/g, '-');
+    cfg.fields.push({ id, for: forWhat, type: 'text', name: { en: t('newField'), de: t('newField') } });
+  }
+  function setFieldType(f, type) {
+    f.type = type;
+    if (type === 'choice') f.options = f.options?.length ? f.options : [{ id: 'a', name: { en: '', de: '' } }];
+    else delete f.options;
+  }
+  function addOption(f) {
+    f.options.push({ id: uniqueId('option', f.options.map((o) => o.id)), name: { en: '', de: '' } });
+  }
+  function removeField(id) {
+    cfg.fields = cfg.fields.filter((f) => f.id !== id);
+    if (!cfg.fields.length) delete cfg.fields;
   }
   function addResource(type) {
     const mine = cfg.resources.filter((r) => r.typeId === type.id);
@@ -539,6 +558,51 @@
     </section>
 
     {/if}
+    {#if sub === 'fields'}
+    <header class="panelhead"><h2>{t('fieldsTab')}</h2><p>{t('fieldsIntro')}</p></header>
+    {#each [['booking', 'fieldsBooking', 'fieldsBookingHint'], ['guest', 'fieldsGuest', 'fieldsGuestHint']] as [forWhat, title, hint]}
+      <section>
+        <h3 class="cardtitle">{t(title)}</h3>
+        <p class="hint">{t(hint)}</p>
+        {#each (cfg.fields || []).filter((f) => f.for === forWhat) as f (f.id)}
+          <div class="card fieldcard">
+            <div class="grid3">
+              <label>{t('nameEn')} <input bind:value={f.name.en} maxlength="100" /></label>
+              <label>{t('nameDe')} <input bind:value={f.name.de} maxlength="100" /></label>
+              <label>{t('fieldType')}
+                <select value={f.type} onchange={(e) => setFieldType(f, e.currentTarget.value)}>
+                  {#each FIELD_TYPES as ty}<option value={ty}>{t(`fieldType_${ty}`)}</option>{/each}
+                </select>
+              </label>
+            </div>
+            {#if f.type === 'choice'}
+              <div class="options">
+                <span class="label">{t('fieldOptions')}</span>
+                {#each f.options as o, i (o.id)}
+                  <span class="res">
+                    <input class="short" bind:value={o.name.en} placeholder={t('nameEn')} aria-label={t('nameEn')} />
+                    <input class="short" bind:value={o.name.de} placeholder={t('nameDe')} aria-label={t('nameDe')} />
+                    {#if f.options.length > 1}<button class="x" onclick={() => (f.options = f.options.filter((_, j) => j !== i))} aria-label={t('remove')}>×</button>{/if}
+                  </span>
+                {/each}
+                {#if f.options.length < 20}<button class="link" onclick={() => addOption(f)}>+ {t('addOption')}</button>{/if}
+              </div>
+            {/if}
+            <div class="cardfoot fieldfoot">
+              {#if forWhat === 'booking'}
+                <label class="check"><input type="checkbox" checked={!!f.online} onchange={(e) => { f.online = e.currentTarget.checked || undefined; if (!f.online) delete f.required; }} /> {t('fieldOnline')}</label>
+                {#if f.online}<label class="check"><input type="checkbox" checked={!!f.required} onchange={(e) => (f.required = e.currentTarget.checked || undefined)} /> {t('fieldRequired')}</label>{/if}
+              {/if}
+              <span class="grow"></span>
+              <button class="link danger" onclick={() => removeField(f.id)}>{t('removeField')}</button>
+            </div>
+          </div>
+        {/each}
+        {#if (cfg.fields || []).length < 30}<button onclick={() => addField(forWhat)}>+ {t('addField')}</button>{/if}
+      </section>
+    {/each}
+    {/if}
+
     {#if sub === 'resources'}
     <header class="panelhead"><h2>{t('resources')}</h2><p>{t('resourcesIntro')}</p></header>
     <section>
@@ -758,6 +822,10 @@
 {/if}
 
 <style>
+  .fieldcard .options { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+  .fieldcard .options .label { flex-basis: 100%; font-size: 0.85rem; color: var(--muted); }
+  .fieldfoot { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .fieldfoot .grow { flex: 1; }
   .alts { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: -4px 0 10px 4px; font-size: 0.9rem; }
   .alts .hint { flex-basis: 100%; margin: 0; }
   .online { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; margin: 14px 0 4px; }

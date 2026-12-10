@@ -24,7 +24,7 @@ def obj(props, req=None, desc=None):
     return o
 
 ERROR_CODES = ["unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
-               "invalid_date", "invalid_selection", "invalid_seating", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
+               "invalid_date", "invalid_selection", "invalid_seating", "invalid_fields", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
                "wrong_state", "busy", "too_late", "future_bookings", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
@@ -55,7 +55,16 @@ schemas = {
                   "addOns": arr(obj({"id": S, "name": I18N, "price": CENTS, "perPerson": B, "max": I})),
                   "policy": obj({"changeUntil": I, "cancelUntil": I, "refundUntil": I, "noRefund": B},
                   desc="minutes before the start until which guests may change / cancel / get the deposit back")}),
+    "Field": obj({"id": {**S, "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"}, "for": {**S, "enum": ["booking", "guest"]},
+                  "type": {**S, "enum": ["text", "number", "date", "choice", "check"]}, "name": I18N,
+                  "options": {**arr(obj({"id": S, "name": I18N})), "description": "choice fields: the answers (at most 20)"},
+                  "online": {**B, "description": "booking fields: asked in the widget"},
+                  "required": {**B, "description": "online booking fields: guests must answer it"}},
+                 ["id", "for", "type", "name"], desc="a venue's own field on bookings or guests (at most 30)"),
+    "FieldValues": {"type": "object", "additionalProperties": {**S, "maxLength": 500},
+                    "description": "field id → value: text, a number (\"8\"), a date (YYYY-MM-DD), an option id, or \"yes\" for check fields; empty values are left out"},
     "Venue": obj({"id": S, "name": S, "timeZone": {**S, "example": "Europe/Berlin"}, "defaultLang": {**S, "enum": ["en", "de"]},
+                  "fields": {**arr(ref("Field")), "description": "config: all fields; public venue: only the booking fields asked online"},
                   "timeFormat": {**S, "enum": ["24h", "12h"]}, "offers": arr(ref("Offer")), "resourceTypes": arr(obj({"id": S, "name": I18N, "pool": B, "rule": {"type": "object"},
                                             "combos": {**arr(arr(S)), "description": "groups of resource ids that may be pushed together (2-12 each); units booked by capacity combine only within one group. Without: any units, neighbours in list order preferred"},
                                             "onlineOff": ref("OnlineOff")})), "theme": ref("Theme"),
@@ -76,6 +85,7 @@ schemas = {
                            "duration": {**I, "description": "minutes"}, "start": DT, "name": S, "email": S, "phone": S, "notes": S,
                            "lang": {**S, "enum": ["en", "de"]}, "selection": ref("Selection"),
                            "seating": {**S, "description": "resource type chosen among the offer's alternatives; empty = no preference"},
+                           "fields": {**ref("FieldValues"), "description": "answers to the venue's booking fields (online: only those asked online; required ones needed)"},
                            "resources": {**arr(S), "description": "staff only: these resources are booked (even more than needed)"}},
                           ["offer", "guests", "date", "duration", "start", "name"]),
     "GuestBooking": obj({"id": S, "venueId": S, "offerId": S, "status": {**S, "enum": ["confirmed", "pending_payment", "requested", "cancelled"]},
@@ -91,7 +101,8 @@ schemas = {
                     "stage": {**S, "enum": ["", "no_show", "declined"], "description": "no_show on a confirmed booking nobody came to, declined on a cancelled request"},
                     "lines": arr({"$ref": "#/components/schemas/Line"}), "selection": {"$ref": "#/components/schemas/Selection"},
                     "hold_expires_at": {"type": ["string", "null"], "format": "date-time"},
-                    "payment_id": S, "series_id": S, "series_no": I, "guest_key": S, "created_at": DT},
+                    "payment_id": S, "series_id": S, "series_no": I, "guest_key": S, "created_at": DT,
+                    "seating": S, "fields": ref("FieldValues")},
                    desc="staff view of a booking (the guest's manage token is never included)"),
     "Block": obj({"id": S, "venue_id": S, "resource_ids": arr(S), "start_at": DT, "end_at": DT, "reason": S, "created_at": DT}),
     "Allocation": obj({"id": S, "venue_id": S, "booking_id": S, "block_id": S, "resource_id": S, "start_at": DT, "end_at": DT, "units": I,
@@ -138,7 +149,8 @@ schemas = {
     "GuestProfile": obj({"manual": {**B, "description": "created by hand (read-only)"}, "salutation": {**S, "enum": ["", "mr", "ms", "mx"]},
                          "name": {**S, "description": "overrides the name from bookings"}, "company": S, "street": S, "zip": S, "city": S, "country": S,
                          "email": {**S, "description": "for guests created by hand"}, "phone": {**S, "description": "for guests created by hand"}, "phone2": S,
-                         "tags": {**arr(S), "description": "set with PUT …/tags; left out here, the guest keeps theirs"}},
+                         "tags": {**arr(S), "description": "set with PUT …/tags; left out here, the guest keeps theirs"},
+                         "fields": {**ref("FieldValues"), "description": "the venue's guest fields; left out, the guest keeps theirs"}},
                         desc="what staff keep about a guest beyond the bookings; one line of at most 200 characters per field"),
     "APIKey": obj({"id": {**S, "description": "short handle, for revoking"}, "name": S, "prefix": {**S, "description": "the secret's first characters"},
                    "scope": ROLE, "createdBy": S, "createdAt": DT, "lastUsedAt": DT, "revokedAt": DT}),
@@ -325,6 +337,8 @@ paths = {
     "/v1/admin/bookings/{id}/stage": {"post": op("admin", "Mark a no-show (\"no_show\"), or \"\" to undo it", [P_ID],
         json_body(obj({"stage": {**S, "enum": ["", "no_show"]}}, ["stage"])), ok(ref("Booking")), admin=True,
         desc="Confirmed bookings only, once they started (409 wrong_state otherwise).")},
+    "/v1/admin/bookings/{id}/fields": {"put": op("admin", "Set the answers to the venue's booking fields (staff: all fields, none required)", [P_ID],
+        json_body(obj({"fields": ref("FieldValues")}, ["fields"])), ok(ref("Booking")), admin=True)},
     "/v1/admin/bookings/{id}/change": {"post": op("admin", "Change or move a booking (staff)", [P_ID, NOTIFY, q("scope", {**S, "enum": ["following"]})],
         json_body(ref("ChangeRequest")), ok({"oneOf": [ref("Booking"), ref("SeriesResult")]}, desc="the booking; with scope=following a SeriesResult"), admin=True)},
     "/v1/admin/bookings/{id}/attachments": {

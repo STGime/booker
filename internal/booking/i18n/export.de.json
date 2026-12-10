@@ -42,5 +42,6 @@
  "fileBooking": "Buchung am",
  "fileSize": "Größe (KB)",
  "fileAdded": "Hinzugefügt am",
- "fileName": "{venue}-Daten-{name}"
+ "fileName": "{venue}-Daten-{name}",
+ "yes": "Ja"
 }

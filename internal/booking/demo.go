@@ -61,9 +61,9 @@ func (s *Service) ResetDemo(ctx context.Context, venueID string) (int, error) {
 			}
 			n++
 		}
-		if b.Name != "" || b.Email != "" || b.Phone != "" || b.Notes != "" || b.GuestKey != "" {
-			b.Name, b.Email, b.Phone, b.Notes, b.GuestKey = "", "", "", "", ""
-			if err := s.Store.UpdateBooking(ctx, b, "name", "email", "phone", "notes", "guest_key"); err != nil {
+		if b.Name != "" || b.Email != "" || b.Phone != "" || b.Notes != "" || b.GuestKey != "" || b.Fields != nil {
+			b.Name, b.Email, b.Phone, b.Notes, b.GuestKey, b.Fields = "", "", "", "", "", nil
+			if err := s.Store.UpdateBooking(ctx, b, "name", "email", "phone", "notes", "guest_key", "fields"); err != nil {
 				errs = append(errs, err)
 			}
 		}

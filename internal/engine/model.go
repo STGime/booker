@@ -307,6 +307,8 @@ type Venue struct {
 	ResourceTypes []ResourceType `json:"resourceTypes"`
 	Resources     []Resource     `json:"resources"`
 	Offers        []Offer        `json:"offers"`
+	// Fields: the venue's own fields on bookings and guests.
+	Fields []Field `json:"fields,omitempty"`
 	// Hours per weekday (time.Sunday = 0).
 	Hours map[time.Weekday][]Window `json:"hours"`
 	// Exceptions override Hours for a date ("2026-12-24"); empty = closed.
@@ -506,6 +508,9 @@ func (v *Venue) Validate() error {
 		if len([]rune(d)) > MaxDescription {
 			return cfgErr("description", A{"max": MaxDescription})
 		}
+	}
+	if err := v.validateFields(); err != nil {
+		return err
 	}
 	if v.TimeFormat != "" && v.TimeFormat != "24h" && v.TimeFormat != "12h" {
 		return cfgErr("time_format", A{"format": v.TimeFormat})
