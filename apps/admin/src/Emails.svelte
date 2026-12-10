@@ -12,7 +12,7 @@
   const PLATFORM = ['platform_welcome', 'platform_trial_ending', 'platform_member_added', 'platform_invite', 'platform_message'];
   const groups = venue ? null : [['platformEmails', PLATFORM]];
 
-  const GUEST = ['confirmation', 'request_received', 'request_accepted', 'request_declined', 'changed', 'cancelled', 'reminder', 'thank_you', 'newsletter_confirm'];
+  const GUEST = ['confirmation', 'request_received', 'request_accepted', 'request_declined', 'changed', 'cancelled', 'reminder', 'thank_you', 'newsletter_confirm', 'transfer_details', 'transfer_reminder', 'transfer_cancelled'];
   const SERIES = ['series_confirmation', 'series_changed', 'series_cancelled'];
   const STAFF = ['staff_new', 'staff_changed', 'staff_cancelled', 'staff_daily'];
   const BLOCKS = ['details', 'manage', 'refund', 'review', 'newsletter', 'dates', 'bookings', 'message', 'button'];

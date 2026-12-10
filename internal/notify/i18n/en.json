@@ -83,6 +83,18 @@
     "platform_message": {
       "subject": "{subject}",
       "body": "Hello,\n\n{message}\n\nThe {brand} team"
+    },
+    "transfer_details": {
+      "subject": "Your booking at {venue}: please transfer {deposit}",
+      "body": "Hello {name},\n\nthank you for your booking! We are keeping it for you until your deposit of {deposit} arrives. Please transfer it by {due} to this account:\n\n{bank}\n\nPlease use exactly this reference so we can match your payment. As soon as it arrives, you get your confirmation.\n\n{details}\n\n{manage}\n\nSee you soon,\n{venue}"
+    },
+    "transfer_reminder": {
+      "subject": "Reminder: deposit for your booking on {date}",
+      "body": "Hello {name},\n\nwe haven't received your deposit of {deposit} yet. Please transfer it by {due}:\n\n{bank}\n\nIf you have already sent it: thank you – transfers sometimes take a day or two.\n\n{details}\n\n{manage}\n\n{venue}"
+    },
+    "transfer_cancelled": {
+      "subject": "Your booking for {date} was cancelled",
+      "body": "Hello {name},\n\nunfortunately your deposit of {deposit} did not reach us by {due}, so we have cancelled your booking and released the places.\n\n{details}\n\nIf you did transfer the money, just reply to this email and we will sort it out.\n\n{venue}"
     }
   },
   "labels": {
@@ -126,7 +138,13 @@
     "email": "Email",
     "invite_alarm": "Reminder: {offer} at {venue}",
     "manage_plain": "Change or cancel",
-    "guests_line": "Guests: {n}"
+    "guests_line": "Guests: {n}",
+    "bank_holder": "Account holder",
+    "bank_iban": "IBAN",
+    "bank_bic": "BIC",
+    "bank_name": "Bank",
+    "bank_amount": "Amount",
+    "bank_due": "Pay by"
   },
   "weekdays": [
     "Sun",

@@ -170,6 +170,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/bookings/{id}/cancel", a.cancelBooking)
 	m.HandleFunc("PATCH /v1/bookings/{id}", a.limited(a.changeBooking))
 	m.HandleFunc("POST /v1/bookings/{id}/pay", a.simulatePay)
+	m.HandleFunc("POST /v1/bookings/{id}/transfer", a.limited(a.chooseTransfer))
 	m.HandleFunc("GET /v1/newsletter/{id}", a.limited(a.newsletterPage))
 	m.HandleFunc("POST /v1/newsletter/{id}", a.limited(a.newsletterPage))
 
@@ -238,6 +239,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/blocks/{id}", a.book(a.removeBlock))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.book(a.adminCancel))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/confirm", a.book(a.adminConfirm))
+	m.HandleFunc("POST /v1/admin/bookings/{id}/transfer-received", a.book(a.transferReceived))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/decline", a.book(a.adminDecline))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/stage", a.book(a.adminStage))
 	m.HandleFunc("PUT /v1/admin/bookings/{id}/fields", a.book(a.adminFields))
@@ -684,6 +686,9 @@ type GuestBooking struct {
 	ChangeDeadline *time.Time `json:"changeDeadline,omitempty"`
 	CancelDeadline *time.Time `json:"cancelDeadline,omitempty"`
 	ManageToken    string     `json:"manageToken,omitempty"`
+	// Transfer: the bank transfer the guest can choose (or chose) for the
+	// deposit; absent when not offered.
+	Transfer *booking.TransferInfo `json:"transfer,omitempty"`
 }
 
 func (a *API) guestView(ctx context.Context, b store.Booking, withToken bool) GuestBooking {
@@ -694,6 +699,7 @@ func (a *API) guestView(ctx context.Context, b store.Booking, withToken bool) Gu
 			g.ChangeDeadline, g.CancelDeadline = &ch, &cn
 		}
 	}
+	g.Transfer = a.svc.Transfer(ctx, b)
 	return g
 }
 

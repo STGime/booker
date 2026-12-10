@@ -757,7 +757,7 @@ func (s *Service) CancelReport(ctx context.Context, bookingID string, ch engine.
 	return b, before, err
 }
 
-func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channel, before *store.Status, decline bool) (store.Booking, error) {
+func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channel, before *store.Status, decline bool, guard ...func(store.Booking) error) (store.Booking, error) {
 	b, err := s.Store.GetBooking(ctx, bookingID)
 	if err != nil {
 		return b, err
@@ -778,6 +778,11 @@ func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channe
 		return b, err
 	}
 	*before = b.Status
+	for _, g := range guard { // the caller's condition, checked under the lock
+		if err := g(b); err != nil {
+			return b, err
+		}
+	}
 	if decline && b.Status == store.Cancelled && b.Stage == store.StageDeclined {
 		return b, nil // a retried decline
 	}

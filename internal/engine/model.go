@@ -197,6 +197,9 @@ type Price struct {
 	PerHour bool `json:"perHour,omitempty"`
 	// Deposit charged online at booking (goes to the venue's Mollie account).
 	Deposit int64 `json:"deposit,omitempty"`
+	// Transfer: guests may also pay the deposit by bank transfer to the
+	// venue's account (Venue.Transfer).
+	Transfer bool `json:"transfer,omitempty"`
 	// Categories: optional guest categories with their own price per person
 	// (e.g. kids, adults). When set, they replace PerPerson and the guest
 	// tells how many guests are in each category.
@@ -317,6 +320,9 @@ type Venue struct {
 	Fields []Field `json:"fields,omitempty"`
 	// Newsletter: the widget offers the venue's newsletter (double opt-in).
 	Newsletter *Newsletter `json:"newsletter,omitempty"`
+	// Transfer: the account for deposits paid by bank transfer, and the
+	// rules while one is outstanding.
+	Transfer *BankTransfer `json:"transfer,omitempty"`
 	// Hours per weekday (time.Sunday = 0).
 	Hours map[time.Weekday][]Window `json:"hours"`
 	// Exceptions override Hours for a date ("2026-12-24"); empty = closed.
@@ -479,7 +485,7 @@ func (e *ConfigError) Error() string {
 }
 
 // ConfigErrorCodes lists every code Validate can return.
-var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "exception_date", "type_rule", "type_color", "duplicate_type",
+var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "exception_date", "type_rule", "type_color", "transfer_holder", "transfer_iban", "transfer_bic", "transfer_days", "transfer_remind", "transfer_on_missed", "transfer_no_account", "transfer_no_deposit", "duplicate_type",
 	"duplicate_resource", "resource_unknown_type", "pool_capacity", "duplicate_offer", "no_durations", "bad_duration",
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
@@ -521,6 +527,9 @@ func (v *Venue) Validate() error {
 		return err
 	}
 	if err := v.Newsletter.validate(); err != nil {
+		return err
+	}
+	if err := v.validateTransfer(); err != nil {
 		return err
 	}
 	if v.TimeFormat != "" && v.TimeFormat != "24h" && v.TimeFormat != "12h" {

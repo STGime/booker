@@ -71,6 +71,7 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     series: (body, notify) => req('POST', `${v}/series${qs({ notify: mail(notify) })}`, body),
     change: (id, body, following = false, notify) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/change${qs({ scope: following ? 'following' : null, notify: mail(notify) })}`, body),
     confirm: (id, notify) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/confirm${qs({ notify: mail(notify) })}`),
+    transferReceived: (id, notify) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/transfer-received${qs({ notify: mail(notify) })}`),
     decline: (id, notify) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/decline${qs({ notify: mail(notify) })}`),
     stage: (id, stage) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/stage`, { stage }),
     emails: (id) => req('GET', `${a}/bookings/${encodeURIComponent(id)}/emails`),

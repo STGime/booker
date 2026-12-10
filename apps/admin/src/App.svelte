@@ -1027,6 +1027,10 @@
           {#if canBook && bk.email && (bk.status === 'requested' || bk.status !== 'cancelled')}
             <label class="check"><input type="checkbox" bind:checked={panel.notify} /> {t('notifyGuest')}</label>
           {/if}
+          {#if bk.status === 'pending_payment' && bk.pay_method === 'transfer' && bk.transfer_due_at}
+            {@const overdue = new Date(bk.transfer_due_at) < new Date()}
+            <p class="transfer" class:overdue>{t(overdue ? 'transferOverdue' : 'transferOpen', { date: fmtDate(todayIn(tz, new Date(bk.transfer_due_at))) })}</p>
+          {/if}
           {#if canBook && bk.status === 'confirmed' && new Date(bk.start_at) <= new Date()}
             <div class="stages">
               <button class:on={bk.stage === 'no_show'} aria-pressed={bk.stage === 'no_show'} disabled={busy} onclick={() => setStage(bk, bk.stage === 'no_show' ? '' : 'no_show')}>{t('mark_no_show')}</button>
@@ -1037,6 +1041,9 @@
             {#if canBook}
             {#if bk.status !== 'cancelled'}<button disabled={busy} onclick={() => openChange(bk)}>{t('changeBooking')}</button>{/if}
             {#if bk.email || bk.phone || bk.name}<button disabled={busy} onclick={() => { guestQuery = bk.email || bk.phone || bk.name; panel = null; tab = 'guests'; }}>{t('guestHistory')}</button>{/if}
+            {#if bk.status === 'pending_payment' && bk.pay_method === 'transfer'}
+              <button class="primary" disabled={busy} onclick={() => act(() => c.transferReceived(bk.id, panel.notify))}>{t('transferReceived')}</button>
+            {/if}
             {#if bk.status === 'requested'}
               <button class="primary" disabled={busy} onclick={() => act(() => c.confirm(bk.id, panel.notify))}>{t('confirmRequest')}</button>
               <button class="danger" disabled={busy} onclick={() => confirm(t('confirmDecline')) && act(() => c.decline(bk.id, panel.notify))}>{t('declineRequest')}</button>
@@ -1147,6 +1154,8 @@
   .bar.dragging { opacity: 0.35; cursor: grabbing; }
   /* coloured bars: white text with a dark outline, readable on any colour mix */
   .bar.colored { color: #fff; font-weight: 600; text-shadow: -1px -1px 0 rgba(0,0,0,0.55), 1px -1px 0 rgba(0,0,0,0.55), -1px 1px 0 rgba(0,0,0,0.55), 1px 1px 0 rgba(0,0,0,0.55), 0 0 3px rgba(0,0,0,0.5); }
+  .transfer { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: #fff4dc; color: #7a4b00; font-size: 0.9rem; }
+  .transfer.overdue { background: #fdeceb; color: var(--bad); }
   .known { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 10px; background: var(--primary-soft); font-size: 0.85rem; color: var(--ink); }
   .known .kt { font-weight: 600; color: var(--primary-ink); }
   .known .warn { color: var(--bad); }

@@ -97,7 +97,15 @@ type Booking struct {
 	ManageToken string     `json:"manage_token"`
 	PaymentID   string     `json:"payment_id"`
 	CreatedAt   time.Time  `json:"created_at"`
+	// PayMethod: how the guest pays the deposit; PayTransfer = by bank
+	// transfer (TransferDue: by when; TransferReminded: reminder sent).
+	PayMethod        string     `json:"pay_method,omitempty"`
+	TransferDue      *time.Time `json:"transfer_due_at,omitempty"`
+	TransferReminded *time.Time `json:"transfer_reminded_at,omitempty"`
 }
+
+// PayTransfer: the deposit comes by bank transfer.
+const PayTransfer = "transfer"
 
 // Block is a non-guest occupation (private event, maintenance).
 type Block struct {
@@ -312,6 +320,7 @@ type Store interface {
 // Groups of booking fields for partial updates.
 var (
 	StatusFields   = []string{"status", "hold_expires_at", "payment_id", "refund_due", "stage"}
+	TransferFields = []string{"pay_method", "transfer_due_at", "transfer_reminded_at"}
 	ScheduleFields = []string{"date", "start_at", "end_at", "duration", "guests", "price", "lines", "selection"}
 )
 
@@ -324,6 +333,7 @@ func BookingFields(b Booking, only ...string) (map[string]any, error) {
 		"date": b.Date, "start_at": b.Start, "end_at": b.End, "duration": b.Duration, "guests": b.Guests,
 		"price": b.Price, "deposit": b.Deposit, "lines": b.Lines, "selection": b.Selection, "fields": b.Fields,
 		"refund_due": b.RefundDue, "stage": b.Stage, "series_id": b.SeriesID, "guest_key": b.GuestKey, "manage_token": b.ManageToken,
+		"pay_method": b.PayMethod, "transfer_due_at": b.TransferDue, "transfer_reminded_at": b.TransferReminded,
 	}
 	if len(only) == 0 {
 		return all, nil

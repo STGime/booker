@@ -355,6 +355,20 @@
     cfg.resources.some((r) => r.typeId === typeId && r.seats);
   // 0 or empty: no value, like the API sends it.
   // the line about the venue for guests; empty languages are left out
+  // the bank account for deposits paid by transfer
+  const hasAccount = $derived(!!cfg?.transfer?.iban?.trim());
+  function setTransfer(k, val) {
+    const tr = { payWithinDays: 7, ...(cfg.transfer || {}), [k]: val };
+    if (!tr.remindAfterDays) delete tr.remindAfterDays;
+    if (!tr.onMissed) delete tr.onMissed;
+    if (!tr.bic) delete tr.bic;
+    if (!tr.bank) delete tr.bank;
+    cfg.transfer = tr.holder?.trim() || tr.iban?.trim() ? tr : undefined;
+  }
+  function setDeposit(o, cents) {
+    o.price.deposit = cents;
+    if (!cents) delete o.price.transfer; // transfer is only for deposits
+  }
   function setDescription(l, text) {
     const d = { ...(cfg.description || {}) };
     if (text.trim()) d[l] = text; else delete d[l];
@@ -447,6 +461,33 @@
         <label>{t('phone')} <input type="tel" bind:value={cfg.contact.phone} /></label>
         <label>{t('contactEmail')} <input type="email" bind:value={cfg.contact.email} /></label>
         <label>{t('website')} <input type="url" placeholder="https://…" bind:value={cfg.contact.website} /></label>
+      </div>
+    </section>
+    <section aria-labelledby="transfer-h">
+      <h3 id="transfer-h">{t('transferTitle')}</h3>
+      <p class="hint">{t('transferIntro')}</p>
+      <div class="grid3">
+        <label>{t('transferHolder')} <input maxlength="70" autocomplete="off" value={cfg.transfer?.holder || ''} oninput={(e) => setTransfer('holder', e.currentTarget.value)} /></label>
+        <label>{t('transferIban')} <input class="mono" maxlength="42" autocomplete="off" spellcheck="false" placeholder="DE.. .... .... .... .... .." value={cfg.transfer?.iban || ''} oninput={(e) => setTransfer('iban', e.currentTarget.value)} /></label>
+        <label>{t('transferBic')} <input class="mono" maxlength="11" autocomplete="off" spellcheck="false" value={cfg.transfer?.bic || ''} oninput={(e) => setTransfer('bic', e.currentTarget.value.toUpperCase())} /></label>
+        <label>{t('transferBank')} <input maxlength="70" value={cfg.transfer?.bank || ''} oninput={(e) => setTransfer('bank', e.currentTarget.value)} /></label>
+        <label>{t('transferPayWithin')} <input type="number" min="1" max="60" disabled={!hasAccount} value={cfg.transfer?.payWithinDays || 7} oninput={(e) => setTransfer('payWithinDays', posInt(e.currentTarget.value) || 1)} /></label>
+      </div>
+      <div class="rules" class:off={!hasAccount}>
+        <div class="remind">
+          <label class="check"><input type="checkbox" disabled={!hasAccount} checked={!!cfg.transfer?.remindAfterDays}
+            onchange={(e) => setTransfer('remindAfterDays', e.currentTarget.checked ? Math.max(1, Math.min(3, (cfg.transfer?.payWithinDays || 7) - 1)) : 0)} /> {t('transferRemind')}</label>
+          {#if cfg.transfer?.remindAfterDays}
+            <label class="inline">{t('transferRemindAfter')} <input type="number" class="num" min="1" max={(cfg.transfer?.payWithinDays || 7) - 1} value={cfg.transfer.remindAfterDays}
+              oninput={(e) => setTransfer('remindAfterDays', posInt(e.currentTarget.value) || 1)} /></label>
+          {/if}
+        </div>
+        <fieldset class="missed" disabled={!hasAccount}>
+          <legend>{t('transferOnMissed')}</legend>
+          <label class="check"><input type="radio" name="on-missed" checked={!cfg.transfer?.onMissed} onchange={() => setTransfer('onMissed', '')} /> {t('transferMissedNothing')}</label>
+          <label class="check"><input type="radio" name="on-missed" checked={cfg.transfer?.onMissed === 'cancel'} onchange={() => setTransfer('onMissed', 'cancel')} /> {t('transferMissedCancel')}</label>
+        </fieldset>
+        <p class="hint">{t('transferRulesHint')}</p>
       </div>
     </section>
 
@@ -726,7 +767,7 @@
             <label>{t('leadTime')} <input type="number" min="0" value={(o.leadTime || 0) / 60} onchange={(e) => (o.leadTime = Math.round(Number(e.currentTarget.value) * 60))} /></label>
             <label>{t('pricePerPerson')} <input inputmode="decimal" value={centsToEuros(o.price.perPerson)} onchange={(e) => (o.price.perPerson = eurosToCents(e.currentTarget.value))} /></label>
             <label>{t('pricePerBooking')} <input inputmode="decimal" value={centsToEuros(o.price.perBooking)} onchange={(e) => (o.price.perBooking = eurosToCents(e.currentTarget.value))} /></label>
-            <label>{t('depositEur')} <input inputmode="decimal" value={centsToEuros(o.price.deposit)} onchange={(e) => (o.price.deposit = eurosToCents(e.currentTarget.value))} /></label>
+            <label>{t('depositEur')} <input inputmode="decimal" value={centsToEuros(o.price.deposit)} onchange={(e) => setDeposit(o, eurosToCents(e.currentTarget.value))} /></label>
             <label>{t('price_per_unit')}
               <select value={o.price.unitType || ''} onchange={(e) => setUnitType(o, e.currentTarget.value)}>
                 <option value="">{t('price_unit_none')}</option>
@@ -740,6 +781,9 @@
           <div class="flags">
             <label class="check"><input type="checkbox" bind:checked={o.price.perHour} /> {t('perHour')}</label>
             <label class="check"><input type="checkbox" bind:checked={o.requestOnly} /> {t('requestOnly')}</label>
+            <label class="check" class:disabled={!hasAccount || !o.price.deposit} title={!hasAccount ? t('offerTransferNoAccount') : !o.price.deposit ? t('offerTransferNoDeposit') : null}>
+              <input type="checkbox" disabled={!hasAccount || !o.price.deposit} checked={!!o.price.transfer && hasAccount && !!o.price.deposit}
+                onchange={(e) => (o.price.transfer = e.currentTarget.checked || undefined)} /> {t('offerTransfer')}</label>
           </div>
           {#if o.onlineOff}
           <div class="online">
@@ -883,6 +927,15 @@
   .online .hint { flex-basis: 100%; margin: 0 0 6px; }
   .online .until { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); }
   .online > .check { align-self: center; }
+  .check.disabled { color: var(--muted); cursor: help; }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: 0.02em; }
+  .rules { margin-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .rules.off { opacity: 0.55; }
+  .remind { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .remind .inline { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); font-size: 0.95rem; }
+  .remind .num { width: 70px; }
+  .missed { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  .missed legend { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; padding: 0; }
   .cardtitle .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: 1px; }
   .colors { margin: 14px 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
   .colors > .label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }

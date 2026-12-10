@@ -422,6 +422,31 @@
     }
   }
 
+  // the deposit by bank transfer instead (the booking stays reserved)
+  let transferBusy = $state(false);
+  async function chooseTransfer() {
+    transferBusy = true;
+    formError = '';
+    try {
+      const token = result.manageToken;
+      result = { ...(await c.transfer(result.id, token)), manageToken: token };
+    } catch {
+      formError = t('error');
+    } finally {
+      transferBusy = false;
+    }
+  }
+  async function chooseTransferManaged() {
+    mBusy = true;
+    try {
+      mb = await c.transfer(mb.id, mToken);
+    } catch (err) {
+      mError = manageError(err);
+    } finally {
+      mBusy = false;
+    }
+  }
+
   function restart() {
     result = null;
     chosen = null;
@@ -535,6 +560,18 @@
     if (venue && api) load();
   });
 </script>
+
+{#snippet bankDetails(tr)}
+  <dl class="bank">
+    <dt>{t('bankHolder')}</dt><dd>{tr.holder}</dd>
+    <dt>{t('bankIban')}</dt><dd class="mono">{tr.iban}</dd>
+    {#if tr.bic}<dt>{t('bankBic')}</dt><dd class="mono">{tr.bic}</dd>{/if}
+    {#if tr.bank}<dt>{t('bankName')}</dt><dd>{tr.bank}</dd>{/if}
+    <dt>{t('bankAmount')}</dt><dd>{money(tr.amount, currentLang)}</dd>
+    <dt>{t('bankReference')}</dt><dd class="mono">{tr.reference}</dd>
+    <dt>{t('bankDue')}</dt><dd>{day(tr.due, v.timeZone, currentLang)}</dd>
+  </dl>
+{/snippet}
 
 <div class="w" class:dark={mode === 'dark'} lang={currentLang} style={venueStyle}>
   {#if step === 'loading'}
@@ -780,10 +817,20 @@
       </section>
     {:else if step === 'done'}
       <section class="done" role="status">
-        {#if result.status === 'pending_payment'}
+        {#if result.status === 'pending_payment' && result.transfer?.chosen}
+          <h3>{t('transferChosenTitle')}</h3>
+          <p>{t('transferChosenText', { deposit: money(result.transfer.amount, currentLang), date: day(result.transfer.due, v.timeZone, currentLang) })}</p>
+          {@render bankDetails(result.transfer)}
+          <p class="muted">{t('transferEmailed')}</p>
+        {:else if result.status === 'pending_payment'}
           <h3>{t('pendingTitle')}</h3>
           <p>{t('pendingText', { minutes: holdMinutes(result), deposit: money(result.deposit, currentLang) })}</p>
           <button type="button" class="primary" onclick={pay}>{t('payNow')}</button>
+          {#if result.transfer}
+            <div class="or" aria-hidden="true"><span>{t('or')}</span></div>
+            <p>{t('transferOffer', { deposit: money(result.transfer.amount, currentLang), date: day(result.transfer.due, v.timeZone, currentLang) })}</p>
+            <button type="button" class="ghost" disabled={transferBusy} onclick={chooseTransfer}>{t('transferChoose')}</button>
+          {/if}
           {#if formError}<p class="error" role="alert">{formError}</p>{/if}
         {:else if result.status === 'requested'}
           <h3>{t('requestedTitle')}</h3>
@@ -816,7 +863,7 @@
             <p class="notice" role="status">{t('cancelledText')}{#if mb.refundDue} {t('refundText', { amount: money(mb.refundDue, currentLang) })}{/if}</p>
           {/if}
           <p class="summary">{t('summary', { offer: name(mOffer?.name), guests: mb.guests, date: day(mb.start, v.timeZone, currentLang), start: time(mb.start, v.timeZone, currentLang, v.timeFormat), end: time(mb.end, v.timeZone, currentLang, v.timeFormat) })}</p>
-          <p class="muted">{t(`status_${mb.status}`)} · {t('total')}: {money(mb.price, currentLang)}{#if mb.deposit} · {t('deposit')}: {money(mb.deposit, currentLang)}{/if}</p>
+          <p class="muted">{mb.transfer?.chosen ? t('status_awaiting_transfer') : t(`status_${mb.status}`)} · {t('total')}: {money(mb.price, currentLang)}{#if mb.deposit && !mb.transfer?.chosen} · {t('deposit')}: {money(mb.deposit, currentLang)}{/if}</p>
           {#if mb.status !== 'cancelled'}
             <ul class="deadlines">
               <li>{canChange ? t('changeUntil', { when: when(mb.changeDeadline) }) : t('changeClosed')}</li>
@@ -881,6 +928,13 @@
             {#if mError}<p class="error" role="alert">{mError}</p>{/if}
             {#if holdOpen}
               <button type="button" class="primary" disabled={mBusy} onclick={payManaged}>{t('payNow')}</button>
+              {#if mb.transfer && !mb.transfer.chosen}
+                <button type="button" class="ghost" disabled={mBusy} onclick={chooseTransferManaged}>{t('transferChoose')}</button>
+              {/if}
+            {/if}
+            {#if mb.status === 'pending_payment' && mb.transfer?.chosen}
+              <p>{t('transferChosenText', { deposit: money(mb.transfer.amount, currentLang), date: day(mb.transfer.due, v.timeZone, currentLang) })}</p>
+              {@render bankDetails(mb.transfer)}
             {/if}
             {#if mb.status !== 'cancelled'}
               {#if confirmCancel}
@@ -1003,6 +1057,12 @@
   .primary { background: var(--_primary); color: var(--_on-primary); border: 0; border-radius: var(--_radius); padding: 10px 18px; min-height: 44px; font-weight: 600; }
   .ghost { background: none; border: 1px solid var(--_line); border-radius: var(--_radius); padding: 10px 14px; min-height: 44px; }
   .done { text-align: left; }
+  .or { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; color: var(--_muted); font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.05em; }
+  .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--_line); }
+  .bank { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 12px 0; padding: 12px 14px; border-radius: 10px; background: var(--_surface); }
+  .bank dt { color: var(--_muted); }
+  .bank dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .bank .mono { font-family: ui-monospace, Menlo, monospace; }
   .done .ghost, .manage > .ghost { margin-top: 12px; }
   .keep { margin-top: 12px; padding: 10px; background: var(--_surface); border-radius: var(--_radius); }
   .keep .muted { margin: 0 0 6px; }
