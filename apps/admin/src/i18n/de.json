@@ -924,5 +924,12 @@
   "exportCancelled": "Stornierte Buchungen mitnehmen",
   "exportGo": "Herunterladen",
   "exportBusy": "Wird erstellt …",
-  "exportPick": "Zeitraum wählen"
+  "exportPick": "Zeitraum wählen",
+  "guestSearchPlaceholder": "Name, Telefon oder E-Mail – findet bekannte Gäste",
+  "guestMatches": "Bekannte Gäste",
+  "guestVisitOne": "1 Besuch",
+  "guestVisitsN": "{n} Besuche",
+  "guestLastVisit": "zuletzt am {date}",
+  "guestUpcomingN": "kommende Buchungen: {n}",
+  "returningGuest": "Bekannter Gast"
 }

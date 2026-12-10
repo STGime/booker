@@ -14,6 +14,7 @@
   import brand from '../../../packages/brand/brand.json';
   import TimeInput from './TimeInput.svelte';
   import WeekStrip from './WeekStrip.svelte';
+  import GuestSearch from './GuestSearch.svelte';
   import { bookingColors, barBackground, barInk } from './lib/colors.js';
   import FieldInputs from './FieldInputs.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
@@ -232,6 +233,15 @@
     const start = Math.max(minute == null ? rng.from : Math.floor(minute / step) * step, earliest);
     panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', fields: {}, resources: [], repeat: '', every: 1, ends: 'count', count: 10, until: '', check: null, notify: true, seriesId: crypto.randomUUID?.() || `s${Date.now()}${Math.random().toString(36).slice(2)}`, error: '' };
   }
+
+  // what we know about the returning guest picked in a new booking
+  const knownSummary = $derived.by(() => {
+    const g = panel?.known;
+    if (!g) return '';
+    return [g.visits === 1 ? t('guestVisitOne') : g.visits ? t('guestVisitsN', { n: g.visits }) : '',
+      g.lastVisit ? t('guestLastVisit', { date: fmtDate(todayIn(tz, new Date(g.lastVisit))) }) : '',
+      g.upcoming ? t('guestUpcomingN', { n: g.upcoming }) : ''].filter(Boolean).join(' · ');
+  });
 
   // the venue's own booking fields, and what was entered (empty left out)
   const bookingFields = $derived((venue?.fields || []).filter((f) => f.for === 'booking'));
@@ -741,7 +751,16 @@
             </label>
           </div>
           <label>{t('start')} <TimeInput bind:value={panel.start} {fmt} label={t('start')} invalidText={t('invalidTime')} /></label>
-          <label>{t('name')} <input bind:value={panel.name} required /></label>
+          <GuestSearch client={c} {t} bind:value={panel.name} label={t('name')} dateText={(iso) => fmtDate(todayIn(tz, new Date(iso)))}
+            onpick={(g) => { panel.phone = g.phone || panel.phone; panel.email = g.email || panel.email; panel.known = g; }} />
+          {#if panel.known && panel.known.name === panel.name}
+            <div class="known" role="note">
+              <span class="kt">{t('returningGuest')}</span>
+              {#if knownSummary}<span>{knownSummary}</span>{/if}
+              {#if panel.known.noShows}<span class="warn">{t('noShowsCount', { n: panel.known.noShows })}</span>{/if}
+              {#if panel.known.note}<span class="kn">{panel.known.note}</span>{/if}
+            </div>
+          {/if}
           <label>{t('phone')} <input type="tel" bind:value={panel.phone} /></label>
           <label>{t('email')} <input type="email" bind:value={panel.email} /></label>
           <label>{t('notes')} <textarea rows="2" bind:value={panel.notes}></textarea></label>
@@ -1126,6 +1145,10 @@
     .hint { display: block; margin: 4px 0 0; }
   }
   .bar.dragging { opacity: 0.35; cursor: grabbing; }
+  .known { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 10px; background: var(--primary-soft); font-size: 0.85rem; color: var(--ink); }
+  .known .kt { font-weight: 600; color: var(--primary-ink); }
+  .known .warn { color: var(--bad); }
+  .known .kn { font-style: italic; color: var(--muted); white-space: pre-line; }
   .ghost { position: absolute; top: 3px; bottom: 3px; border: 2px dashed var(--primary-ink); border-radius: 6px; background: rgba(91, 61, 245, 0.15); font-size: 0.75rem; padding: 0 6px; color: var(--primary-ink); pointer-events: none; display: flex; align-items: center; }
   .bar.pending_payment { background: #f0a020; }
   /* nobody came: faded, struck through */

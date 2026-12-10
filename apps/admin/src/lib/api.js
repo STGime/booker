@@ -137,6 +137,8 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     },
     restore: (id) => req('POST', `${a}/bookings/${encodeURIComponent(id)}/restore`),
     guests: (q = '', tag = '') => req('GET', `${v}/guests?q=${encodeURIComponent(q)}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}`).then((d) => d.guests),
+    // a few known guests for a search while booking
+    findGuests: (q, limit = 8) => req('GET', `${v}/guests?q=${encodeURIComponent(q)}&limit=${limit}`).then((d) => d.guests),
     guestTags: (key, tags) => req('PUT', `${v}/guests/${encodeURIComponent(key)}/tags`, { tags }),
     venueTags: () => req('GET', `${v}/guest-tags`).then((d) => d.tags),
     guest: (key) => req('GET', `${v}/guests/${encodeURIComponent(key)}`),
