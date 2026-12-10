@@ -21,7 +21,9 @@ describe('route', () => {
     expect(parseRoute('')).toEqual({ tab: 'day', sub: '', fresh: true });
     expect(parseRoute('#day')).toEqual({ tab: 'day', sub: '' });
     expect(parseRoute('#hack')).toEqual({ tab: 'day', sub: '' });
-    expect(parseRoute('#platform/inbox')).toEqual({ tab: 'platform', sub: '' });
+    expect(parseRoute('#platform/nope')).toEqual({ tab: 'platform', sub: '' });
+    expect(parseRoute('#platform/inbox')).toEqual({ tab: 'platform', sub: 'inbox' });
+    expect(parseRoute('#messages')).toEqual({ tab: 'messages', sub: '' });
     expect(parseRoute('#platform/waitlist')).toEqual({ tab: 'platform', sub: 'waitlist' });
   });
   it('writes it back the same way', () => {
