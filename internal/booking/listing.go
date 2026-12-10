@@ -27,6 +27,16 @@ type DayOptions struct {
 // AvailabilityRange answers the bookable starts for every date from
 // fromDate to toDate (YYYY-MM-DD, at most MaxRangeDays).
 func (s *Service) AvailabilityRange(ctx context.Context, venueID string, q engine.Query, fromDate, toDate string) ([]DayOptions, error) {
+	out, err := s.AvailabilityRanges(ctx, venueID, []engine.Query{q}, fromDate, toDate)
+	if err != nil {
+		return nil, err
+	}
+	return out[0], nil
+}
+
+// AvailabilityRanges answers AvailabilityRange for several queries (e.g.
+// every offer) with one read of the venue's bookings.
+func (s *Service) AvailabilityRanges(ctx context.Context, venueID string, qs []engine.Query, fromDate, toDate string) ([][]DayOptions, error) {
 	e, err := s.Engine(ctx, venueID)
 	if err != nil {
 		return nil, err
@@ -46,16 +56,18 @@ func (s *Service) AvailabilityRange(ctx context.Context, venueID string, q engin
 	if err != nil {
 		return nil, err
 	}
-	q.Now = s.Now()
-	var out []DayOptions
-	for i := 0; i < n; i++ {
-		d := time.Date(first.Year(), first.Month(), first.Day()+i, 0, 0, 0, 0, e.Location()).Format("2006-01-02")
-		q.Date = d
-		opts, err := e.Options(q, occ)
-		if err != nil && err != engine.ErrDate {
-			return nil, err
+	out := make([][]DayOptions, len(qs))
+	for k, q := range qs {
+		q.Now = s.Now()
+		for i := 0; i < n; i++ {
+			d := time.Date(first.Year(), first.Month(), first.Day()+i, 0, 0, 0, 0, e.Location()).Format("2006-01-02")
+			q.Date = d
+			opts, err := e.Options(q, occ)
+			if err != nil && err != engine.ErrDate {
+				return nil, err
+			}
+			out[k] = append(out[k], DayOptions{Date: d, Options: opts})
 		}
-		out = append(out, DayOptions{Date: d, Options: opts})
 	}
 	return out, nil
 }

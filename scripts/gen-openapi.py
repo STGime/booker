@@ -473,8 +473,8 @@ paths = {
 CP = [("get", "/api/check_connection", "Check the API key (view)"),
       ("get", "/api/me", "The venue as a CentralPlanner account (view)"),
       ("get", "/api/availabilities", "Bookable slots per area for people_count on date, or date_from to date_to (at most 14 days, a year ahead); optional area_id (view)"),
-      ("post", "/api/reservations", "Book a slot from availabilities, validated like the widget; 422 when it is gone (book). Body {reservation: {start, area_id, people_count, note, skip_confirmation_mail, newsletter_opt_in, custom_fields, contact: {first, last, mail, phone}}}"),
-      ("get", "/api/bookings", "Bookings of a date (default: the next year); perpage (≤250), page, order (start-asc, created_at-desc …), includes (contact area tables custom_fields, or all) (view)"),
+      ("post", "/api/reservations", "Book a slot from availabilities, validated like the widget; 422 when it is gone (book). contact.mail is required; areas with a deposit or several guest categories can't be booked here (422, and availabilities leave them out); custom_fields set booking fields (contact fields are ignored). Body {reservation: {start, area_id, people_count, note, skip_confirmation_mail, newsletter_opt_in, custom_fields, contact: {first, last, mail, phone}}}"),
+      ("get", "/api/bookings", "Bookings of a date (default: the next 30 days); perpage (≤250), page, order (start-asc, created_at-desc …), includes (contact area tables custom_fields, or all) (view)"),
       ("get", "/api/bookings/count", "Number of bookings (date optional) (view)"),
       ("get", "/api/bookings/{id}", "One booking (view)"),
       ("delete", "/api/bookings/{id}", "Cancel a booking (book)"),
@@ -503,7 +503,7 @@ spec = {
                             "where key is the base64 part of the secret after \"whsec_\". Verify the signature, reject old timestamps (e.g. over 5 minutes), and use webhook-id to drop repeats (a delivery can arrive twice). Endpoints must be https on port 443 or 8443. "
                             "Answer 2xx within 10 seconds; anything else is retried after 1 min, 5 min, 30 min, 2 h, 6 h and 12 h, then given up. Events can arrive out of order: data.booking is always the current state."},
     "servers": [{"url": "/"}],
-    "tags": [{"name": "widget"}, {"name": "guest"}, {"name": "admin"}, {"name": "system"}, {"name": "centralplanner", "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Configuration and contacts are read-only (405)."}],
+    "tags": [{"name": "widget"}, {"name": "guest"}, {"name": "admin"}, {"name": "system"}, {"name": "centralplanner", "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Configuration and contacts are read-only (405). DELETE /api/bookings/{id}?notify=0 cancels without emailing the guest."}],
     "paths": paths,
     "components": {"schemas": schemas, "securitySchemes": {"cpKey": {"type": "apiKey", "in": "header", "name": "x-api-key", "description": "a venue API key (vk_…), CentralPlanner-compatible endpoints only"},
     "cpKeyQuery": {"type": "apiKey", "in": "query", "name": "apikey", "description": "the same in the query (as CentralPlanner allows; the header is better: URLs end up in logs)"}, "admin": {"type": "http", "scheme": "bearer", "description": "A team member's access token (Eurobase Auth), or a venue API key (vk_…) for integrations. "

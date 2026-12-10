@@ -124,6 +124,22 @@ func TestCentralPlannerAPI(t *testing.T) {
 		}
 	}
 
+	// an offer with a deposit needs the widget's payment: refused, nothing held
+	dep := map[string]any{"reservation": map[string]any{"start": "2026-12-05T16:00:00+01:00", "area_id": "kids-party", "people_count": 9,
+		"contact": map[string]any{"last": "Hopper", "mail": "grace@example.com"}}}
+	if code := cp(t, "POST", api+"/reservations", book, dep, &e); code != 422 || !strings.Contains(e["description"], "deposit") {
+		t.Fatalf("deposit offer: %d %v", code, e)
+	}
+	var avk struct{ Days []struct{ Slots []struct{ AreaID string `json:"area_id"` } } }
+	cp(t, "GET", api+"/availabilities?people_count=9&date=2026-12-05", view, nil, &avk)
+	for _, d := range avk.Days {
+		for _, sl := range d.Slots {
+			if sl.AreaID == "kids-party" {
+				t.Fatal("deposit offer offered")
+			}
+		}
+	}
+
 	var bs []map[string]any
 	if code := cp(t, "GET", api+"/bookings?date=2026-12-05&includes=contact", view, nil, &bs); code != 200 || len(bs) == 0 || bs[0]["contact"] == nil {
 		t.Fatalf("bookings: %d %+v", code, bs)
@@ -149,11 +165,25 @@ func TestCentralPlannerAPI(t *testing.T) {
 		t.Fatalf("view contacts: %d", code)
 	}
 	var cs []map[string]map[string]any
-	if code := cp(t, "GET", api+"/contacts/search?last=Lovelace", book, nil, &cs); code != 200 || len(cs) != 1 || cs[0]["contact"]["mail"] != "ada@example.com" || cs[0]["contact"]["newsletter"] != "not_subscribed" {
+	if code := cp(t, "GET", api+"/contacts/search?first=Ada&last=Lovelace&mail=ada@example.com", book, nil, &cs); code != 200 || len(cs) != 1 || cs[0]["contact"]["mail"] != "ada@example.com" || cs[0]["contact"]["newsletter"] != "not_subscribed" {
 		t.Fatalf("search: %d %+v", code, cs)
 	}
+	if cp(t, "GET", api+"/contacts/search?first=Grace&last=Lovelace", book, nil, &cs); len(cs) != 0 {
+		t.Fatalf("all terms must match: %+v", cs)
+	}
+	// tags with spaces get ids that work in paths
+	call(t, "PUT", adm+"/guests/"+cs0(t, api, book)+"/tags", "secret", map[string]any{"tags": []string{"Stamm Gast"}}, nil)
+	var tags []map[string]map[string]any
+	cp(t, "GET", api+"/tags", book, nil, &tags)
+	if len(tags) != 1 || tags[0]["tag"]["name"] != "Stamm Gast" {
+		t.Fatalf("tags: %+v", tags)
+	}
+	var tg map[string]map[string]any
+	if code := cp(t, "GET", api+"/tags/"+tags[0]["tag"]["id"].(string), book, nil, &tg); code != 200 || tg["tag"]["name"] != "Stamm Gast" {
+		t.Fatalf("tag: %d %+v", code, tg)
+	}
 	var c1 map[string]map[string]any
-	if code := cp(t, "GET", api+"/contacts/"+cs[0]["contact"]["id"].(string), book, nil, &c1); code != 200 || c1["contact"]["last"] != "Lovelace" {
+	if code := cp(t, "GET", api+"/contacts/"+cs0(t, api, book), book, nil, &c1); code != 200 || c1["contact"]["last"] != "Lovelace" {
 		t.Fatalf("contact: %d", code)
 	}
 	var ft []map[string]any
@@ -168,4 +198,13 @@ func TestCentralPlannerAPI(t *testing.T) {
 	if code := cp(t, "GET", api+"/bookings/doesnotexist0000000000", view, nil, &e); code != 404 {
 		t.Fatalf("unknown: %d", code)
 	}
+}
+
+func cs0(t *testing.T, api, key string) string {
+	var cs []map[string]map[string]any
+	cp(t, "GET", api+"/contacts/search?mail=ada@example.com", key, nil, &cs)
+	if len(cs) != 1 {
+		t.Fatalf("contact: %+v", cs)
+	}
+	return cs[0]["contact"]["id"].(string)
 }

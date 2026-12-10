@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -177,6 +179,7 @@ func (a *API) cpAreaJSON(v engine.Venue, o engine.Offer, pos int, withTables boo
 }
 
 func cpTableJSON(v engine.Venue, res engine.Resource, pos int) map[string]any {
+	today := time.Now().In(locOf(v)).Format("2006-01-02")
 	area := ""
 	for _, o := range v.Offers {
 		if o.Needs(res.TypeID) {
@@ -186,11 +189,11 @@ func cpTableJSON(v engine.Venue, res engine.Resource, pos int) map[string]any {
 	}
 	online := true
 	for _, t := range v.ResourceTypes {
-		if t.ID == res.TypeID && t.OnlineOff != nil {
+		if t.ID == res.TypeID && t.OnlineOff.On(today) {
 			online = false
 		}
 	}
-	if res.OnlineOff != nil {
+	if res.OnlineOff.On(today) {
 		online = false
 	}
 	return map[string]any{"id": res.ID, "account_id": v.ID, "area_id": area, "position": pos + 1, "people_count": max(res.Seats, res.Capacity),
@@ -311,20 +314,27 @@ func (a *API) cpAvailabilities(w http.ResponseWriter, r *http.Request) {
 	}
 	days := map[string][]slot{}
 	var dates []string
+	var offers []engine.Offer
+	var queries []engine.Query
 	for _, o := range v.Offers {
 		if qs.Get("area_id") != "" && qs.Get("area_id") != o.ID {
 			continue
 		}
-		if len(o.Durations) == 0 || people < o.MinGuests || o.MaxGuests > 0 && people > o.MaxGuests {
+		if !cpBookable(o) || people < o.MinGuests || o.MaxGuests > 0 && people > o.MaxGuests {
 			continue
 		}
-		q := engine.Query{OfferID: o.ID, Guests: people, Duration: o.Durations[0], Channel: engine.Online}
-		ds, err := a.svc.AvailabilityRange(r.Context(), venueID, q, from, to)
-		if err != nil {
+		offers = append(offers, o)
+		queries = append(queries, engine.Query{OfferID: o.ID, Guests: people, Duration: o.Durations[0], Channel: engine.Online})
+	}
+	var all [][]booking.DayOptions
+	if len(queries) > 0 {
+		if all, err = a.svc.AvailabilityRanges(r.Context(), venueID, queries, from, to); err != nil {
 			cpFail(w, err)
 			return
 		}
-		for _, d := range ds {
+	}
+	for k, o := range offers {
+		for _, d := range all[k] {
 			if _, ok := days[d.Date]; !ok {
 				days[d.Date] = []slot{}
 				dates = append(dates, d.Date)
@@ -345,8 +355,15 @@ func (a *API) cpAvailabilities(w http.ResponseWriter, r *http.Request) {
 }
 
 type cpCustomField struct {
-	Name   string `json:"name"`
-	TypeID string `json:"custom_field_type_id"`
+	Name   string          `json:"name"`
+	TypeID json.RawMessage `json:"custom_field_type_id"` // a string here, a number at CentralPlanner
+}
+
+// cpBookable: offers this API can book. Deposits need the widget's payment
+// step, and several guest categories need a split CentralPlanner can't
+// send (one category is used for everyone).
+func cpBookable(o engine.Offer) bool {
+	return len(o.Durations) > 0 && o.Price.Deposit == 0 && len(o.Price.Categories) <= 1
 }
 
 func (a *API) cpReserve(w http.ResponseWriter, r *http.Request) {
@@ -389,30 +406,40 @@ func (a *API) cpReserve(w http.ResponseWriter, r *http.Request) {
 		cpErr(w, 422, "unprocessable-entity", "unknown area_id")
 		return
 	}
+	if !cpBookable(o) {
+		cpErr(w, 422, "unprocessable-entity", "this area needs a deposit or guest categories: book it through the booking widget or the /v1 API")
+		return
+	}
 	req := booking.Request{OfferID: o.ID, Guests: res.PeopleCount, Duration: o.Durations[0], Start: res.Start,
 		Name: strings.TrimSpace(res.Contact.First + " " + res.Contact.Last), Email: res.Contact.Mail, Phone: res.Contact.Phone,
 		Notes: res.Note, Lang: e.Venue().DefaultLang, Newsletter: res.Newsletter, Channel: engine.Online}
-	if len(o.Price.Categories) > 0 { // CentralPlanner has no guest categories: all in the first
+	if len(o.Price.Categories) == 1 { // the one category: everyone
 		req.Selection.Categories = map[string]int{o.Price.Categories[0].ID: res.PeopleCount}
 	}
 	if fs := append(res.CustomFields, res.Contact.CustomFields...); len(fs) > 0 {
 		req.Fields = map[string]string{}
 		for _, f := range fs {
-			req.Fields[f.TypeID] = f.Name
+			req.Fields[strings.Trim(string(f.TypeID), `"`)] = f.Name
 		}
 	}
 	// the business date: the start's day, or the day before (a 00:30 start
 	// can belong to the evening before)
 	local := res.Start.In(e.Location())
-	var b store.Booking
-	for _, d := range []string{local.Format("2006-01-02"), local.AddDate(0, 0, -1).Format("2006-01-02")} {
-		req.Date = d
-		if b, err = a.svc.Book(r.Context(), venueID, req); !errors.Is(err, engine.ErrUnavailable) && !errors.Is(err, engine.ErrDate) {
-			break
+	req.Date = local.Format("2006-01-02")
+	b, err := a.svc.Book(r.Context(), venueID, req)
+	if err != nil && local.Hour() < 6 && (errors.Is(err, engine.ErrUnavailable) || errors.Is(err, engine.ErrDate)) {
+		req.Date = local.AddDate(0, 0, -1).Format("2006-01-02")
+		if b2, err2 := a.svc.Book(r.Context(), venueID, req); err2 == nil {
+			b, err = b2, nil
 		}
 	}
 	if err != nil {
 		cpFail(w, err)
+		return
+	}
+	if b.Status == store.PendingPayment { // a deposit after all: no half-made bookings
+		_, _ = a.svc.CancelAs(context.WithoutCancel(r.Context()), b.ID, engine.Staff)
+		cpErr(w, 422, "unprocessable-entity", "this needs a deposit: book it through the booking widget")
 		return
 	}
 	a.notify(r.Context(), notify.Booked, b, engine.Online, "", !res.SkipMail)
@@ -439,7 +466,32 @@ func cpStatus(b store.Booking, now time.Time) string {
 	return "accepted"
 }
 
-func (a *API) cpBookingJSON(ctx context.Context, e *engine.Engine, b store.Booking, includes string) map[string]any {
+// cpAllocs: the allocations of bookings, read once for their time span.
+func (a *API) cpAllocs(ctx context.Context, venueID string, bs []store.Booking) map[string][]store.Allocation {
+	out := map[string][]store.Allocation{}
+	if len(bs) == 0 {
+		return out
+	}
+	from, to := bs[0].Start, bs[0].End
+	for _, b := range bs {
+		if b.Start.Before(from) {
+			from = b.Start
+		}
+		if b.End.After(to) {
+			to = b.End
+		}
+	}
+	as, err := a.svc.Store.Allocations(ctx, venueID, from.Add(-time.Hour), to.Add(time.Hour))
+	if err != nil {
+		return out
+	}
+	for _, al := range as {
+		out[al.BookingID] = append(out[al.BookingID], al)
+	}
+	return out
+}
+
+func (a *API) cpBookingJSON(ctx context.Context, e *engine.Engine, b store.Booking, includes string, allocs ...map[string][]store.Allocation) map[string]any {
 	v := e.Venue()
 	local := b.Start.In(e.Location())
 	typ := "SingleBooking"
@@ -462,14 +514,18 @@ func (a *API) cpBookingJSON(ctx context.Context, e *engine.Engine, b store.Booki
 	}
 	if inc("tables") {
 		ts := []map[string]any{}
-		if allocs, err := a.svc.Store.Allocations(ctx, b.VenueID, b.Start.Add(-time.Hour), b.End.Add(time.Hour)); err == nil {
-			seen := map[string]bool{}
-			for _, al := range allocs {
-				for i, res := range v.Resources {
-					if al.BookingID == b.ID && res.ID == al.ResourceID && !seen[res.ID] {
-						seen[res.ID] = true
-						ts = append(ts, cpTableJSON(v, res, i))
-					}
+		var byBooking map[string][]store.Allocation
+		if len(allocs) > 0 {
+			byBooking = allocs[0]
+		} else {
+			byBooking = a.cpAllocs(ctx, b.VenueID, []store.Booking{b})
+		}
+		seen := map[string]bool{}
+		for _, al := range byBooking[b.ID] {
+			for i, res := range v.Resources {
+				if res.ID == al.ResourceID && !seen[res.ID] {
+					seen[res.ID] = true
+					ts = append(ts, cpTableJSON(v, res, i))
 				}
 			}
 		}
@@ -511,7 +567,7 @@ func (a *API) cpDayBookings(r *http.Request) ([]store.Booking, *engine.Engine, e
 		return nil, nil, err
 	}
 	from := a.svc.Now().Add(-24 * time.Hour)
-	to := from.AddDate(1, 0, 0)
+	to := from.AddDate(0, 0, 31) // no date: the next 30 days
 	date := r.URL.Query().Get("date")
 	if date != "" {
 		d, err := time.ParseInLocation("2006-01-02", date, e.Location())
@@ -553,9 +609,16 @@ func (a *API) cpBookings(w http.ResponseWriter, r *http.Request) {
 		return x.Before(y) != desc
 	})
 	bs = cpPage(r, bs)
+	inc := r.URL.Query().Get("includes")
+	var allocs map[string][]store.Allocation
+	if inc == "all" || strings.Contains(inc, "tables") {
+		allocs = a.cpAllocs(r.Context(), cpVenue(r), bs)
+	} else {
+		allocs = map[string][]store.Allocation{}
+	}
 	out := make([]map[string]any, len(bs))
 	for i, b := range bs {
-		out[i] = a.cpBookingJSON(r.Context(), e, b, r.URL.Query().Get("includes"))
+		out[i] = a.cpBookingJSON(r.Context(), e, b, inc, allocs)
 	}
 	writeJSON(w, 200, out)
 }
@@ -592,17 +655,17 @@ func (a *API) cpBooking(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) cpCancel(w http.ResponseWriter, r *http.Request) {
-	b, e, err := a.cpOwnBooking(r)
+	own, e, err := a.cpOwnBooking(r)
 	if err != nil {
 		cpFail(w, err)
 		return
 	}
-	before := b.Status
-	if b, err = a.svc.CancelAs(r.Context(), b.ID, engine.Staff); err != nil {
+	b, before, err := a.svc.CancelReport(r.Context(), own.ID, engine.Staff)
+	if err != nil {
 		cpFail(w, err)
 		return
 	}
-	a.notify(r.Context(), notify.Cancelled, b, engine.Staff, before, true)
+	a.notify(r.Context(), notify.Cancelled, b, engine.Staff, before, emailGuest(r))
 	writeJSON(w, 200, a.cpBookingJSON(r.Context(), e, b, ""))
 }
 
@@ -646,13 +709,41 @@ func (a *API) cpGuests(r *http.Request) ([]booking.Guest, engine.Venue, error) {
 		return nil, engine.Venue{}, err
 	}
 	qs := r.URL.Query()
-	q := strings.TrimSpace(strings.Join(nonBlank(qs.Get("last"), qs.Get("first"), qs.Get("mail"), qs.Get("phone"), qs.Get("company")), " "))
-	gs, err := a.svc.Guests(r.Context(), cpVenue(r), q, 0)
+	// search by the most telling term, then every given term must match
+	terms := map[string]string{}
+	for _, k := range []string{"mail", "phone", "last", "first", "company"} {
+		if x := strings.TrimSpace(qs.Get(k)); x != "" {
+			terms[k] = strings.ToLower(x)
+		}
+	}
+	q := ""
+	for _, k := range []string{"mail", "phone", "last", "company", "first"} {
+		if terms[k] != "" {
+			q = qs.Get(k)
+			break
+		}
+	}
+	gs, err := a.svc.Guests(r.Context(), cpVenue(r), strings.TrimSpace(q), 0)
 	if err != nil {
 		return nil, engine.Venue{}, err
 	}
 	out := gs[:0]
 	for _, g := range gs {
+		first, last := splitName(g.Name)
+		has := map[string]string{"mail": g.Email, "phone": g.Phone, "last": last, "first": first, "company": g.Company}
+		ok := true
+		for k, want := range terms {
+			got := strings.ToLower(has[k])
+			if k == "phone" {
+				got, want = digits(got), digits(want)
+			}
+			if !strings.Contains(got, want) {
+				ok = false
+			}
+		}
+		if !ok {
+			continue
+		}
 		if qs.Get("only_with_mail") == "true" && g.Email == "" {
 			continue
 		}
@@ -664,14 +755,13 @@ func (a *API) cpGuests(r *http.Request) ([]booking.Guest, engine.Venue, error) {
 	return out, e.Venue(), nil
 }
 
-func nonBlank(xs ...string) []string {
-	var out []string
-	for _, x := range xs {
-		if strings.TrimSpace(x) != "" {
-			out = append(out, strings.TrimSpace(x))
+func digits(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
 		}
-	}
-	return out
+		return -1
+	}, s)
 }
 
 func (a *API) cpContacts(w http.ResponseWriter, r *http.Request) {
@@ -711,6 +801,12 @@ func (a *API) cpContact(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, cpContactJSON(e.Venue(), g))
 }
 
+// cpTagID: a tag's id (its name can hold spaces and umlauts).
+func cpTagID(name string) string {
+	h := sha256.Sum256([]byte(strings.ToLower(name)))
+	return "tag_" + hex.EncodeToString(h[:8])
+}
+
 func (a *API) cpTagList(r *http.Request) ([]map[string]any, error) {
 	ts, err := a.svc.GuestTags(r.Context(), cpVenue(r))
 	if err != nil {
@@ -722,7 +818,7 @@ func (a *API) cpTagList(r *http.Request) ([]map[string]any, error) {
 		if name != "" && !strings.Contains(strings.ToLower(t.Tag), name) {
 			continue
 		}
-		out = append(out, map[string]any{"tag": map[string]any{"id": t.Tag, "account_id": cpVenue(r), "name": t.Tag}})
+		out = append(out, map[string]any{"tag": map[string]any{"id": cpTagID(t.Tag), "account_id": cpVenue(r), "name": t.Tag}})
 	}
 	return out, nil
 }
@@ -743,7 +839,7 @@ func (a *API) cpTag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, t := range ts {
-		if strings.EqualFold(t["tag"].(map[string]any)["name"].(string), r.PathValue("id")) {
+		if t["tag"].(map[string]any)["id"] == r.PathValue("id") {
 			writeJSON(w, 200, t)
 			return
 		}
@@ -790,4 +886,11 @@ func (a *API) cpFieldTypes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, cpPage(r, out))
+}
+
+func locOf(v engine.Venue) *time.Location {
+	if l, err := time.LoadLocation(v.TimeZone); err == nil {
+		return l
+	}
+	return time.UTC
 }

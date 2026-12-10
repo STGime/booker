@@ -25,7 +25,7 @@
   },
   {
    "name": "centralplanner",
-   "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Configuration and contacts are read-only (405)."
+   "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Configuration and contacts are read-only (405). DELETE /api/bookings/{id}?notify=0 cancels without emailing the guest."
   }
  ],
  "paths": {
@@ -6617,7 +6617,7 @@
     "tags": [
      "centralplanner"
     ],
-    "summary": "Book a slot from availabilities, validated like the widget; 422 when it is gone (book). Body {reservation: {start, area_id, people_count, note, skip_confirmation_mail, newsletter_opt_in, custom_fields, contact: {first, last, mail, phone}}}",
+    "summary": "Book a slot from availabilities, validated like the widget; 422 when it is gone (book). contact.mail is required; areas with a deposit or several guest categories can't be booked here (422, and availabilities leave them out); custom_fields set booking fields (contact fields are ignored). Body {reservation: {start, area_id, people_count, note, skip_confirmation_mail, newsletter_opt_in, custom_fields, contact: {first, last, mail, phone}}}",
     "security": [
      {
       "cpKey": []
@@ -6641,7 +6641,7 @@
     "tags": [
      "centralplanner"
     ],
-    "summary": "Bookings of a date (default: the next year); perpage (≤250), page, order (start-asc, created_at-desc …), includes (contact area tables custom_fields, or all) (view)",
+    "summary": "Bookings of a date (default: the next 30 days); perpage (≤250), page, order (start-asc, created_at-desc …), includes (contact area tables custom_fields, or all) (view)",
     "security": [
      {
       "cpKey": []

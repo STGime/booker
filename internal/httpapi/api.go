@@ -313,7 +313,7 @@ func (a *API) cors(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Manage-Token")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Manage-Token, X-Api-Key")
 			w.Header().Set("Access-Control-Max-Age", "600")
 			return
 		}
