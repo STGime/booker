@@ -31,8 +31,8 @@ func httpClient(c *http.Client) *http.Client {
 	return &http.Client{Timeout: 20 * time.Second}
 }
 
-// Fal calls a model through fal.ai's OpenRouter endpoint (development:
-// fixture data only, see CLAUDE.md).
+// Fal calls a model through fal.ai's OpenRouter endpoint (also in
+// production: the prompt carries no personal data, see Redact and CLAUDE.md).
 type Fal struct {
 	Key    string
 	Model  string // e.g. mistralai/mistral-small-3.2-24b-instruct

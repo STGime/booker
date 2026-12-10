@@ -24,8 +24,9 @@ Pilot venue fixture: Schwarzlicht-Insel (Berlin).
    lanes) for several hours; it is booked all-or-nothing with one confirmation.
 6. **Only show what is bookable.** Start times come from each resource type's slot grid
    (lanes: full hours; minigolf: 15 min). Never offer a time that would fail.
-7. **EU-only data.** Backend data lives on Eurobase. Production LLM: Mistral via Scaleway;
-   development: Mistral via fal.ai with fixture data only. Payments: Mollie Connect,
+7. **EU-only data.** Backend data lives on Eurobase. LLM: Mistral via fal.ai (also in production,
+   decided 2026-12-10) or Scaleway. Only the guest's wish (contact details removed by
+   `assistant.Redact`), offers and free slots go to the model — never guest records or bookings. Payments: Mollie Connect,
    deposits go directly to the venue's own Mollie account.
 8. Small PRs, few dependencies between tasks. Conventional commit messages.
 
