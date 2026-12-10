@@ -43,7 +43,7 @@ func TestPlatformOverview(t *testing.T) {
 	mk("b2", v, 5*24*time.Hour, engine.Staff, "g1", "")
 	mk("b3", v, 20*24*time.Hour, engine.Online, "g2", "")
 	mk("b4", v, 2*24*time.Hour, engine.Staff, "g3", "centralplanner") // imported: not counted
-	mk("b5", v, 40*24*time.Hour, engine.Online, "g4", "")              // older than 30 days
+	mk("b5", v, 40*24*time.Hour, engine.Online, "g4", "")             // older than 30 days
 	svc.Store.InsertQuestion(ctx, store.Question{ID: "q1", Email: "who@x.test", Message: "?", CreatedAt: now.Add(-time.Hour)})
 	conf := now.Add(-time.Hour)
 	svc.Store.InsertWaitlist(ctx, store.WaitlistEntry{ID: "w1", Email: "a@x.test", CreatedAt: now, ConfirmedAt: &conf})
