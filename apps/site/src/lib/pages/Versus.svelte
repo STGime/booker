@@ -30,8 +30,6 @@
       <p class="lead">{page.switchText}</p>
       <div class="sources">
         <p>{c.common.asOf}</p>
-        <p class="label">{c.common.sources}</p>
-        <ul>{#each page.sources as s (s[1])}<li><a href={s[1]} rel="nofollow noopener">{s[0]}</a></li>{/each}</ul>
       </div>
     </div>
   </div>

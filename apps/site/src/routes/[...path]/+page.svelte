@@ -20,7 +20,8 @@
   const lang = $derived(data.lang);
   const c = $derived(copy[lang]);
   const meta = $derived(key === 'confirm' ? c.confirm : c.pages[key]);
-  const rivals = { 'vs-centralplanner': 'CentralPlanner', 'vs-bookingkit': 'bookingkit', 'vs-resmio': 'resmio' };
+  // the provider column's name from the comparison table (Anbieter A …)
+  const rivals = $derived({ 'vs-a': c.pages.compare.tableHead[2], 'vs-b': c.pages.compare.tableHead[3], 'vs-c': c.pages.compare.tableHead[4] });
 
   // structured data (schema.org) for search engines and agents
   const ld = $derived.by(() => {

@@ -94,9 +94,9 @@
       <h2>{h.compareTitle}</h2>
       <p class="muted">{h.compareText}</p>
       <ul class="plain">
-        <li><a href={p('vs-centralplanner')}>{c.pages['vs-centralplanner'].h1}</a></li>
-        <li><a href={p('vs-bookingkit')}>{c.pages['vs-bookingkit'].h1}</a></li>
-        <li><a href={p('vs-resmio')}>{c.pages['vs-resmio'].h1}</a></li>
+        <li><a href={p('vs-a')}>{c.pages['vs-a'].h1}</a></li>
+        <li><a href={p('vs-b')}>{c.pages['vs-b'].h1}</a></li>
+        <li><a href={p('vs-c')}>{c.pages['vs-c'].h1}</a></li>
       </ul>
     </div>
   </div>
