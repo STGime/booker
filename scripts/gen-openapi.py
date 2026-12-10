@@ -25,7 +25,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unconfirmed_account", "too_soon", "unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_seating", "invalid_fields", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
+               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -355,6 +355,12 @@ paths = {
     "/v1/admin/venues/{venue}/restore": {"post": op("admin", "Restore an uploaded backup file", [P_VENUE],
         {"required": True, "content": {"multipart/form-data": {"schema": obj({"file": {"type": "string", "format": "binary"}}, ["file"])}}},
         ok(obj({"restored": B, "safetyBackup": ref("BackupInfo")})), admin=True, desc="400 invalid_backup when the file is not a backup of this venue.")},
+    "/v1/admin/venues/{venue}/bookings/import": {"post": op("admin", "Import bookings from a CentralPlanner bookings export (.xlsx). Without mapping: the file's areas and tables with suggested offers and resources. With mapping: upcoming bookings are checked like staff bookings and booked (the rest listed in failed), past ones become history, cancelled ones stay cancelled, deleted ones are skipped; guest records are completed from the rows. No emails to guests. Importing the same file again adds nothing twice.", [P_VENUE,
+        q("dry", {**S, "enum": ["1"]}, desc="1: only say what would happen")],
+        {"required": True, "content": {"multipart/form-data": {"schema": obj({"file": {"type": "string", "format": "binary"},
+            "mapping": {**S, "description": 'JSON {"areas": {area: offer id or "" to skip}, "tables": {table: resource id or "" to let the engine choose}}'}}, ["file"])}}},
+        ok(obj({"scan": {"type": "object"}, "result": {"type": "object"}, "unreadable": arr({"type": "object"})})), admin=True,
+        desc="400 file_type, not_booking_export; 413 too_large; 409 busy while another import runs.")},
     "/v1/admin/venues/{venue}/guests/import": {"post": op("admin", "Import guests from a CentralPlanner contacts export (.xlsx): creates guests and fills empty fields of known ones (never overwrites). Newsletter subscriptions confirmed in CentralPlanner are taken over as confirmed (source centralplanner) unless the guest has a consent here or unsubscribed here", [P_VENUE,
         q("dry", {**S, "enum": ["1"]}, desc="1: only count what an import would do, with the first contacts as preview")],
         {"required": True, "content": {"multipart/form-data": {"schema": obj({"file": {"type": "string", "format": "binary"}}, ["file"])}}},

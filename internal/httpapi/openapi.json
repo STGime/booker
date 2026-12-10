@@ -3489,6 +3489,103 @@
     "x-person-only": true
    }
   },
+  "/v1/admin/venues/{venue}/bookings/import": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Import bookings from a CentralPlanner bookings export (.xlsx). Without mapping: the file's areas and tables with suggested offers and resources. With mapping: upcoming bookings are checked like staff bookings and booked (the rest listed in failed), past ones become history, cancelled ones stay cancelled, deleted ones are skipped; guest records are completed from the rows. No emails to guests. Importing the same file again adds nothing twice.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "scan": {
+           "type": "object"
+          },
+          "result": {
+           "type": "object"
+          },
+          "unreadable": {
+           "type": "array",
+           "items": {
+            "type": "object"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "dry",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "1"
+       ]
+      },
+      "description": "1: only say what would happen"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "file": {
+          "type": "string",
+          "format": "binary"
+         },
+         "mapping": {
+          "type": "string",
+          "description": "JSON {\"areas\": {area: offer id or \"\" to skip}, \"tables\": {table: resource id or \"\" to let the engine choose}}"
+         }
+        },
+        "required": [
+         "file"
+        ]
+       }
+      }
+     }
+    },
+    "description": "Access: admin, signed-in person only (API keys cannot). 400 file_type, not_booking_export; 413 too_large; 409 busy while another import runs.",
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true
+   }
+  },
   "/v1/admin/venues/{venue}/guests/import": {
    "post": {
     "tags": [
@@ -7988,6 +8085,7 @@
        "too_many_venues",
        "guest_exists",
        "not_contact_export",
+       "not_booking_export",
        "no_account",
        "too_large",
        "not_an_image",

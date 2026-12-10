@@ -102,6 +102,9 @@ type Booking struct {
 	PayMethod        string     `json:"pay_method,omitempty"`
 	TransferDue      *time.Time `json:"transfer_due_at,omitempty"`
 	TransferReminded *time.Time `json:"transfer_reminded_at,omitempty"`
+	// Source: "centralplanner" for a booking imported from there (no
+	// reminder emails; set once, never updated).
+	Source string `json:"source,omitempty"`
 }
 
 // PayTransfer: the deposit comes by bank transfer.

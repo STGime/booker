@@ -78,3 +78,57 @@ func TestImportGuestsEndpoint(t *testing.T) {
 		t.Fatalf("large: %d", code)
 	}
 }
+
+func TestImportBookingsEndpoint(t *testing.T) {
+	ts, _ := server(t)
+	base := ts.URL + "/v1/admin/venues/schwarzlicht-insel/bookings/import"
+	var file bytes.Buffer
+	head := []xlsx.Cell{xlsx.Head("ID"), xlsx.Head("Datum"), xlsx.Head("Uhrzeit"), xlsx.Head("Anzahl Gäste"), xlsx.Head("Dauer in Minuten"), xlsx.Head("Raum"), xlsx.Head("Tisch"), xlsx.Head("Vorname"), xlsx.Head("E-Mail"), xlsx.Head("Status")}
+	_ = xlsx.Write(&file, []xlsx.Sheet{{Rows: [][]xlsx.Cell{head,
+		{xlsx.Num(36036487), xlsx.Text("12.12.2027"), xlsx.Text("16:00"), xlsx.Num(3), xlsx.Num(60), xlsx.Text("Allgemein"), xlsx.Text("2"), xlsx.Text("Luris"), xlsx.Text("l@example.com"), xlsx.Text("akzeptiert")},
+	}}})
+	upload := func(q, mapping string, data []byte) (int, map[string]any) {
+		var buf bytes.Buffer
+		w := multipart.NewWriter(&buf)
+		fw, _ := w.CreateFormFile("file", "CentralPlanner_bookings.xlsx")
+		_, _ = fw.Write(data)
+		if mapping != "" {
+			_ = w.WriteField("mapping", mapping)
+		}
+		_ = w.Close()
+		req, _ := http.NewRequest("POST", base+q, &buf)
+		req.Header.Set("Content-Type", w.FormDataContentType())
+		req.Header.Set("Authorization", "Bearer secret")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var out map[string]any
+		_ = json.NewDecoder(res.Body).Decode(&out)
+		return res.StatusCode, out
+	}
+	code, out := upload("", "", file.Bytes())
+	scan, _ := out["scan"].(map[string]any)
+	if code != 200 || len(scan["areas"].([]any)) != 1 || scan["tables"].([]any)[0].(map[string]any)["suggest"] != "lane-2" || out["result"] != nil {
+		t.Fatalf("scan: %d %v", code, out)
+	}
+	mapping := `{"areas":{"Allgemein":"bowling"},"tables":{"2":"lane-2"}}`
+	if code, out := upload("?dry=1", mapping, file.Bytes()); code != 200 || out["result"].(map[string]any)["upcoming"] != 1.0 {
+		t.Fatalf("dry: %d %v", code, out)
+	}
+	if code, out := upload("", mapping, file.Bytes()); code != 200 || out["result"].(map[string]any)["upcoming"] != 1.0 {
+		t.Fatalf("import: %d %v", code, out)
+	}
+	if code, out := upload("", mapping, file.Bytes()); code != 200 || out["result"].(map[string]any)["existing"] != 1.0 {
+		t.Fatalf("again: %d %v", code, out)
+	}
+	if code, out := upload("", `{"areas":`, file.Bytes()); code != 400 || out["error"] != "invalid_request" {
+		t.Fatalf("bad mapping: %d %v", code, out)
+	}
+	var contacts bytes.Buffer
+	_ = xlsx.Write(&contacts, []xlsx.Sheet{{Rows: [][]xlsx.Cell{{xlsx.Text("Vorname")}, {xlsx.Text("A")}}}})
+	if code, out := upload("", "", contacts.Bytes()); code != 400 || out["error"] != "not_booking_export" {
+		t.Fatalf("contacts file: %d %v", code, out)
+	}
+}

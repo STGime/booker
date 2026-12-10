@@ -374,6 +374,11 @@ const (
 // meanwhile (a newsletter confirmation, a staff edit) stay; guests whose
 // data was deleted (GDPR) are not brought back.
 func (s *Service) ImportGuests(ctx context.Context, venueID string, cs []ImportContact, dry bool) (ImportResult, error) {
+	return s.importGuests(ctx, venueID, cs, dry, false)
+}
+
+// importGuests: held = the caller already marked the venue as importing.
+func (s *Service) importGuests(ctx context.Context, venueID string, cs []ImportContact, dry, held bool) (ImportResult, error) {
 	res := ImportResult{Contacts: len(cs), Problems: []ImportProblem{}}
 	if len(cs) > MaxImportContacts {
 		return res, fmt.Errorf("%w: at most %d contacts per import", ErrInvalid, MaxImportContacts)
@@ -461,10 +466,12 @@ func (s *Service) ImportGuests(ctx context.Context, venueID string, cs []ImportC
 		return res, nil
 	}
 
-	if _, running := s.importing.LoadOrStore(venueID, true); running {
-		return res, ErrBusy
+	if !held {
+		if _, running := s.importing.LoadOrStore(venueID, true); running {
+			return res, ErrBusy
+		}
+		defer s.importing.Delete(venueID)
 	}
-	defer s.importing.Delete(venueID)
 	defer s.guestsChanged(venueID)
 	// the import goes on if the browser goes away (a half import would
 	// look finished in the list); each write still has its own limits

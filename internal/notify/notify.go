@@ -698,7 +698,8 @@ func (n *Notifier) remind(ctx context.Context, venueID string) error {
 		return err
 	}
 	for _, b := range bs {
-		if b.Status != store.Confirmed || !engine.ValidEmail(b.Email) || !b.CreatedAt.Before(b.Start.Add(-lead)) {
+		// imported bookings: the guest booked elsewhere and heard from there
+		if b.Status != store.Confirmed || !engine.ValidEmail(b.Email) || !b.CreatedAt.Before(b.Start.Add(-lead)) || b.Source != "" {
 			continue
 		}
 		if _, err := n.Send(ctx, b, "reminder", reminderID(b)); err != nil &&

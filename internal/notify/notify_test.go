@@ -768,3 +768,24 @@ func TestResendInlineImage(t *testing.T) {
 		t.Fatalf("payload: %v", got["attachments"])
 	}
 }
+
+// Bookings imported from CentralPlanner get no reminder: the guest booked
+// there and heard from there.
+func TestNoRemindersForImported(t *testing.T) {
+	n, capt, s, c := setup(t, func(v *engine.Venue) { v.Emails.StaffTo = nil })
+	rows := [][]string{{"ID", "Datum", "Uhrzeit", "Anzahl Gäste", "Dauer in Minuten", "Raum", "Vorname", "E-Mail", "Status"},
+		{"1", "05.12.2026", "16:00", "4", "60", "Bahnen", "Anna", "anna@example.com", "akzeptiert"}}
+	bs, bad, err := booking.ParseCentralPlannerBookings(rows)
+	if err != nil || len(bad) != 0 {
+		t.Fatal(err, bad)
+	}
+	r, err := s.ImportBookings(ctx, "schwarzlicht-insel", bs, booking.ImportMapping{Areas: map[string]string{"Bahnen": "bowling"}}, nil, false)
+	if err != nil || r.Upcoming != 1 {
+		t.Fatalf("import: %+v %v", r, err)
+	}
+	c.set(sat(16).Add(-23 * time.Hour))
+	n.Retry(ctx)
+	if len(capt.Sent()) != 0 {
+		t.Fatalf("reminded: %+v", capt.Sent())
+	}
+}
