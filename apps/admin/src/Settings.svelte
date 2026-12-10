@@ -725,6 +725,14 @@
             <label class="check"><input type="checkbox" bind:checked={o.price.perHour} /> {t('perHour')}</label>
             <label class="check"><input type="checkbox" bind:checked={o.requestOnly} /> {t('requestOnly')}</label>
           </div>
+          <div class="online">
+            <label class="check"><input type="checkbox" checked={!o.onlineOff} onchange={(e) => (o.onlineOff = e.currentTarget.checked ? undefined : { until: '', note: '' })} /> {t('offerOnlineBookable')}</label>
+            {#if o.onlineOff}
+              <div class="until"><span class="label">{t('offUntil')}</span><DateInput bind:value={o.onlineOff.until} label={t('offUntil')} {lang} today={todayLocal} future labels={{ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') }} /></div>
+              <label class="note">{t('offNote')} <input bind:value={o.onlineOff.note} maxlength="200" placeholder={t('offNotePlaceholder')} /></label>
+              <p class="hint">{t('offerOffHint')}</p>
+            {/if}
+          </div>
           <div class="field">
             <span class="label">{t('guestCategories')}</span>
             {#if o.price.categories.length}<p class="hint">{t('categoryHint')}</p>{/if}
@@ -859,6 +867,7 @@
   .online .hint { flex-basis: 100%; margin: 0 0 6px; }
   .online .until { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); }
   .online > .check { align-self: center; }
+  .online + .hint { margin-top: 10px; }
   .on-off { font-size: 0.75rem; min-height: 28px; padding: 2px 8px; }
   .on-off.off { background: var(--paper-2); color: var(--bad); border-color: var(--bad); }
   .settings { padding-bottom: 110px; }

@@ -176,6 +176,9 @@ type Offer struct {
 	Policy Policy `json:"policy,omitempty"`
 	// RequestOnly: online bookings need staff confirmation.
 	RequestOnly bool `json:"requestOnly,omitempty"`
+	// OnlineOff takes the offer out of online booking (open-ended or until
+	// a date); staff can still book it.
+	OnlineOff *OnlineOff `json:"onlineOff,omitempty"`
 }
 
 // Price of an offer. Amounts in euro cents.
@@ -631,6 +634,9 @@ func (v *Venue) Validate() error {
 			return cfgErr("duplicate_offer", A{"offer": o.ID})
 		}
 		offerIDs[o.ID] = true
+		if err := o.OnlineOff.validate(o.ID); err != nil {
+			return err
+		}
 		if len(o.Durations) == 0 {
 			return cfgErr("no_durations", A{"offer": o.ID})
 		}

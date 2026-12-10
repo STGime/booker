@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/fixture"
 )
 
 // UC (areas): a resource type or a single unit can be taken out of online
@@ -85,5 +86,47 @@ func TestOnlineOffValidation(t *testing.T) {
 	v.Resources[0].OnlineOff = &engine.OnlineOff{Note: string(make([]byte, 201))}
 	if err := v.Validate(); err == nil {
 		t.Fatal("long note accepted")
+	}
+}
+
+// A whole offer (package) can be taken out of online booking too.
+func TestOfferOnlineOff(t *testing.T) {
+	setOff := func(id string, off *engine.OnlineOff) func(*engine.Venue) {
+		return func(v *engine.Venue) {
+			for i := range v.Offers {
+				if v.Offers[i].ID == id {
+					v.Offers[i].OnlineOff = off
+				}
+			}
+		}
+	}
+	e := newEngine(t, setOff("bowling", &engine.OnlineOff{Note: "league night"}))
+	if opts, _ := e.Options(q("bowling", 4, 60), nil); len(opts) != 0 {
+		t.Fatalf("offer is off online, got %v", starts(opts))
+	}
+	staff := q("bowling", 4, 60)
+	staff.Channel = engine.Staff
+	if opts, _ := e.Options(staff, nil); len(opts) == 0 {
+		t.Fatal("staff can still book it")
+	}
+	// other offers with the same lanes stay online
+	if opts, _ := e.Options(q("olympic-trio", 4, 120), nil); len(opts) == 0 {
+		t.Fatal("other offers went offline too")
+	}
+	// until a date: off up to and including it, then back
+	e = newEngine(t, setOff("bowling", &engine.OnlineOff{Until: "2026-12-04"}))
+	if opts, _ := e.Options(q("bowling", 4, 60), nil); len(opts) == 0 {
+		t.Fatal("off until the 4th, online on the 5th")
+	}
+	e = newEngine(t, setOff("bowling", &engine.OnlineOff{Until: sat}))
+	if opts, _ := e.Options(q("bowling", 4, 60), nil); len(opts) != 0 {
+		t.Fatal("off until and including the day")
+	}
+	// a bad date or a long note is a config error
+	v := fixture.Schwarzlicht()
+	setOff("bowling", &engine.OnlineOff{Until: "5.12.2026"})(&v)
+	var ce *engine.ConfigError
+	if err := v.Validate(); !errors.As(err, &ce) || ce.Code != "online_off_date" {
+		t.Fatalf("bad date: %v", err)
 	}
 }
