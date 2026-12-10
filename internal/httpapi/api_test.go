@@ -487,7 +487,7 @@ func TestPublicVenueOfflineOffers(t *testing.T) {
 	ctx := context.Background()
 	e, _ := svc.Engine(ctx, "schwarzlicht-insel")
 	vv := e.Venue()
-	vv.Offers[0].OnlineOff = &engine.OnlineOff{Note: "league season"}               // open-ended: hidden
+	vv.Offers[0].OnlineOff = &engine.OnlineOff{Note: "league season"}                // open-ended: hidden
 	vv.Offers[1].OnlineOff = &engine.OnlineOff{Until: "2026-12-06", Note: "repairs"} // until a date: shown, no note
 	if err := svc.SetVenue(ctx, vv); err != nil {
 		t.Fatal(err)
