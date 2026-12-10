@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"time"
 
 	"github.com/STGime/booker/internal/billing"
@@ -141,6 +142,9 @@ func (a *API) billingResume(w http.ResponseWriter, r *http.Request) {
 	a.billingView(w, r)
 }
 
+// mollieID: a payment id as Mollie writes them.
+var mollieID = regexp.MustCompile(`^tr_[A-Za-z0-9]{4,40}$`)
+
 // mollieWebhook: Mollie posts an id (form field "id"). Always 200: Mollie
 // retries anything else, and an id that isn't ours changes nothing.
 func (a *API) mollieWebhook(w http.ResponseWriter, r *http.Request) {
@@ -149,7 +153,11 @@ func (a *API) mollieWebhook(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err == nil {
 		id = r.PostForm.Get("id")
 	}
-	if id != "" && len(id) < 64 && a.cfg.Billing.Online() {
+	if !a.mollieLim.allow(a.clientIP(r)) {
+		w.WriteHeader(429)
+		return
+	}
+	if mollieID.MatchString(id) && a.cfg.Billing.Online() {
 		if err := a.cfg.Billing.Webhook(context.WithoutCancel(r.Context()), id); err != nil {
 			slog.Error("billing webhook", "id", id, "err", err)
 			w.WriteHeader(500) // Mollie retries (state changes are idempotent)

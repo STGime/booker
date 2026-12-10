@@ -229,7 +229,8 @@ func main() {
 			mode = mollie.EnvLive
 		}
 		if mode == mollie.EnvLive && os.Getenv("ENVIRONMENT") != "prod" {
-			log.Warn("billing: a live Mollie key outside production")
+			log.Error("a live Mollie key outside production (ENVIRONMENT=prod): refusing to start")
+			os.Exit(1)
 		}
 		cfg.Billing = &billing.Service{Svc: svc, Mollie: mollie.NewClient(mollie.Config{APIKey: k, Env: mode}),
 			WebhookURL: strings.TrimRight(publicURL(), "/") + "/v1/billing/mollie", ReturnURL: os.Getenv("APP_URL")}

@@ -328,3 +328,64 @@ func TestChargebackAndForeignIDs(t *testing.T) {
 		t.Fatalf("offline: %v", err)
 	}
 }
+
+// A chargeback of a payment we refunded (a late charge of a replaced
+// subscription) leaves the running plan alone; a new checkout while a
+// cancelled plan is still paid for is refused (that's Resume).
+func TestChargebackOfRefundedAndCheckoutWhilePaid(t *testing.T) {
+	r := setup(t)
+	r.bill.Checkout(ctx, r.venue, "basic", r.payer)
+	first := r.lastPayment()
+	r.mol.set(first, "paid", "mdt_1")
+	r.bill.Webhook(ctx, first)
+	old := r.plan(t).MollieSubscription
+	// fail, pay now: a new subscription
+	r.bill.Webhook(ctx, r.mol.charge(old, "failed"))
+	r.bill.PayNow(ctx, r.venue, r.payer)
+	pn := r.lastPayment()
+	r.mol.set(pn, "paid", "mdt_2")
+	r.bill.Webhook(ctx, pn)
+	cur := r.plan(t)
+	// the old charge comes through late: refunded; then the bank takes it back too
+	late := r.mol.charge(old, "paid")
+	r.bill.Webhook(ctx, late)
+	r.mol.mu.Lock()
+	r.mol.payments[late].AmountChargedBack = &mollie.Amount{Currency: "EUR", Value: "29.00"}
+	r.mol.mu.Unlock()
+	r.bill.Webhook(ctx, late)
+	if p := r.plan(t); p.PastDueSince != nil || p.MollieSubscription != cur.MollieSubscription || r.mol.subs[cur.MollieSubscription].Status != "active" {
+		t.Fatalf("running plan touched: %+v", p)
+	}
+
+	if _, err := r.bill.Cancel(ctx, r.venue); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.bill.Checkout(ctx, r.venue, "pro", r.payer); err != billing.ErrWrongState {
+		t.Fatalf("checkout while paid up: %v", err)
+	}
+}
+
+// Plan changes wait for each other across instances (a store lock).
+func TestPlanLockAcrossInstances(t *testing.T) {
+	r := setup(t)
+	other := booking.New(r.svc.Store) // a second instance on the same store
+	unlock, err := r.svc.LockPlan(ctx, r.venue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make(chan time.Time)
+	go func() {
+		u, err := other.LockPlan(ctx, r.venue)
+		if err != nil {
+			t.Error(err)
+		}
+		got <- time.Now()
+		u()
+	}()
+	time.Sleep(400 * time.Millisecond)
+	released := time.Now()
+	unlock()
+	if at := <-got; at.Before(released) {
+		t.Fatal("the other instance didn't wait")
+	}
+}

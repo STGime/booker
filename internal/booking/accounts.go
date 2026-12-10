@@ -104,9 +104,10 @@ func AccessOf(p store.Plan, now time.Time) Access {
 	return Access{State: AccessOK}
 }
 
-// LockPlan serialises changes of a venue's plan in this process (the
-// platform's and the payment provider's).
-func (s *Service) LockPlan(venueID string) func() {
+// LockPlan serialises changes of a venue's plan (the platform's and the
+// payment provider's), in this process and across instances (a store
+// lock). ErrBusy if it can't be had within a few seconds.
+func (s *Service) LockPlan(ctx context.Context, venueID string) (func(), error) {
 	s.planMu.Lock()
 	if s.planLocks == nil {
 		s.planLocks = map[string]*sync.Mutex{}
@@ -118,7 +119,25 @@ func (s *Service) LockPlan(venueID string) func() {
 	}
 	s.planMu.Unlock()
 	l.Lock()
-	return l.Unlock
+	key, token := "plan-"+venueID, newID()
+	for try := 0; ; try++ {
+		err := s.Store.Lock(ctx, key, token, time.Minute)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, store.ErrLocked) || try == 40 {
+			l.Unlock()
+			if errors.Is(err, store.ErrLocked) {
+				return nil, ErrBusy
+			}
+			return nil, err
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return func() {
+		_ = s.Store.Unlock(context.WithoutCancel(ctx), key, token)
+		l.Unlock()
+	}, nil
 }
 
 // VenueAccess is AccessOf for a venue's plan now.
@@ -154,7 +173,11 @@ func (s *Service) SetPlan(ctx context.Context, venueID, plan string, trialEnds *
 	if _, err := s.Store.GetVenue(ctx, venueID); err != nil {
 		return store.Plan{}, err
 	}
-	defer s.LockPlan(venueID)()
+	unlock, err := s.LockPlan(ctx, venueID)
+	if err != nil {
+		return store.Plan{}, err
+	}
+	defer unlock()
 	old, err := s.Plan(ctx, venueID)
 	if err != nil {
 		return store.Plan{}, err

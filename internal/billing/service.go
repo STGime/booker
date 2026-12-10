@@ -85,7 +85,9 @@ type Service struct {
 func (s *Service) Online() bool { return s != nil && s.Mollie != nil && s.Mollie.Configured() }
 
 // lock: the venue's plan lock (shared with the platform's plan changes).
-func (s *Service) lock(venueID string) func() { return s.Svc.LockPlan(venueID) }
+func (s *Service) lock(ctx context.Context, venueID string) (func(), error) {
+	return s.Svc.LockPlan(ctx, venueID)
+}
 
 func nonce() string {
 	var b [8]byte
@@ -191,12 +193,18 @@ func (s *Service) Checkout(ctx context.Context, venueID, tierID string, payer Pa
 	if !ok {
 		return "", ErrUnknownTier
 	}
-	defer s.lock(venueID)()
+	unlock, err := s.lock(ctx, venueID)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
 	p, err := s.Svc.Plan(ctx, venueID)
 	if err != nil {
 		return "", err
 	}
-	if p.PastDueSince != nil || live(p) && p.CanceledAt == nil {
+	// not while a subscription runs, a payment is overdue, or a cancelled
+	// plan is still paid for (that's Resume: no month paid twice)
+	if p.PastDueSince != nil || live(p) && p.CanceledAt == nil || p.CanceledAt != nil && p.PaidUntil != nil && s.Svc.Now().Before(*p.PaidUntil) {
 		return "", ErrWrongState
 	}
 	name, err := s.venueName(ctx, venueID)
@@ -212,7 +220,11 @@ func (s *Service) PayNow(ctx context.Context, venueID string, payer Payer) (stri
 	if !s.Online() {
 		return "", ErrOffline
 	}
-	defer s.lock(venueID)()
+	unlock, err := s.lock(ctx, venueID)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
 	p, err := s.Svc.Plan(ctx, venueID)
 	if err != nil {
 		return "", err
@@ -234,7 +246,11 @@ func (s *Service) UpdateMethod(ctx context.Context, venueID string, payer Payer)
 	if !s.Online() {
 		return "", ErrOffline
 	}
-	defer s.lock(venueID)()
+	unlock, err := s.lock(ctx, venueID)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
 	p, err := s.Svc.Plan(ctx, venueID)
 	if err != nil {
 		return "", err
@@ -256,7 +272,11 @@ func (s *Service) Cancel(ctx context.Context, venueID string) (store.Plan, error
 	if !s.Online() {
 		return store.Plan{}, ErrOffline
 	}
-	defer s.lock(venueID)()
+	unlock, err := s.lock(ctx, venueID)
+	if err != nil {
+		return store.Plan{}, err
+	}
+	defer unlock()
 	p, err := s.Svc.Plan(ctx, venueID)
 	if err != nil {
 		return p, err
@@ -286,7 +306,11 @@ func (s *Service) Resume(ctx context.Context, venueID string) (store.Plan, error
 	if !s.Online() {
 		return store.Plan{}, ErrOffline
 	}
-	defer s.lock(venueID)()
+	unlock, err := s.lock(ctx, venueID)
+	if err != nil {
+		return store.Plan{}, err
+	}
+	defer unlock()
 	p, err := s.Svc.Plan(ctx, venueID)
 	if err != nil {
 		return p, err
@@ -342,7 +366,8 @@ func (s *Service) subscribe(ctx context.Context, p store.Plan, t Tier, mandate, 
 	return sub, nil
 }
 
-// Webhook handles one of Mollie's notifications (an id). Ids that aren't
+// Webhook handles one of Mollie's notifications: a payment id (Mollie
+// posts only those, also for a subscription's charges). Ids that aren't
 // ours (another product's, or made up) change nothing.
 func (s *Service) Webhook(ctx context.Context, id string) error {
 	if !s.Online() {
@@ -358,8 +383,6 @@ func (s *Service) Webhook(ctx context.Context, id string) error {
 			return err
 		}
 		return s.payment(ctx, pay)
-	case strings.HasPrefix(id, "sub_"):
-		return s.subscriptionEvent(ctx, id)
 	}
 	return nil
 }
@@ -389,7 +412,11 @@ func (s *Service) payment(ctx context.Context, pay *mollie.Payment) error {
 		}
 		return err
 	}
-	defer s.lock(p.ID)()
+	unlock, err := s.lock(ctx, p.ID)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	p, err = s.Svc.Plan(ctx, p.ID) // again, under the lock
 	if err != nil {
 		return err
@@ -475,6 +502,13 @@ func (s *Service) paid(ctx context.Context, p store.Plan, rec store.BillingPayme
 	start := mollie.DefaultRecurringStartDate(now)
 	until, _ := parseMollieDate(start)
 
+	if rec.Purpose != PurposeMethod && (pay.Amount.Currency != t.Currency || pay.Amount.Cents() != t.Amount) {
+		if rec.Purpose == PurposeRecurring {
+			slog.Error("billing: monthly charge with an unexpected amount, check by hand", "venue", p.ID, "payment", pay.ID, "amount", pay.Amount.Value)
+		} else {
+			return refund("unexpected amount " + pay.Amount.Value + " " + pay.Amount.Currency)
+		}
+	}
 	switch rec.Purpose {
 	case PurposeCheckout, PurposePayNow:
 		if rec.Purpose == PurposeCheckout && live(p) && p.CanceledAt == nil {
@@ -556,9 +590,18 @@ func (s *Service) chargeback(ctx context.Context, p store.Plan, rec store.Billin
 		slog.Error("billing: partial chargeback, check by hand", "venue", p.ID, "payment", pay.ID, "charged_back", chargedBack(pay))
 		return nil
 	}
+	refunded := rec.Status == "refunded"
+	// it paid for the running plan: a charge of the current subscription,
+	// or the first payment that set up its mandate
+	current := pay.SubscriptionID != "" && pay.SubscriptionID == p.MollieSubscription ||
+		(rec.Purpose == PurposeCheckout || rec.Purpose == PurposePayNow) && pay.MandateID != "" && pay.MandateID == p.MollieMandate
 	rec.Status = "charged_back"
 	if err := s.Svc.Store.PutBillingPayment(ctx, rec); err != nil {
 		return err
+	}
+	if refunded || !current {
+		slog.Error("billing: chargeback of a payment that doesn't pay for the running plan, check by hand", "venue", p.ID, "payment", pay.ID, "refunded", refunded)
+		return nil
 	}
 	if p.Plan == store.PlanPaid && p.CanceledAt == nil {
 		if p.MollieSubscription != "" {
@@ -578,44 +621,5 @@ func (s *Service) chargeback(ctx context.Context, p store.Plan, rec store.Billin
 		s.notify(ctx, p.ID, "platform_payment_failed")
 	}
 	slog.Error("billing: chargeback", "venue", p.ID, "payment", pay.ID, "amount", rec.Amount)
-	return nil
-}
-
-// subscriptionEvent: Mollie stopped a subscription we didn't cancel
-// (suspended after failed charges, or cancelled at Mollie): past due.
-func (s *Service) subscriptionEvent(ctx context.Context, subID string) error {
-	ps, err := s.Svc.Store.Plans(ctx)
-	if err != nil {
-		return err
-	}
-	for _, p := range ps {
-		if p.MollieSubscription != subID {
-			continue
-		}
-		defer s.lock(p.ID)()
-		sub, err := s.Mollie.GetSubscription(ctx, p.MollieCustomer, subID)
-		if errors.Is(err, mollie.ErrNotFound) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		p, err = s.Svc.Plan(ctx, p.ID)
-		if err != nil || p.MollieSubscription != subID || p.CanceledAt != nil || p.PastDueSince != nil {
-			return err
-		}
-		switch sub.Status {
-		case "canceled", "suspended", "completed":
-			now := s.Svc.Now().UTC()
-			p.PastDueSince, p.UpdatedAt = &now, now
-			if err := s.Svc.Store.PutPlan(ctx, p); err != nil {
-				return err
-			}
-			s.changed(p.ID)
-			s.notify(ctx, p.ID, "platform_payment_failed")
-			slog.Warn("billing: subscription stopped at Mollie", "venue", p.ID, "subscription", subID, "status", sub.Status)
-		}
-		return nil
-	}
 	return nil
 }

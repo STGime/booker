@@ -3891,7 +3891,7 @@
     "tags": [
      "billing"
     ],
-    "summary": "Mollie's webhook (form field id). Mollie doesn't sign it: the state is read back from Mollie; ids that aren't ours change nothing.",
+    "summary": "Mollie's webhook (form field id: a payment id tr_…). Mollie doesn't sign it: the state is read back from Mollie; ids that aren't ours change nothing. 120 per minute per address.",
     "responses": {
      "200": {
       "description": "taken"
