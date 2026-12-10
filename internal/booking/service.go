@@ -14,7 +14,6 @@ import (
 	"net/mail"
 	"slices"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -315,8 +314,9 @@ type Request struct {
 }
 
 func (r *Request) validate() error {
-	r.Name = strings.TrimSpace(r.Name)
-	r.Email = strings.TrimSpace(r.Email)
+	// stored clean: no markup, control or invisible characters
+	r.Name, r.Email, r.Phone = engine.CleanLine(r.Name), engine.CleanLine(r.Email), engine.CleanLine(r.Phone)
+	r.Notes = engine.CleanText(r.Notes)
 	if r.Name == "" {
 		return fmt.Errorf("%w: name required", ErrInvalid)
 	}
