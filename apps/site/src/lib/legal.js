@@ -22,6 +22,9 @@ export const COMPANY = {
 };
 const c = COMPANY;
 
+/** The data processing agreement's version (the API's booking.DPAVersion: keep in step). */
+export const DPA_VERSION = '2026-12-10';
+
 /** A section: optional heading, paragraphs (strings) and lists ({ list }). */
 const en = {
   'legal-notice': {
@@ -71,7 +74,7 @@ const en = {
   },
   privacy: {
     h1: 'Privacy policy',
-    updated: 'Last updated: 9 December 2026',
+    updated: 'Last updated: 10 December 2026',
     sections: [
       {
         h: '1. Who is responsible',
@@ -126,7 +129,7 @@ const en = {
             list: [
               'Eurobase, our own platform, hosted by Scaleway SAS (France): stores all data, files and backups, and handles sign-in.',
               'Scaleway SAS (France): runs our servers.',
-              'Mistral AI models run by Scaleway SAS (France): the free-text search in the booking widget. They receive the text a guest types and the venue’s offers.',
+              'Features & Labels, Inc. (fal.ai, USA), and where switched on Scaleway SAS (France): run the Mistral AI model behind the free-text search in the booking widget. They receive the text a guest types, with email addresses and phone numbers removed, and the venue’s offers and free times.',
               'Resend, Inc. (USA): sends emails, such as the waiting-list confirmation and booking emails. It receives the recipient’s address and the email’s content. We are moving to an EU email provider before the public launch.',
               'Mollie B.V. (Netherlands), once payments are live: processes deposits directly for the venue.',
             ],
@@ -137,7 +140,7 @@ const en = {
       {
         h: '7. Transfers outside the EU',
         blocks: [
-          'All data is stored in the EU (France). The only provider outside the EU is Resend (USA), for sending emails. Transfers rely on the EU standard contractual clauses and, where the provider is certified, the EU-US Data Privacy Framework.',
+          'All data is stored in the EU (France). Two providers are outside the EU, both in the USA: Resend, for sending emails, and fal.ai, for the free-text search. Transfers rely on the EU standard contractual clauses and, where the provider is certified, the EU-US Data Privacy Framework.',
         ],
       },
       {
@@ -236,6 +239,130 @@ const en = {
       },
     ],
   },
+  dpa: {
+    h1: 'Data processing agreement',
+    updated: `Version of 10 December 2026 (${DPA_VERSION})`,
+    sections: [
+      {
+        blocks: [
+          `This agreement under Art. 28 GDPR is between the venue that uses ${B} (“you”, the controller) and ${c.name}, ${c.street}, ${c.city}, Estonia, registry code ${c.registry} (“we”, the processor). It is part of our terms of use. An admin of your venue accepts it in the app under Settings → Data protection; we record who accepted which version and when. It covers all personal data we process for you. Where it conflicts with the terms of use, this agreement prevails.`,
+        ],
+      },
+      {
+        h: '1. Subject and duration',
+        blocks: [
+          `We process personal data for you to provide ${B}: the reservation book, the booking widget, emails to your guests and team, guest records, exports, backups and support. The agreement runs as long as we provide the service to your venue. The duties on confidentiality and deletion continue as long as we hold your data.`,
+        ],
+      },
+      {
+        h: '2. Nature and purpose',
+        blocks: [
+          'We store, organise, display, search, send, export, back up and delete data, only to run the service for you as you set it up. We do not use your data for our own purposes, do not sell it, and do not use guest data or bookings to train AI models.',
+        ],
+      },
+      {
+        h: '3. Data and people concerned',
+        blocks: [
+          {
+            list: [
+              'Your guests: name, email address, phone numbers, company and postal address (where your forms ask for them), language, bookings (date, time, offer, number of guests, price, deposit and payment status), notes and answers to your booking form’s own fields, files attached to bookings, notes your team keeps about guests, and the emails sent to them with their delivery status.',
+              'Your team: name, email address, role, sign-in data, and the log of who changed which booking.',
+              'What guests type into the free-text search (what they are looking for). Email addresses and phone numbers are removed from it before it is processed.',
+            ],
+          },
+          'You decide what your booking forms ask. Please do not ask for health data or other special categories of data (Art. 9 GDPR) unless you need them.',
+        ],
+      },
+      {
+        h: '4. Your instructions',
+        blocks: [
+          'We process the data only on your documented instructions: this agreement, the terms of use, what you set up and do in the app or through the API, and written requests from your venue’s admins. We follow other instructions only where EU or member state law requires it, and then tell you beforehand unless that law forbids it. If we think an instruction breaks data protection law, we tell you and may wait until you confirm or change it.',
+        ],
+      },
+      {
+        h: '5. Confidentiality',
+        blocks: [
+          'Everyone at our company who can access your data is bound to confidentiality. Our staff look at a venue’s guest data only for support you asked for, to keep the service running and secure, or where the law requires it.',
+        ],
+      },
+      {
+        h: '6. Security',
+        blocks: [
+          'We take the technical and organisational measures in Annex 1 (Art. 32 GDPR) and keep them up to date. We may change them as long as the level of protection does not go down.',
+        ],
+      },
+      {
+        h: '7. Sub-processors',
+        blocks: [
+          'You allow us to use the sub-processors in Annex 2. We tell your venue’s admins by email at least 30 days before we add or replace one. Within that time you may object for an important data protection reason; if we cannot resolve it, you may end the contract before the change takes effect.',
+          'We bind every sub-processor by contract to the same data protection duties as in this agreement and remain responsible to you for them. Data leaves the EU/EEA only with the safeguards of Art. 44 ff. GDPR: an adequacy decision (including the EU-US Data Privacy Framework) or the EU standard contractual clauses.',
+        ],
+      },
+      {
+        h: '8. Helping you',
+        blocks: [
+          'The app lets you look up, correct, export and erase a guest’s data, so you can answer your guests’ requests. If a guest contacts us directly, we pass the request on to you without undue delay and do not answer it ourselves. We help you with security, breach notifications, data protection impact assessments and consulting the authority (Art. 32 to 36 GDPR), with the information we have.',
+        ],
+      },
+      {
+        h: '9. Data breaches',
+        blocks: [
+          'If a breach affects your data, we tell your venue’s admins by email without undue delay, where possible within 48 hours of becoming aware of it. We say what we know: what happened, which kinds of data and roughly how many people and records are affected, the likely consequences and what we have done. We add details as we learn them.',
+        ],
+      },
+      {
+        h: '10. Return and deletion',
+        blocks: [
+          'You can export your venue’s data at any time: bookings, guests and a complete backup. When the service for your venue ends, we delete its data within 30 days, unless EU or member state law requires us to keep it. Copies in backups are deleted when those backups expire, at the latest 30 days later. On request we confirm the deletion in writing.',
+        ],
+      },
+      {
+        h: '11. Proof and audits',
+        blocks: [
+          'We give you the information you need to check that we keep to this agreement and Art. 28 GDPR, and answer your written questions. You, or an auditor bound to confidentiality, may inspect our compliance after at least 30 days’ notice, during business hours and without disrupting operations, normally at most once a year unless there was a breach or an authority requires it. Each side bears its own costs.',
+        ],
+      },
+      {
+        h: '12. Final provisions',
+        blocks: [
+          'Liability is as in the terms of use; Art. 82 GDPR is unaffected. Estonian law applies and the court is Harju County Court (Harju Maakohus) in Tallinn, as in the terms. If a provision is invalid, the rest remains in force. If we change this agreement we write to you at least 30 days before; sub-processor changes follow section 7.',
+        ],
+      },
+      {
+        h: 'Annex 1: Technical and organisational measures',
+        blocks: [
+          {
+            list: [
+              'Location: all data is stored and processed in the EU (France), on servers run by Scaleway SAS.',
+              'Encryption: every connection is encrypted (TLS), including between our servers and the database.',
+              'Separation: every record belongs to one venue, and every request is checked against the venues the user belongs to. The database tables can only be read and written with the service’s secret key.',
+              'Access control: personal logins, roles per venue that your admins assign, API keys per venue with a limited scope, stored only as hashes and revocable at any time.',
+              'Our staff: access to the platform is limited to a few named administrators.',
+              'Data minimisation: contact details are removed from free-text searches before the AI model sees them; confirmation links and keys are stored only as hashes; server logs are kept for at most 30 days.',
+              'Integrity: changes to bookings are logged with who made them and when.',
+              'Availability: every venue is backed up every night; backups are kept for 30 days and can be restored by the venue.',
+              'Abuse protection: rate limits and a robot check on public forms and sign-in.',
+              `Incidents: security reports to ${c.security}; data breaches are handled as in section 9.`,
+              'Review: we review these measures when the service changes, and at least once a year.',
+            ],
+          },
+        ],
+      },
+      {
+        h: 'Annex 2: Sub-processors',
+        blocks: [
+          {
+            list: [
+              'Scaleway SAS, France: hosting of our servers, the database (Eurobase, our own platform), file storage and backups; where switched on, the AI model for the free-text search.',
+              'Resend, Inc., USA: sending emails to your guests and team (recipient address and the content of the email). EU standard contractual clauses. We plan to move to an EU email provider before the public launch.',
+              'Features & Labels, Inc. (fal.ai), USA: the AI model for the free-text search in the booking widget. It receives the text a guest types, with email addresses and phone numbers removed, and your offers and free times. EU standard contractual clauses.',
+            ],
+          },
+          'Deposits: if you take deposits, guests pay into your own Mollie account. Mollie B.V. is your payment provider under your own contract with Mollie, not our sub-processor.',
+        ],
+      },
+    ],
+  },
 };
 
 const de = {
@@ -286,7 +413,7 @@ const de = {
   },
   privacy: {
     h1: 'Datenschutzerklärung',
-    updated: 'Stand: 9. Dezember 2026',
+    updated: 'Stand: 10. Dezember 2026',
     sections: [
       {
         h: '1. Wer verantwortlich ist',
@@ -341,7 +468,7 @@ const de = {
             list: [
               'Eurobase, unsere eigene Plattform, gehostet von Scaleway SAS (Frankreich): speichert alle Daten, Dateien und Sicherungen und übernimmt die Anmeldung.',
               'Scaleway SAS (Frankreich): betreibt unsere Server.',
-              'Modelle von Mistral AI, betrieben von Scaleway SAS (Frankreich): die Freitextsuche im Buchungs-Widget. Sie erhalten den Text, den ein Gast eintippt, und die Angebote des Betriebs.',
+              'Features & Labels, Inc. (fal.ai, USA) und, wo eingeschaltet, Scaleway SAS (Frankreich): betreiben das KI-Modell von Mistral hinter der Freitextsuche im Buchungs-Widget. Sie erhalten den Text, den ein Gast eintippt, ohne E-Mail-Adressen und Telefonnummern, sowie die Angebote und freien Zeiten des Betriebs.',
               'Resend, Inc. (USA): versendet E-Mails, etwa die Bestätigung der Warteliste und Buchungs-E-Mails. Resend erhält die Adresse und den Inhalt der E-Mail. Vor dem offiziellen Start wechseln wir zu einem E-Mail-Anbieter in der EU.',
               'Mollie B.V. (Niederlande), sobald Zahlungen live sind: wickelt Anzahlungen direkt für den Betrieb ab.',
             ],
@@ -352,7 +479,7 @@ const de = {
       {
         h: '7. Übermittlung außerhalb der EU',
         blocks: [
-          'Alle Daten werden in der EU (Frankreich) gespeichert. Der einzige Dienstleister außerhalb der EU ist Resend (USA) für den E-Mail-Versand. Die Übermittlung stützt sich auf die EU-Standardvertragsklauseln und, wo der Anbieter zertifiziert ist, auf das EU-US Data Privacy Framework.',
+          'Alle Daten werden in der EU (Frankreich) gespeichert. Zwei Dienstleister sitzen außerhalb der EU, beide in den USA: Resend für den E-Mail-Versand und fal.ai für die Freitextsuche. Die Übermittlung stützt sich auf die EU-Standardvertragsklauseln und, wo der Anbieter zertifiziert ist, auf das EU-US Data Privacy Framework.',
         ],
       },
       {
@@ -448,6 +575,130 @@ const de = {
       {
         h: '11. Recht und Gerichtsstand',
         blocks: [`Es gilt estnisches Recht. Gerichtsstand ist das Kreisgericht Harju (Harju Maakohus) in Tallinn. Fragen: ${c.support}`],
+      },
+    ],
+  },
+  dpa: {
+    h1: 'Auftragsverarbeitungsvertrag',
+    updated: `Fassung vom 10. Dezember 2026 (${DPA_VERSION})`,
+    sections: [
+      {
+        blocks: [
+          `Dieser Vertrag nach Art. 28 DSGVO gilt zwischen dem Betrieb, der ${B} nutzt („Sie“, Verantwortlicher), und der ${c.name}, ${c.street}, ${c.city}, Estland, Registernummer ${c.registry} („wir“, Auftragsverarbeiter). Er ist Teil unserer Nutzungsbedingungen. Eine Person mit Admin-Rechten Ihres Betriebs nimmt ihn in der App unter Einstellungen → Datenschutz an; wir speichern, wer welche Fassung wann angenommen hat. Er gilt für alle personenbezogenen Daten, die wir für Sie verarbeiten. Bei Widersprüchen zu den Nutzungsbedingungen geht dieser Vertrag vor.`,
+        ],
+      },
+      {
+        h: '1. Gegenstand und Dauer',
+        blocks: [
+          `Wir verarbeiten personenbezogene Daten für Sie, um ${B} bereitzustellen: das Reservierungsbuch, das Buchungs-Widget, E-Mails an Ihre Gäste und Ihr Team, Gästedaten, Exporte, Sicherungen und Support. Der Vertrag läuft, solange wir den Dienst für Ihren Betrieb erbringen. Die Pflichten zu Vertraulichkeit und Löschung gelten, solange wir Ihre Daten haben.`,
+        ],
+      },
+      {
+        h: '2. Art und Zweck',
+        blocks: [
+          'Wir speichern, ordnen, zeigen, durchsuchen, versenden, exportieren, sichern und löschen Daten, nur um den Dienst so für Sie zu betreiben, wie Sie ihn einrichten. Wir nutzen Ihre Daten nicht für eigene Zwecke, verkaufen sie nicht und trainieren mit Gästedaten oder Buchungen keine KI-Modelle.',
+        ],
+      },
+      {
+        h: '3. Daten und betroffene Personen',
+        blocks: [
+          {
+            list: [
+              'Ihre Gäste: Name, E-Mail-Adresse, Telefonnummern, Firma und Postanschrift (wo Ihre Formulare danach fragen), Sprache, Buchungen (Datum, Uhrzeit, Angebot, Personenzahl, Preis, Anzahlung und Zahlungsstatus), Anmerkungen und Antworten auf die eigenen Felder Ihres Buchungsformulars, an Buchungen angehängte Dateien, Notizen Ihres Teams zu Gästen sowie die an sie gesendeten E-Mails mit Zustellstatus.',
+              'Ihr Team: Name, E-Mail-Adresse, Rolle, Anmeldedaten und das Protokoll, wer welche Buchung geändert hat.',
+              'Was Gäste in die Freitextsuche schreiben (wonach sie suchen). E-Mail-Adressen und Telefonnummern werden vor der Verarbeitung daraus entfernt.',
+            ],
+          },
+          'Sie entscheiden, wonach Ihre Buchungsformulare fragen. Bitte fragen Sie nicht nach Gesundheitsdaten oder anderen besonderen Kategorien (Art. 9 DSGVO), wenn Sie sie nicht brauchen.',
+        ],
+      },
+      {
+        h: '4. Ihre Weisungen',
+        blocks: [
+          'Wir verarbeiten die Daten nur auf Ihre dokumentierte Weisung: diesen Vertrag, die Nutzungsbedingungen, was Sie in der App oder über die API einrichten und tun, und schriftliche Anfragen der Admins Ihres Betriebs. Andere Weisungen befolgen wir nur, wo EU-Recht oder das Recht eines Mitgliedstaats es verlangt, und teilen Ihnen das vorher mit, sofern das Recht es nicht verbietet. Halten wir eine Weisung für datenschutzwidrig, sagen wir es Ihnen und dürfen warten, bis Sie sie bestätigen oder ändern.',
+        ],
+      },
+      {
+        h: '5. Vertraulichkeit',
+        blocks: [
+          'Alle in unserem Unternehmen, die auf Ihre Daten zugreifen können, sind zur Vertraulichkeit verpflichtet. Wir sehen uns Gästedaten eines Betriebs nur für Support an, um den Sie gebeten haben, um den Dienst lauffähig und sicher zu halten, oder wo das Gesetz es verlangt.',
+        ],
+      },
+      {
+        h: '6. Sicherheit',
+        blocks: [
+          'Wir treffen die technischen und organisatorischen Maßnahmen aus Anlage 1 (Art. 32 DSGVO) und halten sie aktuell. Wir dürfen sie ändern, solange das Schutzniveau nicht sinkt.',
+        ],
+      },
+      {
+        h: '7. Unterauftragsverarbeiter',
+        blocks: [
+          'Sie erlauben uns, die Unterauftragsverarbeiter aus Anlage 2 einzusetzen. Wir informieren die Admins Ihres Betriebs mindestens 30 Tage vorher per E-Mail, bevor wir einen hinzufügen oder ersetzen. In dieser Zeit können Sie aus wichtigem datenschutzrechtlichem Grund widersprechen; finden wir keine Lösung, können Sie den Vertrag beenden, bevor die Änderung wirksam wird.',
+          'Wir verpflichten jeden Unterauftragsverarbeiter vertraglich auf dieselben Datenschutzpflichten wie in diesem Vertrag und bleiben Ihnen gegenüber für ihn verantwortlich. Daten verlassen die EU/den EWR nur mit den Garantien der Art. 44 ff. DSGVO: einem Angemessenheitsbeschluss (einschließlich des EU-US Data Privacy Framework) oder den EU-Standardvertragsklauseln.',
+        ],
+      },
+      {
+        h: '8. Unterstützung',
+        blocks: [
+          'In der App können Sie die Daten eines Gastes einsehen, berichtigen, exportieren und löschen und so Anfragen Ihrer Gäste beantworten. Wendet sich ein Gast direkt an uns, leiten wir die Anfrage unverzüglich an Sie weiter und beantworten sie nicht selbst. Wir unterstützen Sie bei Sicherheit, Meldungen von Datenpannen, Datenschutz-Folgenabschätzungen und der Konsultation der Behörde (Art. 32 bis 36 DSGVO) mit den Informationen, die wir haben.',
+        ],
+      },
+      {
+        h: '9. Datenpannen',
+        blocks: [
+          'Betrifft eine Datenpanne Ihre Daten, informieren wir die Admins Ihres Betriebs unverzüglich per E-Mail, möglichst innerhalb von 48 Stunden, nachdem wir davon erfahren. Wir teilen mit, was wir wissen: was geschehen ist, welche Arten von Daten und ungefähr wie viele Personen und Datensätze betroffen sind, die wahrscheinlichen Folgen und was wir unternommen haben. Weitere Einzelheiten reichen wir nach.',
+        ],
+      },
+      {
+        h: '10. Rückgabe und Löschung',
+        blocks: [
+          'Sie können die Daten Ihres Betriebs jederzeit exportieren: Buchungen, Gäste und eine vollständige Sicherung. Endet der Dienst für Ihren Betrieb, löschen wir seine Daten innerhalb von 30 Tagen, soweit uns EU-Recht oder das Recht eines Mitgliedstaats nicht zur Aufbewahrung verpflichtet. Kopien in Sicherungen werden gelöscht, wenn diese ablaufen, spätestens 30 Tage später. Auf Wunsch bestätigen wir die Löschung schriftlich.',
+        ],
+      },
+      {
+        h: '11. Nachweise und Kontrollen',
+        blocks: [
+          'Wir stellen Ihnen die Informationen zur Verfügung, mit denen Sie prüfen können, dass wir diesen Vertrag und Art. 28 DSGVO einhalten, und beantworten Ihre schriftlichen Fragen. Sie oder ein zur Vertraulichkeit verpflichteter Prüfer dürfen dies nach mindestens 30 Tagen Vorankündigung während der Geschäftszeiten und ohne Störung des Betriebs kontrollieren, in der Regel höchstens einmal im Jahr, außer nach einer Datenpanne oder wenn eine Behörde es verlangt. Jede Seite trägt ihre eigenen Kosten.',
+        ],
+      },
+      {
+        h: '12. Schlussbestimmungen',
+        blocks: [
+          'Die Haftung richtet sich nach den Nutzungsbedingungen; Art. 82 DSGVO bleibt unberührt. Es gilt estnisches Recht, Gerichtsstand ist wie in den Nutzungsbedingungen das Kreisgericht Harju (Harju Maakohus) in Tallinn. Ist eine Bestimmung unwirksam, bleibt der Rest wirksam. Ändern wir diesen Vertrag, schreiben wir Ihnen mindestens 30 Tage vorher; Änderungen bei Unterauftragsverarbeitern folgen Abschnitt 7.',
+        ],
+      },
+      {
+        h: 'Anlage 1: Technische und organisatorische Maßnahmen',
+        blocks: [
+          {
+            list: [
+              'Standort: Alle Daten werden in der EU (Frankreich) gespeichert und verarbeitet, auf Servern der Scaleway SAS.',
+              'Verschlüsselung: Jede Verbindung ist verschlüsselt (TLS), auch zwischen unseren Servern und der Datenbank.',
+              'Trennung: Jeder Datensatz gehört zu genau einem Betrieb, und jede Anfrage wird gegen die Betriebe geprüft, zu denen die Person gehört. Die Datenbanktabellen sind nur mit dem geheimen Schlüssel des Dienstes les- und schreibbar.',
+              'Zugriffskontrolle: persönliche Logins, Rollen pro Betrieb, die Ihre Admins vergeben, API-Schlüssel pro Betrieb mit begrenzten Rechten, nur als Hash gespeichert und jederzeit widerrufbar.',
+              'Unser Personal: Zugriff auf die Plattform haben nur wenige namentlich bestimmte Administratoren.',
+              'Datenminimierung: Kontaktdaten werden aus Freitextsuchen entfernt, bevor das KI-Modell sie sieht; Bestätigungslinks und Schlüssel werden nur als Hash gespeichert; Server-Logs werden höchstens 30 Tage aufbewahrt.',
+              'Integrität: Änderungen an Buchungen werden mit Person und Zeitpunkt protokolliert.',
+              'Verfügbarkeit: Jeder Betrieb wird jede Nacht gesichert; Sicherungen werden 30 Tage aufbewahrt und können vom Betrieb wiederhergestellt werden.',
+              'Missbrauchsschutz: Ratenbegrenzung und ein Roboter-Check bei öffentlichen Formularen und der Anmeldung.',
+              `Vorfälle: Sicherheitsmeldungen an ${c.security}; Datenpannen werden nach Abschnitt 9 behandelt.`,
+              'Überprüfung: Wir überprüfen diese Maßnahmen, wenn sich der Dienst ändert, mindestens aber einmal im Jahr.',
+            ],
+          },
+        ],
+      },
+      {
+        h: 'Anlage 2: Unterauftragsverarbeiter',
+        blocks: [
+          {
+            list: [
+              'Scaleway SAS, Frankreich: Betrieb unserer Server, der Datenbank (Eurobase, unsere eigene Plattform), Dateispeicher und Sicherungen; wo eingeschaltet, das KI-Modell für die Freitextsuche.',
+              'Resend, Inc., USA: Versand von E-Mails an Ihre Gäste und Ihr Team (Empfängeradresse und Inhalt der E-Mail). EU-Standardvertragsklauseln. Vor dem offiziellen Start wechseln wir zu einem E-Mail-Anbieter in der EU.',
+              'Features & Labels, Inc. (fal.ai), USA: das KI-Modell für die Freitextsuche im Buchungs-Widget. Es erhält den Text, den ein Gast eintippt, ohne E-Mail-Adressen und Telefonnummern, sowie Ihre Angebote und freien Zeiten. EU-Standardvertragsklauseln.',
+            ],
+          },
+          'Anzahlungen: Wenn Sie Anzahlungen nehmen, zahlen Gäste auf Ihr eigenes Mollie-Konto. Die Mollie B.V. ist Ihr Zahlungsdienstleister nach Ihrem eigenen Vertrag mit Mollie, nicht unser Unterauftragsverarbeiter.',
+        ],
       },
     ],
   },

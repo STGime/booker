@@ -151,6 +151,9 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     billingCancel: () => req('POST', `${v}/billing/cancel`),
     billingResume: () => req('POST', `${v}/billing/resume`),
     billingDetails: (d) => req('PUT', `${v}/billing/details`, d),
+    // the data processing agreement (admins)
+    dpa: () => req('GET', `${v}/dpa`),
+    dpaAccept: (version) => req('POST', `${v}/dpa`, { version }),
     invoicePdf: async (number) => {
       const res = await authed(`${v}/billing/invoices/${number}`);
       if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));

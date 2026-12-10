@@ -182,6 +182,8 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/checkout", a.person(a.billingCheckout))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/pay-now", a.person(a.billingPayNow))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/billing/details", a.person(a.billingDetails))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/dpa", a.person(a.dpaView))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/dpa", a.person(a.dpaAccept))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/payment-method", a.person(a.billingMethod))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/cancel", a.person(a.billingCancel))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/resume", a.person(a.billingResume))

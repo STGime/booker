@@ -8,6 +8,7 @@
   import Backups from './Backups.svelte';
   import BookingsExport from './BookingsExport.svelte';
   import CPImport from './CPImport.svelte';
+  import Dpa from './Dpa.svelte';
   import Billing from './Billing.svelte';
   import { PALETTE } from './lib/colors.js';
   import ApiKeys from './ApiKeys.svelte';
@@ -213,7 +214,7 @@
   // Sub-tabs; the save bar below covers all of them.
   // The sub-tab is in the address (#settings/offers), so a reload stays on it.
   // trying the app: no backups and API keys (they belong to real venues)
-  const TABS = $derived(demo ? SETTINGS_TABS.filter((x) => x !== 'backups' && x !== 'api' && x !== 'import' && x !== 'billing') : SETTINGS_TABS);
+  const TABS = $derived(demo ? SETTINGS_TABS.filter((x) => x !== 'backups' && x !== 'api' && x !== 'import' && x !== 'billing' && x !== 'privacy') : SETTINGS_TABS);
   let sub = $state(parseRoute(location.hash).sub || (() => {
     try { const x = sessionStorage.getItem('admin.settingsTab'); return SETTINGS_TABS.includes(x) ? x : 'general'; } catch { return 'general'; }
   })());
@@ -223,7 +224,7 @@
   }
   $effect(() => { if (!TABS.includes(sub)) sub = 'general'; });
   $effect(() => showRoute({ tab: 'settings', sub }));
-  const tabLabel = (x) => t({ general: 'general', resources: 'resources', offers: 'offers', fields: 'fieldsTab', widget: 'widgetTab', emails: 'emailsTab', backups: 'backups', import: 'importTab', billing: 'billingTab', api: 'apiTab' }[x]);
+  const tabLabel = (x) => t({ general: 'general', resources: 'resources', offers: 'offers', fields: 'fieldsTab', widget: 'widgetTab', emails: 'emailsTab', backups: 'backups', import: 'importTab', billing: 'billingTab', privacy: 'dpaTab', api: 'apiTab' }[x]);
   const count = (x) => (x === 'resources' ? cfg?.resourceTypes?.length : x === 'offers' ? cfg?.offers?.length : x === 'fields' ? cfg?.fields?.length || null : null);
 
   function addType() {
@@ -893,6 +894,9 @@
     {/if}
     {#if sub === 'billing'}
     <Billing {client} {t} {lang} tz={cfg?.timeZone} />
+    {/if}
+    {#if sub === 'privacy'}
+    <Dpa {client} {t} {lang} tz={cfg?.timeZone} />
     {/if}
     {#if sub === 'import'}
     <CPImport {client} {t} {lang} {onGuests} onTab={pick} onImported={onSaved} />

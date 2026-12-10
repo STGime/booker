@@ -1161,5 +1161,13 @@
   "billingDetailsHint": "Für Ihre Rechnungen. Unternehmen in der EU außerhalb Estlands: Mit Ihrer USt-IdNr. wird keine MwSt. berechnet (Reverse-Charge).",
   "billingVatId": "USt-IdNr.",
   "billingVatIdPlaceholder": "z. B. DE123456789",
-  "billingVatIdInvalid": "Das sieht nicht nach einer USt-IdNr. aus: zwei Buchstaben für das Land, dann die Nummer (z. B. DE123456789)."
+  "billingVatIdInvalid": "Das sieht nicht nach einer USt-IdNr. aus: zwei Buchstaben für das Land, dann die Nummer (z. B. DE123456789).",
+  "dpaTab": "Datenschutz",
+  "dpaTitle": "Auftragsverarbeitungsvertrag",
+  "dpaLead": "Für die Daten Ihrer Gäste sind Sie Verantwortlicher; wir verarbeiten sie für Sie. Der Auftragsverarbeitungsvertrag (Art. 28 DSGVO) regelt, wie: was wir verarbeiten, unsere Sicherheitsmaßnahmen und die Dienste, die wir nutzen. Eine Person mit Admin-Rechten nimmt ihn einmal für den Betrieb an.",
+  "dpaRead": "Vertrag lesen",
+  "dpaConfirm": "Ich habe den Auftragsverarbeitungsvertrag gelesen und nehme ihn für diesen Betrieb an.",
+  "dpaAccept": "Vertrag annehmen",
+  "dpaAccepted": "Angenommen am {date} von {by}.",
+  "dpaNewVersion": "Der Vertrag hat sich geändert, seit er am {date} angenommen wurde. Bitte lesen Sie die neue Fassung und nehmen Sie sie an."
 }

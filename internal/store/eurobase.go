@@ -152,7 +152,10 @@ func (s *Eurobase) schema() map[string][]col {
 			{Name: "mollie_subscription", Type: "text", Nullable: true, Added: true},
 			{Name: "mollie_mandate", Type: "text", Nullable: true, Added: true},
 			{Name: "vat_id", Type: "text", Nullable: true, Added: true},
-			{Name: "country", Type: "text", Nullable: true, Added: true}, owner},
+			{Name: "country", Type: "text", Nullable: true, Added: true},
+			{Name: "dpa_version", Type: "text", Nullable: true, Added: true},
+			{Name: "dpa_accepted_at", Type: "timestamptz", Nullable: true, Added: true},
+			{Name: "dpa_accepted_by", Type: "text", Nullable: true, Added: true}, owner},
 		s.t("billing_payments"): {id, txt("venue_id"), txt("purpose"), txt("tier"), num("amount"), txt("currency"), txt("status"),
 			ts("created_at"), tsN("paid_at"), tsN("period_start"), tsN("period_end"), txt("venue_name"), txt("payer_email"),
 			{Name: "net", Type: "bigint", Nullable: true, Added: true}, {Name: "vat", Type: "bigint", Nullable: true, Added: true},
@@ -985,7 +988,8 @@ func (s *Eurobase) PutPlan(ctx context.Context, p Plan) error {
 		return s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("plans")+"/"+url.PathEscape(p.ID), nil,
 			map[string]any{"plan": p.Plan, "trial_ends": p.TrialEnds, "updated_at": p.UpdatedAt, "tier": p.Tier, "paid_until": p.PaidUntil,
 				"past_due_since": p.PastDueSince, "canceled_at": p.CanceledAt, "mollie_customer": p.MollieCustomer,
-				"mollie_subscription": p.MollieSubscription, "mollie_mandate": p.MollieMandate, "vat_id": p.VATID, "country": p.Country}, nil)
+				"mollie_subscription": p.MollieSubscription, "mollie_mandate": p.MollieMandate, "vat_id": p.VATID, "country": p.Country,
+				"dpa_version": p.DPAVersion, "dpa_accepted_at": p.DPAAcceptedAt, "dpa_accepted_by": p.DPAAcceptedBy}, nil)
 	}
 	return err
 }

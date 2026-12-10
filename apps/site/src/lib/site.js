@@ -32,11 +32,12 @@ export const PAGES = [
   { key: 'legal-notice', en: '/legal-notice', de: '/de/impressum', priority: 0.2 },
   { key: 'privacy', en: '/privacy', de: '/de/datenschutz', priority: 0.2 },
   { key: 'terms', en: '/terms', de: '/de/agb', priority: 0.2 },
+  { key: 'dpa', en: '/dpa', de: '/de/avv', priority: 0.2 },
   { key: 'confirm', en: '/waitlist/confirm', de: '/de/warteliste/bestaetigen', noindex: true },
 ];
 
 /** When the words of the site last changed (sitemap lastmod); set by hand. */
-export const SITE_UPDATED = '2026-12-08';
+export const SITE_UPDATED = '2026-12-10';
 
 export const byKey = Object.fromEntries(PAGES.map((p) => [p.key, p]));
 

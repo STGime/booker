@@ -44,6 +44,7 @@ export function llmsTxt() {
     link('legal-notice', 'Legal notice'),
     link('privacy', 'Privacy policy'),
     link('terms', 'Terms of use'),
+    link('dpa', 'Data processing agreement'),
     '',
     '## Optional',
     '',
