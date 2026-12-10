@@ -75,6 +75,18 @@ func TestParseCentralPlanner(t *testing.T) {
 	if _, probs, _ := booking.ParseCentralPlanner(many); len(probs) != 2 || probs[0].Code != "invalid_email" || probs[1].Code != "too_many_tags" || len([]rune(probs[0].Value)) > 41 {
 		t.Fatalf("problems: %+v", probs)
 	}
+	// more rows than an import takes are refused before any work on them;
+	// problems are reported up to a limit
+	big := [][]string{{"Vorname", "E-Mail"}}
+	for i := 0; i <= booking.MaxImportContacts; i++ {
+		big = append(big, []string{"A", "kaputt@"})
+	}
+	if _, _, err := booking.ParseCentralPlanner(big); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("too many rows: %v", err)
+	}
+	if _, probs, _ := booking.ParseCentralPlanner(big[:1000]); len(probs) != 200 {
+		t.Fatalf("problems: %d", len(probs))
+	}
 	// over-long values are cut and reported
 	long := [][]string{{"Vorname", "Stadt", "Bemerkung"}, {"Al", strings.Repeat("x", 300), strings.Repeat("y", booking.MaxGuestNote+5)}}
 	cs, probs, _ = booking.ParseCentralPlanner(long)

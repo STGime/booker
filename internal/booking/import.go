@@ -109,30 +109,37 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 	}
 	var out []ImportContact
 	var probs []ImportProblem
+	contacts := 0
+	for _, r := range rows[1:] {
+		if !blank(r) {
+			if contacts++; contacts > MaxImportContacts {
+				return nil, nil, fmt.Errorf("%w: at most %d contacts per import", ErrInvalid, MaxImportContacts)
+			}
+		}
+	}
+	report := func(p ImportProblem) {
+		if len(probs) < maxImportProblems {
+			probs = append(probs, p)
+		}
+	}
 	for i, r := range rows[1:] {
 		rowNum := i + 2
-		raw := func(f string) string {
+		raw := func(f string, max int) string {
 			if c, ok := col[f]; ok && c < len(r) {
-				return clip(r[c])
+				return clip(r[c], max)
 			}
 			return ""
 		}
-		get := func(f string) string { return engine.CleanLine(raw(f)) }
+		// a line field is cut to a few times its limit before cleaning
+		get := func(f string) string { return engine.CleanLine(raw(f, 4*MaxProfileField)) }
 		cut := func(s string, max int) string {
 			if utf8.RuneCountInString(s) > max {
-				probs = append(probs, ImportProblem{Row: rowNum, Code: "too_long", Value: short(s)})
+				report(ImportProblem{Row: rowNum, Code: "too_long", Value: short(s)})
 				return string([]rune(s)[:max])
 			}
 			return s
 		}
-		empty := true
-		for _, v := range r {
-			if strings.TrimSpace(v) != "" {
-				empty = false
-				break
-			}
-		}
-		if empty {
+		if blank(r) {
 			continue
 		}
 		c := ImportContact{Row: rowNum, SourceID: get("id")}
@@ -140,7 +147,7 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 		p.Name = strings.Join(strings.Fields(strings.Join([]string{get("title"), get("first"), get("last")}, " ")), " ")
 		p.Company = get("company")
 		if p.Name == "" && p.Company == "" {
-			probs = append(probs, ImportProblem{Row: rowNum, Code: "no_name"})
+			report(ImportProblem{Row: rowNum, Code: "no_name"})
 			continue
 		}
 		p.Salutation = cpSalutation[strings.ToLower(get("salutation"))]
@@ -154,7 +161,7 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 			if engine.ValidEmail(e) && utf8.RuneCountInString(e) <= MaxProfileField {
 				p.Email = e
 			} else {
-				probs = append(probs, ImportProblem{Row: rowNum, Code: "invalid_email", Value: short(e)})
+				report(ImportProblem{Row: rowNum, Code: "invalid_email", Value: short(e)})
 			}
 		}
 		for _, ph := range []struct {
@@ -165,7 +172,7 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 				if engine.ValidPhone(v) {
 					*ph.dst = v
 				} else {
-					probs = append(probs, ImportProblem{Row: rowNum, Code: "invalid_phone", Value: short(v)})
+					report(ImportProblem{Row: rowNum, Code: "invalid_phone", Value: short(v)})
 				}
 			}
 		}
@@ -177,7 +184,7 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 		}
 		p.Street, p.Zip = cut(get("street"), MaxProfileField), cut(get("zip"), MaxProfileField)
 		p.City, p.Country = cut(get("city"), MaxProfileField), cut(get("country"), MaxProfileField)
-		c.Note = cut(engine.CleanText(raw("note")), MaxGuestNote)
+		c.Note = cut(engine.CleanText(raw("note", 4*MaxGuestNote)), MaxGuestNote)
 		seen := map[string]bool{}
 		for _, t := range strings.FieldsFunc(get("tags"), func(r rune) bool { return r == ',' || r == ';' || r == '|' }) {
 			t = strings.TrimSpace(strings.ReplaceAll(t, "#", ""))
@@ -186,7 +193,7 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 			}
 			seen[strings.ToLower(t)] = true
 			if len(p.Tags) == MaxGuestTags {
-				probs = append(probs, ImportProblem{Row: rowNum, Code: "too_many_tags", Value: short(t)})
+				report(ImportProblem{Row: rowNum, Code: "too_many_tags", Value: short(t)})
 				break
 			}
 			p.Tags = append(p.Tags, cut(t, MaxTagLen))
@@ -198,24 +205,37 @@ func ParseCentralPlanner(rows [][]string) ([]ImportContact, []ImportProblem, err
 	return out, probs, nil
 }
 
-// clip: a cell's text, at most maxCellBytes (no field keeps more; longer
-// cells are cut before any other work on them).
-func clip(s string) string {
-	const maxCellBytes = 8 << 10
-	if len(s) <= maxCellBytes {
+// blank: a row without any text.
+func blank(r []string) bool {
+	for _, v := range r {
+		if strings.TrimSpace(v) != "" {
+			return false
+		}
+	}
+	return true
+}
+
+// clip: at most max bytes of a cell (no field keeps more; longer cells are
+// cut before any other work on them).
+func clip(s string, max int) string {
+	if len(s) <= max {
 		return s
 	}
-	s = s[:maxCellBytes]
+	s = s[:max]
 	for !utf8.ValidString(s) {
 		s = s[:len(s)-1]
 	}
 	return s
 }
 
-// short: a value as shown in a problem.
+// short: a value as shown in a problem (40 characters).
 func short(s string) string {
-	if r := []rune(s); len(r) > 40 {
-		return string(r[:40]) + "…"
+	n := 0
+	for i := range s {
+		if n == 40 {
+			return s[:i] + "…"
+		}
+		n++
 	}
 	return s
 }
@@ -425,6 +445,19 @@ func (s *Service) ImportGuests(ctx context.Context, venueID string, cs []ImportC
 			}(g)
 		}
 		wg.Wait()
+		// verify after write: a guest deleted (GDPR) while the batch ran
+		// is deleted again
+		if now, err := s.erasedKeys(ctx, venueID); err == nil {
+			for _, g := range batch {
+				if now[g.key] && !erased[g.key] {
+					if err := s.Store.DeleteGuestNote(ctx, venueID, g.key); err != nil && firstErr == nil {
+						firstErr = err
+					}
+				}
+			}
+		} else if firstErr == nil {
+			firstErr = err
+		}
 		endWrite()
 		if firstErr != nil {
 			return res, firstErr
@@ -448,8 +481,26 @@ func (s *Service) erasedKeys(ctx context.Context, venueID string) (map[string]bo
 	return out, nil
 }
 
-// importOne writes one guest: the record as it is now, completed.
+// importOne writes one guest: the record as it is at that moment,
+// completed. Read and write happen under the venue's lock, like every
+// other change of guest records (a staff edit, a newsletter confirmation
+// or a merge in between is kept).
 func (s *Service) importOne(ctx context.Context, venueID string, g *importGuest) (string, error) {
+	// outside the lock: is the guest known from bookings (for a new record)
+	_, err := s.Store.GetGuestNote(ctx, venueID, g.key)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return "", err
+	}
+	booked := false
+	if err != nil {
+		bs, err := s.Store.GuestBookings(ctx, venueID, g.key)
+		if err != nil {
+			return "", err
+		}
+		booked = len(bs) > 0
+	}
+	unlock := s.lock(venueID)
+	defer unlock()
 	n, err := s.Store.GetGuestNote(ctx, venueID, g.key)
 	had := err == nil
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
@@ -458,19 +509,14 @@ func (s *Service) importOne(ctx context.Context, venueID string, g *importGuest)
 	if n.MergedInto != "" { // merged since the import started
 		return "unchanged", nil
 	}
-	outcome, manual := "updated", false
+	outcome := "updated" // a guest known from bookings gets their record
 	if !had {
-		bs, err := s.Store.GuestBookings(ctx, venueID, g.key)
-		if err != nil {
-			return "", err
-		}
-		outcome, manual = "created", len(bs) == 0
-		if !manual {
-			outcome = "updated" // a guest known from bookings gets their record
+		if !booked {
+			outcome = "created"
 		}
 		n = store.GuestNote{VenueID: venueID, Key: g.key}
 	}
-	if !g.apply(&n, manual) {
+	if !g.apply(&n, !had && !booked) {
 		return "unchanged", nil
 	}
 	n.UpdatedAt = s.Now()
