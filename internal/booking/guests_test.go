@@ -2,6 +2,7 @@ package booking_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,7 +80,7 @@ func TestGuestDetailNoteExportAndForget(t *testing.T) {
 	if _, _, err := s.GuestDetail(ctx, "schwarzlicht-insel", "nope"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("unknown guest: %v", err)
 	}
-	if err := s.SetGuestNote(ctx, "schwarzlicht-insel", key, string(make([]rune, booking.MaxGuestNote+1))); !errors.Is(err, booking.ErrInvalid) {
+	if err := s.SetGuestNote(ctx, "schwarzlicht-insel", key, strings.Repeat("x", booking.MaxGuestNote+1)); !errors.Is(err, booking.ErrInvalid) {
 		t.Fatal("note too long")
 	}
 	ex, err := s.ExportGuest(ctx, "schwarzlicht-insel", key)

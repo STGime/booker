@@ -118,7 +118,7 @@ func (v Venue) CheckFields(of FieldFor, values map[string]string, online bool) (
 		if f.For != of || online && !f.Online {
 			continue
 		}
-		val := strings.TrimSpace(values[f.ID])
+		val := CleanText(values[f.ID])
 		if val == "" {
 			if online && f.Required {
 				return nil, fmt.Errorf("%w: %s is required", ErrFields, f.ID)

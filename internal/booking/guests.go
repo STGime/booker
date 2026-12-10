@@ -457,7 +457,7 @@ func (s *Service) SetGuestNote(ctx context.Context, venueID, key, note string) e
 	defer endWrite()
 	unlock := s.lock(venueID) // the guest's own consent changes may run meanwhile
 	defer unlock()
-	note = strings.TrimSpace(note)
+	note = engine.CleanText(note)
 	if !guestKeyOK(key) {
 		return store.ErrNotFound
 	}
