@@ -335,7 +335,8 @@ func (a *API) me(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"user": map[string]string{"id": p.UserID, "email": p.Email}, "super": p.Super, "dev": p.Dev, "venues": vs})
+	writeJSON(w, 200, map[string]any{"user": map[string]string{"id": p.UserID, "email": p.Email}, "super": p.Super, "dev": p.Dev, "venues": vs,
+		"signupsClosed": a.cfg.TestingOnly && !p.Super, "testing": a.cfg.TestingOnly})
 }
 
 func (a *API) createVenue(w http.ResponseWriter, r *http.Request) {
@@ -346,6 +347,10 @@ func (a *API) createVenue(w http.ResponseWriter, r *http.Request) {
 	}
 	if p.UserID == "" {
 		writeJSON(w, 403, apiError{Code: "forbidden", Message: "sign in with an account to create a venue"})
+		return
+	}
+	if a.cfg.TestingOnly && !p.Super {
+		writeJSON(w, 403, apiError{Code: "signups_closed", Message: "we are testing: try the demo and join the waiting list"})
 		return
 	}
 	var in struct {

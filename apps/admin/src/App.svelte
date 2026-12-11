@@ -709,7 +709,7 @@
       <label class="venuepick"><span class="sr">{t('venue')}</span>
         <select value={creating ? '+' : venueId} onchange={(e) => pickVenue(e.currentTarget.value)}>
           {#each me.venues as v (v.id)}<option value={v.id}>{v.name}</option>{/each}
-          {#if !me.dev && !me.demo}<option value="+">+ {t('createVenue')}</option>{/if}
+          {#if !me.dev && !me.demo && !me.signupsClosed}<option value="+">+ {t('createVenue')}</option>{/if}
         </select>
       </label>
     {/if}
@@ -777,6 +777,13 @@
   {:else if closed && !creating}
     <Paywall client={c} {t} {lang} venue={myVenue} isAdmin={isAdmin} {errText} onPaid={start} onSignOut={signOut} />
     {#if isAdmin && !demo}<div class="paywall-msgs">{#key venueId}<Messages client={c} {t} {lang} {errText} compact onUnread={(n) => (unread = n)} />{/key}</div>{/if}
+  {:else if creating && me.signupsClosed}
+    <section class="testing">
+      <h2>{t('testingTitle')}</h2>
+      <p>{t('testingLead')}</p>
+      <p class="row"><a class="btn primary" href={lang === 'de' ? '/de#demo' : '/#demo'}>{t('testingDemo')}</a> <a class="btn" href={lang === 'de' ? '/de#waitlist' : '/#waitlist'}>{t('testingWaitlist')}</a></p>
+      <button class="link" onclick={signOut}>{t('signOut')}</button>
+    </section>
   {:else if creating}
     <CreateVenue client={c} {t} {lang} onCancel={me.venues.length ? () => (creating = false) : null}
       onCreated={async (v) => { venueId = v.id; save('admin.venue', v.id); tab = 'settings'; await start(); }} />
@@ -795,7 +802,7 @@
       <Guests client={c} {lang} {t} {tz} {tf} {errText} fields={venue?.fields || []} newsletter={!!venue?.newsletter?.on} canGdpr={isAdmin && !demo} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
     {/key}
   {:else if tab === 'settings' && isAdmin}
-    <Settings client={c} {lang} {t} {demo} onGuests={() => { guestQuery = ''; tab = 'guests'; }} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} />
+    <Settings client={c} {lang} {t} {demo} onGuests={() => { guestQuery = ''; tab = 'guests'; }} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} testing={!!me?.testing} />
   {:else if tab === 'platform' && me.super}
     <Platform client={c} {t} {lang} {errText} sub={platformSub} onOpenVenue={(id) => { pickVenue(id); tab = 'day'; }} />
   {:else if tab === 'messages' && isAdmin && !demo}
@@ -1329,4 +1336,6 @@
   .reason label { display: flex; flex-direction: column; gap: 4px; }
   .nbadge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 0.72rem; line-height: 18px; text-align: center; }
   .paywall-msgs { max-width: 760px; margin: 24px auto; }
+  .testing { max-width: 560px; margin: 48px auto; display: flex; flex-direction: column; gap: 12px; }
+  .testing .row { display: flex; gap: 10px; flex-wrap: wrap; }
 </style>

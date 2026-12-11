@@ -26,6 +26,8 @@
 //	MAIL_FROM            sending address (default reservations@ the brand domain)
 //	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
 //	APP_URL              the admin app's address, for buttons in platform emails
+//	TESTING_ONLY         1 = the public testing phase: only superusers create venues, no paywall, no billing
+//	                     (default: 1 on ENVIRONMENT=prod, else 0)
 //	MOLLIE_API_KEY       the venues' subscriptions (test_… or live_…; empty: the paywall asks to write to support)
 //	VAT_ENABLED          1 = charge VAT on the subscriptions (the tiers' prices are net); off: no VAT (not registered)
 //	VAT_ID               the company's VAT number (needed with VAT_ENABLED)
@@ -133,7 +135,12 @@ func main() {
 			log.Info("guest keys backfilled", "venue", id, "bookings", n, "err", err)
 		}
 	}
+	testing := env("TESTING_ONLY", map[bool]string{true: "1", false: "0"}[os.Getenv("ENVIRONMENT") == "prod"]) == "1"
+	if testing {
+		log.Info("testing phase: only superusers create venues, no paywall, no billing")
+	}
 	cfg := httpapi.Config{
+		TestingOnly:      testing,
 		AdminToken:       os.Getenv("ADMIN_TOKEN"),
 		AllowedOrigins:   origins(env("ALLOWED_ORIGINS", "*")),
 		SimulatePayments: env("SIMULATE_PAYMENTS", "") == "1",
@@ -226,6 +233,10 @@ func main() {
 		log.Warn("robot check: no ROBOT_KEY, EUROBASE_API_KEY or PROXY_SECRET; a random key works on one instance only")
 	}
 	// The venues' subscriptions (Mollie calls back at PUBLIC_URL/v1/billing/mollie).
+	if os.Getenv("MOLLIE_API_KEY") != "" && cfg.TestingOnly {
+		log.Info("billing off: the testing phase (TESTING_ONLY)")
+		os.Unsetenv("MOLLIE_API_KEY")
+	}
 	if k := os.Getenv("MOLLIE_API_KEY"); k != "" && (publicURL() == "" || os.Getenv("APP_URL") == "") {
 		log.Error("billing off: MOLLIE_API_KEY needs APP_URL (and PUBLIC_URL unless the API is on APP_URL's host)")
 	} else if k != "" {

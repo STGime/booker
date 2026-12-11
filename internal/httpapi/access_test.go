@@ -129,3 +129,45 @@ func TestClosedVenue(t *testing.T) {
 		t.Fatalf("locked: %d %v", code, pw)
 	}
 }
+
+// The testing phase (production until launch): no venues by sign-up, no
+// paywall even when a trial has ended.
+func TestTestingOnly(t *testing.T) {
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, berlin)
+	fa := adminAuth{fakeAuth: fakeAuth{users: map[string]*auth.User{
+		"owner": {ID: "owner", Email: "owner@x.test", EmailConfirmedAt: &now},
+		"boss":  {ID: "boss", Email: "boss@x.test", EmailConfirmedAt: &now},
+	}}, mu: &sync.Mutex{}}
+	svc := booking.New(store.NewMemory())
+	svc.Now = func() time.Time { return now }
+	ctx := context.Background()
+	httpapi.Seed(ctx, svc, fixture.Schwarzlicht())
+	svc.Store.PutMembership(ctx, store.Membership{VenueID: "schwarzlicht-insel", UserID: "owner", Email: "owner@x.test", Role: booking.RoleAdmin, CreatedAt: now})
+	ended := now.Add(-time.Hour)
+	svc.Store.PutPlan(ctx, store.Plan{ID: "schwarzlicht-insel", Plan: store.PlanTrial, TrialEnds: &ended})
+	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{Auth: fa, Superusers: []string{"boss@x.test"}, TestingOnly: true}))
+	defer ts.Close()
+
+	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/day?date=2026-12-12", "tok-owner", nil, nil); code != 200 {
+		t.Fatalf("no paywall while testing: %d", code)
+	}
+	var e struct {
+		Code string `json:"error"`
+	}
+	if code := call(t, "POST", ts.URL+"/v1/me/venues", "tok-owner", map[string]string{"name": "Neu"}, &e); code != 403 || e.Code != "signups_closed" {
+		t.Fatalf("sign-up closed: %d %+v", code, e)
+	}
+	var me struct {
+		SignupsClosed bool `json:"signupsClosed"`
+		Testing       bool `json:"testing"`
+	}
+	if call(t, "GET", ts.URL+"/v1/me", "tok-owner", nil, &me); !me.SignupsClosed || !me.Testing {
+		t.Fatalf("me: %+v", me)
+	}
+	if call(t, "GET", ts.URL+"/v1/me", "tok-boss", nil, &me); me.SignupsClosed {
+		t.Fatalf("superuser: %+v", me)
+	}
+	if code := call(t, "POST", ts.URL+"/v1/me/venues", "tok-boss", map[string]any{"name": "Pilot", "timeZone": "Europe/Berlin", "lang": "de"}, nil); code != 201 {
+		t.Fatalf("superuser creates venues: %d", code)
+	}
+}

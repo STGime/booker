@@ -50,6 +50,15 @@ tokens on a container) is only for calling that container and can't deploy.
 With the repo variable `DEPLOY_STAGING_ON_MAIN=true` it deploys every push
 to main.
 
+**deploy-prod** works the same with the repo secret `PROD_ENV` (the whole
+`deploy/prod.env`), by hand only, in the GitHub environment `production`
+(add required reviewers there). Run it with "check only" first: it checks
+`PROD_ENV` (public site, no test shortcuts, no Mollie key while testing, its
+own table prefix and secrets when it shares staging's Eurobase project) and
+deploys nothing. Prod starts in the testing phase (`TESTING_ONLY`, default on
+for prod): the site, the demo and the waiting list are public, only
+superusers create venues, and nothing is paywalled or billed.
+
 The container host names are `<namespace prefix>-<name>.functions.fnc.fr-par.scw.cloud`,
 so the CNAME for `WEB_DOMAIN` can be set before the first deploy.
 

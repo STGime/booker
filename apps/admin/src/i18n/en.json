@@ -1267,5 +1267,9 @@
   "accessLogWho": "Who",
   "accessLogWhy": "Why",
   "email_kind_manage_link": "Link to the booking (Find my booking)",
-  "email_desc_manage_link": "When a guest asks for their booking's link again in the widget (needs the manage page set)."
+  "email_desc_manage_link": "When a guest asks for their booking's link again in the widget (needs the manage page set).",
+  "testingTitle": "We're testing right now",
+  "testingLead": "Venues can't sign up yet. Try the demo with your own copy of a bowling and minigolf venue, and join the waiting list: we'll tell you as soon as you can start.",
+  "testingDemo": "Try the demo",
+  "testingWaitlist": "Join the waiting list"
 }

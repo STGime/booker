@@ -81,6 +81,10 @@ type Config struct {
 	// Its bookings are cancelled again an hour after they were made (the
 	// emails job); it is on trial, so it sends no emails.
 	DemoVenue string
+	// TestingOnly: the public testing phase (production until launch):
+	// only superusers create venues, nothing is ever paywalled or billed;
+	// the public gets the demo and the waiting list.
+	TestingOnly bool
 	// QuestionsTo: where "Ask us!" questions are emailed ("" = only kept
 	// for the platform area).
 	QuestionsTo string
