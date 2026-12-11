@@ -61,7 +61,7 @@
   .compare th[scope='row'] { font-weight: 500; }
   .compare td { white-space: nowrap; }
   @media (max-width: 760px) {
-    .plans { grid-template-columns: 1fr; }
+    .plans { grid-template-columns: minmax(0, 1fr); }
     .plan { border-left: 0; border-top: 1px solid var(--line); }
     .plan:first-child { border-top: 0; }
   }

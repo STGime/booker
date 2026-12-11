@@ -36,6 +36,7 @@ p { margin: 0 0 1em; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--accent); }
 
 .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 28px; }
+@media (max-width: 480px) { .wrap { padding: 0 18px; } }
 .label {
   font: 400 0.78rem/1.3 var(--mono);
   text-transform: uppercase;
@@ -51,6 +52,7 @@ p { margin: 0 0 1em; }
   align-items: center;
   gap: 8px;
   min-height: 46px;
+  max-width: 100%;
   padding: 0 20px;
   border-radius: 6px;
   border: 1px solid var(--ink);
@@ -81,7 +83,7 @@ section.block { padding: 72px 0; border-top: 1px solid var(--line); }
 .split { display: grid; grid-template-columns: 4fr 8fr; gap: 48px; }
 .split > :first-child h2 { position: sticky; top: 24px; }
 @media (max-width: 860px) {
-  .split { grid-template-columns: 1fr; gap: 16px; }
+  .split { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   section.block { padding: 52px 0; }
 }
 
@@ -89,7 +91,7 @@ dl.items { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px
 dl.items > div { padding: 18px 0; border-top: 1px solid var(--line); }
 dl.items dt { font-weight: 600; margin-bottom: 4px; }
 dl.items dd { margin: 0; color: var(--muted); }
-@media (max-width: 700px) { dl.items { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { dl.items { grid-template-columns: minmax(0, 1fr); } }
 
 table.data { width: 100%; border-collapse: collapse; font-size: 0.97rem; }
 table.data th, table.data td { text-align: left; vertical-align: top; padding: 12px 14px 12px 0; border-top: 1px solid var(--line); }

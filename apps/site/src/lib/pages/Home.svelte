@@ -145,12 +145,13 @@
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
   .plain { padding-left: 1.1em; }
   .signup { background: #fff; }
-  @media (max-width: 560px) { .benefits dl { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .benefits dl { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 960px) {
-    .grid, .two { grid-template-columns: 1fr; gap: 40px; }
+    /* minmax(0, …): long words, buttons or the widget must not widen the column past the screen */
+    .grid, .two { grid-template-columns: minmax(0, 1fr); gap: 40px; }
     #demo, .benefits { grid-column: 1; grid-row: auto; }
     .benefits { margin-top: 0; }
-    .jobs { grid-template-columns: 1fr; gap: 28px; }
+    .jobs { grid-template-columns: minmax(0, 1fr); gap: 28px; }
     .hero { padding: 40px 0 56px; }
   }
   /* how it works: screenshot and text side by side, alternating */
@@ -173,7 +174,7 @@
     box-shadow: 0 18px 40px -12px rgb(28 27 34 / 0.35); background: #fff; }
   @media (max-width: 900px) {
     .shots { gap: 56px; }
-    .shots li, .shots li.flip { grid-template-columns: 1fr; gap: 22px; }
+    .shots li, .shots li.flip { grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .shots li.flip .text { order: 0; }
     .frame { box-shadow: 0 16px 32px -16px rgb(58 34 196 / 0.28), 6px 6px 0 var(--accent); }
     .frame.widget { aspect-ratio: auto; padding: 20px; }
