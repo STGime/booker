@@ -15,7 +15,7 @@
 //	BACKFILL_GUEST_KEYS  venue ids: set guest keys on bookings written before them
 //	BACKUPS              1 = daily venue backups into the storage (default with STORE=eurobase)
 //	BACKUP_HOUR          venue-local hour after which the daily backup runs (default 3)
-//	QUESTIONS_TO         where "Ask us!" questions from the demo are emailed (optional; they are listed in the platform area)
+//	QUESTIONS_TO         where "Ask us!" questions (demo and website) are emailed (optional; they are listed in the platform area)
 //	DEMO_ACCESS          1 (default) = confirmed waiting-list addresses get a demo login (needs DEMO_VENUE, APP_URL)
 //	ROBOT_KEY            key for the robot check (default: derived from EUROBASE_API_KEY and PROXY_SECRET)
 //	CRON_SECRET          enables scheduled jobs by HTTP (POST / {"job","secret"}), for

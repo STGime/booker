@@ -504,6 +504,15 @@
       <h3>{t('assistantTitle')}</h3>
       <label class="check"><input type="checkbox" checked={!cfg.assistantOff} onchange={(e) => (cfg.assistantOff = !e.currentTarget.checked)} /> {t('assistantOn')}</label>
       <p class="hint">{t('assistantHint')}</p>
+      {#if !cfg.assistantOff}
+        <label class="inline">{t('assistantMax')}
+          <select value={cfg.assistantMax || 0} onchange={(e) => (cfg.assistantMax = +e.currentTarget.value)}>
+            <option value={0}>{t('assistantMaxAll')}</option>
+            {#each [1, 2, 3, 4, 5] as n}<option value={n}>{n}</option>{/each}
+          </select>
+        </label>
+        <p class="hint">{t('assistantMaxHint')}</p>
+      {/if}
     </section>
     <section>
       <h3>{t('newsletterTitle')}</h3>

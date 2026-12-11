@@ -103,3 +103,45 @@ func proof(t *testing.T, base string) altcha.Payload {
 	}
 	return altcha.Payload{Challenge: ch, Solution: *s}
 }
+
+// The venue's limit on how many offers the free-text search shows.
+func TestAskMax(t *testing.T) {
+	svc := booking.New(store.NewMemory())
+	now := time.Date(2026, 12, 4, 10, 0, 0, 0, berlin)
+	svc.Now = func() time.Time { return now }
+	ctx := context.Background()
+	if err := httpapi.Seed(ctx, svc, fixture.Schwarzlicht()); err != nil {
+		t.Fatal(err)
+	}
+	llm := assistant.Func(func(context.Context, string, string) (string, error) {
+		return `{"guests":8,"date":"2026-12-05","from":"14:00","to":"18:00"}`, nil
+	})
+	as := &assistant.Assistant{Svc: svc, LLM: llm, Now: svc.Now}
+	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{AllowedOrigins: []string{"*"}, Assistant: as, Robot: &pow.Issuer{Secret: "0123456789abcdef0123456789abcdef", Max: 20}}))
+	defer ts.Close()
+	ask := func() assistant.Answer {
+		var ans assistant.Answer
+		if code := call(t, "POST", ts.URL+v+"/ask", "", map[string]any{"text": "Samstag Nachmittag, 8 Leute", "lang": "de", "proof": proof(t, ts.URL+v)}, &ans); code != 200 {
+			t.Fatalf("ask: %d", code)
+		}
+		return ans
+	}
+	all := ask()
+	if len(all.Options) < 3 {
+		t.Fatalf("expected several offers: %d", len(all.Options))
+	}
+	e, _ := svc.Engine(ctx, "schwarzlicht-insel")
+	cfg := e.Venue()
+	cfg.AssistantMax = 2
+	if err := svc.SetVenue(ctx, cfg); err != nil {
+		t.Fatal(err)
+	}
+	two := ask()
+	if len(two.Options) != 2 || two.Options[0].Offer != all.Options[0].Offer || len(two.Proposals) > 2 {
+		t.Fatalf("at most 2, best first: %+v", two.Options)
+	}
+	cfg.AssistantMax = 7
+	if err := svc.SetVenue(ctx, cfg); err == nil {
+		t.Fatal("more than 6 accepted")
+	}
+}
