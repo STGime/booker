@@ -1271,5 +1271,9 @@
   "testingTitle": "We're testing right now",
   "testingLead": "Venues can't sign up yet. Try the demo with your own copy of a bowling and minigolf venue, and join the waiting list: we'll tell you as soon as you can start.",
   "testingDemo": "Try the demo",
-  "testingWaitlist": "Join the waiting list"
+  "testingWaitlist": "Join the waiting list",
+  "assistantMax": "Show at most",
+  "assistantMaxAll": "all (up to 6)",
+  "assistantMaxHint": "How many offers the free-text search shows. Fewer keeps the widget short on your page; the best matches come first.",
+  "cfg_assistant_max": "The free-text search shows 1 to {max} offers."
 }

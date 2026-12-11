@@ -68,6 +68,15 @@ func (a *API) ask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.cfg.Robot.Record()
+	// the venue's limit on how many offers are shown
+	if n := e.Venue().AssistantMax; n > 0 {
+		if len(ans.Options) > n {
+			ans.Options = ans.Options[:n]
+		}
+		if len(ans.Proposals) > n {
+			ans.Proposals = ans.Proposals[:n]
+		}
+	}
 	writeJSON(w, 200, ans)
 }
 

@@ -351,6 +351,9 @@ type Venue struct {
 	// AssistantOff hides the free-text search ("birthday on Saturday for
 	// 9 kids") in the widget.
 	AssistantOff bool `json:"assistantOff,omitempty"`
+	// AssistantMax: how many offers the free-text search shows at most
+	// (1–6; 0 = all it found, at most 6), so the widget stays short.
+	AssistantMax int `json:"assistantMax,omitempty"`
 }
 
 // Contact details of a venue. All optional.
@@ -485,7 +488,7 @@ func (e *ConfigError) Error() string {
 }
 
 // ConfigErrorCodes lists every code Validate can return.
-var ConfigErrorCodes = []string{"time_zone", "time_format", "invalid_window", "exception_date", "type_rule", "type_color", "transfer_holder", "transfer_bank", "transfer_iban", "transfer_bic", "transfer_days", "transfer_remind", "transfer_on_missed", "transfer_no_account", "transfer_no_deposit", "duplicate_type",
+var ConfigErrorCodes = []string{"time_zone", "assistant_max", "time_format", "invalid_window", "exception_date", "type_rule", "type_color", "transfer_holder", "transfer_bank", "transfer_iban", "transfer_bic", "transfer_days", "transfer_remind", "transfer_on_missed", "transfer_no_account", "transfer_no_deposit", "duplicate_type",
 	"duplicate_resource", "resource_unknown_type", "pool_capacity", "duplicate_offer", "no_durations", "bad_duration",
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
@@ -505,6 +508,9 @@ func (v *Venue) Validate() error {
 	}
 	if err := v.Theme.validate(); err != nil {
 		return err
+	}
+	if v.AssistantMax < 0 || v.AssistantMax > 6 {
+		return cfgErr("assistant_max", A{"max": "6"})
 	}
 	if err := v.Emails.validate(); err != nil {
 		return err
