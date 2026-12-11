@@ -28,7 +28,7 @@
   "pendingText": "Votre réservation est bloquée pendant {minutes} minutes. Payez l'acompte de {deposit} pour la confirmer.",
   "payNow": "Payer l'acompte",
   "requestedTitle": "Demande envoyée",
-  "requestedText": "L'établissement confirmera votre demande rapidement.",
+  "requestedText": "L'établissement confirmera votre demande sous peu.",
   "summary": "{offer} · {guests} personnes · {date}, {start}–{end}",
   "error": "Une erreur s'est produite. Veuillez réessayer.",
   "required": "Veuillez indiquer votre nom et une adresse e-mail valide.",
@@ -99,7 +99,7 @@
   "optionalMark": "(facultatif)",
   "newsletterCheckInbox": "Nous vous avons envoyé un e-mail pour confirmer la newsletter : vous ne la recevrez qu'après avoir cliqué sur le bouton qu'il contient.",
   "or": "ou",
-  "transferOffer": "Ou payez l'acompte de {deposit} par virement bancaire d'ici le {date} : votre réservation reste bloquée jusque-là.",
+  "transferOffer": "Payez plutôt l'acompte de {deposit} par virement bancaire d'ici le {date} : votre réservation reste bloquée jusque-là.",
   "transferChoose": "Payer par virement",
   "transferChosenTitle": "Réservé – merci de virer l'acompte",
   "transferChosenText": "Merci de virer {deposit} d'ici le {date}. Votre réservation est bloquée jusque-là ; vous recevrez la confirmation dès réception du paiement.",
@@ -124,5 +124,6 @@
   "findInvalid": "Veuillez saisir une adresse e-mail valide.",
   "changeOffline": "Modifications uniquement en contactant l'établissement.",
   "cancelOffline": "Annulation uniquement en contactant l'établissement.",
-  "notOnline": "Ce n'est pas possible en ligne. Veuillez contacter l'établissement."
+  "notOnline": "Ce n'est pas possible en ligne. Veuillez contacter l'établissement.",
+  "colon": " :"
 }

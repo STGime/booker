@@ -721,7 +721,7 @@ const fr = {
               `${c.name}, société à responsabilité limitée de droit estonien (osaühing)`,
               `${c.street}, ${c.city}, Estonie`,
               `Numéro d’immatriculation ${c.registry} (registre du commerce estonien, äriregister)`,
-              'Non assujettie à la TVA (en dessous du seuil estonien de 40 000 €)',
+              'Non immatriculée à la TVA (en dessous du seuil estonien de 40 000 €)',
               'Capital social : 1 €',
               'Personne de contact locale : E-Residency Hub OÜ (Code de commerce estonien, § 631)',
             ],
@@ -744,7 +744,7 @@ const fr = {
       },
       {
         h: 'Responsable du contenu',
-        blocks: [`${c.name}, à l’adresse ci-dessus, représentée par les membres de son conseil d’administration inscrits au registre du commerce estonien.`],
+        blocks: [`${c.name}, à l’adresse ci-dessus, représentée par les membres de son directoire (juhatus) inscrits au registre du commerce estonien.`],
       },
       {
         h: 'Informations au titre du droit estonien',
@@ -776,17 +776,17 @@ const fr = {
         h: '3. La liste d’attente',
         blocks: [
           'Lorsque vous rejoignez la liste d’attente, nous enregistrons votre adresse e-mail, votre langue, le type d’établissement si vous nous l’indiquez, la page sur laquelle vous vous êtes inscrit(e), la version du texte que vous avez accepté, ainsi que la date de votre inscription et de votre confirmation.',
-          `Nous les utilisons pour confirmer votre adresse, vous inviter sur ${B} et vous écrire de temps en temps au sujet des nouveautés (art. 6, paragraphe 1, point a) du RGPD, consentement). Vous pouvez retirer votre consentement et quitter la liste à tout moment en répondant à l’un de nos e-mails ou en écrivant à ${c.dpo} ; cela n’affecte pas ce que nous avons fait auparavant.`,
-          'Votre adresse ne compte qu’une fois que vous avez cliqué sur le lien de confirmation que nous vous envoyons. Les adresses non confirmées sous 7 jours sont supprimées automatiquement. Les inscriptions confirmées sont conservées jusqu’à ce que vous quittiez la liste, au plus 24 mois après votre inscription. Les liens de confirmation ne sont enregistrés que sous forme chiffrée (hachée).',
+          `Nous les utilisons pour confirmer votre adresse, vous inviter sur ${B} et vous écrire de temps en temps au sujet des nouveautés (art. 6, paragraphe 1, point a) du RGPD, consentement). Vous pouvez retirer votre consentement et quitter la liste à tout moment en répondant à l’un de nos e-mails ou en écrivant à ${c.dpo} ; ce retrait n’affecte pas la licéité du traitement effectué avant celui-ci.`,
+          'Votre adresse ne compte qu’une fois que vous avez cliqué sur le lien de confirmation que nous vous envoyons. Les adresses non confirmées sous 7 jours sont supprimées automatiquement. Les inscriptions confirmées sont conservées jusqu’à ce que vous quittiez la liste, au plus 24 mois après votre inscription. Les liens de confirmation ne sont enregistrés que sous forme hachée (illisible).',
           'Pour empêcher l’utilisation abusive du formulaire, nous comptons les inscriptions par adresse IP pendant une courte durée, uniquement en mémoire.',
         ],
       },
       {
         h: '3a. Essayer l’application',
         blocks: [
-          'Une fois votre adresse confirmée, nous vous envoyons par e-mail un accès à la démo : votre adresse et un mot de passe simple. Nous n’enregistrons le mot de passe que sous forme chiffrée (hachée), avec l’inscription sur la liste d’attente, et le supprimons avec elle.',
+          'Une fois votre adresse confirmée, nous vous envoyons par e-mail un accès à la démo : votre adresse et un mot de passe simple. Nous n’enregistrons le mot de passe que sous forme hachée (illisible), avec l’inscription sur la liste d’attente, et le supprimons avec elle.',
           'À chaque connexion, vous obtenez votre propre copie d’un établissement de démonstration avec des réservations fictives. Tout ce que vous y modifiez est supprimé à votre déconnexion, au plus tard 8 heures après votre connexion. Votre navigateur conserve la connexion à la démo uniquement dans cet onglet (stockage de session).',
-          `Si vous nous envoyez une question via « Posez-nous vos questions ! » (dans l’application ou sur ce site), nous l’enregistrons avec votre adresse e-mail, la page ou la partie de l’application où vous vous trouviez et votre langue, afin de vous répondre (art. 6, paragraphe 1, point b) du RGPD). Les questions sont supprimées au bout d’un an, ou plus tôt si vous nous le demandez à ${c.dpo}.`,
+          `Si vous nous envoyez une question via « Une question ? » (dans l’application ou sur ce site), nous l’enregistrons avec votre adresse e-mail, la page ou la partie de l’application où vous vous trouviez et votre langue, afin de vous répondre (art. 6, paragraphe 1, point b) du RGPD). Les questions sont supprimées au bout d’un an, ou plus tôt si vous nous le demandez à ${c.dpo}.`,
           'Pour empêcher de deviner les mots de passe, nous comptons les tentatives de connexion par adresse et par adresse IP pendant une courte durée, uniquement en mémoire.',
         ],
       },
@@ -811,7 +811,7 @@ const fr = {
             list: [
               'Eurobase, notre propre plateforme, hébergée par Scaleway SAS (France) : stocke toutes les données, fichiers et sauvegardes, et gère la connexion.',
               'Scaleway SAS (France) : exploite nos serveurs.',
-              'Features & Labels, Inc. (fal.ai, États-Unis) et, lorsqu’il est activé, Scaleway SAS (France) : exécutent le modèle d’IA de Mistral derrière la recherche en texte libre du widget de réservation. Ils reçoivent le texte saisi par un client, sans les adresses e-mail ni les numéros de téléphone, ainsi que les formules et les horaires libres de l’établissement.',
+              'Features & Labels, Inc. (fal.ai, États-Unis) et, lorsque cette option est activée, Scaleway SAS (France) : exécutent le modèle d’IA de Mistral derrière la recherche en texte libre du widget de réservation. Ils reçoivent le texte saisi par un client, sans les adresses e-mail ni les numéros de téléphone, ainsi que les formules et les horaires libres de l’établissement.',
               'Resend, Inc. (États-Unis) : envoie les e-mails, comme la confirmation de la liste d’attente et les e-mails de réservation. Il reçoit l’adresse du destinataire et le contenu de l’e-mail. Nous passerons à un prestataire d’e-mail européen avant le lancement public.',
               'Mollie B.V. (Pays-Bas), une fois les paiements en service : traite les acomptes directement pour l’établissement.',
             ],
@@ -828,7 +828,7 @@ const fr = {
       {
         h: '8. Vos droits',
         blocks: [
-          `En vertu du RGPD, vous pouvez nous demander une copie de vos données, les faire rectifier ou effacer, limiter leur utilisation ou vous y opposer, les obtenir dans un format lisible par machine et retirer votre consentement à tout moment. Écrivez à ${c.dpo}. Nous répondons dans un délai d’un mois et gratuitement.`,
+          `En vertu du RGPD, vous pouvez nous demander une copie de vos données, leur rectification ou leur effacement, la limitation de leur traitement, vous opposer à leur traitement, les recevoir dans un format lisible par machine (portabilité) et retirer votre consentement à tout moment. Écrivez à ${c.dpo}. Nous répondons dans un délai d’un mois et gratuitement.`,
           'Vous pouvez également introduire une réclamation auprès d’une autorité de protection des données. La nôtre est l’Inspection estonienne de la protection des données (Andmekaitse Inspektsioon), Tatari 39, 10134 Tallinn, www.aki.ee. Vous pouvez aussi vous adresser à l’autorité du pays de l’UE où vous vivez ou travaillez, par exemple la CNIL en France ou l’Autorité de protection des données en Belgique.',
           'Nous ne prenons à votre sujet aucune décision automatisée produisant des effets juridiques ou des effets similaires importants.',
         ],
@@ -880,7 +880,7 @@ const fr = {
             list: [
               'tout ce qui est illégal, trompeur ou nuisible, ou qui porte atteinte aux droits d’autrui',
               'envoyer du spam via les e-mails de réservation',
-              'tenter de casser, surcharger ou contourner les limites du service',
+              'tenter de compromettre ou de surcharger le service, ou d’en contourner les limites',
               'revendre le service ou l’utiliser pour en créer un concurrent',
             ],
           },
@@ -995,7 +995,7 @@ const fr = {
       {
         h: '10. Restitution et suppression',
         blocks: [
-          'Vous pouvez exporter à tout moment les données de votre établissement : réservations, clients et une sauvegarde complète. Lorsque le service pour votre établissement prend fin, nous supprimons ses données dans un délai de 30 jours, sauf si le droit de l’UE ou d’un État membre nous oblige à les conserver. Les copies dans les sauvegardes sont supprimées à l’expiration de ces sauvegardes, au plus tard 30 jours plus tard. Sur demande, nous confirmons la suppression par écrit.',
+          'Vous pouvez exporter à tout moment les données de votre établissement : réservations, clients et une sauvegarde complète. Lorsque le service pour votre établissement prend fin, nous supprimons ses données dans un délai de 30 jours, sauf si le droit de l’UE ou d’un État membre nous oblige à les conserver. Les copies dans les sauvegardes sont supprimées à l’expiration de ces sauvegardes, au plus tard 30 jours après. Sur demande, nous confirmons la suppression par écrit.',
         ],
       },
       {
@@ -1035,12 +1035,12 @@ const fr = {
         blocks: [
           {
             list: [
-              'Scaleway SAS, France : hébergement de nos serveurs, de la base de données (Eurobase, notre propre plateforme), du stockage de fichiers et des sauvegardes ; lorsqu’il est activé, le modèle d’IA de la recherche en texte libre.',
+              'Scaleway SAS, France : hébergement de nos serveurs, de la base de données (Eurobase, notre propre plateforme), du stockage de fichiers et des sauvegardes ; lorsque cette option est activée, l’exécution du modèle d’IA de la recherche en texte libre.',
               'Resend, Inc., États-Unis : envoi des e-mails à vos clients et à votre équipe (adresse du destinataire et contenu de l’e-mail). Clauses contractuelles types de l’UE. Nous prévoyons de passer à un prestataire d’e-mail européen avant le lancement public.',
               'Features & Labels, Inc. (fal.ai), États-Unis : le modèle d’IA de la recherche en texte libre du widget de réservation. Il reçoit le texte saisi par un client, sans les adresses e-mail ni les numéros de téléphone, ainsi que vos formules et vos horaires libres. Clauses contractuelles types de l’UE.',
             ],
           },
-          'Acomptes : si vous demandez des acomptes, les clients paient sur votre propre compte Mollie. Mollie B.V. est votre prestataire de paiement en vertu de votre propre contrat avec Mollie, et non notre sous-traitant ultérieur.',
+          'Acomptes : si vous demandez des acomptes, les clients paient sur votre propre compte Mollie. Mollie B.V. est votre prestataire de services de paiement en vertu de votre propre contrat avec Mollie, et non notre sous-traitant ultérieur.',
         ],
       },
     ],

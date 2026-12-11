@@ -6,7 +6,7 @@
     },
     "request_received": {
       "subject": "Nous avons bien reçu votre demande : {date}, {time}",
-      "body": "Bonjour {name},\n\nmerci pour votre demande. Elle n'est pas encore confirmée : nous la vérifions et revenons vers vous rapidement.\n\n{details}\n\n{manage}\n\nCordialement,\n{venue}"
+      "body": "Bonjour {name},\n\nmerci pour votre demande. Elle n'est pas encore confirmée : nous l'examinons et vous répondrons rapidement.\n\n{details}\n\n{manage}\n\nCordialement,\n{venue}"
     },
     "request_accepted": {
       "subject": "Confirmé : votre réservation chez {venue} le {date}",
@@ -66,7 +66,7 @@
     },
     "platform_welcome": {
       "subject": "Bienvenue sur {brand}, {venue} est prêt",
-      "body": "Bonjour,\n\nmerci pour votre inscription ! Votre établissement {venue} est configuré avec une période d'essai de {days} jours : vous pouvez tout essayer, le planning des réservations, le widget de réservation et les réglages des e-mails.\n\nLes e-mails à vos clients et à votre équipe sont envoyés avec un abonnement payant.\n\n{button}\n\nDes questions ? Répondez simplement à cet e-mail.\nL'équipe {brand}"
+      "body": "Bonjour,\n\nmerci pour votre inscription ! Votre établissement {venue} est configuré avec une période d'essai de {days} jours : vous pouvez tout essayer, le planning des réservations, le widget de réservation et les réglages des e-mails.\n\nLes e-mails à vos clients et à votre équipe ne sont envoyés qu'avec un abonnement payant.\n\n{button}\n\nDes questions ? Répondez simplement à cet e-mail.\nL'équipe {brand}"
     },
     "platform_trial_ending": {
       "subject": "Votre période d'essai {brand} se termine le {trial_end}",
@@ -86,7 +86,7 @@
     },
     "transfer_details": {
       "subject": "Votre réservation chez {venue} : merci de virer {deposit}",
-      "body": "Bonjour {name},\n\nmerci pour votre réservation ! Nous la gardons pour vous jusqu'à réception de votre acompte de {deposit}. Merci de le virer d'ici le {due} sur ce compte :\n\n{bank}\n\nVeuillez indiquer exactement cette référence afin que nous puissions identifier votre paiement. Dès réception, vous recevrez votre confirmation.\n\n{details}\n\n{manage}\n\nÀ bientôt,\n{venue}"
+      "body": "Bonjour {name},\n\nmerci pour votre réservation ! Nous la gardons pour vous jusqu'à réception de votre acompte de {deposit}. Merci de le virer d'ici le {due} sur ce compte :\n\n{bank}\n\nVeuillez indiquer exactement cette référence afin que nous puissions identifier votre paiement. Vous recevrez votre confirmation dès son arrivée.\n\n{details}\n\n{manage}\n\nÀ bientôt,\n{venue}"
     },
     "transfer_reminder": {
       "subject": "Rappel : acompte pour votre réservation du {date}",
@@ -164,8 +164,8 @@
     "guests_short": "{n} personnes",
     "open_app": "Ouvrir {brand}",
     "role_admin": "administrateur",
-    "role_book": "membre de l'équipe (réserver)",
-    "role_view": "membre de l'équipe (consulter)",
+    "role_book": "membre de l'équipe (Réserver)",
+    "role_view": "membre de l'équipe (Consulter)",
     "platform_footer": "Envoyé par {brand}.",
     "sample_subject": "Des nouvelles de l'équipe",
     "sample_message": "Ceci est un message d'exemple.\n\nIl peut comporter plusieurs paragraphes.",

@@ -766,7 +766,7 @@
             {#each { length: slotGhosts } as _}<span class="slot ghost-slot" aria-hidden="true">00:00</span>{/each}
           </div>
           {#if ghostMore}<span class="more-times ghost-more" aria-hidden="true">…</span>{/if}
-          <p class="total" aria-hidden="true">{t('total')}: <strong>…</strong></p>
+          <p class="total" aria-hidden="true">{t('total')}{t('colon')} <strong>…</strong></p>
         {:else if slots.length}
           <div class="slots" bind:this={grid}>
             {#each slots.slice(0, shown) as s}
@@ -779,8 +779,8 @@
           {#if quoteError}
             <p class="error" role="alert">{t('priceUnavailable')}</p>
           {:else}
-            <p class="total">{t('total')}: <strong>{priceReady ? money(quote.total, currentLang) : '…'}</strong>
-              {#if priceReady && quote.deposit}· {t('deposit')}: {money(quote.deposit, currentLang)}{/if}</p>
+            <p class="total">{t('total')}{t('colon')} <strong>{priceReady ? money(quote.total, currentLang) : '…'}</strong>
+              {#if priceReady && quote.deposit}· {t('deposit')}{t('colon')} {money(quote.deposit, currentLang)}{/if}</p>
           {/if}
         {:else}
           <p class="muted">{t('noSlots')}</p>
@@ -824,8 +824,8 @@
             </tbody>
           </table>
         {/if}
-        <p class="total">{t('total')}: <strong>{priceReady ? money(quote.total, currentLang) : '…'}</strong>
-          {#if priceReady && quote.deposit}· {t('deposit')}: {money(quote.deposit, currentLang)}{/if}</p>
+        <p class="total">{t('total')}{t('colon')} <strong>{priceReady ? money(quote.total, currentLang) : '…'}</strong>
+          {#if priceReady && quote.deposit}· {t('deposit')}{t('colon')} {money(quote.deposit, currentLang)}{/if}</p>
         <h3>{t('yourDetails')}</h3>
         <form onsubmit={submit} novalidate>
           <label class="field"><span class="label">{t('name')}</span><input autocomplete="name" bind:value={form.name} required /></label>
@@ -910,7 +910,7 @@
             <p class="notice" role="status">{t('cancelledText')}{#if mb.refundDue} {t('refundText', { amount: money(mb.refundDue, currentLang) })}{/if}</p>
           {/if}
           <p class="summary">{t('summary', { offer: name(mOffer?.name), guests: mb.guests, date: day(mb.start, v.timeZone, currentLang), start: time(mb.start, v.timeZone, currentLang, v.timeFormat), end: time(mb.end, v.timeZone, currentLang, v.timeFormat) })}</p>
-          <p class="muted">{mb.transfer?.chosen ? t('status_awaiting_transfer') : t(`status_${mb.status}`)} · {t('total')}: {money(mb.price, currentLang)}{#if mb.deposit && !mb.transfer?.chosen} · {t('deposit')}: {money(mb.deposit, currentLang)}{/if}</p>
+          <p class="muted">{mb.transfer?.chosen ? t('status_awaiting_transfer') : t(`status_${mb.status}`)} · {t('total')}{t('colon')} {money(mb.price, currentLang)}{#if mb.deposit && !mb.transfer?.chosen} · {t('deposit')}{t('colon')} {money(mb.deposit, currentLang)}{/if}</p>
           {#if mb.status !== 'cancelled'}
             <ul class="deadlines">
               <li>{!mb.changeDeadline ? t('changeOffline') : canChange ? t('changeUntil', { when: when(mb.changeDeadline) }) : t('changeClosed')}</li>
@@ -965,7 +965,7 @@
             {:else}
               <p class="muted">{t('noSlots')}</p>
             {/if}
-            {#if mChosen && mQuote}<p class="total">{t('newTotal')}: <strong>{money(mQuote.total, currentLang)}</strong></p>{/if}
+            {#if mChosen && mQuote}<p class="total">{t('newTotal')}{t('colon')} <strong>{money(mQuote.total, currentLang)}</strong></p>{/if}
             {#if mError}<p class="error" role="alert">{mError}</p>{/if}
             <div class="actions">
               <button type="button" class="ghost" onclick={() => { mMode = 'view'; mError = ''; }}>{t('back')}</button>

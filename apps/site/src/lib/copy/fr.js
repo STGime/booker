@@ -51,13 +51,13 @@ export default {
     failed: 'La démo n’a pas pu être chargée pour le moment.',
   },
   ask: {
-    button: 'Posez-nous vos questions !',
+    button: 'Une question ?',
     title: 'Votre question',
     intro: 'Nous répondons par e-mail, en général le jour même.',
     email: 'Votre e-mail',
     placeholder: 'Que souhaitez-vous savoir ?',
     send: 'Envoyer',
-    sending: 'Envoi …',
+    sending: 'Envoi…',
     cancel: 'Annuler',
     sent: 'Merci ! Nous vous répondrons par e-mail.',
     another: 'Poser une autre question',
@@ -71,7 +71,7 @@ export default {
     title: 'Essayez l’application maintenant, accédez-y en avant-première',
     lead: `Laissez votre e-mail et confirmez-le : vous recevez un accès pour essayer ${B} tout de suite avec votre propre copie d’un établissement de démonstration. Nous ouvrons ${B} aux établissements progressivement et vous écrirons lorsque ce sera votre tour.`,
     email: 'Votre e-mail',
-    placeholder: 'vous@votre-etablissement.fr',
+    placeholder: 'vous@votre-etablissement.com',
     kind: 'Votre établissement (facultatif)',
     kindNone: 'Choisir…',
     kinds: {
@@ -128,7 +128,7 @@ export default {
   pages: {
     home: {
       title: `${B} : réservation pour bowling, minigolf et salles de fête`,
-      description: `Vos clients réservent pistes, parcours et forfaits en ligne, uniquement aux horaires possibles. Pas de frais par réservation, données dans l’UE.`,
+      description: `Réservation en ligne de pistes, parcours et forfaits, aux seuls horaires possibles ; la journée sur un écran. Sans frais par réservation, données dans l’UE.`,
       eyebrow: 'Pour bowlings, minigolfs, centres d’activités et salles de fête',
       h1: 'Des réservations qui s’adaptent à votre établissement, et non l’inverse.',
       lead: 'Vos clients réservent en ligne des pistes, des parcours et des forfaits anniversaire complets, et ne voient que les horaires réellement possibles. Votre équipe voit la journée sur un seul écran, prend les réservations téléphoniques en quelques secondes et déplace tout d’un glisser-déposer.',
@@ -145,17 +145,17 @@ export default {
       seeLabel: 'Comment ça marche',
       seeTitle: 'De vos pistes à un samedi complet',
       see: [
-        { img: 'widget', h: 'Vos clients réservent sur votre site', p: 'Le widget affiche vos formules et forfaits, et uniquement les heures de début réellement possibles pour le groupe, avec le prix immédiatement. Pas d’appels, pas de doubles réservations.', alt: 'Le widget de réservation : un forfait pour 6 personnes le samedi avec les heures de début libres et le prix total' },
+        { img: 'widget', h: 'Vos clients réservent sur votre site', p: 'Le widget affiche vos formules et forfaits, et uniquement les heures de début réellement possibles pour le groupe, avec le prix affiché tout de suite. Pas d’appels, pas de doubles réservations.', alt: 'Le widget de réservation : un forfait pour 6 personnes le samedi avec les heures de début libres et le prix total' },
         { img: 'resources', h: 'Configurez ce qui se réserve', p: 'Pistes, tables, minigolf et laser comme ressources. Chaque type a sa propre grille de départs et sa capacité : le widget ne propose que ce qui fonctionne réellement.', alt: 'Réglages : pistes de bowling et tables de fête avec leurs unités et capacités' },
         { img: 'package', h: 'Combinez-les en forfaits', p: 'Bowling, puis minigolf, puis laser, l’un après l’autre : un forfait, un prix, une réservation. Chaque élément est réservé en même temps.', alt: 'Un forfait bowling, minigolf et laser avec les heures de début et les durées de chaque élément' },
-        { img: 'dayplan', h: 'Toute la journée d’un coup d’œil', p: 'Chaque piste, table et parcours sur une ligne, chaque réservation comme une barre. Cliquez sur un créneau libre pour réserver, faites glisser une réservation pour la déplacer.', alt: 'Le planning d’un samedi chargé : les réservations en barres aux couleurs des pistes et des tables, les forfaits rayés des deux, et la semaine au-dessus colorée selon le taux de remplissage' },
-        { img: 'guests', h: 'Connaissez vos habitués', p: 'Visites, dépenses, étiquettes et notes par client, à partir de leurs réservations. L’équipe voit qui vient et ce dont ils ont besoin.', alt: 'La liste des clients avec un habitué ouvert : visites, étiquettes, une note et les réservations à venir' },
+        { img: 'dayplan', h: 'Toute la journée d’un coup d’œil', p: 'Chaque piste, table et parcours sur une ligne, chaque réservation comme une barre. Cliquez sur un créneau libre pour réserver, faites glisser une réservation pour la déplacer.', alt: 'Le planning d’un samedi chargé : les réservations en barres aux couleurs des pistes et des tables, les forfaits rayés aux couleurs des deux, et la semaine au-dessus colorée selon le taux de remplissage' },
+        { img: 'guests', h: 'Connaissez vos habitués', p: 'Visites, dépenses, étiquettes et notes par client, à partir de leurs réservations. L’équipe voit qui vient et ce dont chacun a besoin.', alt: 'La liste des clients avec un habitué ouvert : visites, étiquettes, une note et les réservations à venir' },
       ],
       jobsTitle: 'Trois choses qu’il fait toute la journée',
       jobs: [
         {
           h: 'En ligne, uniquement des horaires réservables',
-          p: 'Chaque type de ressource a sa propre grille de départs, que vous définissez : par exemple les pistes à l’heure ou à la demi-heure, le minigolf toutes les 15 minutes. Le widget ne propose un horaire que si tout ce dont la réservation a besoin est libre : pas de rappels, pas de doubles réservations.',
+          p: 'Chaque type de ressource a sa propre grille de départs, que vous définissez : par exemple les pistes à l’heure ou à la demi-heure, le minigolf toutes les 15 minutes. Le widget ne propose un horaire que si tout ce dont la réservation a besoin est libre : pas besoin de rappeler les clients, pas de doubles réservations.',
         },
         {
           h: 'Une seule réservation pour toute la fête',
@@ -185,10 +185,10 @@ export default {
       compareTitle: 'Vous venez d’un autre système ?',
       compareText: 'En quoi nous différons des systèmes de réservation habituels.',
       faq: [
-        { q: `Qu’est-ce que ${B} ?`, a: `${B} est un système de réservation pour les établissements de loisirs : un widget de réservation en ligne pour votre site et un planning du jour pour votre équipe. Il est conçu pour les bowlings, les minigolfs et les établissements fluo, le laser game, les escape games et les salles de fête, et gère aussi les tables de restaurant.` },
+        { q: `Qu’est-ce que ${B} ?`, a: `${B} est un système de réservation pour les établissements de loisirs : un widget de réservation en ligne pour votre site et un planning du jour pour votre équipe. Il est conçu pour les bowlings, les minigolfs (y compris fluo), le laser game, les escape games et les salles de fête, et gère aussi les tables de restaurant.` },
         { q: 'Les clients peuvent-ils réserver plusieurs choses à la fois ?', a: 'Oui. Un forfait peut utiliser plusieurs types de ressources à des horaires différents, par exemple une table de fête pour trois heures et deux pistes de bowling pendant deux d’entre elles. Il se réserve en une fois, avec une seule confirmation.' },
-        { q: 'Prenez-vous des frais par réservation ?', a: 'Non. Basic et Pro ont un prix mensuel fixe. Il n’y a ni commission ni frais par réservation ou par personne.' },
-        { q: 'Où les données sont-elles stockées ?', a: 'Dans l’UE : sur Eurobase, hébergé par Scaleway en France. L’opérateur, Eurobase OÜ, est une entreprise européenne. Les e-mails de confirmation passent pour l’instant par Resend ; nous les transférons à un prestataire d’e-mail européen avant le lancement public.' },
+        { q: 'Facturez-vous des frais par réservation ?', a: 'Non. Basic et Pro ont un prix mensuel fixe. Il n’y a ni commission ni frais par réservation ou par personne.' },
+        { q: 'Où les données sont-elles stockées ?', a: 'Dans l’UE : sur Eurobase, hébergé par Scaleway en France. L’opérateur, Eurobase OÜ, est une entreprise européenne. Les e-mails de confirmation passent pour l’instant par Resend ; nous passerons à un prestataire d’e-mail européen avant le lancement public.' },
         { q: 'Est-ce que ça fonctionne sur tablette ou téléphone ?', a: 'Oui. Le planning du jour et les réglages fonctionnent sur ordinateur, tablette et téléphone, et le widget s’adapte à votre site.' },
         { q: 'Quand puis-je commencer ?', a: 'Nous ouvrons l’accès aux établissements progressivement. Rejoignez la liste d’attente et nous vous écrirons lorsque ce sera votre tour.' },
         { q: 'Puis-je utiliser le format 12 heures ?', a: 'Les heures s’affichent par défaut au format 16:30. Un établissement peut passer au format 12 heures dans ses réglages.' },
@@ -203,7 +203,7 @@ export default {
         {
           h: 'Réservation en ligne',
           items: [
-            { h: 'Un widget pour votre site', p: 'Une ligne de code. Il reprend vos couleurs, vos angles et votre police, en clair ou en sombre, en français, en anglais ou en allemand.' },
+            { h: 'Un widget pour votre site', p: 'Une ligne de code. Il reprend vos couleurs, l’arrondi des angles et votre police, en clair ou en sombre, en français, en anglais ou en allemand.' },
             { h: 'Uniquement des horaires possibles', p: 'Les heures de début viennent de la grille de chaque ressource. Un horaire n’est proposé que si chaque élément de la réservation est libre, marges et horaires d’ouverture compris.' },
             { h: 'Forfaits sur plusieurs ressources', p: 'Table plus pistes, salles plus parcours. Chaque élément peut commencer plus tard et durer plus ou moins longtemps. Tout ou rien.' },
             { h: 'Catégories de personnes et suppléments', p: 'Prix par personne, par réservation, à l’heure ou par ressource. Enfants et adultes à des prix différents. Suppléments comme les boissons ou les chaussures.' },
@@ -254,7 +254,7 @@ export default {
             { h: 'Des coûts prévisibles', p: 'Un prix mensuel fixe. Un mois de décembre chargé coûte autant qu’un mois de février calme.' },
             { h: 'Les fêtes réservées en ligne', p: 'Les forfaits sur plusieurs ressources étaient les réservations qui demandaient toujours un appel. Désormais, les clients peuvent les réserver en ligne.' },
             { h: 'Vos données, dans l’UE', p: 'Stockées en France, opérées par une entreprise européenne. Plus simple à expliquer à vos clients et à votre délégué à la protection des données.' },
-            { h: 'Pas d’enfermement', p: 'Exportez vos clients, réservations et réglages à tout moment.' },
+            { h: 'Aucune dépendance', p: 'Exportez vos clients, réservations et réglages à tout moment.' },
           ],
         },
         {
@@ -262,7 +262,7 @@ export default {
           items: [
             { h: 'Un seul écran pour la journée', p: 'Qui vient quand, sur quelle piste, et ce qu’ils ont réservé. Plus de cahier papier à côté de la caisse.' },
             { h: 'Pas de doubles réservations', p: 'Les mêmes règles vérifient les réservations en ligne et par téléphone, même quand deux personnes réservent au même moment.' },
-            { h: 'Le bon accès pour chacun', p: 'Les extras voient la journée sans pouvoir modifier les réglages.' },
+            { h: 'Le bon accès pour chacun', p: 'Le personnel temporaire voit la journée sans pouvoir modifier les réglages.' },
           ],
         },
         {
@@ -277,18 +277,18 @@ export default {
     },
     pricing: {
       title: `Tarifs : Démo gratuite, Basic et Pro sans frais par réservation | ${B}`,
-      description: `Tarifs ${B} pour les établissements de loisirs : offre Démo gratuite, Basic et Pro à prix mensuel fixe. Ni commission, ni frais par réservation.`,
+      description: `Tarifs ${B} pour les loisirs : offre Démo gratuite, Basic et Pro à prix mensuel fixe. Ni commission, ni frais par réservation ou par personne.`,
       h1: 'Tarifs',
       lead: 'Un prix mensuel fixe par établissement. Pas de commission, pas de frais par réservation, pas de frais par personne.',
       note: 'Ce sont les prix prévus pour le début de l’accès anticipé. Les établissements de la liste d’attente les voient confirmés avant de payer quoi que ce soit.',
       plans: [
-        { name: 'Demo', price: '0 €', per: 'gratuit', lead: 'Essayez avec votre propre établissement, sans e-mails aux clients.', cta: 'Rejoindre la liste d’attente' },
+        { name: 'Démo', price: '0 €', per: 'gratuit', lead: 'Essayez avec votre propre établissement, sans e-mails aux clients.', cta: 'Rejoindre la liste d’attente' },
         { name: 'Basic', price: '29 €', per: 'par mois, HT', lead: 'Pour un établissement avec réservation en ligne.', cta: 'Rejoindre la liste d’attente', featured: true },
-        { name: 'Pro', price: '59 €', per: 'par mois, HT', lead: 'Avec recherche IA, API et davantage de personnes.', cta: 'Rejoindre la liste d’attente' },
+        { name: 'Pro', price: '59 €', per: 'par mois, HT', lead: 'Avec recherche IA, API et davantage de membres d’équipe.', cta: 'Rejoindre la liste d’attente' },
       ],
       rows: [
         { label: 'Réservations en ligne', values: ['30 par mois', 'illimitées', 'illimitées'] },
-        { label: 'Ressources (pistes, tables, salles …)', values: ['jusqu’à 4', 'illimitées', 'illimitées'] },
+        { label: 'Ressources (pistes, tables, salles…)', values: ['jusqu’à 4', 'illimitées', 'illimitées'] },
         { label: 'Forfaits, grilles de départs, réservations récurrentes', values: [true, true, true] },
         { label: 'Planning du jour, fiches clients, export et effacement RGPD', values: [true, true, true] },
         { label: 'Membres de l’équipe', values: ['1', '5', 'illimités'] },
@@ -300,8 +300,8 @@ export default {
         { label: 'Frais par réservation', values: ['aucun', 'aucun', 'aucun'] },
       ],
       faq: [
-        { q: 'Y a-t-il une durée minimale ?', a: 'Basic et Pro sont mensuels. Un paiement annuel sera proposé avec deux mois offerts.' },
-        { q: 'Que deviennent les acomptes ?', a: 'Dès que les paiements seront en service, les acomptes iront directement sur votre propre compte Mollie. Nous ne détenons jamais votre argent et ne prenons aucune part.' },
+        { q: 'Y a-t-il une durée minimale ?', a: 'Basic et Pro sont sans engagement, au mois. Un paiement annuel sera proposé avec deux mois offerts.' },
+        { q: 'Que deviennent les acomptes ?', a: 'Dès que les paiements seront en service, les acomptes iront directement sur votre propre compte Mollie. Nous ne détenons jamais votre argent et ne prélevons aucune commission.' },
         { q: 'Plusieurs établissements ?', a: 'Chaque établissement a sa propre offre. Plusieurs établissements peuvent partager un même compte d’équipe.' },
       ],
     },
@@ -316,7 +316,7 @@ export default {
         ['Serveurs de l’application, du widget et de l’API', 'Scaleway Serverless Containers', 'Paris, France'],
         ['Recherche IA en texte libre', 'Modèle de Mistral AI, exécuté par Scaleway', 'France'],
         ['Acomptes (bientôt disponible)', 'Mollie, sur votre propre compte', 'Pays-Bas'],
-        ['E-mails aux clients et aux équipes', 'Resend, pour l’instant', 'États-Unis ; transfert vers un prestataire européen avant le lancement'],
+        ['E-mails aux clients et aux équipes', 'Resend, pour l’instant', 'États-Unis ; passage à un prestataire européen avant le lancement'],
       ],
       points: [
         { h: 'Opéré par une entreprise européenne', p: `${B} est un service d’Eurobase OÜ, immatriculée à Tallinn, en Estonie. Pas de maison mère hors de l’UE.` },
@@ -325,7 +325,7 @@ export default {
         { h: 'Pas d’entraînement d’IA', p: 'Nous n’utilisons pas vos réservations ni les données de vos clients pour entraîner des modèles d’IA. La recherche IA lit uniquement ce que le client écrit et vos formules.' },
         { h: 'Exporter et effacer', p: 'Exportez ou effacez les données d’un client, doublons fusionnés compris. Exportez tout votre établissement sous forme de fichier de sauvegarde à tout moment.' },
       ],
-      honest: 'Pourquoi nous disons « pour l’instant » à propos des e-mails : Resend est une entreprise américaine. Les e-mails, qui contiennent le nom des clients et les détails de réservation, transitent par elle dans le cadre des clauses contractuelles types de l’UE. Nous voulons que cette dernière partie soit aussi dans l’UE et la transférons avant le lancement public.',
+      honest: 'Pourquoi nous disons « pour l’instant » à propos des e-mails : Resend est une entreprise américaine. Les e-mails, qui contiennent le nom des clients et les détails de réservation, transitent par elle dans le cadre des clauses contractuelles types de l’UE. Nous voulons que cette dernière partie soit aussi dans l’UE et changerons de prestataire avant le lancement public.',
     },
     compare: {
       title: `${B} comparé aux autres systèmes de réservation`,
@@ -367,7 +367,7 @@ export default {
     },
     'vs-b': {
       title: `Réservation sans frais par réservation : ${B} comparé`,
-      description: `${B} comparé à une plateforme qui prélève des frais sur chaque réservation : chez nous, ni frais de réservation ni par billet, un prix mensuel fixe.`,
+      description: `${B} comparé à une plateforme qui prélève des frais sur chaque réservation : chez nous, ni frais de réservation ni frais par billet, un prix mensuel fixe.`,
       h1: `${B} vs Fournisseur B`,
       lead: 'Le Fournisseur B représente une grande plateforme de réservation pour les loisirs, les visites et les cours, avec de nombreux canaux de vente. Ce type de plateforme ajoute souvent des frais sur chaque réservation. Pas nous.',
       them: [
@@ -478,7 +478,7 @@ export default {
     },
     terms: {
       title: `Conditions d’utilisation | ${B}`,
-      description: `Les règles d’utilisation de ${B} pour les établissements, en termes simples : accès anticipé, équipe, données clients, prix, responsabilité.`,
+      description: `Les règles d’utilisation de ${B}, en termes simples : accès anticipé, équipe, données clients, prix, responsabilité et droit applicable.`,
     },
     dpa: {
       title: `Accord de traitement des données | ${B}`,

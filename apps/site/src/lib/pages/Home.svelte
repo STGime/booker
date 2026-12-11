@@ -9,10 +9,16 @@
   const p = (k) => path(k, lang);
   // product screenshots (static/shots, made from the demo venue): sizes
   // screenshots exist per language in SHOT_LANGS; others show the English ones
-  const SHOT_LANGS = ['en', 'de'];
+  const SHOT_LANGS = ['en', 'de', 'fr'];
   const shotLang = () => (SHOT_LANGS.includes(lang) ? lang : 'en');
   const size = (img) => (Array.isArray(SHOT[img]) ? SHOT[img] : SHOT[img][shotLang()]);
-  const SHOT = { widget: { en: [1120, 1372], de: [1120, 1454] }, resources: [1600, 1660], package: [1600, 1252], dayplan: [1600, 1000], guests: [1600, 1000] };
+  const SHOT = {
+    widget: { en: [1120, 1372], de: [1120, 1454], fr: [1120, 1456] },
+    resources: { en: [1600, 1660], de: [1600, 1660], fr: [1536, 1660] },
+    package: { en: [1600, 1252], de: [1600, 1252], fr: [1398, 1089] },
+    dayplan: [1600, 1000],
+    guests: [1600, 1000],
+  };
 </script>
 
 <section class="hero">
