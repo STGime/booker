@@ -17,7 +17,7 @@ RUN cd apps/widget && npm run build && cd ../admin && npm run build && cd ../sit
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 # Where /v1/ goes (set per environment; the default suits docker run locally).
-ENV API_UPSTREAM=http://host.docker.internal:8080 PROXY_SECRET= SITE_URL= SITE_INDEX=
+ENV API_UPSTREAM=http://host.docker.internal:8080 PROXY_SECRET= SITE_URL= SITE_INDEX= REDIRECT_HOST=redirect.invalid
 COPY deploy/docker/web.nginx.conf.template /etc/nginx/templates/default.conf.template
 # Optional login in front of the admin app (BASIC_AUTH_HTPASSWD, set on staging).
 COPY --chmod=755 deploy/docker/web-basic-auth.envsh /docker-entrypoint.d/15-basic-auth.envsh

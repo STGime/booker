@@ -10,6 +10,13 @@ map $http_x_forwarded_for $client_ip {
     default $remote_addr;
 }
 
+# Another domain of the site (WEB_DOMAIN_REDIRECT, e.g. the bare domain):
+# everything there goes on to the site's own address.
+map $host $other_host {
+    "${REDIRECT_HOST}" 1;
+    default 0;
+}
+
 # The site's start page in German for browsers that put German first, unless
 # the visitor picked a language with the site's switch (cookie site_lang).
 map $http_accept_language $first_de {
@@ -34,6 +41,10 @@ server {
 
     add_header X-Content-Type-Options "nosniff" always;
     add_header Strict-Transport-Security "max-age=31536000" always;
+
+    if ($other_host) {
+        return 301 ${SITE_URL}$request_uri;
+    }
 
     # Scaleway's health check, which has no login.
     location = /healthz {
