@@ -276,8 +276,11 @@ func (w *view) bankRows() []row {
 
 func (w *view) date(t time.Time) string {
 	wd := catalog[w.lang].Weekdays[t.Weekday()]
-	if w.lang == "de" {
+	switch w.lang {
+	case "de":
 		return fmt.Sprintf("%s, %s", wd, t.Format("02.01.2006"))
+	case "fr":
+		return fmt.Sprintf("%s %s", wd, t.Format("02/01/2006"))
 	}
 	return fmt.Sprintf("%s %s", wd, t.Format("02/01/2006"))
 }
@@ -298,8 +301,11 @@ func (w *view) money(cents int64) string {
 	whole, frac := cents/100, cents%100
 	digits := fmt.Sprint(whole)
 	sep, dec := ",", "."
-	if w.lang == "de" {
+	switch w.lang {
+	case "de":
 		sep, dec = ".", ","
+	case "fr":
+		sep, dec = "\u202f", "," // narrow no-break space: 1 234,50 €
 	}
 	var b strings.Builder
 	for i, r := range digits {
@@ -312,8 +318,11 @@ func (w *view) money(cents int64) string {
 	if neg {
 		n = "-" + n
 	}
-	if w.lang == "de" {
+	switch w.lang {
+	case "de":
 		return n + " €"
+	case "fr":
+		return n + "\u00a0€" // no-break space: 12,50 €
 	}
 	return "€" + n
 }

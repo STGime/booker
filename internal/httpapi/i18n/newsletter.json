@@ -24,5 +24,18 @@
     "unsubscribed": "Du bist abgemeldet und bekommst den Newsletter von {venue} nicht mehr.",
     "invalid": "Dieser Link ist nicht mehr gültig. Falls du noch einmal gebucht hast, nutze bitte den Link aus der neuesten E-Mail.",
     "error": "Da ist etwas schiefgelaufen. Bitte versuche es in ein paar Minuten noch einmal."
+  },
+  "fr": {
+    "title": "Newsletter de {venue}",
+    "title_plain": "Newsletter",
+    "ask_confirm": "Merci de confirmer que vous souhaitez recevoir la newsletter de {venue} à l'adresse {email}.",
+    "confirm": "Confirmer l'inscription",
+    "confirmed": "Merci, vous êtes inscrit(e) à la newsletter de {venue}.",
+    "ask_unsubscribe": "Voulez-vous désinscrire {email} de la newsletter de {venue} ?",
+    "unsubscribe": "Se désinscrire",
+    "unsubscribe_hint": "Vous avez changé d'avis ? Vous pouvez vous désinscrire à tout moment.",
+    "unsubscribed": "Vous êtes désinscrit(e). Vous ne recevrez plus la newsletter de {venue}.",
+    "invalid": "Ce lien n'est plus valable. Si vous avez réservé à nouveau, utilisez le lien du dernier e-mail.",
+    "error": "Une erreur s'est produite. Veuillez réessayer dans quelques minutes."
   }
 }

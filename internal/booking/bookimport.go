@@ -108,38 +108,38 @@ type BookingImportResult struct {
 }
 
 var cpBookingColumns = map[string][]string{
-	"id":       {"id", "buchungs-id", "booking id", "reservierungs-id"},
+	"id":       {"id", "buchungs-id", "booking id", "reservierungs-id", "id réservation", "n° de réservation"},
 	"date":     {"datum", "date"},
-	"time":     {"uhrzeit", "zeit", "time"},
-	"guests":   {"anzahl gäste", "gäste", "personen", "guests", "number of guests", "persons"},
-	"duration": {"dauer in minuten", "dauer", "duration in minutes", "duration"},
-	"area":     {"raum", "bereich", "area", "room"},
+	"time":     {"uhrzeit", "zeit", "time", "heure"},
+	"guests":   {"anzahl gäste", "gäste", "personen", "guests", "number of guests", "persons", "nombre de personnes", "personnes", "couverts"},
+	"duration": {"dauer in minuten", "dauer", "duration in minutes", "duration", "durée en minutes", "durée"},
+	"area":     {"raum", "bereich", "area", "room", "salle", "zone"},
 	"tables":   {"tisch", "tische", "table", "tables"},
-	"note":     {"notiz", "note"},
+	"note":     {"notiz", "note", "remarque", "commentaire"},
 	"status":   {"status"},
-	"online":   {"webformular", "web form", "webform"},
-	"deleted":  {"gelöscht?", "gelöscht", "deleted?", "deleted"},
-	"first":    {"vorname", "first name"},
-	"last":     {"nachname", "last name"},
-	"title":    {"titel", "title"},
-	"company":  {"firmenname", "company"},
-	"phone":    {"telefon", "phone"},
-	"email":    {"e-mail", "email"},
+	"online":   {"webformular", "web form", "webform", "formulaire web"},
+	"deleted":  {"gelöscht?", "gelöscht", "deleted?", "deleted", "supprimé ?", "supprimé"},
+	"first":    {"vorname", "first name", "prénom"},
+	"last":     {"nachname", "last name", "nom"},
+	"title":    {"titel", "title", "titre"},
+	"company":  {"firmenname", "company", "entreprise"},
+	"phone":    {"telefon", "phone", "téléphone"},
+	"email":    {"e-mail", "email", "courriel"},
 }
 
 // cpStatus maps CentralPlanner's booking states (labels and API names).
 func cpStatus(v string) string {
 	v = strings.Join(strings.Fields(strings.ToLower(v)), " ")
 	switch v {
-	case "akzeptiert", "bestätigt", "accepted", "confirmed", "erschienen", "angekommen", "arrived", "abgeschlossen", "completed", "platziert", "seated":
+	case "akzeptiert", "bestätigt", "accepted", "confirmed", "erschienen", "angekommen", "arrived", "abgeschlossen", "completed", "platziert", "seated", "acceptée", "accepté", "confirmée", "confirmé", "arrivé", "terminée":
 		return "confirmed"
-	case "angefragt", "anfrage", "offen", "neu", "unbestätigt", "requested", "request", "pending", "open", "new":
+	case "angefragt", "anfrage", "offen", "neu", "unbestätigt", "requested", "request", "pending", "open", "new", "demandée", "demande", "en attente", "nouvelle":
 		return "requested"
-	case "storniert", "abgesagt", "cancelled", "canceled", "gecancelt":
+	case "storniert", "abgesagt", "cancelled", "canceled", "gecancelt", "annulée", "annulé":
 		return "cancelled"
-	case "abgelehnt", "declined", "rejected":
+	case "abgelehnt", "declined", "rejected", "refusée", "refusé":
 		return "declined"
-	case "nicht erschienen", "no-show", "no show", "noshow", "no_show":
+	case "nicht erschienen", "no-show", "no show", "noshow", "no_show", "absent", "non présenté":
 		return "no_show"
 	}
 	return ""
@@ -611,9 +611,7 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 			Duration: d, Start: start, End: start.Add(time.Duration(d) * time.Minute), Name: name, Email: ib.Email, Phone: ib.Phone,
 			Notes: ib.Note, Lang: e.Venue().DefaultLang, ManageToken: newID() + newID(), CreatedAt: now, Status: store.Confirmed,
 			Source: "centralplanner"}
-		if b.Lang != "de" {
-			b.Lang = "en"
-		}
+		b.Lang = engine.NormLang(b.Lang)
 		b.GuestKey = follow(merged, GuestKey(b, cc))
 		if anyErased(erased, guestKeys(b, cc)) {
 			failed(ib, "erased")

@@ -172,10 +172,7 @@ func (s *Service) customer(ctx context.Context, p *store.Plan, venueName string,
 	if p.MollieCustomer != "" {
 		return p.MollieCustomer, nil
 	}
-	locale := "en_US"
-	if payer.Lang == "de" {
-		locale = "de_DE"
-	}
+	locale := mollieLocale(payer.Lang)
 	c, err := s.Mollie.CreateCustomer(ctx, mollie.CustomerCreateRequest{Name: venueName, Email: payer.Email, Locale: locale,
 		Metadata: map[string]string{"venue": p.ID, "product": brand.Get().Slug}}, mollie.WithIdempotencyKey("customer:"+p.ID))
 	if err != nil {
@@ -197,10 +194,7 @@ func (s *Service) firstPayment(ctx context.Context, p *store.Plan, venueName str
 	if purpose == PurposeMethod {
 		desc = fmt.Sprintf("%s – %s (new payment method)", brand.Get().Name, venueName)
 	}
-	locale := "en_US"
-	if payer.Lang == "de" {
-		locale = "de_DE"
-	}
+	locale := mollieLocale(payer.Lang)
 	req := mollie.PaymentCreateRequest{Amount: mollie.AmountFromCents(amount, t.Currency), Description: desc,
 		RedirectURL: s.returnURL(p.ID, purpose), WebhookURL: s.WebhookURL, CustomerID: cust, SequenceType: mollie.SequenceTypeFirst,
 		Locale: locale, Metadata: taxMeta(map[string]string{"venue": p.ID, "tier": t.ID, "purpose": purpose, "product": brand.Get().Slug}, price)}
@@ -779,4 +773,15 @@ func (s *Service) chargeback(ctx context.Context, p store.Plan, rec store.Billin
 	}
 	slog.Error("billing: chargeback", "venue", p.ID, "payment", pay.ID, "amount", rec.Amount)
 	return nil
+}
+
+// mollieLocale is the Mollie checkout language for a product language.
+func mollieLocale(lang string) string {
+	switch lang {
+	case "de":
+		return "de_DE"
+	case "fr":
+		return "fr_FR"
+	}
+	return "en_US"
 }

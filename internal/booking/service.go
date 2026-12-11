@@ -349,9 +349,7 @@ func (r *Request) validate() error {
 	if len(r.Notes) > 2000 || len(r.Name) > 200 || len(r.Email) > 254 || len(r.Phone) > 40 {
 		return fmt.Errorf("%w: text too long", ErrInvalid)
 	}
-	if r.Lang != "de" {
-		r.Lang = "en"
-	}
+	r.Lang = engine.NormLang(r.Lang)
 	if r.Channel != engine.Staff {
 		r.Resources = nil // guests can't choose lanes
 	}

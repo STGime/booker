@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
+	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/packages/brand"
@@ -29,7 +30,7 @@ var ErrLogin = errors.New("email or password not right")
 var demoTexts = func() map[string]map[string]string {
 	out := map[string]map[string]string{}
 	r := strings.NewReplacer("{brand}", brand.Get().Name)
-	for _, l := range []string{"en", "de"} {
+	for _, l := range engine.Langs {
 		b, err := i18nFS.ReadFile("i18n/" + l + ".json")
 		if err != nil {
 			panic(err)

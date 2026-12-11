@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/internal/waitlist"
@@ -201,10 +202,7 @@ func (a *API) demoQuestion(w http.ResponseWriter, r *http.Request) {
 	if pageRe.MatchString(in.Page) {
 		page = in.Page
 	}
-	lang := "en"
-	if in.Lang == "de" {
-		lang = "de"
-	}
+	lang := engine.NormLang(in.Lang)
 	if err := a.keepQuestion(r.Context(), p.Email, in.Message, page, lang, "demo"); err != nil {
 		fail(w, err)
 		return
@@ -275,10 +273,7 @@ func (a *API) siteQuestion(w http.ResponseWriter, r *http.Request) {
 			page = c
 		}
 	}
-	lang := "en"
-	if in.Lang == "de" {
-		lang = "de"
-	}
+	lang := engine.NormLang(in.Lang)
 	if err := a.keepQuestion(r.Context(), email, in.Message, page, lang, "site"); err != nil {
 		fail(w, err)
 		return

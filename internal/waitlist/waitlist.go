@@ -25,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/packages/brand"
@@ -69,7 +70,7 @@ type texts struct{ Subject, Hello, Ask, Button, After, NotYou, Footer string }
 
 var mailTexts = func() map[string]texts {
 	out := map[string]texts{}
-	for _, l := range []string{"en", "de"} {
+	for _, l := range engine.Langs {
 		b, err := i18nFS.ReadFile("i18n/" + l + ".json")
 		if err != nil {
 			panic(err)
@@ -139,12 +140,7 @@ func ID(email string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func lang(l string) string {
-	if l == "de" {
-		return "de"
-	}
-	return "en"
-}
+func lang(l string) string { return engine.NormLang(l) }
 
 // Join puts someone on the list (unconfirmed) and emails them the link.
 func (s *Service) Join(ctx context.Context, in Join) error {
@@ -255,9 +251,9 @@ func (s *Service) send(ctx context.Context, e store.WaitlistEntry, token string)
 }
 
 func (s *Service) link(l, token string) string {
-	path := "/waitlist/confirm"
-	if l == "de" {
-		path = "/de/warteliste/bestaetigen"
+	path := map[string]string{"de": "/de/warteliste/bestaetigen", "fr": "/fr/liste-attente/confirmer"}[l]
+	if path == "" {
+		path = "/waitlist/confirm"
 	}
 	return strings.TrimRight(s.SiteURL, "/") + path + "?t=" + token
 }
