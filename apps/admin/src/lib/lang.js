@@ -1,0 +1,25 @@
+// The product's languages and how each writes dates and numbers.
+export const LANGS = ['en', 'de', 'fr'];
+
+const LOCALES = { en: 'en-GB', de: 'de-DE', fr: 'fr-FR' };
+
+// locale for Intl formatting; `en` lets a caller pick its English locale.
+export const locale = (lang, en = 'en-GB') => (lang in LOCALES && lang !== 'en' ? LOCALES[lang] : en);
+
+// numDate: 05.12.2026 in German, 05/12/2026 in English and French.
+export const numDate = (y, m, d, lang) => (lang === 'de' ? `${d}.${m}.${y}` : `${d}/${m}/${y}`);
+
+// browserLang: the first of the browser's languages the product has.
+export function browserLang(nav = globalThis.navigator) {
+  for (const l of nav?.languages?.length ? nav.languages : [nav?.language]) {
+    const base = String(l || '').slice(0, 2).toLowerCase();
+    if (LANGS.includes(base)) return base;
+  }
+  return 'en';
+}
+
+// langName: the language's name in its own language, for pickers.
+export const langName = (l) => ({ en: 'English', de: 'Deutsch', fr: 'Français' })[l] || l;
+
+// sitePath: the website's start page in a language.
+export const sitePath = (lang) => (lang !== 'en' && LANGS.includes(lang) ? `/${lang}` : '/');

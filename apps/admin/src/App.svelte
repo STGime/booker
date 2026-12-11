@@ -1,4 +1,5 @@
 <script>
+  import { locale, numDate, browserLang, sitePath } from './lib/lang.js';
   import { adminClient, ApiError } from './lib/api.js';
   import { t as translate, languages } from './lib/i18n.js';
   import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget, todayIn, earliestStart } from './lib/timeline.js';
@@ -39,7 +40,7 @@
   let apiUrl = $state(saved('admin.api', import.meta.env.DEV ? 'http://localhost:8080' : location.origin));
   let venueId = $state(saved('admin.venue', 'schwarzlicht-insel'));
   try { sessionStorage.removeItem('admin.token'); } catch {} // replaced by sign-in
-  let lang = $state(saved('admin.lang', navigator.language?.startsWith('de') ? 'de' : 'en'));
+  let lang = $state(saved('admin.lang', browserLang()));
   let connected = $state(false);
   // the staff device's local date until the venue's time zone is known
   let date = $state(openDate() || todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone));
@@ -67,7 +68,7 @@
   // trying the app (waiting list): an own copy of the demo venue, without
   // team, API keys, backups and GDPR tools; changes go with the session
   const demo = $derived(!!me?.demo);
-  const demoEnds = $derived(demo && myVenue?.trialEnds ? new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(myVenue.trialEnds)) : '');
+  const demoEnds = $derived(demo && myVenue?.trialEnds ? new Intl.DateTimeFormat(locale(lang), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(myVenue.trialEnds)) : '');
   const TOUR_KEY = 'admin.tourDone';
   let touring = $state(false);
   const tourSteps = [
@@ -173,7 +174,7 @@
   const fmtDay = (iso) => {
     if (!iso) return '';
     const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso)).split('-');
-    return lang === 'de' ? `${d}.${m}.${y}` : `${d}/${m}/${y}`;
+    return numDate(y, m, d, lang);
   };
   const isAdminOf = (id) => normRole(me?.venues?.find((v) => v.id === id)?.role) === 'admin';
 
@@ -223,7 +224,7 @@
   const tf = (min) => formatMinutes(min, fmt);
   const dateLabels = $derived({ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') });
   const name = (i18n) => i18n?.[lang] || i18n?.en || Object.values(i18n || {})[0] || '';
-  const money = (cents) => new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-GB', { style: 'currency', currency: 'EUR' }).format(cents / 100);
+  const money = (cents) => new Intl.NumberFormat(locale(lang), { style: 'currency', currency: 'EUR' }).format(cents / 100);
   const totals = $derived({
     n: day?.bookings?.length || 0,
     g: (day?.bookings || []).reduce((s, b) => s + b.guests, 0),
@@ -314,7 +315,7 @@
   const bookingFields = $derived((venue?.fields || []).filter((f) => f.for === 'booking'));
   const cleanFields = (v) => Object.fromEntries(Object.entries(v || {}).filter(([, x]) => String(x).trim() !== ''));
   const fieldText = (f, val) => (f.type === 'choice' ? name(f.options?.find((o) => o.id === val)?.name) || val : f.type === 'check' ? t('yes') : f.type === 'date' ? fmtDate(val) : val);
-  const fmtDate = (d) => { const [y, m, dd] = String(d).split('-'); return y && m && dd ? (lang === 'de' ? `${dd}.${m}.${y}` : `${dd}/${m}/${y}`) : d; };
+  const fmtDate = (d) => { const [y, m, dd] = String(d).split('-'); return y && m && dd ? (numDate(y, m, dd, lang)) : d; };
   async function saveFields(p) {
     busy = true;
     try {
@@ -387,7 +388,7 @@
 
   // one line of a series report: "Tue 22.12. 19:00 – lanes taken"
   // the business date (a 01:00 start after a Saturday night stays Saturday)
-  const occDate = (d) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+  const occDate = (d) => new Intl.DateTimeFormat(locale(lang), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
   const occTime = (o) => tf(minuteOf(o.start, tz, o.date));
 
   // ---- block ----
@@ -463,7 +464,7 @@
       p.mailMsg = errText(e);
     }
   }
-  const mailTime = (iso) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: venue?.timeFormat === '12h' ? 'h12' : 'h23', timeZone: tz }).format(new Date(iso));
+  const mailTime = (iso) => new Intl.DateTimeFormat(locale(lang), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: venue?.timeFormat === '12h' ? 'h12' : 'h23', timeZone: tz }).format(new Date(iso));
 
   // ---- attachments ----
   async function loadFiles(p) {
@@ -574,7 +575,7 @@
     return { row, left: ((from - rng.from) / span) * 100, width: ((to - from) / span) * 100, label: tf(drag.preview.start) };
   });
 
-  const dateLabel = (d) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+  const dateLabel = (d) => new Intl.DateTimeFormat(locale(lang), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
 
   async function saveMove() {
     busy = true;
@@ -781,7 +782,7 @@
     <section class="testing">
       <h2>{t('testingTitle')}</h2>
       <p>{t('testingLead')}</p>
-      <p class="row"><a class="btn primary" href={lang === 'de' ? '/de#demo' : '/#demo'}>{t('testingDemo')}</a> <a class="btn" href={lang === 'de' ? '/de#waitlist' : '/#waitlist'}>{t('testingWaitlist')}</a></p>
+      <p class="row"><a class="btn primary" href={`${sitePath(lang)}#demo`}>{t('testingDemo')}</a> <a class="btn" href={`${sitePath(lang)}#waitlist`}>{t('testingWaitlist')}</a></p>
       <button class="link" onclick={signOut}>{t('signOut')}</button>
     </section>
   {:else if creating}

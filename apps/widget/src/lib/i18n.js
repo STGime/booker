@@ -1,7 +1,8 @@
 import en from '../i18n/en.json';
 import de from '../i18n/de.json';
+import fr from '../i18n/fr.json';
 
-export const messages = { en, de };
+export const messages = { en, de, fr };
 export const languages = Object.keys(messages);
 
 // English is the product default; a venue may set its own default, and the

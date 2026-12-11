@@ -1,4 +1,5 @@
 <script>
+  import { locale } from './lib/lang.js';
   // The platform area (superusers): venues and their plans, accounts
   // (suspend, message) and the platform's own emails.
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
@@ -213,7 +214,7 @@
     }
   }
   const replyLink = (q) => `mailto:${encodeURIComponent(q.email)}?subject=${encodeURIComponent(t('questionReplySubject'))}&body=${encodeURIComponent('\n\n> ' + q.message.replace(/\n/g, '\n> '))}`;
-  const fmtWhen = (iso) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+  const fmtWhen = (iso) => new Intl.DateTimeFormat(locale(lang), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 
   $effect(() => {
     if (sub === 'questions' && questions === null) loadQuestions();
@@ -224,7 +225,7 @@
     if (sub === 'emails' && holder === null) loadEmails();
   });
 
-  const fmtDate = (iso) => (iso ? new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }).format(new Date(iso)) : '–');
+  const fmtDate = (iso) => (iso ? new Intl.DateTimeFormat(locale(lang), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' }).format(new Date(iso)) : '–');
   const todayISO = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
   const dateLabels = $derived({ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') });
 </script>

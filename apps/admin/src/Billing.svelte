@@ -1,4 +1,5 @@
 <script>
+  import { locale, numDate } from './lib/lang.js';
   // The venue's plan and payments (admins): choose a plan, pay what's
   // overdue, change the payment method, cancel or resume, past payments.
   import brand from '../../../packages/brand/brand.json';
@@ -21,15 +22,15 @@
   }
   load();
 
-  const money = (cents, cur) => new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-IE', { style: 'currency', currency: cur || 'EUR' }).format(cents / 100);
+  const money = (cents, cur) => new Intl.NumberFormat(locale(lang, 'en-IE'), { style: 'currency', currency: cur || 'EUR' }).format(cents / 100);
   // a price's VAT (prices[tier] of the billing view, VAT on)
   const vatLine = (pr, cur) => pr.reverseCharge ? t('vatReverseCharge')
-    : pr.vat ? t('vatIncluded', { net: money(pr.net, cur), rate: new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-IE', { maximumFractionDigits: 2 }).format(pr.rate / 100) + ' %', vat: money(pr.vat, cur) })
+    : pr.vat ? t('vatIncluded', { net: money(pr.net, cur), rate: new Intl.NumberFormat(locale(lang, 'en-IE'), { maximumFractionDigits: 2 }).format(pr.rate / 100) + ' %', vat: money(pr.vat, cur) })
     : t('vatNone');
   const day = (iso) => {
     if (!iso) return '';
     const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso)).split('-');
-    return lang === 'de' ? `${d}.${m}.${y}` : `${d}/${m}/${y}`;
+    return numDate(y, m, d, lang);
   };
   const tierName = (x) => t(`tier_${x}`);
 

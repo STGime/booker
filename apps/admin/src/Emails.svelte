@@ -94,7 +94,7 @@
   let defs = $state(null);
   let loadError = $state('');
   let open = $state(null); // kind being edited
-  let elang = $state(defaultLang === 'de' ? 'de' : 'en');
+  let elang = $state(['de', 'fr'].includes(defaultLang) ? defaultLang : 'en');
   let preview = $state(null);
   let previewError = $state('');
   let testMsg = $state('');

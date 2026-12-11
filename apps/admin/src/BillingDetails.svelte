@@ -9,7 +9,7 @@
     'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'CH', 'GB', 'IS', 'LI', 'NO', 'US'];
   const names = $derived.by(() => {
     let dn;
-    try { dn = new Intl.DisplayNames([lang === 'de' ? 'de' : 'en'], { type: 'region' }); } catch { dn = null; }
+    try { dn = new Intl.DisplayNames([lang || 'en'], { type: 'region' }); } catch { dn = null; }
     return CODES.map((c) => ({ code: c, name: dn?.of(c) || c })).sort((a, b) => a.name.localeCompare(b.name, lang));
   });
 

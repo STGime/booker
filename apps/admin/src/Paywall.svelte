@@ -1,4 +1,5 @@
 <script>
+  import { locale } from './lib/lang.js';
   // A closed venue (trial over, cancelled plan ended, payment overdue past
   // the grace days): its team sees only this. Admins choose a plan or pay;
   // the others are asked to tell an admin. Data and bookings are kept.
@@ -23,10 +24,10 @@
   loadInfo();
 
   const reason = $derived(venue?.access?.reason || 'trial_ended');
-  const money = (cents, cur) => new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-IE', { style: 'currency', currency: cur || 'EUR' }).format(cents / 100);
+  const money = (cents, cur) => new Intl.NumberFormat(locale(lang, 'en-IE'), { style: 'currency', currency: cur || 'EUR' }).format(cents / 100);
   // a price's VAT (prices[tier] of the billing view, VAT on)
   const vatLine = (pr, cur) => pr.reverseCharge ? t('vatReverseCharge')
-    : pr.vat ? t('vatIncluded', { net: money(pr.net, cur), rate: new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-IE', { maximumFractionDigits: 2 }).format(pr.rate / 100) + ' %', vat: money(pr.vat, cur) })
+    : pr.vat ? t('vatIncluded', { net: money(pr.net, cur), rate: new Intl.NumberFormat(locale(lang, 'en-IE'), { maximumFractionDigits: 2 }).format(pr.rate / 100) + ' %', vat: money(pr.vat, cur) })
     : t('vatNone');
 
   async function choose(tier) {

@@ -95,7 +95,7 @@
         <select bind:value={timeZone}>{#each zones as z}<option value={z}>{z.replace('Europe/', '').replace('_', ' ')}</option>{/each}</select>
       </label>
       <label>{t('venueLanguage')}
-        <select bind:value={venueLang}><option value="de">Deutsch</option><option value="en">English</option></select>
+        <select bind:value={venueLang}><option value="de">Deutsch</option><option value="en">English</option><option value="fr">Français</option></select>
       </label>
       <div class="row">
         <button type="button" onclick={() => (step = 1)}>{t('back')}</button>

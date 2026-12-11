@@ -1,4 +1,5 @@
 <script>
+  import { locale } from './lib/lang.js';
   // The venue's team: who may open it, with which access level (admins
   // only). Someone without an account is invited by email and joins when
   // they first sign in.
@@ -22,7 +23,7 @@
     const k = `err_${e?.code}`;
     return t(k) !== k ? t(k) : e?.message || t('error');
   };
-  const day = (iso) => (iso ? new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: tz }).format(new Date(iso)) : '–');
+  const day = (iso) => (iso ? new Intl.DateTimeFormat(locale(lang), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: tz }).format(new Date(iso)) : '–');
 
   async function load() {
     try {

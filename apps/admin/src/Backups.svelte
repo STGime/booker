@@ -1,4 +1,5 @@
 <script>
+  import { numDate } from './lib/lang.js';
   // Backups of the venue's data: daily ones (kept a few weeks), "back up
   // now", download, and restore (which first saves the current state).
   import { formatMinutes } from './lib/time.js';
@@ -17,7 +18,7 @@
     const d = new Date(iso);
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
       .formatToParts(d).map((x) => [x.type, x.value]));
-    const date = lang === 'de' ? `${p.day}.${p.month}.${p.year}` : `${p.day}/${p.month}/${p.year}`;
+    const date = numDate(p.year, p.month, p.day, lang);
     return `${date} ${formatMinutes(Number(p.hour) * 60 + Number(p.minute), fmt)}`;
   };
   const size = (n) => (n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
