@@ -76,6 +76,9 @@ jobs:
             echo "::error::PROD_ENV is missing or has empty:$missing. Each setting must be on its own line as NAME=value."
             exit 1
           fi
+          # a <placeholder> left in (the shell reads < as a redirection)
+          ph=$(grep -nE '^[A-Z][A-Z0-9_]*=[[:space:]]*<' deploy/prod.env | cut -d= -f1 | tr ':' ' ' | awk '{print $2" (line "$1")"}' | paste -sd, - || true)
+          if [ -n "$ph" ]; then echo "::error::PROD_ENV still has a <placeholder> in: $ph"; exit 1; fi
           if grep -q 'YOUR-' deploy/prod.env; then echo "::error::PROD_ENV still has a YOUR-… placeholder"; exit 1; fi
           # production: open for everyone, no test shortcuts, no billing
           # while testing, its own tables and secrets
