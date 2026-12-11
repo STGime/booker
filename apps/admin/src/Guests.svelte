@@ -103,7 +103,7 @@
       opening = '';
       sel = d;
       note = d.guest.note || '';
-      rec = { ...blank(), ...(d.guest.profile || {}), phone: d.guest.profile?.phone || d.guest.phone || '', fields: { ...(d.guest.profile?.fields || {}) } };
+      rec = { ...blank(), ...(d.guest.profile || {}), name: d.guest.profile?.name || d.guest.name || '', email: d.guest.profile?.email || d.guest.email || '', phone: d.guest.profile?.phone || d.guest.phone || '', fields: { ...(d.guest.profile?.fields || {}) } };
       creating = false;
       mergeQ = '';
       mergeList = [];
@@ -230,7 +230,7 @@
       }
       if (g.key !== sel.guest.key) return open(g.key); // a new email/phone moved the guest
       sel.guest = g;
-      rec = { ...blank(), ...(g.profile || {}), phone: g.profile?.phone || g.phone || '', fields: { ...(g.profile?.fields || {}) } };
+      rec = { ...blank(), ...(g.profile || {}), name: g.profile?.name || g.name || '', email: g.profile?.email || g.email || '', phone: g.profile?.phone || g.phone || '', fields: { ...(g.profile?.fields || {}) } };
       await Promise.all([search(), loadTags()]);
     }, t('guestSaved'));
   let mergeTimer;
@@ -312,9 +312,7 @@
       <label>{t('zip')} <input maxlength="200" bind:value={rec.zip} autocomplete="off" /></label>
       <label>{t('city')} <input maxlength="200" bind:value={rec.city} autocomplete="off" /></label>
       <label>{t('country')} <input maxlength="200" bind:value={rec.country} autocomplete="off" /></label>
-      {#if manual}
-        <label>{t('email')} <input type="email" maxlength="200" bind:value={rec.email} autocomplete="off" /></label>
-      {/if}
+      <label title={manual ? null : t('phoneFixHint')}>{t('email')} <input type="email" maxlength="200" bind:value={rec.email} autocomplete="off" /></label>
       <label title={manual ? null : t('phoneFixHint')}>{t('phone')} <input type="tel" maxlength="40" bind:value={rec.phone} autocomplete="off" /></label>
       <label>{t('phone2')} <input maxlength="200" bind:value={rec.phone2} autocomplete="off" /></label>
       {#if guestFields.length}<FieldInputs fields={guestFields} bind:values={rec.fields} {t} {lang} />{/if}

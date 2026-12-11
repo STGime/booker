@@ -232,3 +232,50 @@ func TestCorrectGuestPhone(t *testing.T) {
 		t.Fatalf("booking with a bad phone: %v", err)
 	}
 }
+
+// UC: staff correct a guest's name and email address (the form shows the
+// current ones); the bookings carry them, a new address moves the guest to
+// its key, an address another guest has is refused (merge instead).
+func TestCorrectGuestNameEmail(t *testing.T) {
+	s, mem, c := setup(t)
+	venue := "schwarzlicht-insel"
+	b1, _ := s.Book(ctx, venue, staffReq("Paul Richter", "paul@example.com", "0170 111", at(14, 0)))
+	b2, _ := s.Book(ctx, venue, staffReq("Paul Richter", "paul@example.com", "0170 111", at(16, 0)))
+	c.add(time.Minute)
+	// unchanged name and address sent back with an address: nothing moves
+	g, err := s.SetGuestProfile(ctx, venue, b1.GuestKey, store.GuestProfile{Name: "Paul Richter", Email: "paul@example.com", City: "Berlin"})
+	if err != nil || g.Key != b1.GuestKey || g.Profile == nil || g.Profile.Name != "" || g.Profile.Email != "" || g.Profile.City != "Berlin" {
+		t.Fatalf("unchanged: %+v %v", g, err)
+	}
+	// a corrected name: on the bookings, not as an override
+	g, err = s.SetGuestProfile(ctx, venue, b1.GuestKey, store.GuestProfile{Name: "Paul Richter-Lang", Email: "paul@example.com", City: "Berlin"})
+	if err != nil || g.Name != "Paul Richter-Lang" || g.Key != b1.GuestKey || g.Profile.Name != "" {
+		t.Fatalf("name: %+v %v", g, err)
+	}
+	// a new address: bookings and record move to its key
+	g, err = s.SetGuestProfile(ctx, venue, b1.GuestKey, store.GuestProfile{Name: "Paul Richter-Lang", Email: "p.richter@example.com", City: "Berlin"})
+	if err != nil || g.Email != "p.richter@example.com" || g.Key == b1.GuestKey || g.Profile == nil || g.Profile.City != "Berlin" || g.Upcoming != 2 {
+		t.Fatalf("email: %+v %v", g, err)
+	}
+	for _, id := range []string{b1.ID, b2.ID} {
+		if b, _ := mem.GetBooking(ctx, id); b.Email != "p.richter@example.com" || b.Name != "Paul Richter-Lang" || b.GuestKey != g.Key {
+			t.Fatalf("booking %s: %+v", id, b)
+		}
+	}
+	// one guest, under the new key
+	if gs, _ := s.Guests(ctx, venue, "richter", 0); len(gs) != 1 || gs[0].Key != g.Key {
+		t.Fatalf("listed once: %+v", gs)
+	}
+	// another guest's address: refused, nothing changed
+	o, _ := s.Book(ctx, venue, staffReq("Ola", "ola@example.com", "0170 222", at(18, 0)))
+	var ex booking.GuestExistsError
+	if _, err := s.SetGuestProfile(ctx, venue, g.Key, store.GuestProfile{Email: "OLA@example.com"}); !errors.As(err, &ex) || ex.Key != o.GuestKey {
+		t.Fatalf("taken address: %v", err)
+	}
+	if b, _ := mem.GetBooking(ctx, b1.ID); b.Email != "p.richter@example.com" {
+		t.Fatalf("changed anyway: %+v", b)
+	}
+	if _, err := s.SetGuestProfile(ctx, venue, g.Key, store.GuestProfile{Email: "nope"}); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("bad address: %v", err)
+	}
+}
