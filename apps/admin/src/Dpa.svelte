@@ -1,4 +1,5 @@
 <script>
+  import { locale, numDate } from './lib/lang.js';
   // The data processing agreement (Art. 28 GDPR): read it on the site,
   // accept the current version (admins); who accepted which version when.
   import brand from '../../../packages/brand/brand.json';
@@ -25,11 +26,11 @@
   }
   load();
 
-  const when = (iso) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz }).format(new Date(iso));
-  const url = $derived(`https://${brand.domain}${lang === 'de' ? '/de/avv' : '/dpa'}`);
+  const when = (iso) => new Intl.DateTimeFormat(locale(lang), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz }).format(new Date(iso));
+  const url = $derived(`https://${brand.domain}${({ de: '/de/avv', fr: '/fr/accord-traitement-donnees' })[lang] || '/dpa'}`);
   const day = (iso) => {
     const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso)).split('-');
-    return lang === 'de' ? `${d}.${m}.${y}` : `${d}/${m}/${y}`;
+    return numDate(y, m, d, lang);
   };
 
   async function accept() {

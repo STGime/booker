@@ -1,3 +1,4 @@
+import { locale } from './lang.js';
 import { formatMinutes } from './time.js';
 
 // Helpers for the venue settings screen (tested in test/config.test.js).
@@ -50,7 +51,7 @@ export function uniqueId(name, existing) {
 export function weekdayName(d, lang) {
   // 2026-01-04 is a Sunday (weekday 0).
   const date = new Date(Date.UTC(2026, 0, 4 + d, 12));
-  return new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'long', timeZone: 'UTC' }).format(date);
+  return new Intl.DateTimeFormat(locale(lang), { weekday: 'long', timeZone: 'UTC' }).format(date);
 }
 
 const nameOf = (i18n, lang) => i18n?.[lang] || i18n?.en || Object.values(i18n || {})[0] || '';

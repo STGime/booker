@@ -1,4 +1,5 @@
 <script>
+  import { numDate } from './lib/lang.js';
   // Moving over from CentralPlanner: the three steps, and the bookings
   // import (choose the file → say which offer each area and which
   // resource each table is → check → import). Best effort: what doesn't
@@ -83,7 +84,7 @@
   }
   const day = (iso) => {
     const [y, m, d] = String(iso || '').split('-');
-    return d ? (lang === 'de' ? `${d}.${m}.${y}` : `${d}/${m}/${y}`) : iso || '';
+    return d ? (numDate(y, m, d, lang)) : iso || '';
   };
   const reason = (code) => {
     const k = `bookImportWhy_${code}`;

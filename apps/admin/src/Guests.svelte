@@ -1,4 +1,5 @@
 <script>
+  import { locale } from './lib/lang.js';
   import FieldInputs from './FieldInputs.svelte';
   import GuestImport from './GuestImport.svelte';
   // Guests: everyone who booked, grouped by email/phone, with their history,
@@ -29,8 +30,8 @@
   let mergeList = $state([]);
 
   const name = (i18n) => i18n?.[lang] || i18n?.en || '';
-  const money = (cents) => new Intl.NumberFormat(lang === 'de' ? 'de-DE' : 'en-GB', { style: 'currency', currency: 'EUR' }).format((cents || 0) / 100);
-  const dateFmt = (d) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+  const money = (cents) => new Intl.NumberFormat(locale(lang), { style: 'currency', currency: 'EUR' }).format((cents || 0) / 100);
+  const dateFmt = (d) => new Intl.DateTimeFormat(locale(lang), { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
   const when = (b) => `${dateFmt(b.date)} ${tf(minuteOf(b.start_at, tz, b.date))}`;
   const instant = (iso) => {
     const d = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(iso));

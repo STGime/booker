@@ -9,7 +9,9 @@ describe('i18n', () => {
     expect(pickLang('', 'de')).toBe('de');
     expect(pickLang('en', 'de')).toBe('en');
     expect(pickLang('de-AT', '')).toBe('de');
-    expect(pickLang('fr', '')).toBe('en');
+    expect(pickLang('fr', '')).toBe('fr');
+    expect(pickLang('', 'fr')).toBe('fr');
+    expect(pickLang('es', '')).toBe('en');
   });
   it('interpolates and falls back to English', () => {
     expect(t('de', 'confirmedText', { email: 'a@b.de' })).toBe('Wir haben eine Bestätigung an a@b.de geschickt.');

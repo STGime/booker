@@ -402,7 +402,7 @@
   "cfg_email_kind": "Unbekannte E-Mail „{kind}“.",
   "cfg_email_template": "E-Mail „{kind}“ ({lang}): Der Betreff muss einzeilig sein (höchstens 200 Zeichen), der Text höchstens 20.000 Zeichen.",
   "emailsTab": "E-Mails",
-  "emailsIntro": "Die E-Mails, die eure Gäste und euer Team bekommen. Jede E-Mail hat einen Standardtext auf Deutsch und Englisch; ihr könnt ihn ändern, abschalten oder auf den Standard zurücksetzen.",
+  "emailsIntro": "Die E-Mails, die eure Gäste und euer Team bekommen. Jede E-Mail hat einen Standardtext auf Deutsch, Englisch und Französisch; ihr könnt ihn ändern, abschalten oder auf den Standard zurücksetzen.",
   "emailSending": "Versand",
   "replyTo": "Antwortadresse",
   "replyToHint": "Antworten von Gästen gehen an diese Adresse.",
@@ -740,7 +740,7 @@
   "embedStepTest": "Testen",
   "embedStepTestHint": "Öffnet die Seite, bucht mit eurer eigenen E-Mail-Adresse und storniert die Buchung danach im Tagesplan.",
   "embedDevTitle": "Optionen für Webentwickler*innen",
-  "embedDevLang": "Legt die Sprache fest (en oder de). Ohne die Angabe nutzt das Widget eure Standardsprache, und Gäste können wechseln.",
+  "embedDevLang": "Legt die Sprache fest (en, de oder fr). Ohne die Angabe nutzt das Widget eure Standardsprache, und Gäste können wechseln.",
   "embedDevTheme": "light oder dark: überschreibt den Modus unter „Aussehen des Widgets“.",
   "embedDevOffers": "offers zeigt nur diese Angebote (IDs, durch Komma getrennt); offer wählt eines vor.",
   "embedDevCss": "CSS-Variablen am Element überschreiben eure Farben, Ecken und Schrift: --w-primary, --w-on-primary, --w-bg, --w-fg, --w-muted, --w-line, --w-surface, --w-radius, --w-font.",
@@ -1282,5 +1282,7 @@
   "changePart_duration": "Dauer",
   "changePart_guests": "Personenzahl",
   "guestsMayCancel": "Gäste können online stornieren",
-  "cfg_policy_fixed": "{offer}: unbekannter Teil der Buchung bei „Sie dürfen ändern“."
+  "cfg_policy_fixed": "{offer}: unbekannter Teil der Buchung bei „Sie dürfen ändern“.",
+  "lang_fr": "Französisch",
+  "nameFr": "Name (Französisch)"
 }

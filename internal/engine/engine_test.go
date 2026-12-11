@@ -565,7 +565,7 @@ func TestConfigErrorsAreCodedAndTranslated(t *testing.T) {
 	if !errors.As(err, &ce) || ce.Code != "too_few_resources" || ce.Args["needed"] != 6 || ce.Args["have"] != 5 {
 		t.Fatalf("got %#v", err)
 	}
-	for _, lang := range []string{"en", "de"} {
+	for _, lang := range engine.Langs {
 		b, err := os.ReadFile("../../apps/admin/src/i18n/" + lang + ".json")
 		if err != nil {
 			t.Fatal(err)

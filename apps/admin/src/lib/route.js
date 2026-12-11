@@ -1,3 +1,4 @@
+import { sitePath } from './lang.js';
 // The open tab lives in the address (#settings/offers), so a reload or a
 // copied link opens the same view. Unknown parts fall back to the day plan;
 // an empty address means a fresh start (see startRoute).
@@ -41,5 +42,5 @@ export function showRoute(route, loc = globalThis.location, hist = globalThis.hi
 // language; on its own (served at /) it stays on the sign-in.
 export function landingURL(base, lang) {
   if (!base || base === '/' || base === './') return null;
-  return lang === 'de' ? '/de' : '/';
+  return sitePath(lang);
 }

@@ -1,11 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { format, parse, monthGrid, addMonths, weekdays, monthTitle } from '../../../packages/dateinput/date.js';
+import { format, parse, pattern, monthGrid, addMonths, weekdays, monthTitle } from '../../../packages/dateinput/date.js';
 
 describe('date fields', () => {
   it('shows dd.mm.yyyy in German and dd/mm/yyyy in English', () => {
     expect(format('2026-12-05', 'de')).toBe('05.12.2026');
     expect(format('2026-12-05', 'en')).toBe('05/12/2026');
     expect(format('', 'de')).toBe('');
+  });
+
+  it('shows dd/mm/yyyy in French, with a French placeholder and names', () => {
+    expect(format('2026-12-05', 'fr')).toBe('05/12/2026');
+    expect(pattern('fr')).toBe('jj/mm/aaaa');
+    expect(monthTitle('2026-12-15', 'fr')).toBe('décembre 2026');
+    expect(weekdays('fr')[0]).toMatch(/^lun/);
   });
   it('accepts common ways of typing a date', () => {
     for (const s of ['5.12.2026', '05.12.2026', '5/12/2026', '5-12-26', '2026-12-05', ' 05.12.2026 ']) expect(parse(s)).toBe('2026-12-05');

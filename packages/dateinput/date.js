@@ -2,7 +2,7 @@
 // or dd/mm/yyyy (en, European) whatever the browser's locale. No time zones
 // involved: these are calendar dates.
 
-const SEP = { de: '.', en: '/' };
+const SEP = { de: '.', en: '/', fr: '/' };
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -31,9 +31,9 @@ export function format(v, lang = 'en') {
   return `${pad(p.d)}${s}${pad(p.m)}${s}${p.y}`;
 }
 
-// The placeholder shown in the field: "dd.mm.yyyy" / "TT.MM.JJJJ".
+// The placeholder shown in the field: "dd/mm/yyyy" / "TT.MM.JJJJ" / "jj/mm/aaaa".
 export function pattern(lang = 'en') {
-  return lang === 'de' ? 'TT.MM.JJJJ' : 'dd/mm/yyyy';
+  return { de: 'TT.MM.JJJJ', fr: 'jj/mm/aaaa' }[lang] || 'dd/mm/yyyy';
 }
 
 // parse accepts "5.12.2026", "05/12/2026", "5-12-26", "2026-12-05" and
@@ -84,7 +84,7 @@ export function monthGrid(v) {
   return out;
 }
 
-const loc = (lang) => (lang === 'de' ? 'de-DE' : 'en-GB');
+const loc = (lang) => ({ de: 'de-DE', fr: 'fr-FR' })[lang] || 'en-GB';
 
 export function monthTitle(v, lang) {
   const p = partsOf(v);

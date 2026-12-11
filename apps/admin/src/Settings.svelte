@@ -1,4 +1,5 @@
 <script>
+  import { locale, LANGS, langName } from './lib/lang.js';
   import OnlineSwitch from './OnlineSwitch.svelte';
   import { ApiError } from './lib/api.js';
   import TimeInput from './TimeInput.svelte';
@@ -229,7 +230,7 @@
 
   function addType() {
     const id = uniqueId(t('newType'), cfg.resourceTypes.map((x) => x.id));
-    cfg.resourceTypes.push({ id, name: { en: t('newType'), de: t('newType') }, rule: { startEvery: 60, unit: 60 }, pool: false });
+    cfg.resourceTypes.push({ id, name: { en: t('newType'), de: t('newType'), fr: t('newType') }, rule: { startEvery: 60, unit: 60 }, pool: false });
   }
   function removeType(id) {
     cfg.resourceTypes = cfg.resourceTypes.filter((x) => x.id !== id);
@@ -240,15 +241,15 @@
   function addField(forWhat) {
     cfg.fields ??= [];
     const id = uniqueId(t('newField'), cfg.fields.map((f) => f.id)).replace(/[^a-z0-9_-]/g, '-');
-    cfg.fields.push({ id, for: forWhat, type: 'text', name: { en: t('newField'), de: t('newField') } });
+    cfg.fields.push({ id, for: forWhat, type: 'text', name: { en: t('newField'), de: t('newField'), fr: t('newField') } });
   }
   function setFieldType(f, type) {
     f.type = type;
-    if (type === 'choice') f.options = f.options?.length ? f.options : [{ id: 'a', name: { en: '', de: '' } }];
+    if (type === 'choice') f.options = f.options?.length ? f.options : [{ id: 'a', name: { en: '', de: '', fr: '' } }];
     else delete f.options;
   }
   function addOption(f) {
-    f.options.push({ id: uniqueId('option', f.options.map((o) => o.id)), name: { en: '', de: '' } });
+    f.options.push({ id: uniqueId('option', f.options.map((o) => o.id)), name: { en: '', de: '', fr: '' } });
   }
   function removeField(id) {
     cfg.fields = cfg.fields.filter((f) => f.id !== id);
@@ -297,7 +298,7 @@
     const type = cfg.resourceTypes[0];
     // filled like a loaded offer, so the editor finds every field it shows
     cfg.offers.push(fillOffer({
-      id, name: { en: t('newOffer'), de: t('newOffer') }, requirements: type ? [{ typeId: type.id, count: { fixed: 1 } }] : [],
+      id, name: { en: t('newOffer'), de: t('newOffer'), fr: t('newOffer') }, requirements: type ? [{ typeId: type.id, count: { fixed: 1 } }] : [],
       durations: [type?.rule.unit || 60], minGuests: 1, maxGuests: 6, price: { perPerson: 0, perBooking: 0 },
     }));
   }
@@ -320,11 +321,11 @@
 
   function addCategory(o) {
     const id = uniqueId(t('newCategory'), o.price.categories.map((c) => c.id));
-    o.price.categories.push({ id, name: { en: t('newCategory'), de: t('newCategory') }, perPerson: o.price.perPerson || 0 });
+    o.price.categories.push({ id, name: { en: t('newCategory'), de: t('newCategory'), fr: t('newCategory') }, perPerson: o.price.perPerson || 0 });
   }
   function addAddOn(o) {
     const id = uniqueId(t('newAddOn'), o.addOns.map((a) => a.id));
-    o.addOns.push({ id, name: { en: t('newAddOn'), de: t('newAddOn') }, price: 0, perPerson: false, max: 0 });
+    o.addOns.push({ id, name: { en: t('newAddOn'), de: t('newAddOn'), fr: t('newAddOn') }, price: 0, perPerson: false, max: 0 });
   }
   function addPart(o) {
     o.requirements.push({ typeId: cfg.resourceTypes[0].id, count: { fixed: 1 }, offset: 0, duration: 0 });
@@ -428,7 +429,7 @@
           <select bind:value={cfg.timeZone}>{#each zones as z}<option value={z}>{z}</option>{/each}</select>
         </label>
         <label>{t('defaultLang')}
-          <select bind:value={cfg.defaultLang}><option value="en">English</option><option value="de">Deutsch</option></select>
+          <select bind:value={cfg.defaultLang}>{#each LANGS as l}<option value={l}>{langName(l)}</option>{/each}</select>
         </label>
         <label>{t('timeFormat')}
           <select value={fmt} onchange={(e) => (cfg.timeFormat = e.currentTarget.value)}>
@@ -448,8 +449,8 @@
       </div>
       <p class="hint fieldnote">{t('maxGuestsAtOnceHint')}</p>
       <div class="grid2">
-        {#each ['en', 'de'] as l}
-          <label>{t('descriptionIn', { lang: l === 'de' ? 'Deutsch' : 'English' })}
+        {#each LANGS as l}
+          <label>{t('descriptionIn', { lang: langName(l) })}
             <input maxlength="300" value={cfg.description?.[l] || ''} oninput={(e) => setDescription(l, e.currentTarget.value)} placeholder={t('descriptionHint')} />
           </label>
         {/each}
@@ -520,8 +521,8 @@
       <p class="hint">{t('newsletterHint')}</p>
       {#if cfg.newsletter?.on}
         <div class="grid2">
-          {#each ['en', 'de'] as l}
-            <label>{t('newsletterTextIn', { lang: l === 'de' ? 'Deutsch' : 'English' })}
+          {#each LANGS as l}
+            <label>{t('newsletterTextIn', { lang: langName(l) })}
               <textarea rows="3" maxlength="500" value={cfg.newsletter?.text?.[l] || ''} oninput={(e) => setNewsletterText(l, e.currentTarget.value)} placeholder={t('newsletterTextHint')}></textarea>
             </label>
           {/each}
@@ -598,7 +599,7 @@
       {#each specialDays as date (date)}
         {@const ws = cfg.exceptions[date]}
         <div class="dayrow">
-          <span class="day">{new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))}</span>
+          <span class="day">{new Intl.DateTimeFormat(locale(lang), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))}</span>
           <label class="check"><input type="checkbox" checked={ws.length === 0} onchange={(e) => (cfg.exceptions[date] = e.currentTarget.checked ? [] : [{ from: 600, to: 1080 }])} /> {t('closedDay')}</label>
           <div class="windows">
             {#each ws as w, i}
@@ -652,6 +653,7 @@
             <div class="grid3">
               <label>{t('nameEn')} <input bind:value={f.name.en} maxlength="100" /></label>
               <label>{t('nameDe')} <input bind:value={f.name.de} maxlength="100" /></label>
+              <label>{t('nameFr')} <input bind:value={f.name.fr} maxlength="100" /></label>
               <label>{t('fieldType')}
                 <select value={f.type} onchange={(e) => setFieldType(f, e.currentTarget.value)}>
                   {#each FIELD_TYPES as ty}<option value={ty}>{t(`fieldType_${ty}`)}</option>{/each}
@@ -665,6 +667,7 @@
                   <span class="res">
                     <input class="short" bind:value={o.name.en} placeholder={t('nameEn')} aria-label={t('nameEn')} />
                     <input class="short" bind:value={o.name.de} placeholder={t('nameDe')} aria-label={t('nameDe')} />
+                    <input class="short" bind:value={o.name.fr} placeholder={t('nameFr')} aria-label={t('nameFr')} />
                     {#if f.options.length > 1}<button class="x" onclick={() => (f.options = f.options.filter((_, j) => j !== i))} aria-label={t('remove')}>×</button>{/if}
                   </span>
                 {/each}
@@ -699,6 +702,7 @@
           <div class="grid3">
             <label>{t('nameEn')} <input bind:value={type.name.en} /></label>
             <label>{t('nameDe')} <input bind:value={type.name.de} /></label>
+            <label>{t('nameFr')} <input bind:value={type.name.fr} /></label>
             <label class="check pool"><input type="checkbox" checked={type.pool} onchange={(e) => setPool(type, e.currentTarget.checked)} /> {t('pool')}</label>
             <label>{t('startEvery')}
               <select bind:value={type.rule.startEvery}>{#each STEP_CHOICES as m}<option value={m}>{t('minutes', { n: m })}</option>{/each}</select>
@@ -775,6 +779,7 @@
           <div class="grid3">
             <label>{t('nameEn')} <input bind:value={o.name.en} /></label>
             <label>{t('nameDe')} <input bind:value={o.name.de} /></label>
+            <label>{t('nameFr')} <input bind:value={o.name.fr} /></label>
             <span></span>
             <label>{t('minGuests')} <input type="number" min="1" bind:value={o.minGuests} /></label>
             <label>{t('maxGuests')} <input type="number" min="1" bind:value={o.maxGuests} /></label>
@@ -813,6 +818,7 @@
               <div class="part">
                 <input class="mid" bind:value={cat.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} />
                 <input class="mid" bind:value={cat.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} />
+                <input class="mid" bind:value={cat.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} />
                 <label class="inline">{t('pricePerPerson')} <input class="num" inputmode="decimal" value={centsToEuros(cat.perPerson)} onchange={(e) => (cat.perPerson = eurosToCents(e.currentTarget.value))} /></label>
                 <button class="x" onclick={() => (o.price.categories = o.price.categories.filter((_, j) => j !== i))} aria-label={t('remove')}>×</button>
               </div>
@@ -825,6 +831,7 @@
               <div class="part">
                 <input class="mid" bind:value={a.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} />
                 <input class="mid" bind:value={a.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} />
+                <input class="mid" bind:value={a.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} />
                 <label class="inline">{t('addOnPrice')} <input class="num" inputmode="decimal" value={centsToEuros(a.price)} onchange={(e) => (a.price = eurosToCents(e.currentTarget.value))} /></label>
                 <label class="check"><input type="checkbox" bind:checked={a.perPerson} /> {t('perPersonAddOn')}</label>
                 {#if !a.perPerson}<label class="inline">{t('maxQty')} <input class="num" type="number" min="0" bind:value={a.max} /></label>{/if}

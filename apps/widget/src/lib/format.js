@@ -1,4 +1,4 @@
-const locales = { en: 'en-GB', de: 'de-DE' };
+const locales = { en: 'en-GB', de: 'de-DE', fr: 'fr-FR' };
 const loc = (lang) => locales[lang] || 'en-GB';
 
 export function money(cents, lang) {

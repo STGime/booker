@@ -1,4 +1,5 @@
 <script>
+  import { numDate } from './lib/lang.js';
   // Webhooks: the venue's own endpoints that get booking events (a CRM, a
   // POS, an automation tool). A secret is shown once, when made or
   // renewed; the last deliveries show what was sent and how it went.
@@ -23,7 +24,7 @@
     if (!iso) return '–';
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
       .formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
-    const date = lang === 'de' ? `${p.day}.${p.month}.${p.year}` : `${p.day}/${p.month}/${p.year}`;
+    const date = numDate(p.year, p.month, p.day, lang);
     return `${date} ${formatMinutes(Number(p.hour) * 60 + Number(p.minute), fmt)}`;
   };
   const errText = (e) => {

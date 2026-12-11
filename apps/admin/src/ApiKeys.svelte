@@ -1,4 +1,5 @@
 <script>
+  import { numDate } from './lib/lang.js';
   // API keys for integrators (a POS, the venue's website, a script), each
   // with an access level like a team member (view, book, admin). A secret
   // is shown once, right after it is made.
@@ -21,7 +22,7 @@
     if (!iso) return '–';
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
       .formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
-    const date = lang === 'de' ? `${p.day}.${p.month}.${p.year}` : `${p.day}/${p.month}/${p.year}`;
+    const date = numDate(p.year, p.month, p.day, lang);
     return `${date} ${formatMinutes(Number(p.hour) * 60 + Number(p.minute), fmt)}`;
   };
   const errText = (e) => {

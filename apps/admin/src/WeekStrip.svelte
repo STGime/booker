@@ -1,4 +1,5 @@
 <script>
+  import { locale } from './lib/lang.js';
   // The week around the chosen date, each day coloured by how full it is
   // (green mostly free, yellow medium, red busy). Clicking a day opens it.
   let { client, date, lang = 'en', today = '', t, version = 0, onpick } = $props();
@@ -21,7 +22,7 @@
     if (m !== start) start = m;
   });
 
-  const loc = $derived(lang === 'de' ? 'de-DE' : 'en-GB');
+  const loc = $derived(locale(lang));
   const wd = (s) => new Intl.DateTimeFormat(loc, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${s}T12:00:00Z`));
   const dm = (s) => new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${s}T12:00:00Z`));
   function level(d) {

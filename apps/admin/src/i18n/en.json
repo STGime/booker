@@ -402,7 +402,7 @@
   "cfg_email_kind": "Unknown email \"{kind}\".",
   "cfg_email_template": "Email \"{kind}\" ({lang}): the subject must be one line (at most 200 characters), the text at most 20,000 characters.",
   "emailsTab": "Emails",
-  "emailsIntro": "The emails your guests and your team get. Each email has a default text in English and German; you can change it, switch it off or reset it to the default.",
+  "emailsIntro": "The emails your guests and your team get. Each email has a default text in English, German and French; you can change it, switch it off or reset it to the default.",
   "emailSending": "Sending",
   "replyTo": "Reply-to address",
   "replyToHint": "Guests' replies go to this address.",
@@ -740,7 +740,7 @@
   "embedStepTest": "Test it",
   "embedStepTestHint": "Open the page, make a booking with your own email address, and cancel it in the day plan afterwards.",
   "embedDevTitle": "Options for web developers",
-  "embedDevLang": "Fixes the language (en or de). Without it, the widget uses your default language and guests can switch.",
+  "embedDevLang": "Fixes the language (en, de or fr). Without it, the widget uses your default language and guests can switch.",
   "embedDevTheme": "light or dark: overrides the mode set under \"Widget look\".",
   "embedDevOffers": "offers shows only these offers (ids, comma-separated); offer preselects one.",
   "embedDevCss": "CSS variables on the element override your colours, corners and font: --w-primary, --w-on-primary, --w-bg, --w-fg, --w-muted, --w-line, --w-surface, --w-radius, --w-font.",
@@ -1282,5 +1282,7 @@
   "changePart_duration": "Duration",
   "changePart_guests": "Number of guests",
   "guestsMayCancel": "Guests can cancel online",
-  "cfg_policy_fixed": "{offer}: unknown part of the booking in \"They may change\"."
+  "cfg_policy_fixed": "{offer}: unknown part of the booking in \"They may change\".",
+  "lang_fr": "French",
+  "nameFr": "Name (French)"
 }
