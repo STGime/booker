@@ -2,7 +2,7 @@
   "sheetGuest": "Client",
   "sheetBookings": "Réservations",
   "sheetFiles": "Fichiers",
-  "title": "{venue} : données concernant {name}",
+  "title": "{venue} : données concernant {name}",
   "asOf": "État au {when}",
   "intro": "Ce fichier contient tout ce que {venue} a enregistré sous cette adresse e-mail ou ce numéro de téléphone.",
   "name": "Nom",

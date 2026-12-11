@@ -704,4 +704,347 @@ const de = {
   },
 };
 
-export const legal = { en, de };
+// French version: a translation; where it differs, the English version
+// prevails (said on each page, until a lawyer has reviewed it).
+const NOTE_FR = ' · Traduction : en cas de divergence, la version anglaise fait foi.';
+
+const fr = {
+  'legal-notice': {
+    h1: 'Mentions légales',
+    updated: `Dernière mise à jour : 8 décembre 2026${NOTE_FR}`,
+    sections: [
+      {
+        blocks: [
+          `${B} est un service de`,
+          {
+            list: [
+              `${c.name}, société à responsabilité limitée de droit estonien (osaühing)`,
+              `${c.street}, ${c.city}, Estonie`,
+              `Numéro d’immatriculation ${c.registry} (registre du commerce estonien, äriregister)`,
+              'Non immatriculée à la TVA (en dessous du seuil estonien de 40 000 €)',
+              'Capital social : 1 €',
+              'Personne de contact locale : E-Residency Hub OÜ (Code de commerce estonien, § 631)',
+            ],
+          },
+        ],
+      },
+      {
+        h: 'Contact',
+        blocks: [
+          {
+            list: [
+              `Questions sur ${B} : ${c.support}`,
+              `Demandes générales et notifications officielles : ${c.email}`,
+              `Protection des données : ${c.dpo}`,
+              `Problèmes de sécurité : ${c.security}`,
+              `Signalements d’abus et point de contact du règlement européen sur les services numériques : ${c.abuse}`,
+            ],
+          },
+        ],
+      },
+      {
+        h: 'Responsable du contenu',
+        blocks: [`${c.name}, à l’adresse ci-dessus, représentée par les membres de son directoire (juhatus) inscrits au registre du commerce estonien.`],
+      },
+      {
+        h: 'Informations au titre du droit estonien',
+        blocks: [
+          'Publié en application de la loi estonienne sur les services de la société de l’information (Infoühiskonna teenuse seadus), § 4, et de la directive sur le commerce électronique (2000/31/CE). Nous ne sommes ni tenus ni disposés à participer à une procédure de règlement des litiges devant une instance de médiation de la consommation.',
+        ],
+      },
+    ],
+  },
+  privacy: {
+    h1: 'Politique de confidentialité',
+    updated: `Dernière mise à jour : 10 décembre 2026${NOTE_FR}`,
+    sections: [
+      {
+        h: '1. Qui est responsable',
+        blocks: [
+          `${B} est opéré par ${c.name}, ${c.street}, ${c.city}, Estonie, numéro d’immatriculation ${c.registry} (« nous »). Nous sommes responsables du traitement des données décrites aux sections 2 à 4. Pour toute question sur vos données, écrivez à ${c.dpo}.`,
+        ],
+      },
+      {
+        h: '2. Visite de ce site',
+        blocks: [
+          'Lorsque vous ouvrez une page, nos serveurs reçoivent votre adresse IP, le type de votre navigateur, la page demandée et l’heure. Nous les utilisons pour afficher la page et protéger le service contre les abus (art. 6, paragraphe 1, point f) du RGPD, intérêt légitime). Les journaux de serveur sont conservés 30 jours au maximum.',
+          'Ce site ne dépose aucun cookie et n’utilise aucun outil d’analyse, de publicité ou de suivi des réseaux sociaux. Les polices et les scripts proviennent de nos propres serveurs. La démo en direct du widget de réservation fonctionne avec des données de test : ce que vous y saisissez est supprimé en une heure environ ; les copies dans nos sauvegardes sont supprimées à l’expiration de ces sauvegardes. Avant une question à la recherche en texte libre, votre navigateur résout un petit calcul envoyé par notre serveur (une vérification anti-robot) ; aucun tiers n’intervient et rien vous concernant n’est conservé à cette fin.',
+          'Si vous vous connectez, votre navigateur conserve votre connexion dans son stockage local jusqu’à votre déconnexion. C’est nécessaire au fonctionnement de la connexion (art. 6, paragraphe 1, point b) du RGPD).',
+        ],
+      },
+      {
+        h: '3. La liste d’attente',
+        blocks: [
+          'Lorsque vous rejoignez la liste d’attente, nous enregistrons votre adresse e-mail, votre langue, le type d’établissement si vous nous l’indiquez, la page sur laquelle vous vous êtes inscrit(e), la version du texte que vous avez accepté, ainsi que la date de votre inscription et de votre confirmation.',
+          `Nous les utilisons pour confirmer votre adresse, vous inviter sur ${B} et vous écrire de temps en temps au sujet des nouveautés (art. 6, paragraphe 1, point a) du RGPD, consentement). Vous pouvez retirer votre consentement et quitter la liste à tout moment en répondant à l’un de nos e-mails ou en écrivant à ${c.dpo} ; ce retrait n’affecte pas la licéité du traitement effectué avant celui-ci.`,
+          'Votre adresse ne compte qu’une fois que vous avez cliqué sur le lien de confirmation que nous vous envoyons. Les adresses non confirmées sous 7 jours sont supprimées automatiquement. Les inscriptions confirmées sont conservées jusqu’à ce que vous quittiez la liste, au plus 24 mois après votre inscription. Les liens de confirmation ne sont enregistrés que sous forme hachée (illisible).',
+          'Pour empêcher l’utilisation abusive du formulaire, nous comptons les inscriptions par adresse IP pendant une courte durée, uniquement en mémoire.',
+        ],
+      },
+      {
+        h: '3a. Essayer l’application',
+        blocks: [
+          'Une fois votre adresse confirmée, nous vous envoyons par e-mail un accès à la démo : votre adresse et un mot de passe simple. Nous n’enregistrons le mot de passe que sous forme hachée (illisible), avec l’inscription sur la liste d’attente, et le supprimons avec elle.',
+          'À chaque connexion, vous obtenez votre propre copie d’un établissement de démonstration avec des réservations fictives. Tout ce que vous y modifiez est supprimé à votre déconnexion, au plus tard 8 heures après votre connexion. Votre navigateur conserve la connexion à la démo uniquement dans cet onglet (stockage de session).',
+          `Si vous nous envoyez une question via « Une question ? » (dans l’application ou sur ce site), nous l’enregistrons avec votre adresse e-mail, la page ou la partie de l’application où vous vous trouviez et votre langue, afin de vous répondre (art. 6, paragraphe 1, point b) du RGPD). Les questions sont supprimées au bout d’un an, ou plus tôt si vous nous le demandez à ${c.dpo}.`,
+          'Pour empêcher de deviner les mots de passe, nous comptons les tentatives de connexion par adresse et par adresse IP pendant une courte durée, uniquement en mémoire.',
+        ],
+      },
+      {
+        h: '4. Votre compte',
+        blocks: [
+          `Si vous avez un compte, nous traitons votre adresse e-mail, vos données de connexion et les établissements auxquels vous appartenez, afin que ${B} fonctionne pour vous (art. 6, paragraphe 1, point b) du RGPD). Nous les conservons jusqu’à la suppression de votre compte.`,
+        ],
+      },
+      {
+        h: '5. Les données de vos clients (traitement pour les établissements)',
+        blocks: [
+          `Les établissements utilisent ${B} pour prendre les réservations de leurs clients : noms, adresses e-mail, numéros de téléphone, remarques et les réservations elles-mêmes. Pour ces données, l’établissement est responsable du traitement et nous les traitons pour son compte, dans le cadre d’un accord de traitement des données (art. 28 du RGPD). Les clients doivent adresser leurs demandes concernant leurs données à l’établissement ; nous aidons l’établissement à y répondre (l’export et l’effacement sont intégrés).`,
+          'Nous n’utilisons pas les données des clients ni les réservations pour entraîner des modèles d’IA.',
+        ],
+      },
+      {
+        h: '6. Services que nous utilisons',
+        blocks: [
+          'Chaque prestataire ne reçoit que ce dont il a besoin pour sa tâche :',
+          {
+            list: [
+              'Eurobase, notre propre plateforme, hébergée par Scaleway SAS (France) : stocke toutes les données, fichiers et sauvegardes, et gère la connexion.',
+              'Scaleway SAS (France) : exploite nos serveurs.',
+              'Features & Labels, Inc. (fal.ai, États-Unis) et, lorsque cette option est activée, Scaleway SAS (France) : exécutent le modèle d’IA de Mistral derrière la recherche en texte libre du widget de réservation. Ils reçoivent le texte saisi par un client, sans les adresses e-mail ni les numéros de téléphone, ainsi que les formules et les horaires libres de l’établissement.',
+              'Resend, Inc. (États-Unis) : envoie les e-mails, comme la confirmation de la liste d’attente et les e-mails de réservation. Il reçoit l’adresse du destinataire et le contenu de l’e-mail. Nous passerons à un prestataire d’e-mail européen avant le lancement public.',
+              'Mollie B.V. (Pays-Bas), une fois les paiements en service : traite les acomptes directement pour l’établissement.',
+            ],
+          },
+          'Nous pouvons également communiquer des données à des conseillers professionnels tenus à la confidentialité, et aux autorités lorsque la loi l’exige.',
+        ],
+      },
+      {
+        h: '7. Transferts hors de l’UE',
+        blocks: [
+          'Toutes les données sont stockées dans l’UE (France). Deux prestataires se trouvent hors de l’UE, tous deux aux États-Unis : Resend, pour l’envoi des e-mails, et fal.ai, pour la recherche en texte libre. Les transferts reposent sur les clauses contractuelles types de l’UE et, lorsque le prestataire est certifié, sur le cadre de protection des données UE–États-Unis (Data Privacy Framework).',
+        ],
+      },
+      {
+        h: '8. Vos droits',
+        blocks: [
+          `En vertu du RGPD, vous pouvez nous demander une copie de vos données, leur rectification ou leur effacement, la limitation de leur traitement, vous opposer à leur traitement, les recevoir dans un format lisible par machine (portabilité) et retirer votre consentement à tout moment. Écrivez à ${c.dpo}. Nous répondons dans un délai d’un mois et gratuitement.`,
+          'Vous pouvez également introduire une réclamation auprès d’une autorité de protection des données. La nôtre est l’Inspection estonienne de la protection des données (Andmekaitse Inspektsioon), Tatari 39, 10134 Tallinn, www.aki.ee. Vous pouvez aussi vous adresser à l’autorité du pays de l’UE où vous vivez ou travaillez, par exemple la CNIL en France ou l’Autorité de protection des données en Belgique.',
+          'Nous ne prenons à votre sujet aucune décision automatisée produisant des effets juridiques ou des effets similaires importants.',
+        ],
+      },
+      {
+        h: '9. Sécurité',
+        blocks: [
+          'Toutes les communications sont chiffrées (TLS). Les données de chaque établissement sont séparées, l’accès est limité selon le rôle, les clés API et les liens de confirmation ne sont enregistrés que sous forme hachée, et les établissements sont sauvegardés chaque nuit. Si une violation de données est susceptible de vous exposer à un risque élevé, nous vous en informons dans les meilleurs délais.',
+        ],
+      },
+      {
+        h: '10. Modifications',
+        blocks: ['Si nous modifions cette politique de manière importante, nous publions la nouvelle version ici et en informons les titulaires de compte par e-mail avant son entrée en vigueur.'],
+      },
+    ],
+  },
+  terms: {
+    h1: 'Conditions d’utilisation',
+    updated: `Dernière mise à jour : 8 décembre 2026${NOTE_FR}`,
+    sections: [
+      {
+        h: '1. Qui nous sommes',
+        blocks: [
+          `${B} est un service de ${c.name}, ${c.street}, ${c.city}, Estonie, numéro d’immatriculation ${c.registry} (« nous »). Les présentes conditions s’appliquent lorsque vous utilisez ${B} pour votre entreprise (« vous »). ${B} est destiné aux professionnels, et non aux consommateurs.`,
+        ],
+      },
+      {
+        h: '2. Accès anticipé',
+        blocks: [
+          `${B} est nouveau. Pendant l’accès anticipé, nous ouvrons le service aux établissements progressivement, les fonctionnalités peuvent évoluer et le service peut parfois être indisponible. Nous vous communiquons les prix avant que vous ne payiez quoi que ce soit ; les prix de notre page de tarifs sont les prix prévus.`,
+        ],
+      },
+      {
+        h: '3. Votre compte et votre équipe',
+        blocks: [
+          'Utilisez des adresses e-mail que vous consultez et gardez votre mot de passe pour vous. Vous décidez du niveau d’accès de chaque membre de votre équipe et vous êtes responsable de ce qu’ils font dans votre établissement. Gardez les clés API secrètes et révoquez toute clé que vous pensez compromise.',
+        ],
+      },
+      {
+        h: '4. Les données de vos clients',
+        blocks: [
+          `Vous êtes responsable du traitement des données de vos clients ; nous les traitons pour vous dans le cadre de notre accord de traitement des données, qui fait partie des présentes conditions. Vous vous assurez d’avoir le droit d’utiliser ces données et que vos clients en sont informés, par exemple dans votre propre politique de confidentialité.`,
+        ],
+      },
+      {
+        h: '5. Ce qui est interdit',
+        blocks: [
+          {
+            list: [
+              'tout ce qui est illégal, trompeur ou nuisible, ou qui porte atteinte aux droits d’autrui',
+              'envoyer du spam via les e-mails de réservation',
+              'tenter de compromettre ou de surcharger le service, ou d’en contourner les limites',
+              'revendre le service ou l’utiliser pour en créer un concurrent',
+            ],
+          },
+          'Si vous enfreignez ces règles, nous pouvons suspendre ou fermer votre compte. Dans la mesure du possible, nous vous prévenons d’abord.',
+        ],
+      },
+      {
+        h: '6. Recherche par IA',
+        blocks: [
+          'La recherche en texte libre utilise l’IA pour comprendre ce qu’écrit un client. Les horaires et les prix proposés proviennent toujours de vos disponibilités réelles, mais l’interprétation du texte peut être erronée. Les clients voient l’offre avant de réserver.',
+        ],
+      },
+      {
+        h: '7. Votre contenu et son export',
+        blocks: [
+          'Ce que vous mettez dans le service reste à vous. Vous nous autorisez à le stocker et à le traiter uniquement pour faire fonctionner le service pour vous. Vous pouvez exporter votre établissement à tout moment. Lorsque vous fermez votre compte, nous supprimons vos données dans les meilleurs délais, sauf si la loi nous oblige à les conserver.',
+        ],
+      },
+      {
+        h: '8. Prix',
+        blocks: [
+          'Les abonnements payants sont facturés d’avance, au mois ou à l’année. Il n’y a pas de frais par réservation. Les prix s’entendent hors taxes, TVA en sus le cas échéant. Vous pouvez résilier à la fin de chaque période de facturation.',
+        ],
+      },
+      {
+        h: '9. Responsabilité',
+        blocks: [
+          'Nous sommes pleinement responsables des dommages que nous causons intentionnellement ou par négligence grave, ainsi que des atteintes à la vie, à l’intégrité physique ou à la santé. Pour le reste, nous ne sommes responsables qu’en cas de manquement à des obligations essentielles et uniquement pour les dommages typiques et prévisibles, dans la limite des montants que vous avez payés au cours des 12 mois précédant le dommage. Pendant l’accès anticipé gratuit, notre responsabilité est limitée dans toute la mesure permise par la loi.',
+        ],
+      },
+      {
+        h: '10. Modification des présentes conditions',
+        blocks: ['Si nous modifions ces conditions, nous vous écrivons au moins 30 jours avant l’entrée en vigueur de la modification. Si vous n’êtes pas d’accord, vous pouvez fermer votre compte d’ici là.'],
+      },
+      {
+        h: '11. Droit applicable et juridiction',
+        blocks: [`Le droit estonien s’applique. La juridiction compétente est le tribunal du comté de Harju (Harju Maakohus) à Tallinn. Questions : ${c.support}`],
+      },
+    ],
+  },
+  dpa: {
+    h1: 'Accord de traitement des données',
+    updated: `Version du 10 décembre 2026 (${DPA_VERSION})${NOTE_FR}`,
+    sections: [
+      {
+        blocks: [
+          `Le présent accord au titre de l’art. 28 du RGPD est conclu entre l’établissement qui utilise ${B} (« vous », le responsable du traitement) et ${c.name}, ${c.street}, ${c.city}, Estonie, numéro d’immatriculation ${c.registry} (« nous », le sous-traitant). Il fait partie de nos conditions d’utilisation. Un administrateur de votre établissement l’accepte dans l’application sous Réglages → Protection des données ; nous enregistrons qui a accepté quelle version et quand. Il couvre toutes les données personnelles que nous traitons pour vous. En cas de contradiction avec les conditions d’utilisation, le présent accord prévaut.`,
+        ],
+      },
+      {
+        h: '1. Objet et durée',
+        blocks: [
+          `Nous traitons des données personnelles pour vous afin de fournir ${B} : le planning des réservations, le widget de réservation, les e-mails à vos clients et à votre équipe, les fiches clients, les exports, les sauvegardes et l’assistance. L’accord s’applique aussi longtemps que nous fournissons le service à votre établissement. Les obligations de confidentialité et de suppression perdurent tant que nous détenons vos données.`,
+        ],
+      },
+      {
+        h: '2. Nature et finalité',
+        blocks: [
+          'Nous stockons, organisons, affichons, recherchons, envoyons, exportons, sauvegardons et supprimons des données, uniquement pour faire fonctionner le service pour vous tel que vous l’avez configuré. Nous n’utilisons pas vos données à nos propres fins, ne les vendons pas et n’utilisons pas les données des clients ni les réservations pour entraîner des modèles d’IA.',
+        ],
+      },
+      {
+        h: '3. Données et personnes concernées',
+        blocks: [
+          {
+            list: [
+              'Vos clients : nom, adresse e-mail, numéros de téléphone, entreprise et adresse postale (si vos formulaires les demandent), langue, réservations (date, heure, formule, nombre de personnes, prix, acompte et statut de paiement), remarques et réponses aux champs personnalisés de votre formulaire de réservation, fichiers joints aux réservations, notes de votre équipe sur les clients, et les e-mails qui leur sont envoyés avec leur statut de remise.',
+              'Votre équipe : nom, adresse e-mail, rôle, données de connexion, et le journal indiquant qui a modifié quelle réservation.',
+              'Ce que les clients saisissent dans la recherche en texte libre (ce qu’ils cherchent). Les adresses e-mail et les numéros de téléphone en sont retirés avant le traitement.',
+            ],
+          },
+          'Vous décidez de ce que demandent vos formulaires de réservation. Ne demandez pas de données de santé ni d’autres catégories particulières de données (art. 9 du RGPD), sauf si vous en avez besoin.',
+        ],
+      },
+      {
+        h: '4. Vos instructions',
+        blocks: [
+          'Nous traitons les données uniquement sur vos instructions documentées : le présent accord, les conditions d’utilisation, ce que vous configurez et faites dans l’application ou via l’API, et les demandes écrites des administrateurs de votre établissement. Nous ne suivons d’autres instructions que lorsque le droit de l’UE ou d’un État membre l’exige, et vous en informons au préalable sauf si ce droit l’interdit. Si nous estimons qu’une instruction enfreint le droit de la protection des données, nous vous en informons et pouvons attendre que vous la confirmiez ou la modifiiez.',
+        ],
+      },
+      {
+        h: '5. Confidentialité',
+        blocks: [
+          'Toute personne de notre entreprise ayant accès à vos données est tenue à la confidentialité. Notre personnel ne consulte les données clients d’un établissement que pour une assistance que vous avez demandée, pour assurer le fonctionnement et la sécurité du service, ou lorsque la loi l’exige. À chaque fois, il enregistre d’abord le motif ; vos administrateurs voient ce journal (qui, quand, pourquoi) dans l’application sous Réglages → Protection des données.',
+        ],
+      },
+      {
+        h: '6. Sécurité',
+        blocks: [
+          'Nous prenons les mesures techniques et organisationnelles de l’annexe 1 (art. 32 du RGPD) et les maintenons à jour. Nous pouvons les modifier tant que le niveau de protection ne diminue pas.',
+        ],
+      },
+      {
+        h: '7. Sous-traitants ultérieurs',
+        blocks: [
+          'Vous nous autorisez à recourir aux sous-traitants ultérieurs de l’annexe 2. Nous informons les administrateurs de votre établissement par e-mail au moins 30 jours avant d’en ajouter ou d’en remplacer un. Pendant ce délai, vous pouvez vous y opposer pour un motif important lié à la protection des données ; si nous ne pouvons pas résoudre le problème, vous pouvez mettre fin au contrat avant l’entrée en vigueur du changement.',
+          'Nous imposons contractuellement à chaque sous-traitant ultérieur les mêmes obligations de protection des données que dans le présent accord et restons responsables envers vous de leur respect. Les données ne quittent l’UE/EEE qu’avec les garanties des art. 44 et suivants du RGPD : une décision d’adéquation (y compris le cadre de protection des données UE–États-Unis) ou les clauses contractuelles types de l’UE.',
+        ],
+      },
+      {
+        h: '8. Assistance',
+        blocks: [
+          'L’application vous permet de consulter, rectifier, exporter et effacer les données d’un client, afin que vous puissiez répondre aux demandes de vos clients. Si un client nous contacte directement, nous vous transmettons la demande dans les meilleurs délais et n’y répondons pas nous-mêmes. Nous vous aidons, avec les informations dont nous disposons, en matière de sécurité, de notification des violations, d’analyses d’impact relatives à la protection des données et de consultation de l’autorité (art. 32 à 36 du RGPD).',
+        ],
+      },
+      {
+        h: '9. Violations de données',
+        blocks: [
+          'Si une violation concerne vos données, nous en informons les administrateurs de votre établissement par e-mail dans les meilleurs délais, si possible dans les 48 heures après en avoir pris connaissance. Nous indiquons ce que nous savons : ce qui s’est passé, quels types de données et approximativement combien de personnes et d’enregistrements sont concernés, les conséquences probables et les mesures prises. Nous complétons ces informations au fur et à mesure.',
+        ],
+      },
+      {
+        h: '10. Restitution et suppression',
+        blocks: [
+          'Vous pouvez exporter à tout moment les données de votre établissement : réservations, clients et une sauvegarde complète. Lorsque le service pour votre établissement prend fin, nous supprimons ses données dans un délai de 30 jours, sauf si le droit de l’UE ou d’un État membre nous oblige à les conserver. Les copies dans les sauvegardes sont supprimées à l’expiration de ces sauvegardes, au plus tard 30 jours après. Sur demande, nous confirmons la suppression par écrit.',
+        ],
+      },
+      {
+        h: '11. Preuves et audits',
+        blocks: [
+          'Nous vous fournissons les informations nécessaires pour vérifier que nous respectons le présent accord et l’art. 28 du RGPD, et répondons à vos questions écrites. Vous-même, ou un auditeur tenu à la confidentialité, pouvez contrôler notre conformité moyennant un préavis d’au moins 30 jours, pendant les heures ouvrables et sans perturber l’activité, en principe au plus une fois par an, sauf en cas de violation ou à la demande d’une autorité. Chaque partie supporte ses propres frais.',
+        ],
+      },
+      {
+        h: '12. Dispositions finales',
+        blocks: [
+          'La responsabilité est régie par les conditions d’utilisation ; l’art. 82 du RGPD n’est pas affecté. Le droit estonien s’applique et la juridiction compétente est le tribunal du comté de Harju (Harju Maakohus) à Tallinn, comme dans les conditions. Si une disposition est invalide, les autres restent en vigueur. Si nous modifions le présent accord, nous vous écrivons au moins 30 jours avant ; les changements de sous-traitants ultérieurs suivent la section 7.',
+        ],
+      },
+      {
+        h: 'Annexe 1 : Mesures techniques et organisationnelles',
+        blocks: [
+          {
+            list: [
+              'Localisation : toutes les données sont stockées et traitées dans l’UE (France), sur des serveurs exploités par Scaleway SAS.',
+              'Chiffrement : chaque connexion est chiffrée (TLS), y compris entre nos serveurs et la base de données.',
+              'Séparation : chaque enregistrement appartient à un établissement, et chaque requête est vérifiée par rapport aux établissements auxquels appartient l’utilisateur. Les tables de la base de données ne peuvent être lues et écrites qu’avec la clé secrète du service.',
+              'Contrôle d’accès : identifiants personnels, rôles par établissement attribués par vos administrateurs, clés API par établissement avec une portée limitée, enregistrées uniquement sous forme hachée et révocables à tout moment.',
+              'Notre personnel : l’accès à la plateforme est limité à quelques administrateurs nommément désignés. L’ouverture des données d’un établissement nécessite un motif, est journalisée et dure deux heures ; les administrateurs de l’établissement peuvent consulter le journal.',
+              'Minimisation des données : les coordonnées sont retirées des recherches en texte libre avant que le modèle d’IA ne les voie ; les liens de confirmation et les clés ne sont enregistrés que sous forme hachée ; les journaux de serveur sont conservés 30 jours au maximum.',
+              'Intégrité : les modifications des réservations sont journalisées avec leur auteur et leur date.',
+              'Disponibilité : chaque établissement est sauvegardé chaque nuit ; les sauvegardes sont conservées 30 jours et peuvent être restaurées par l’établissement.',
+              'Protection contre les abus : limites de débit et vérification anti-robot sur les formulaires publics et la connexion.',
+              `Incidents : signalements de sécurité à ${c.security} ; les violations de données sont traitées comme indiqué à la section 9.`,
+              'Révision : nous révisons ces mesures lorsque le service évolue, et au moins une fois par an.',
+            ],
+          },
+        ],
+      },
+      {
+        h: 'Annexe 2 : Sous-traitants ultérieurs',
+        blocks: [
+          {
+            list: [
+              'Scaleway SAS, France : hébergement de nos serveurs, de la base de données (Eurobase, notre propre plateforme), du stockage de fichiers et des sauvegardes ; lorsque cette option est activée, l’exécution du modèle d’IA de la recherche en texte libre.',
+              'Resend, Inc., États-Unis : envoi des e-mails à vos clients et à votre équipe (adresse du destinataire et contenu de l’e-mail). Clauses contractuelles types de l’UE. Nous prévoyons de passer à un prestataire d’e-mail européen avant le lancement public.',
+              'Features & Labels, Inc. (fal.ai), États-Unis : le modèle d’IA de la recherche en texte libre du widget de réservation. Il reçoit le texte saisi par un client, sans les adresses e-mail ni les numéros de téléphone, ainsi que vos formules et vos horaires libres. Clauses contractuelles types de l’UE.',
+            ],
+          },
+          'Acomptes : si vous demandez des acomptes, les clients paient sur votre propre compte Mollie. Mollie B.V. est votre prestataire de services de paiement en vertu de votre propre contrat avec Mollie, et non notre sous-traitant ultérieur.',
+        ],
+      },
+    ],
+  },
+};
+
+export const legal = { en, de, fr };

@@ -18,8 +18,6 @@ export default {
     login: 'Anmelden',
     waitlist: 'App ausprobieren',
     menu: 'Menü',
-    other: 'English',
-    otherLabel: 'This page in English',
     home: `${B} Startseite`,
   },
   footer: {
@@ -134,7 +132,7 @@ export default {
       eyebrow: 'Für Bowling, Minigolf, Freizeit- und Partylocations',
       h1: 'Buchungen, die zu Ihrem Betrieb passen. Nicht umgekehrt.',
       lead: 'Gäste buchen Bahnen, Minigolf und ganze Partypakete online und sehen nur Zeiten, die wirklich gehen. Ihr Team sieht den Tag auf einem Bildschirm, nimmt Telefonbuchungen in Sekunden an und verschiebt per Ziehen.',
-      points: ['Keine Gebühr pro Buchung', 'Deutsch und Englisch', 'Daten auf EU-Servern, betrieben von einem EU-Unternehmen'],
+      points: ['Keine Gebühr pro Buchung', 'Deutsch, Englisch und Französisch', 'Daten auf EU-Servern, betrieben von einem EU-Unternehmen'],
       benefitsTitle: 'Was anders ist',
       benefits: [
         { h: 'Pakete aus mehreren Angeboten', p: 'Tisch, Bahnen, Minigolf und Getränke als ein Paket. Gäste buchen es in einem Rutsch, alle Teile werden zusammen reserviert.' },
@@ -205,7 +203,7 @@ export default {
         {
           h: 'Onlinebuchung',
           items: [
-            { h: 'Ein Widget für Ihre Website', p: 'Eine Zeile Code. Es übernimmt Ihre Farben, Ecken und Schrift, hell oder dunkel, auf Deutsch oder Englisch.' },
+            { h: 'Ein Widget für Ihre Website', p: 'Eine Zeile Code. Es übernimmt Ihre Farben, Ecken und Schrift, hell oder dunkel, auf Deutsch, Englisch oder Französisch.' },
             { h: 'Nur Zeiten, die gehen', p: 'Startzeiten kommen aus dem Raster jeder Ressource. Eine Zeit wird nur angeboten, wenn jeder Teil der Buchung frei ist, samt Öffnungszeiten.' },
             { h: 'Pakete über mehrere Ressourcen', p: 'Tisch plus Bahnen, Raum plus Parcours. Jeder Teil kann später beginnen und anders lange dauern. Alles oder nichts.' },
             { h: 'Gästekategorien und Extras', p: 'Preise pro Person, pro Buchung, pro Stunde oder pro Ressource. Kinder und Erwachsene zu verschiedenen Preisen. Extras wie Getränke oder Schuhe.' },
@@ -229,7 +227,7 @@ export default {
           items: [
             { h: 'Gästekartei', p: 'Alle Besuche eines Gastes, Notizen, Tags wie VIP oder Liga, und ein Firmenname. Doppelte lassen sich zusammenführen.' },
             { h: 'DSGVO-Anfragen', p: 'Alles über einen Gast exportieren oder löschen, auch zusammengeführte Doppelte.' },
-            { h: 'E-Mails', p: 'Bestätigung, Erinnerung, Änderung, Stornierung und Dankeschön, mit Ihren eigenen Texten auf Deutsch und Englisch.' },
+            { h: 'E-Mails', p: 'Bestätigung, Erinnerung, Änderung, Stornierung und Dankeschön, mit Ihren eigenen Texten auf Deutsch, Englisch und Französisch.' },
             { h: 'Datensicherungen', p: 'Jede Nacht eine Sicherung jedes Betriebs, 30 Tage aufbewahrt, und jederzeit eine zum Herunterladen.' },
           ],
         },
@@ -272,7 +270,7 @@ export default {
           items: [
             { h: 'Jederzeit buchen', p: 'Nur Zeiten, die wirklich gehen, der Preis vor der Buchung, die Bestätigung sofort.' },
             { h: 'Selbst ändern', p: 'Ein persönlicher Link zum Ändern oder Stornieren, nach Ihren Regeln.' },
-            { h: 'In ihrer Sprache', p: 'Deutsch und Englisch, und standardmäßig 24-Stunden-Zeiten.' },
+            { h: 'In ihrer Sprache', p: 'Deutsch, Englisch und Französisch, und standardmäßig 24-Stunden-Zeiten.' },
           ],
         },
       ],
@@ -453,7 +451,7 @@ export default {
         { h: 'Räume und Pakete', p: 'Ein Raum für drei Stunden mit einer Aktivität in der Mitte: eine Buchung.' },
         { h: 'Kinder und Erwachsene', p: 'Preis pro Kind, Preis pro Erwachsenem, Extras wie ein Kuchen.' },
         { h: 'Anzahlungen', p: 'Bald: eine Anzahlung bei der Buchung, direkt auf Ihr eigenes Mollie-Konto.' },
-        { h: 'Erinnerungen', p: 'Eine Erinnerungs-E-Mail vor der Feier, auf Deutsch oder Englisch.' },
+        { h: 'Erinnerungen', p: 'Eine Erinnerungs-E-Mail vor der Feier, auf Deutsch, Englisch oder Französisch.' },
       ],
     },
     contact: {

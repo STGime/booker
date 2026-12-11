@@ -124,5 +124,6 @@
   "findInvalid": "Bitte gib eine gültige E-Mail-Adresse ein.",
   "changeOffline": "Änderungen nur direkt bei der Location.",
   "cancelOffline": "Stornierung nur direkt bei der Location.",
-  "notOnline": "Das geht leider nicht online. Bitte wende dich an die Location."
+  "notOnline": "Das geht leider nicht online. Bitte wende dich an die Location.",
+  "colon": ":"
 }

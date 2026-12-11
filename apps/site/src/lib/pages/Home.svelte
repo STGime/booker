@@ -8,8 +8,17 @@
   const h = $derived(c.pages.home);
   const p = (k) => path(k, lang);
   // product screenshots (static/shots, made from the demo venue): sizes
-  const size = (img) => (Array.isArray(SHOT[img]) ? SHOT[img] : SHOT[img][lang === 'de' ? 'de' : 'en']);
-  const SHOT = { widget: { en: [1120, 1372], de: [1120, 1454] }, resources: [1600, 1660], package: [1600, 1252], dayplan: [1600, 1000], guests: [1600, 1000] };
+  // screenshots exist per language in SHOT_LANGS; others show the English ones
+  const SHOT_LANGS = ['en', 'de', 'fr'];
+  const shotLang = () => (SHOT_LANGS.includes(lang) ? lang : 'en');
+  const size = (img) => (Array.isArray(SHOT[img]) ? SHOT[img] : SHOT[img][shotLang()]);
+  const SHOT = {
+    widget: { en: [1120, 1372], de: [1120, 1454], fr: [1120, 1456] },
+    resources: { en: [1600, 1660], de: [1600, 1660], fr: [1536, 1660] },
+    package: { en: [1600, 1252], de: [1600, 1252], fr: [1398, 1089] },
+    dayplan: [1600, 1000],
+    guests: [1600, 1000],
+  };
 </script>
 
 <section class="hero">
@@ -45,7 +54,7 @@
         <li class:flip={i % 2 === 1}>
           <div class="text"><span class="num" aria-hidden="true">0{i + 1}</span><h3>{s.h}</h3><p class="muted">{s.p}</p></div>
           <figure class="frame {s.img}">
-            <img src="/shots/{s.img}-{lang === 'de' ? 'de' : 'en'}.webp" alt={s.alt} width={size(s.img)[0]} height={size(s.img)[1]} loading="lazy" decoding="async" />
+            <img src="/shots/{s.img}-{shotLang()}.webp" alt={s.alt} width={size(s.img)[0]} height={size(s.img)[1]} loading="lazy" decoding="async" />
           </figure>
         </li>
       {/each}
