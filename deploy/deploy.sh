@@ -201,27 +201,38 @@ say "web"
 WEB=$(upsert "$SLUG-web" "$REGISTRY/web:$TAG" 128 "$MIN" "$MAX" /healthz timeout=900s \
 	environment-variables.API_UPSTREAM="https://$API_HOST" \
 	${WEB_DOMAIN:+environment-variables.SITE_URL=https://$WEB_DOMAIN} \
+	${WEB_DOMAIN_REDIRECT:+environment-variables.REDIRECT_HOST=$WEB_DOMAIN_REDIRECT} \
 	environment-variables.SITE_INDEX="$([[ $ENV_NAME == prod ]] && echo 1 || echo 0)" "${WEB_SECRETS[@]}")
 read -r WEB_ID WEB_HOST <<<"$WEB"
 
-if [[ -n ${WEB_DOMAIN:-} ]]; then
-	# A domain added before its CNAME pointed here ends in an error state
+# WEB_DOMAIN, and WEB_DOMAIN_REDIRECT (e.g. the bare domain for www.…):
+# served by the same container, which sends it on to WEB_DOMAIN. A bare
+# domain needs an ALIAS record (or CNAME flattening) to the container.
+attach() {
+	local d=$1 rec=$2
+	# A domain added before its record pointed here ends in an error state
 	# (no certificate) and is not retried by Scaleway: add it again.
-	dom=$(scw container domain list container-id="$WEB_ID" region=$REGION -o json | jq -c --arg h "$WEB_DOMAIN" '[.[] | select(.hostname == $h)][0] // empty')
+	dom=$(scw container domain list container-id="$WEB_ID" region=$REGION -o json | jq -c --arg h "$d" '[.[] | select(.hostname == $h)][0] // empty')
 	if [[ -n $dom && $(jq -r .status <<<"$dom") != ready ]]; then
-		echo "domain $WEB_DOMAIN: $(jq -r '.status + " " + (.error_message // "")' <<<"$dom"); adding it again" >&2
+		echo "domain $d: $(jq -r '.status + " " + (.error_message // "")' <<<"$dom"); adding it again" >&2
 		scw container domain delete "$(jq -r .id <<<"$dom")" region=$REGION >/dev/null
 		sleep 10
 		dom=""
 	fi
 	if [[ -z $dom ]]; then
-		say "domain $WEB_DOMAIN (its CNAME must point to $WEB_HOST)"
-		# fails until the CNAME is visible: the rest of the deploy still counts
-		scw container domain create container-id="$WEB_ID" hostname="$WEB_DOMAIN" region=$REGION -o json | jq -r '"domain: " + .status + " (the certificate follows within minutes)"' ||
-			echo "warning: $WEB_DOMAIN not attached yet: set its CNAME to $WEB_HOST and deploy again" >&2
+		say "domain $d (its $rec must point to $WEB_HOST)"
+		# fails until the record is visible: the rest of the deploy still counts
+		scw container domain create container-id="$WEB_ID" hostname="$d" region=$REGION -o json | jq -r '"domain: " + .status + " (the certificate follows within minutes)"' ||
+			echo "warning: $d not attached yet: set its $rec to $WEB_HOST and deploy again" >&2
 	else
-		echo "domain $WEB_DOMAIN: ready"
+		echo "domain $d: ready"
 	fi
+}
+if [[ -n ${WEB_DOMAIN:-} ]]; then
+	attach "$WEB_DOMAIN" CNAME
+fi
+if [[ -n ${WEB_DOMAIN_REDIRECT:-} ]]; then
+	attach "$WEB_DOMAIN_REDIRECT" "ALIAS record"
 fi
 
 say "health"
