@@ -18,7 +18,7 @@
   import brand from '../../../packages/brand/brand.json';
   import {
     windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError,
-    weekdayName, isDirty, fillOffer, DURATION_CHOICES, STEP_CHOICES, WEEK,
+    weekdayName, isDirty, fillOffer, setChangeable, CHANGE_PARTS, DURATION_CHOICES, STEP_CHOICES, WEEK,
   } from './lib/config.js';
 
   let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null, demo = false, testing = false, onGuests = () => {} } = $props();
@@ -837,10 +837,22 @@
             <span class="label">{t('policy')}</span>
             <p class="hint">{t('policyHint')}</p>
             <div class="part">
-              <label class="inline">{t('changeUntil')} <input class="num" type="number" min="0" step="1" value={o.policy.changeUntil / 60} onchange={(e) => (o.policy.changeUntil = hoursToMin(e.currentTarget.value))} /></label>
-              <label class="inline">{t('cancelUntil')} <input class="num" type="number" min="0" step="1" value={o.policy.cancelUntil / 60} onchange={(e) => (o.policy.cancelUntil = hoursToMin(e.currentTarget.value))} /></label>
-              <label class="check"><input type="checkbox" bind:checked={o.policy.noRefund} /> {t('noRefund')}</label>
-              {#if !o.policy.noRefund}<label class="inline">{t('refundUntil')} <input class="num" type="number" min="0" step="1" value={o.policy.refundUntil / 60} onchange={(e) => (o.policy.refundUntil = hoursToMin(e.currentTarget.value))} /></label>{/if}
+              <label class="check"><input type="checkbox" checked={!o.policy.noChange} onchange={(e) => (o.policy.noChange = !e.currentTarget.checked)} /> {t('guestsMayChange')}</label>
+              {#if !o.policy.noChange}
+                <label class="inline">{t('changeUntil')} <input class="num" type="number" min="0" step="1" value={o.policy.changeUntil / 60} onchange={(e) => (o.policy.changeUntil = hoursToMin(e.currentTarget.value))} /></label>
+                <span class="inline">{t('guestsMayChangeWhat')}</span>
+                {#each CHANGE_PARTS as part}
+                  <label class="check"><input type="checkbox" checked={!o.policy.fixed.includes(part)} onchange={(e) => setChangeable(o.policy, part, e.currentTarget.checked)} /> {t(`changePart_${part}`)}</label>
+                {/each}
+              {/if}
+            </div>
+            <div class="part">
+              <label class="check"><input type="checkbox" checked={!o.policy.noCancel} onchange={(e) => (o.policy.noCancel = !e.currentTarget.checked)} /> {t('guestsMayCancel')}</label>
+              {#if !o.policy.noCancel}
+                <label class="inline">{t('cancelUntil')} <input class="num" type="number" min="0" step="1" value={o.policy.cancelUntil / 60} onchange={(e) => (o.policy.cancelUntil = hoursToMin(e.currentTarget.value))} /></label>
+                <label class="check"><input type="checkbox" bind:checked={o.policy.noRefund} /> {t('noRefund')}</label>
+                {#if !o.policy.noRefund}<label class="inline">{t('refundUntil')} <input class="num" type="number" min="0" step="1" value={o.policy.refundUntil / 60} onchange={(e) => (o.policy.refundUntil = hoursToMin(e.currentTarget.value))} /></label>{/if}
+              {/if}
             </div>
           </div>
           <div class="field">

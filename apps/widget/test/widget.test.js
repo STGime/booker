@@ -257,6 +257,37 @@ describe('manage booking (guest)', () => {
     expect(target.textContent).toContain(en.changeClosed);
   });
 
+  it('says when the venue takes no changes or cancellations online', async () => {
+    const { f } = manageApi({ booking: { changeDeadline: undefined, cancelDeadline: undefined } });
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', booking: 'b1', token: 'tok', fetch: f } });
+    await settle();
+    expect(target.textContent).toContain(en.changeOffline);
+    expect(target.textContent).toContain(en.cancelOffline);
+    expect(btn(target, en.changeBooking)).toBeUndefined();
+    expect(btn(target, en.cancelBooking)).toBeUndefined();
+  });
+
+  it('only lets the guest change what the venue allows', async () => {
+    const { f, calls } = manageApi({ booking: { fixed: ['time', 'guests'] } });
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', booking: 'b1', token: 'tok', fetch: f } });
+    await settle();
+    btn(target, en.changeBooking).click();
+    await settle();
+    expect(target.querySelector('.stepper')).toBe(null);
+    expect([...target.querySelectorAll('.manage .label')].map((l) => l.textContent)).not.toContain(en.date);
+    // only its own start time
+    expect([...target.querySelectorAll('.slot')].map((b) => b.textContent)).toEqual(['16:00']);
+    [...target.querySelectorAll('.slot')][0].click();
+    await settle();
+    [...target.querySelectorAll('button')].find((b) => b.textContent.startsWith('Move to')).click();
+    await settle();
+    const body = JSON.parse(calls.find(([, i]) => i.method === 'PATCH')[1].body);
+    expect(body.guests).toBeUndefined();
+    expect(body.start).toBe(slot(16).start);
+  });
+
   it('explains a too-late change from the server', async () => {
     const { f, calls } = manageApi({ changeFails: 'too_late' });
     const target = document.body;

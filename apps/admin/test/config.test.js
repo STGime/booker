@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { minToTime, timeToMin, windowFromTimes, windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError, weekdayName, isDirty, fillOffer, toCSV } from '../src/lib/config.js';
+import { minToTime, timeToMin, windowFromTimes, windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError, weekdayName, isDirty, fillOffer, setChangeable, toCSV } from '../src/lib/config.js';
 import { t } from '../src/lib/i18n.js';
 
 describe('config helpers', () => {
@@ -68,7 +68,7 @@ describe('fillOffer', () => {
     const o = fillOffer({ id: 'x', name: { en: 'X', de: 'X' }, requirements: [{ typeId: 'lane' }], durations: [60], minGuests: 1, maxGuests: 6 });
     expect(o.price).toMatchObject({ perPerson: 0, perBooking: 0, perHour: false, perUnit: 0, deposit: 0, categories: [] });
     expect(o.addOns).toEqual([]);
-    expect(o.policy).toEqual({ changeUntil: 0, cancelUntil: 0, refundUntil: 0, noRefund: false });
+    expect(o.policy).toEqual({ changeUntil: 0, cancelUntil: 0, refundUntil: 0, noRefund: false, noChange: false, noCancel: false, fixed: [] });
     expect(o.requirements[0]).toMatchObject({ offset: 0, duration: 0, count: { fixed: 1 } });
     expect(o.requestOnly).toBe(false);
   });
@@ -87,5 +87,18 @@ describe('toCSV', () => {
     expect(csv).toContain(`"'=HYPERLINK(""x"")";"'+1"`);
     expect(csv).toContain('"ä""b";""');
     expect(csv).toContain(`"'-x@y.de";"'@z"`);
+  });
+});
+
+describe('setChangeable', () => {
+  it('fixes and frees parts of a booking, in a stable order', () => {
+    const p = { fixed: [] };
+    setChangeable(p, 'guests', false);
+    setChangeable(p, 'time', false);
+    expect(p.fixed).toEqual(['time', 'guests']);
+    setChangeable(p, 'guests', false);
+    expect(p.fixed).toEqual(['time', 'guests']);
+    setChangeable(p, 'time', true);
+    expect(p.fixed).toEqual(['guests']);
   });
 });

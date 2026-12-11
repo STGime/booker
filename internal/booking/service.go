@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/mail"
 	"slices"
 	"sort"
@@ -697,6 +698,10 @@ func (s *Service) lockBooking(ctx context.Context, id string) (func(), error) {
 // ErrTooLate: the guest's change or cancellation deadline has passed.
 var ErrTooLate = errors.New("too late to change or cancel this booking online")
 
+// ErrNotOnline: the venue doesn't let guests make this change or
+// cancellation online (only staff can).
+var ErrNotOnline = errors.New("the venue doesn't allow this online; please contact the venue")
+
 // Cancel releases a booking's resources (staff).
 func (s *Service) Cancel(ctx context.Context, bookingID string) (store.Booking, error) {
 	return s.CancelAs(ctx, bookingID, engine.Staff)
@@ -827,6 +832,9 @@ func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channe
 		}
 		policy = o.Policy
 	}
+	if ch != engine.Staff && policy.NoCancel {
+		return b, ErrNotOnline
+	}
 	if ch != engine.Staff && !policy.CanCancel(b.Start, now) {
 		return b, ErrTooLate
 	}
@@ -842,6 +850,25 @@ func (s *Service) cancel(ctx context.Context, bookingID string, ch engine.Channe
 	}
 	defer s.guestsChanged(b.VenueID)
 	return b, s.Store.UpdateBooking(ctx, b, store.StatusFields...)
+}
+
+// fixedParts refuses a guest change the offer's policy doesn't allow online.
+// Sending the current value of a fixed part is fine.
+func fixedParts(p engine.Policy, b store.Booking, r ChangeRequest) error {
+	if !p.GuestChanges() {
+		return ErrNotOnline
+	}
+	part := func(name string, changed bool) error {
+		if changed && p.IsFixed(name) {
+			return fmt.Errorf("%w: the %s can't be changed online", ErrNotOnline, name)
+		}
+		return nil
+	}
+	return errors.Join(
+		part("time", (!r.Start.IsZero() && !r.Start.Equal(b.Start)) || (r.Date != "" && r.Date != b.Date)),
+		part("duration", r.Duration != 0 && r.Duration != b.Duration),
+		part("guests", (r.Guests != 0 && r.Guests != b.Guests) || (r.Selection != nil && !maps.Equal(r.Selection.Categories, b.Selection.Categories))),
+	)
 }
 
 // ChangeRequest changes a booking. Zero fields keep the current value.
@@ -900,6 +927,11 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	offer, ok := e.Offer(b.OfferID)
 	if !ok {
 		return b, engine.ErrUnknownOffer
+	}
+	if r.Channel != engine.Staff {
+		if err := fixedParts(offer.Policy, b, r); err != nil {
+			return b, err
+		}
 	}
 	if r.Channel != engine.Staff && !offer.Policy.CanChange(b.Start, now, b.PaymentID != "" && b.Deposit > 0) {
 		return b, ErrTooLate

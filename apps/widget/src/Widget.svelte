@@ -167,11 +167,13 @@
   const future = (iso) => iso && new Date(iso) > new Date();
   const canChange = $derived(mb && mb.status !== 'cancelled' && future(mb.changeDeadline));
   const canCancel = $derived(mb && mb.status !== 'cancelled' && future(mb.cancelDeadline));
+  // parts of the booking the venue lets guests change online
+  const mayChange = (part) => !mb?.fixed?.includes(part);
   const when = (iso) => `${day(iso, v.timeZone, currentLang)} ${time(iso, v.timeZone, currentLang, v.timeFormat)}`;
 
   const manageError = (err) => {
     const code = err instanceof ApiError ? err.code : '';
-    return t({ venue_paused: 'paused', too_late: 'tooLate', unavailable: 'taken', busy: 'busy', forbidden: 'manageNotFound', not_found: 'manageNotFound', wrong_state: 'cannotChange' }[code] || 'error');
+    return t({ venue_paused: 'paused', too_late: 'tooLate', not_online: 'notOnline', unavailable: 'taken', busy: 'busy', forbidden: 'manageNotFound', not_found: 'manageNotFound', wrong_state: 'cannotChange' }[code] || 'error');
   };
 
   async function openManage(id, token) {
@@ -224,7 +226,8 @@
     try {
       const s = await c.availability({ offer: mb.offerId, guests: mGuests, date: mDate, duration: mDuration, booking: mb.id }, mToken);
       if (seq === mSeq) {
-        mSlots = s;
+        // a fixed time: only the booking's own start (e.g. for a longer stay)
+        mSlots = mayChange('time') ? s : s.filter((sl) => new Date(sl.start).getTime() === new Date(mb.start).getTime());
         mShown = FIRST_TIMES;
         ghostsFor(s);
       }
@@ -250,7 +253,7 @@
     mError = '';
     try {
       const body = { date: mDate, start: mChosen.start, duration: mDuration };
-      if (!hasCategories) body.guests = mGuests;
+      if (!hasCategories && mayChange('guests')) body.guests = mGuests;
       const before = mb.status;
       mb = await c.change(mb.id, mToken, body);
       mMode = 'view';
@@ -910,13 +913,13 @@
           <p class="muted">{mb.transfer?.chosen ? t('status_awaiting_transfer') : t(`status_${mb.status}`)} · {t('total')}: {money(mb.price, currentLang)}{#if mb.deposit && !mb.transfer?.chosen} · {t('deposit')}: {money(mb.deposit, currentLang)}{/if}</p>
           {#if mb.status !== 'cancelled'}
             <ul class="deadlines">
-              <li>{canChange ? t('changeUntil', { when: when(mb.changeDeadline) }) : t('changeClosed')}</li>
-              <li>{canCancel ? t('cancelUntil', { when: when(mb.cancelDeadline) }) : t('cancelClosed')}</li>
+              <li>{!mb.changeDeadline ? t('changeOffline') : canChange ? t('changeUntil', { when: when(mb.changeDeadline) }) : t('changeClosed')}</li>
+              <li>{!mb.cancelDeadline ? t('cancelOffline') : canCancel ? t('cancelUntil', { when: when(mb.cancelDeadline) }) : t('cancelClosed')}</li>
             </ul>
           {/if}
           {#if mMode === 'change'}
             <div class="row">
-              {#if !hasCategories}
+              {#if !hasCategories && mayChange('guests')}
                 <div class="field">
                   <span class="label" id="m-guests">{t('guests')}</span>
                   <div class="stepper" role="group" aria-labelledby="m-guests">
@@ -926,7 +929,7 @@
                   </div>
                 </div>
               {/if}
-              {#if mOffer.durations.length > 1}
+              {#if mOffer.durations.length > 1 && mayChange('duration')}
                 <div class="field">
                   <span class="label">{t('duration')}</span>
                   <div class="chips">
@@ -937,10 +940,12 @@
                   </div>
                 </div>
               {/if}
-              <div class="field">
-                <span class="label">{t('date')}</span>
-                <DateInput bind:value={mDate} min={mb.date && mb.date < today(v.timeZone) ? mb.date : today(v.timeZone)} today={today(v.timeZone)} onchange={loadManageSlots} future steps lang={currentLang} label={t('date')} labels={dateLabels} />
-              </div>
+              {#if mayChange('time')}
+                <div class="field">
+                  <span class="label">{t('date')}</span>
+                  <DateInput bind:value={mDate} min={mb.date && mb.date < today(v.timeZone) ? mb.date : today(v.timeZone)} today={today(v.timeZone)} onchange={loadManageSlots} future steps lang={currentLang} label={t('date')} labels={dateLabels} />
+                </div>
+              {/if}
             </div>
             {#if mLoading}
               <div class="slots" aria-busy="true">
@@ -990,10 +995,12 @@
                   </div>
                 </div>
               {:else}
-                <div class="actions">
-                  <button type="button" class="ghost" disabled={!canCancel || mBusy} onclick={() => (confirmCancel = true)}>{t('cancelBooking')}</button>
-                  <button type="button" class="primary" disabled={!canChange || mBusy} onclick={startChange}>{t('changeBooking')}</button>
-                </div>
+                {#if mb.cancelDeadline || mb.changeDeadline}
+                  <div class="actions">
+                    {#if mb.cancelDeadline}<button type="button" class="ghost" disabled={!canCancel || mBusy} onclick={() => (confirmCancel = true)}>{t('cancelBooking')}</button>{/if}
+                    {#if mb.changeDeadline}<button type="button" class="primary" disabled={!canChange || mBusy} onclick={startChange}>{t('changeBooking')}</button>{/if}
+                  </div>
+                {/if}
               {/if}
             {/if}
           {/if}

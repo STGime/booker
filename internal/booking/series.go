@@ -116,6 +116,8 @@ func ErrorCode(err error) string {
 		return "busy"
 	case errors.Is(err, ErrTooLate):
 		return "too_late"
+	case errors.Is(err, ErrNotOnline):
+		return "not_online"
 	case errors.Is(err, ErrBackup):
 		return "invalid_backup"
 	case errors.Is(err, ErrFileType):
