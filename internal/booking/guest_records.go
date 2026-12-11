@@ -189,6 +189,28 @@ func (s *Service) SetGuestProfile(ctx context.Context, venueID, key string, p st
 			return Guest{}, err
 		}
 	}
+	// … and so are the name and the email address (the form shows the
+	// current ones): the bookings carry them (confirmations, reminders and
+	// the booking go to the new address). A new address is a new guest key:
+	// the guest moves there, or, if a guest has it already, guest_exists
+	// (merge them instead).
+	if !p.Manual {
+		hadName := old != nil && old.Name != ""
+		newName := p.Name != "" && p.Name != cur.Name
+		if !newName && !hadName {
+			p.Name = "" // the bookings' name, unchanged
+		}
+		newEmail := p.Email != "" && !strings.EqualFold(p.Email, cur.Email)
+		if !newEmail && (old == nil || old.Email == "") {
+			p.Email = ""
+		}
+		if newName || newEmail {
+			g, moved, err := s.correctNameEmail(ctx, venueID, key, &n, &p, newName, newEmail)
+			if err != nil || moved {
+				return g, err
+			}
+		}
+	}
 	n.VenueID, n.Key, n.Profile, n.UpdatedAt = venueID, key, &p, s.Now()
 	if p.Manual && p.Name == "" && p.Company == "" {
 		return Guest{}, fmt.Errorf("%w: a guest needs a name or a company", ErrInvalid)
@@ -247,6 +269,77 @@ func (s *Service) SetGuestProfile(ctx context.Context, venueID, key string, p st
 	s.guestsChanged(venueID)
 	g, _, err := s.GuestDetail(ctx, venueID, key)
 	return g, err
+}
+
+// correctNameEmail writes a guest's corrected name and email address on
+// their bookings (n, p: the guest's record as it will be saved). With a new
+// address the guest's key changes: the record and the bookings move to the
+// new key and the old one points there (moved: done, g is the guest there).
+func (s *Service) correctNameEmail(ctx context.Context, venueID, key string, n *store.GuestNote, p *store.GuestProfile, newName, newEmail bool) (Guest, bool, error) {
+	nk := key
+	if newEmail {
+		e, err := s.Engine(ctx, venueID)
+		if err != nil {
+			return Guest{}, false, err
+		}
+		nk = s.resolveGuest(ctx, venueID, GuestKey(store.Booking{Email: p.Email}, CountryCode(e.Venue().TimeZone)))
+		if nk != key {
+			if _, _, err := s.GuestDetail(ctx, venueID, nk); err == nil {
+				return Guest{}, false, GuestExistsError{Key: nk}
+			} else if !errors.Is(err, store.ErrNotFound) {
+				return Guest{}, false, err
+			}
+		}
+	}
+	bs, err := s.Store.GuestBookings(ctx, venueID, key)
+	if err != nil {
+		return Guest{}, false, err
+	}
+	for _, b := range bs {
+		if b.Name == "" && b.Email == "" && b.Phone == "" { // anonymised
+			continue
+		}
+		var fields []string
+		if newName && b.Name != p.Name {
+			b.Name, fields = p.Name, append(fields, "name")
+		}
+		if newEmail && b.Email != p.Email {
+			b.Email, fields = p.Email, append(fields, "email")
+		}
+		if b.GuestKey != nk {
+			b.GuestKey, fields = nk, append(fields, "guest_key")
+		}
+		if len(fields) > 0 {
+			if err := s.Store.UpdateBooking(ctx, b, fields...); err != nil {
+				return Guest{}, false, err
+			}
+		}
+	}
+	// the bookings carry them now: no override on the record
+	if newName {
+		p.Name = ""
+	}
+	if newEmail {
+		p.Email = ""
+	}
+	if nk == key {
+		return Guest{}, false, nil
+	}
+	n.Key, n.Profile, n.UpdatedAt = nk, p, s.Now()
+	if n.Profile.Empty() {
+		n.Profile = nil
+	}
+	if n.Profile != nil || n.Note != "" {
+		if err := s.Store.PutGuestNote(ctx, *n); err != nil {
+			return Guest{}, false, err
+		}
+	}
+	if err := s.Store.PutGuestNote(ctx, store.GuestNote{VenueID: venueID, Key: key, MergedInto: nk, UpdatedAt: s.Now()}); err != nil {
+		return Guest{}, false, err
+	}
+	s.guestsChanged(venueID)
+	g, _, err := s.GuestDetail(ctx, venueID, nk)
+	return g, true, err
 }
 
 // MergeGuests makes drop part of keep: drop's bookings move to keep, empty
