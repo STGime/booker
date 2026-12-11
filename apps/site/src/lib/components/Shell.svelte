@@ -21,7 +21,8 @@
       <a href={p('pricing')} aria-current={key === 'pricing' ? 'page' : undefined}>{c.nav.pricing}</a>
       <a href={p('eu')} aria-current={key === 'eu' ? 'page' : undefined}>{c.nav.eu}</a>
       <a href={p('compare')} aria-current={key.startsWith('vs-') || key === 'compare' ? 'page' : undefined}>{c.nav.compare}</a>
-      <a class="lang" href={path(key, other)} hreflang={other} lang={other} aria-label={c.nav.otherLabel}>{c.nav.other}</a>
+      <a class="lang" href={path(key, other)} hreflang={other} lang={other} aria-label={c.nav.otherLabel}
+        onclick={() => { document.cookie = `site_lang=${other}; path=/; max-age=31536000; SameSite=Lax`; }}>{c.nav.other}</a>
       <button class="link login" onclick={() => (loginOpen = true)}>{c.nav.login}</button>
       <a class="btn primary" href={`${p('home')}#waitlist`}>{c.nav.waitlist}</a>
     </nav>
