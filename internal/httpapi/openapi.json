@@ -1801,7 +1801,7 @@
       }
      }
     },
-    "description": "Until the change deadline of the offer's policy (409 too_late). All-or-nothing: if the new time doesn't fit, the booking stays."
+    "description": "Until the change deadline of the offer's policy (409 too_late); 409 not_online when the venue doesn't allow online changes or the change touches a fixed part. All-or-nothing: if the new time doesn't fit, the booking stays."
    }
   },
   "/v1/bookings/{id}/cancel": {
@@ -1851,7 +1851,7 @@
       "description": "the booking's manage token"
      }
     ],
-    "description": "Until the cancel deadline (409 too_late); refundDue says what is refunded."
+    "description": "Until the cancel deadline (409 too_late; 409 not_online when the venue doesn't allow online cancellation); refundDue says what is refunded."
    }
   },
   "/v1/bookings/{id}/pay": {
@@ -9783,6 +9783,7 @@
        "wrong_state",
        "busy",
        "too_late",
+       "not_online",
        "future_bookings",
        "transfers_outstanding",
        "file_type",
@@ -10153,6 +10154,23 @@
        },
        "noRefund": {
         "type": "boolean"
+       },
+       "noChange": {
+        "type": "boolean"
+       },
+       "noCancel": {
+        "type": "boolean"
+       },
+       "fixed": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "time",
+          "duration",
+          "guests"
+         ]
+        }
        }
       },
       "description": "minutes before the start until which guests may change / cancel / get the deposit back"
@@ -10680,11 +10698,24 @@
      },
      "changeDeadline": {
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "description": "absent when guests can't change online"
      },
      "cancelDeadline": {
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "description": "absent when guests can't cancel online"
+     },
+     "fixed": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "time",
+        "duration",
+        "guests"
+       ]
+      }
      },
      "transfer": {
       "type": "object",

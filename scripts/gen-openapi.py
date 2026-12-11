@@ -25,7 +25,7 @@ def obj(props, req=None, desc=None):
 
 ERROR_CODES = ["unconfirmed_account", "too_soon", "unauthorized", "rate_limited", "not_found", "unknown_offer", "unavailable", "in_past", "invalid_guests", "invalid_duration",
                "invalid_date", "invalid_selection", "invalid_seating", "invalid_fields", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
-               "wrong_state", "busy", "too_late", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "payment_required", "venue_paused", "billing_offline", "invalid_vat_id", "announcement", "too_many_threads", "access_reason_required", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
+               "wrong_state", "busy", "too_late", "not_online", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "payment_required", "venue_paused", "billing_offline", "invalid_vat_id", "announcement", "too_many_threads", "access_reason_required", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
@@ -54,7 +54,8 @@ schemas = {
                                 "transfer": {**B, "description": "guests may also pay the deposit by bank transfer (needs the venue's transfer account)"},
                                 "categories": arr(obj({"id": S, "name": I18N, "perPerson": CENTS}))}),
                   "addOns": arr(obj({"id": S, "name": I18N, "price": CENTS, "perPerson": B, "max": I})),
-                  "policy": obj({"changeUntil": I, "cancelUntil": I, "refundUntil": I, "noRefund": B},
+                  "policy": obj({"changeUntil": I, "cancelUntil": I, "refundUntil": I, "noRefund": B, "noChange": B, "noCancel": B,
+                                 "fixed": arr({"type": "string", "enum": ["time", "duration", "guests"]})},
                   desc="minutes before the start until which guests may change / cancel / get the deposit back")}),
     "Field": obj({"id": {**S, "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$"}, "for": {**S, "enum": ["booking", "guest"]},
                   "type": {**S, "enum": ["text", "number", "date", "choice", "check"]}, "name": I18N,
@@ -99,7 +100,8 @@ schemas = {
     "GuestBooking": obj({"id": S, "venueId": S, "offerId": S, "status": {**S, "enum": ["confirmed", "pending_payment", "requested", "cancelled"]},
                          "guests": I, "date": DATE, "start": DT, "end": DT, "duration": I, "name": S, "email": S, "lang": S, "price": CENTS, "deposit": CENTS,
                          "lines": arr(ref("Line")), "selection": ref("Selection"), "holdExpires": DT, "refundDue": CENTS,
-                         "changeDeadline": DT, "cancelDeadline": DT,
+                         "changeDeadline": {**DT, "description": "absent when guests can't change online"}, "cancelDeadline": {**DT, "description": "absent when guests can't cancel online"},
+                         "fixed": arr({"type": "string", "enum": ["time", "duration", "guests"]}),
                          "transfer": obj({"holder": S, "iban": S, "bic": S, "bank": S, "amount": CENTS, "due": DT, "reference": {**S, "description": "what the guest writes on the transfer"}, "chosen": B},
                                          desc="the bank transfer the guest can choose (or chose) for the deposit; absent when not offered"),
                          "manageToken": {**S, "description": "only in the response to creating the booking; keep it secret"}}),
@@ -279,10 +281,10 @@ paths = {
     "/v1/bookings/{id}": {
         "get": op("guest", "The guest's booking (manage link)", [P_ID, TOKEN], resp=ok(ref("GuestBooking"))),
         "patch": op("guest", "Change the booking (guest)", [P_ID, TOKEN], json_body(ref("ChangeRequest")), ok(ref("GuestBooking")),
-            desc="Until the change deadline of the offer's policy (409 too_late). All-or-nothing: if the new time doesn't fit, the booking stays."),
+            desc="Until the change deadline of the offer's policy (409 too_late); 409 not_online when the venue doesn't allow online changes or the change touches a fixed part. All-or-nothing: if the new time doesn't fit, the booking stays."),
     },
     "/v1/bookings/{id}/cancel": {"post": op("guest", "Cancel (guest)", [P_ID, TOKEN], resp=ok(ref("GuestBooking")),
-        desc="Until the cancel deadline (409 too_late); refundDue says what is refunded.")},
+        desc="Until the cancel deadline (409 too_late; 409 not_online when the venue doesn't allow online cancellation); refundDue says what is refunded.")},
     "/v1/bookings/{id}/pay": {"post": op("guest", "Pay the deposit (test mode only)", [P_ID, TOKEN], resp=ok(ref("GuestBooking")),
         desc="Only when the server runs with SIMULATE_PAYMENTS; real payments will go through Mollie.")},
     "/v1/bookings/{id}/transfer": {"post": op("guest", "Pay the deposit by bank transfer instead", [P_ID, TOKEN], resp=ok(ref("GuestBooking")),

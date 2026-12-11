@@ -107,6 +107,16 @@ const roleNames = { view: 'view', book: 'book', admin: 'admin', owner: 'admin', 
 export const normRole = (r) => roleNames[r] || '';
 export const roleLevel = (r) => ({ view: 1, book: 2, admin: 3 })[normRole(r)] || 0;
 
+// The parts of a booking guests may change online unless the offer's policy
+// fixes them.
+export const CHANGE_PARTS = ['time', 'duration', 'guests'];
+
+// setChangeable lets guests change a part online (on) or fixes it.
+export function setChangeable(policy, part, on) {
+  const fixed = (policy.fixed || []).filter((f) => f !== part);
+  policy.fixed = on ? fixed : CHANGE_PARTS.filter((p) => p === part || fixed.includes(p));
+}
+
 // fillOffer gives an offer every field the settings editor shows (defaults
 // for the ones an older config or a new offer leaves out) and returns it.
 export function fillOffer(o) {
@@ -125,6 +135,9 @@ export function fillOffer(o) {
   o.policy.cancelUntil ??= 0;
   o.policy.refundUntil ??= 0;
   o.policy.noRefund ??= false;
+  o.policy.noChange ??= false;
+  o.policy.noCancel ??= false;
+  o.policy.fixed ??= [];
   for (const a of o.addOns) {
     a.perPerson ??= false;
     a.max ??= 0;

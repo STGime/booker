@@ -216,17 +216,45 @@ func (o Offer) Needs(typeID string) bool {
 	return false
 }
 
-// Policy says until when guests may change or cancel a booking themselves
-// and whether the deposit is refunded. Durations are before the start; 0
-// means "until the start". Staff can always change and cancel.
+// Policy says whether and until when guests may change or cancel a booking
+// themselves, what they may change, and whether the deposit is refunded.
+// Durations are before the start; 0 means "until the start". Staff can
+// always change and cancel.
 type Policy struct {
-	ChangeUntil Minutes `json:"changeUntil,omitempty"`
-	CancelUntil Minutes `json:"cancelUntil,omitempty"`
+	// NoChange / NoCancel: guests can't change / cancel online at all.
+	NoChange bool `json:"noChange,omitempty"`
+	NoCancel bool `json:"noCancel,omitempty"`
+	// Fixed: parts of the booking guests can't change online
+	// (FixedParts: time, duration, guests).
+	Fixed       []string `json:"fixed,omitempty"`
+	ChangeUntil Minutes  `json:"changeUntil,omitempty"`
+	CancelUntil Minutes  `json:"cancelUntil,omitempty"`
 	// RefundUntil: the deposit is refunded when the guest cancels at least
 	// this long before the start.
 	RefundUntil Minutes `json:"refundUntil,omitempty"`
 	// NoRefund: deposits are never refunded on guest cancellation.
 	NoRefund bool `json:"noRefund,omitempty"`
+}
+
+// FixedParts are the parts of a booking a Policy can keep guests from
+// changing: the date and time, the duration, and the number of guests
+// (with their price categories).
+var FixedParts = []string{"time", "duration", "guests"}
+
+// IsFixed reports whether guests can't change this part online.
+func (p Policy) IsFixed(part string) bool { return slices.Contains(p.Fixed, part) }
+
+// GuestChanges reports whether guests may change anything online at all.
+func (p Policy) GuestChanges() bool {
+	if p.NoChange {
+		return false
+	}
+	for _, f := range FixedParts {
+		if !p.IsFixed(f) {
+			return true
+		}
+	}
+	return false
 }
 
 func deadline(start time.Time, before Minutes) time.Time {
@@ -245,6 +273,9 @@ func (p Policy) CancelDeadline(start time.Time) time.Time { return deadline(star
 // later date would win back a cancellation or refund that had already lapsed.
 func (p Policy) GuestChangeDeadline(start time.Time, depositPaid bool) time.Time {
 	d := p.ChangeDeadline(start)
+	if p.NoCancel { // nothing to win back by moving the booking
+		return d
+	}
 	if c := p.CancelDeadline(start); c.Before(d) {
 		d = c
 	}
@@ -258,15 +289,17 @@ func (p Policy) GuestChangeDeadline(start time.Time, depositPaid bool) time.Time
 
 // CanChange reports whether a guest may change the booking at now.
 func (p Policy) CanChange(start, now time.Time, depositPaid bool) bool {
-	return now.Before(p.GuestChangeDeadline(start, depositPaid))
+	return p.GuestChanges() && now.Before(p.GuestChangeDeadline(start, depositPaid))
 }
 
 // CanCancel reports whether a guest may cancel at now.
-func (p Policy) CanCancel(start, now time.Time) bool { return now.Before(p.CancelDeadline(start)) }
+func (p Policy) CanCancel(start, now time.Time) bool {
+	return !p.NoCancel && now.Before(p.CancelDeadline(start))
+}
 
 // Refunds reports whether a guest cancelling at now gets the deposit back.
 func (p Policy) Refunds(start, now time.Time) bool {
-	return !p.NoRefund && now.Before(deadline(start, p.RefundUntil))
+	return !p.NoRefund && !p.NoCancel && now.Before(deadline(start, p.RefundUntil))
 }
 
 // PriceCategory is a kind of guest with its own price (kids, adults).
@@ -492,7 +525,7 @@ var ConfigErrorCodes = []string{"time_zone", "assistant_max", "time_format", "in
 	"duplicate_resource", "resource_unknown_type", "pool_capacity", "duplicate_offer", "no_durations", "bad_duration",
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
-	"negative_price", "unit_type", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy",
+	"negative_price", "unit_type", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy", "policy_fixed",
 	"theme_mode", "theme_color", "theme_radius", "theme_font",
 	"email_address", "email_look", "manage_url", "reminder_hours", "email_kind", "email_template",
 	"thank_you_hours", "summary_hour", "review_url", "contact", "website",
@@ -668,6 +701,11 @@ func (v *Venue) Validate() error {
 		}
 		if o.Policy.ChangeUntil < 0 || o.Policy.CancelUntil < 0 || o.Policy.RefundUntil < 0 {
 			return cfgErr("negative_policy", A{"offer": o.ID})
+		}
+		for _, f := range o.Policy.Fixed {
+			if !slices.Contains(FixedParts, f) {
+				return cfgErr("policy_fixed", A{"offer": o.ID})
+			}
 		}
 		if err := validatePrices(o); err != nil {
 			return err

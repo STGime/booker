@@ -69,12 +69,49 @@ func TestPolicyDeadlines(t *testing.T) {
 	}
 }
 
+// UC: the venue decides per offer whether guests may change or cancel online
+// at all, and which parts of a booking they may change.
+func TestPolicyNoOnline(t *testing.T) {
+	start := time.Date(2026, 12, 5, 16, 0, 0, 0, berlin)
+	early := start.Add(-1000 * time.Hour)
+	p := engine.Policy{NoChange: true}
+	if p.GuestChanges() || p.CanChange(start, early, false) || !p.CanCancel(start, early) {
+		t.Fatal("no online change, cancel still allowed")
+	}
+	p = engine.Policy{NoCancel: true, RefundUntil: 48 * 60}
+	if p.CanCancel(start, early) || p.Refunds(start, early) {
+		t.Fatal("no online cancel")
+	}
+	// guests can't cancel anyway: the change deadline isn't capped by
+	// cancel or refund deadlines
+	if !p.CanChange(start, start.Add(-time.Hour), true) {
+		t.Fatal("no cancel: change until the start")
+	}
+	// all parts fixed: nothing left to change
+	p = engine.Policy{Fixed: []string{"time", "duration", "guests"}}
+	if p.GuestChanges() || p.CanChange(start, early, false) {
+		t.Fatal("everything fixed")
+	}
+	p = engine.Policy{Fixed: []string{"guests"}}
+	if !p.GuestChanges() || !p.CanChange(start, early, false) || !p.IsFixed("guests") || p.IsFixed("time") {
+		t.Fatal("guests fixed")
+	}
+}
+
 func TestPolicyValidation(t *testing.T) {
 	v := newVenueWithPartyOffer()
 	v.Offers[0].Policy = engine.Policy{ChangeUntil: -60}
 	var ce *engine.ConfigError
 	if _, err := engine.New(v); !errors.As(err, &ce) || ce.Code != "negative_policy" {
 		t.Fatalf("got %v", err)
+	}
+	v.Offers[0].Policy = engine.Policy{Fixed: []string{"colour"}}
+	if _, err := engine.New(v); !errors.As(err, &ce) || ce.Code != "policy_fixed" {
+		t.Fatalf("unknown fixed part: %v", err)
+	}
+	v.Offers[0].Policy = engine.Policy{Fixed: []string{"time", "guests"}}
+	if _, err := engine.New(v); err != nil {
+		t.Fatal(err)
 	}
 }
 

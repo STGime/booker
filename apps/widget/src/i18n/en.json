@@ -121,5 +121,8 @@
   "findBusy": "Sending…",
   "findSent": "If there are upcoming bookings for {email}, the links are on their way. Please check your inbox.",
   "findLimit": "Too many requests – please try again later.",
-  "findInvalid": "Please enter a valid email address."
+  "findInvalid": "Please enter a valid email address.",
+  "changeOffline": "Changes only by contacting the venue.",
+  "cancelOffline": "Cancellation only by contacting the venue.",
+  "notOnline": "This can't be done online. Please contact the venue."
 }

@@ -407,7 +407,7 @@ var statusOf = map[string]int{
 	"rate_limited": 429,
 	"not_found":    404, "unknown_offer": 404, "unavailable": 409, "in_past": 409, "block_overlap": 409,
 	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400, "invalid_seating": 400, "invalid_fields": 400,
-	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "transfers_outstanding": 409, "file_type": 415, "invalid_backup": 400, "wrong_state": 409, "busy": 409, "too_late": 409,
+	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "transfers_outstanding": 409, "file_type": 415, "invalid_backup": 400, "wrong_state": 409, "busy": 409, "too_late": 409, "not_online": 409,
 	"last_owner": 409, "too_many_venues": 409, "guest_exists": 409, "no_account": 404, "unauthorized": 401, "account_suspended": 403, "email_not_confirmed": 403,
 }
 
@@ -767,10 +767,13 @@ type GuestBooking struct {
 	RefundDue   int64            `json:"refundDue,omitempty"`
 	// Date: the business date (a 00:30 start can belong to the day before).
 	Date string `json:"date"`
-	// Until when the guest can change or cancel online.
+	// Until when the guest can change or cancel online; absent when the
+	// venue doesn't allow it online at all.
 	ChangeDeadline *time.Time `json:"changeDeadline,omitempty"`
 	CancelDeadline *time.Time `json:"cancelDeadline,omitempty"`
-	ManageToken    string     `json:"manageToken,omitempty"`
+	// Fixed: parts the guest can't change online (time, duration, guests).
+	Fixed       []string `json:"fixed,omitempty"`
+	ManageToken string   `json:"manageToken,omitempty"`
 	// Transfer: the bank transfer the guest can choose (or chose) for the
 	// deposit; absent when not offered.
 	Transfer *booking.TransferInfo `json:"transfer,omitempty"`
@@ -780,8 +783,14 @@ func (a *API) guestView(ctx context.Context, b store.Booking, withToken bool) Gu
 	g := guestView(b, withToken)
 	if e, err := a.svc.Engine(ctx, b.VenueID); err == nil {
 		if o, ok := e.Offer(b.OfferID); ok && b.Status != store.Cancelled {
-			ch, cn := o.Policy.GuestChangeDeadline(b.Start, b.PaymentID != "" && b.Deposit > 0), o.Policy.CancelDeadline(b.Start)
-			g.ChangeDeadline, g.CancelDeadline = &ch, &cn
+			if o.Policy.GuestChanges() {
+				ch := o.Policy.GuestChangeDeadline(b.Start, b.PaymentID != "" && b.Deposit > 0)
+				g.ChangeDeadline, g.Fixed = &ch, o.Policy.Fixed
+			}
+			if !o.Policy.NoCancel {
+				cn := o.Policy.CancelDeadline(b.Start)
+				g.CancelDeadline = &cn
+			}
 		}
 	}
 	g.Transfer = a.svc.Transfer(ctx, b)

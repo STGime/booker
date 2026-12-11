@@ -826,3 +826,43 @@ func TestResetDemo(t *testing.T) {
 		t.Fatalf("again: %d", n)
 	}
 }
+
+// UC: no online changes/cancellations, or only some parts changeable.
+func TestChangePolicyFixed(t *testing.T) {
+	s, _, _ := setup(t, func(v *engine.Venue) {
+		for i := range v.Offers {
+			switch v.Offers[i].ID {
+			case "bowling":
+				v.Offers[i].Policy = engine.Policy{Fixed: []string{"guests", "duration"}}
+			default:
+				v.Offers[i].Policy = engine.Policy{NoChange: true, NoCancel: true}
+			}
+		}
+	})
+	b, _ := s.Book(ctx, "schwarzlicht-insel", req("bowling", 4, 60, at(16, 0)))
+	if _, err := s.Change(ctx, b.ID, booking.ChangeRequest{Guests: 6, Channel: engine.Online}); !errors.Is(err, booking.ErrNotOnline) {
+		t.Fatalf("guests fixed: %v", err)
+	}
+	if _, err := s.Change(ctx, b.ID, booking.ChangeRequest{Duration: 120, Channel: engine.Online}); !errors.Is(err, booking.ErrNotOnline) {
+		t.Fatalf("duration fixed: %v", err)
+	}
+	// sending the current values is fine; the time may move
+	nb, err := s.Change(ctx, b.ID, booking.ChangeRequest{Start: at(17, 0), Guests: 4, Duration: 60, Channel: engine.Online})
+	if err != nil || !nb.Start.Equal(at(17, 0)) {
+		t.Fatalf("time may change: %+v %v", nb, err)
+	}
+	if _, err := s.Change(ctx, b.ID, booking.ChangeRequest{Guests: 6, Channel: engine.Staff}); err != nil {
+		t.Fatalf("staff may change anything: %v", err)
+	}
+
+	p, _ := s.Book(ctx, "schwarzlicht-insel", req("kids-party", 9, 120, at(12, 0)))
+	if _, err := s.Change(ctx, p.ID, booking.ChangeRequest{Start: at(13, 0), Channel: engine.Online}); !errors.Is(err, booking.ErrNotOnline) {
+		t.Fatalf("no online change: %v", err)
+	}
+	if _, err := s.CancelAs(ctx, p.ID, engine.Online); !errors.Is(err, booking.ErrNotOnline) {
+		t.Fatalf("no online cancel: %v", err)
+	}
+	if _, err := s.CancelAs(ctx, p.ID, engine.Staff); err != nil {
+		t.Fatalf("staff may cancel: %v", err)
+	}
+}

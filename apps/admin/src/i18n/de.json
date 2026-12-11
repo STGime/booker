@@ -160,7 +160,7 @@
   "moveToHint": "Leer lassen, um die bisherigen Bahnen zu behalten, wenn sie frei sind – sonst werden automatisch freie gewählt.",
   "refundDue": "Zu erstatten",
   "policy": "Änderung & Stornierung",
-  "policyHint": "Bis wie viele Stunden vor Beginn Gäste online ändern oder stornieren können. Mitarbeitende können immer ändern oder stornieren.",
+  "policyHint": "Ob und bis wie viele Stunden vor Beginn Gäste über den Link in ihrer Bestätigung ändern oder stornieren können. Mitarbeitende können immer ändern oder stornieren; eine Anzahlung wird dann erstattet.",
   "changeUntil": "Ändern bis (Std. vorher)",
   "cancelUntil": "Stornieren bis (Std. vorher)",
   "refundUntil": "Anzahlung erstatten bis (Std. vorher)",
@@ -1275,5 +1275,12 @@
   "assistantMax": "Höchstens anzeigen",
   "assistantMaxAll": "alle (bis 6)",
   "assistantMaxHint": "Wie viele Angebote die Freitextsuche zeigt. Weniger hält das Widget auf deiner Seite kurz; die besten Treffer kommen zuerst.",
-  "cfg_assistant_max": "Die Freitextsuche zeigt 1 bis {max} Angebote."
+  "cfg_assistant_max": "Die Freitextsuche zeigt 1 bis {max} Angebote.",
+  "guestsMayChange": "Gäste können die Buchung online ändern",
+  "guestsMayChangeWhat": "Sie dürfen ändern:",
+  "changePart_time": "Datum & Uhrzeit",
+  "changePart_duration": "Dauer",
+  "changePart_guests": "Personenzahl",
+  "guestsMayCancel": "Gäste können online stornieren",
+  "cfg_policy_fixed": "{offer}: unbekannter Teil der Buchung bei „Sie dürfen ändern“."
 }

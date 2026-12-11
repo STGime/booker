@@ -160,7 +160,7 @@
   "moveToHint": "Leave empty to keep the current lanes if they are free, otherwise pick free ones automatically.",
   "refundDue": "Refund due",
   "policy": "Changes & cancellation",
-  "policyHint": "Hours before the start until which guests can change or cancel online. Staff can always change or cancel.",
+  "policyHint": "Whether and until how many hours before the start guests can change or cancel via the link in their confirmation. Staff can always change or cancel; a deposit is then refunded.",
   "changeUntil": "Change until (h before)",
   "cancelUntil": "Cancel until (h before)",
   "refundUntil": "Refund deposit until (h before)",
@@ -1275,5 +1275,12 @@
   "assistantMax": "Show at most",
   "assistantMaxAll": "all (up to 6)",
   "assistantMaxHint": "How many offers the free-text search shows. Fewer keeps the widget short on your page; the best matches come first.",
-  "cfg_assistant_max": "The free-text search shows 1 to {max} offers."
+  "cfg_assistant_max": "The free-text search shows 1 to {max} offers.",
+  "guestsMayChange": "Guests can change the booking online",
+  "guestsMayChangeWhat": "They may change:",
+  "changePart_time": "Date & time",
+  "changePart_duration": "Duration",
+  "changePart_guests": "Number of guests",
+  "guestsMayCancel": "Guests can cancel online",
+  "cfg_policy_fixed": "{offer}: unknown part of the booking in \"They may change\"."
 }

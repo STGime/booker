@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -1025,5 +1026,35 @@ func TestBookingsExport(t *testing.T) {
 	}
 	if code := call(t, "GET", adm+"/bookings/export", "", nil, nil); code != 401 {
 		t.Fatalf("no auth: %d", code)
+	}
+}
+
+// UC: the guest sees what they can't do online; refused changes say not_online.
+func TestGuestViewNotOnline(t *testing.T) {
+	svc := booking.New(store.NewMemory())
+	svc.Now = func() time.Time { return time.Date(2026, 12, 4, 10, 0, 0, 0, berlin) }
+	vn := fixture.Schwarzlicht()
+	for i := range vn.Offers {
+		if vn.Offers[i].ID == "bowling" {
+			vn.Offers[i].Policy = engine.Policy{NoCancel: true, Fixed: []string{"guests"}}
+		}
+	}
+	if err := httpapi.Seed(context.Background(), svc, vn); err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(httpapi.New(svc, httpapi.Config{AdminToken: "secret", AllowedOrigins: []string{"*"}, SimulatePayments: true}))
+	t.Cleanup(ts.Close)
+	start := time.Date(2026, 12, 5, 16, 0, 0, 0, berlin)
+	body := map[string]any{"offer": "bowling", "guests": 4, "date": "2026-12-05", "duration": 60, "start": start, "name": "A", "email": "a@example.com"}
+	var b httpapi.GuestBooking
+	if code := call(t, "POST", ts.URL+v+"/bookings", "", body, &b); code != 201 || b.ChangeDeadline == nil || b.CancelDeadline != nil || !slices.Equal(b.Fixed, []string{"guests"}) {
+		t.Fatalf("book: %d %+v", code, b)
+	}
+	var e map[string]any
+	if code := call(t, "PATCH", ts.URL+"/v1/bookings/"+b.ID+"?token="+b.ManageToken, "", map[string]any{"guests": 6}, &e); code != 409 || e["error"] != "not_online" {
+		t.Fatalf("fixed guests: %d %v", code, e)
+	}
+	if code := call(t, "POST", ts.URL+"/v1/bookings/"+b.ID+"/cancel?token="+b.ManageToken, "", nil, &e); code != 409 || e["error"] != "not_online" {
+		t.Fatalf("no online cancel: %d %v", code, e)
 	}
 }

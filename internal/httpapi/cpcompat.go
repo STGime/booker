@@ -49,7 +49,7 @@ func cpFail(w http.ResponseWriter, err error) {
 		cpErr(w, 404, "not-found", "record not found")
 	case code == "unavailable":
 		cpErr(w, 422, "unprocessable-entity", "the slot is no longer available")
-	case strings.HasPrefix(code, "invalid") || code == "unknown_offer" || code == "in_past" || code == "too_late" || code == "wrong_state":
+	case strings.HasPrefix(code, "invalid") || code == "unknown_offer" || code == "in_past" || code == "too_late" || code == "not_online" || code == "wrong_state":
 		cpErr(w, 422, "unprocessable-entity", err.Error())
 	case code == "busy":
 		cpErr(w, 409, "busy", "try again in a moment")
