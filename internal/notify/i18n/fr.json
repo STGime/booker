@@ -1,76 +1,76 @@
 {
   "templates": {
     "confirmation": {
-      "subject": "Votre réservation chez {venue} : {date}, {time}",
-      "body": "Bonjour {name},\n\nmerci pour votre réservation, elle est confirmée. Nous nous réjouissons de vous accueillir !\n\n{details}\n\n{manage}\n\nÀ bientôt,\n{venue}"
+      "subject": "Votre réservation chez {venue} : {date}, {time}",
+      "body": "Bonjour {name},\n\nmerci pour votre réservation, elle est confirmée. Nous nous réjouissons de vous accueillir !\n\n{details}\n\n{manage}\n\nÀ bientôt,\n{venue}"
     },
     "request_received": {
-      "subject": "Nous avons bien reçu votre demande : {date}, {time}",
-      "body": "Bonjour {name},\n\nmerci pour votre demande. Elle n'est pas encore confirmée : nous la vérifions et revenons vers vous rapidement.\n\n{details}\n\n{manage}\n\nCordialement,\n{venue}"
+      "subject": "Nous avons bien reçu votre demande : {date}, {time}",
+      "body": "Bonjour {name},\n\nmerci pour votre demande. Elle n'est pas encore confirmée : nous la vérifions et revenons vers vous rapidement.\n\n{details}\n\n{manage}\n\nCordialement,\n{venue}"
     },
     "request_accepted": {
-      "subject": "Confirmé : votre réservation chez {venue} le {date}",
-      "body": "Bonjour {name},\n\nbonne nouvelle : nous avons confirmé votre demande. Nous nous réjouissons de vous accueillir !\n\n{details}\n\n{manage}\n\nÀ bientôt,\n{venue}"
+      "subject": "Confirmé : votre réservation chez {venue} le {date}",
+      "body": "Bonjour {name},\n\nbonne nouvelle : nous avons confirmé votre demande. Nous nous réjouissons de vous accueillir !\n\n{details}\n\n{manage}\n\nÀ bientôt,\n{venue}"
     },
     "request_declined": {
       "subject": "Votre demande pour le {date} chez {venue}",
-      "body": "Bonjour {name},\n\nnous ne pouvons malheureusement pas accepter votre demande pour le {date} à {time}. Nous en sommes désolés ! N'hésitez pas à choisir un autre horaire ou à répondre à cet e-mail.\n\n{details}\n\nCordialement,\n{venue}"
+      "body": "Bonjour {name},\n\nnous ne pouvons malheureusement pas accepter votre demande pour le {date} à {time}. Nous en sommes désolés ! N'hésitez pas à choisir un autre horaire ou à répondre à cet e-mail.\n\n{details}\n\nCordialement,\n{venue}"
     },
     "changed": {
-      "subject": "Votre réservation a été modifiée : {date}, {time}",
-      "body": "Bonjour {name},\n\nvotre réservation a été modifiée. Voici les nouvelles informations :\n\n{details}\n\n{manage}\n\nÀ bientôt,\n{venue}"
+      "subject": "Votre réservation a été modifiée : {date}, {time}",
+      "body": "Bonjour {name},\n\nvotre réservation a été modifiée. Voici les nouvelles informations :\n\n{details}\n\n{manage}\n\nÀ bientôt,\n{venue}"
     },
     "cancelled": {
       "subject": "Votre réservation du {date} a été annulée",
-      "body": "Bonjour {name},\n\nvotre réservation a été annulée.\n\n{details}\n\n{refund}\n\nAu plaisir de vous accueillir une autre fois !\n{venue}"
+      "body": "Bonjour {name},\n\nvotre réservation a été annulée.\n\n{details}\n\n{refund}\n\nAu plaisir de vous accueillir une autre fois !\n{venue}"
     },
     "reminder": {
-      "subject": "Rappel : {venue} le {date} à {time}",
-      "body": "Bonjour {name},\n\npetit rappel de votre réservation : nous nous réjouissons de vous accueillir !\n\n{details}\n\n{manage}\n\nÀ bientôt,\n{venue}"
+      "subject": "Rappel : {venue} le {date} à {time}",
+      "body": "Bonjour {name},\n\npetit rappel de votre réservation : nous nous réjouissons de vous accueillir !\n\n{details}\n\n{manage}\n\nÀ bientôt,\n{venue}"
     },
     "staff_new": {
-      "subject": "Nouvelle réservation : {name}, {date} {time}, {guests} personnes",
-      "body": "Une nouvelle réservation en ligne est arrivée.\n\n{details}\n\nClient : {name}\nE-mail : {email}\nTéléphone : {phone}\nRemarques : {notes}"
+      "subject": "Nouvelle réservation : {name}, {date} {time}, {guests} personnes",
+      "body": "Une nouvelle réservation en ligne est arrivée.\n\n{details}\n\nClient : {name}\nE-mail : {email}\nTéléphone : {phone}\nRemarques : {notes}"
     },
     "staff_changed": {
-      "subject": "Réservation modifiée : {name}, {date} {time}",
-      "body": "Un client a modifié sa réservation en ligne. Les nouvelles informations :\n\n{details}\n\nClient : {name}\nE-mail : {email}\nTéléphone : {phone}"
+      "subject": "Réservation modifiée : {name}, {date} {time}",
+      "body": "Un client a modifié sa réservation en ligne. Les nouvelles informations :\n\n{details}\n\nClient : {name}\nE-mail : {email}\nTéléphone : {phone}"
     },
     "staff_cancelled": {
-      "subject": "Réservation annulée : {name}, {date} {time}",
-      "body": "Un client a annulé sa réservation en ligne.\n\n{details}\n\nClient : {name}\nE-mail : {email}\nTéléphone : {phone}"
+      "subject": "Réservation annulée : {name}, {date} {time}",
+      "body": "Un client a annulé sa réservation en ligne.\n\n{details}\n\nClient : {name}\nE-mail : {email}\nTéléphone : {phone}"
     },
     "thank_you": {
-      "subject": "Merci pour votre visite chez {venue} !",
-      "body": "Bonjour {name},\n\nmerci de nous avoir rendu visite le {date}, nous espérons que vous avez passé un excellent moment !\n\n{review}\n\nNous serions ravis de vous revoir bientôt.\n{venue}"
+      "subject": "Merci pour votre visite chez {venue} !",
+      "body": "Bonjour {name},\n\nmerci de nous avoir rendu visite le {date}, nous espérons que vous avez passé un excellent moment !\n\n{review}\n\nNous serions ravis de vous revoir bientôt.\n{venue}"
     },
     "newsletter_confirm": {
       "subject": "Merci de confirmer votre inscription à la newsletter – {venue}",
-      "body": "Bonjour {name},\n\nvous avez demandé à recevoir la newsletter de {venue}. Merci de confirmer qu'il s'agit bien de votre adresse e-mail :\n\n{newsletter}\n\nSi vous n'avez rien demandé, ignorez simplement cet e-mail : vous ne recevrez aucune newsletter.\n{venue}"
+      "body": "Bonjour {name},\n\nvous avez demandé à recevoir la newsletter de {venue}. Merci de confirmer qu'il s'agit bien de votre adresse e-mail :\n\n{newsletter}\n\nSi vous n'avez rien demandé, ignorez simplement cet e-mail : vous ne recevrez aucune newsletter.\n{venue}"
     },
     "series_confirmation": {
-      "subject": "Votre réservation récurrente chez {venue} : {count} dates",
-      "body": "Bonjour {name},\n\nmerci, votre réservation récurrente est confirmée : {offer} pour {guests} personnes, {time}–{end}, aux dates suivantes :\n\n{dates}\n\n{manage}\n\nÀ bientôt,\n{venue}"
+      "subject": "Votre réservation récurrente chez {venue} : {count} dates",
+      "body": "Bonjour {name},\n\nmerci, votre réservation récurrente est confirmée : {offer} pour {guests} personnes, {time}–{end}, aux dates suivantes :\n\n{dates}\n\n{manage}\n\nÀ bientôt,\n{venue}"
     },
     "series_changed": {
       "subject": "Votre réservation récurrente a été modifiée",
-      "body": "Bonjour {name},\n\nvotre réservation récurrente a été modifiée. Voici les dates à partir de maintenant : {offer} pour {guests} personnes, {time}–{end}.\n\n{dates}\n\nÀ bientôt,\n{venue}"
+      "body": "Bonjour {name},\n\nvotre réservation récurrente a été modifiée. Voici les dates à partir de maintenant : {offer} pour {guests} personnes, {time}–{end}.\n\n{dates}\n\nÀ bientôt,\n{venue}"
     },
     "series_cancelled": {
       "subject": "Votre réservation récurrente a été annulée",
-      "body": "Bonjour {name},\n\nles dates suivantes de votre réservation récurrente ont été annulées :\n\n{dates}\n\nCordialement,\n{venue}"
+      "body": "Bonjour {name},\n\nles dates suivantes de votre réservation récurrente ont été annulées :\n\n{dates}\n\nCordialement,\n{venue}"
     },
     "staff_daily": {
-      "subject": "Aujourd'hui chez {venue} : {count} réservations, {guests} personnes",
-      "body": "Bonjour !\n\nVoici les réservations du jour ({date}) :\n\n{bookings}"
+      "subject": "Aujourd'hui chez {venue} : {count} réservations, {guests} personnes",
+      "body": "Bonjour !\n\nVoici les réservations du jour ({date}) :\n\n{bookings}"
     },
     "platform_welcome": {
       "subject": "Bienvenue sur {brand}, {venue} est prêt",
-      "body": "Bonjour,\n\nmerci pour votre inscription ! Votre établissement {venue} est configuré avec une période d'essai de {days} jours : vous pouvez tout essayer, le planning des réservations, le widget de réservation et les réglages des e-mails.\n\nLes e-mails à vos clients et à votre équipe sont envoyés avec un abonnement payant.\n\n{button}\n\nDes questions ? Répondez simplement à cet e-mail.\nL'équipe {brand}"
+      "body": "Bonjour,\n\nmerci pour votre inscription ! Votre établissement {venue} est configuré avec une période d'essai de {days} jours : vous pouvez tout essayer, le planning des réservations, le widget de réservation et les réglages des e-mails.\n\nLes e-mails à vos clients et à votre équipe sont envoyés avec un abonnement payant.\n\n{button}\n\nDes questions ? Répondez simplement à cet e-mail.\nL'équipe {brand}"
     },
     "platform_trial_ending": {
       "subject": "Votre période d'essai {brand} se termine le {trial_end}",
-      "body": "Bonjour,\n\nla période d'essai de {venue} se termine le {trial_end}. Ensuite, {venue} est mis en pause : le widget n'accepte plus de réservations, vos données sont conservées. Choisissez un abonnement d'ici là et tout continue sans interruption.\n\n{button}\n\nL'équipe {brand}"
+      "body": "Bonjour,\n\nla période d'essai de {venue} se termine le {trial_end}. Ensuite, {venue} est mis en pause : le widget n'accepte plus de réservations, vos données sont conservées. Choisissez un abonnement d'ici là et tout continue sans interruption.\n\n{button}\n\nL'équipe {brand}"
     },
     "platform_member_added": {
       "subject": "Vous avez désormais accès à {venue}",
@@ -78,19 +78,19 @@
     },
     "platform_invite": {
       "subject": "Vous êtes invité(e) à rejoindre {venue} sur {brand}",
-      "body": "Bonjour,\n\n{by} vous a invité(e) à rejoindre l'équipe de {venue} sur {brand} en tant que {role}.\n\nCréez votre compte avec cette adresse ({email}) : vous rejoindrez l'équipe dès votre connexion. L'invitation est valable {days} jours.\n\n{button}\n\nL'équipe {brand}"
+      "body": "Bonjour,\n\n{by} vous a invité(e) à rejoindre l'équipe de {venue} sur {brand} en tant que {role}.\n\nCréez votre compte avec cette adresse ({email}) : vous rejoindrez l'équipe dès votre connexion. L'invitation est valable {days} jours.\n\n{button}\n\nL'équipe {brand}"
     },
     "platform_message": {
       "subject": "{subject}",
       "body": "Bonjour,\n\n{message}\n\nL'équipe {brand}"
     },
     "transfer_details": {
-      "subject": "Votre réservation chez {venue} : merci de virer {deposit}",
-      "body": "Bonjour {name},\n\nmerci pour votre réservation ! Nous la gardons pour vous jusqu'à réception de votre acompte de {deposit}. Merci de le virer d'ici le {due} sur ce compte :\n\n{bank}\n\nVeuillez indiquer exactement cette référence afin que nous puissions identifier votre paiement. Dès réception, vous recevrez votre confirmation.\n\n{details}\n\n{manage}\n\nÀ bientôt,\n{venue}"
+      "subject": "Votre réservation chez {venue} : merci de virer {deposit}",
+      "body": "Bonjour {name},\n\nmerci pour votre réservation ! Nous la gardons pour vous jusqu'à réception de votre acompte de {deposit}. Merci de le virer d'ici le {due} sur ce compte :\n\n{bank}\n\nVeuillez indiquer exactement cette référence afin que nous puissions identifier votre paiement. Dès réception, vous recevrez votre confirmation.\n\n{details}\n\n{manage}\n\nÀ bientôt,\n{venue}"
     },
     "transfer_reminder": {
-      "subject": "Rappel : acompte pour votre réservation du {date}",
-      "body": "Bonjour {name},\n\nnous n'avons pas encore reçu votre acompte de {deposit}. Merci de le virer d'ici le {due} :\n\n{bank}\n\nSi vous l'avez déjà envoyé : merci, un virement prend parfois un ou deux jours.\n\n{details}\n\n{manage}\n\n{venue}"
+      "subject": "Rappel : acompte pour votre réservation du {date}",
+      "body": "Bonjour {name},\n\nnous n'avons pas encore reçu votre acompte de {deposit}. Merci de le virer d'ici le {due} :\n\n{bank}\n\nSi vous l'avez déjà envoyé : merci, un virement prend parfois un ou deux jours.\n\n{details}\n\n{manage}\n\n{venue}"
     },
     "transfer_cancelled": {
       "subject": "Votre réservation du {date} a été annulée",
@@ -98,19 +98,19 @@
     },
     "platform_trial_ended": {
       "subject": "Votre période d'essai {brand} est terminée",
-      "body": "Bonjour,\n\nla période d'essai de {venue} est terminée. Vos données et toutes les réservations sont conservées, mais le widget n'accepte plus de réservations et l'application est en pause.\n\nChoisissez un abonnement et tout reprend immédiatement :\n\n{button}\n\nL'équipe {brand}"
+      "body": "Bonjour,\n\nla période d'essai de {venue} est terminée. Vos données et toutes les réservations sont conservées, mais le widget n'accepte plus de réservations et l'application est en pause.\n\nChoisissez un abonnement et tout reprend immédiatement :\n\n{button}\n\nL'équipe {brand}"
     },
     "platform_payment_overdue": {
       "subject": "Paiement pour {venue} en retard – merci de régler avant le {lock_date}",
-      "body": "Bonjour,\n\nle dernier prélèvement pour {venue} n'a pas abouti. Merci de régler le montant dû ou d'ajouter un nouveau moyen de paiement avant le {lock_date}. Passé ce délai, {venue} sera bloqué jusqu'à réception du paiement : le widget n'acceptera alors plus de réservations.\n\n{button}\n\nL'équipe {brand}"
+      "body": "Bonjour,\n\nle dernier prélèvement pour {venue} n'a pas abouti. Merci de régler le montant dû ou d'ajouter un nouveau moyen de paiement avant le {lock_date}. Passé ce délai, {venue} sera bloqué jusqu'à réception du paiement : le widget n'acceptera alors plus de réservations.\n\n{button}\n\nL'équipe {brand}"
     },
     "platform_locked": {
       "subject": "{venue} est bloqué – paiement en retard",
-      "body": "Bonjour,\n\nle paiement pour {venue} étant toujours en attente, {venue} est désormais bloqué : le widget n'accepte plus de réservations. Vos données et toutes les réservations sont conservées.\n\nDès que vous payez ou ajoutez un nouveau moyen de paiement, tout reprend immédiatement :\n\n{button}\n\nL'équipe {brand}"
+      "body": "Bonjour,\n\nle paiement pour {venue} étant toujours en attente, {venue} est désormais bloqué : le widget n'accepte plus de réservations. Vos données et toutes les réservations sont conservées.\n\nDès que vous payez ou ajoutez un nouveau moyen de paiement, tout reprend immédiatement :\n\n{button}\n\nL'équipe {brand}"
     },
     "platform_plan_ended": {
       "subject": "Votre abonnement {brand} pour {venue} est terminé",
-      "body": "Bonjour,\n\ncomme demandé, votre abonnement pour {venue} est terminé. Vos données et toutes les réservations sont conservées ; le widget n'accepte plus de réservations.\n\nVous pouvez revenir à tout moment :\n\n{button}\n\nL'équipe {brand}"
+      "body": "Bonjour,\n\ncomme demandé, votre abonnement pour {venue} est terminé. Vos données et toutes les réservations sont conservées ; le widget n'accepte plus de réservations.\n\nVous pouvez revenir à tout moment :\n\n{button}\n\nL'équipe {brand}"
     },
     "platform_payment_failed": {
       "subject": "Le paiement pour {venue} a échoué",
@@ -122,15 +122,15 @@
     },
     "platform_inbox_message": {
       "subject": "{subject}",
-      "body": "Bonjour,\n\nun nouveau message de l'équipe {brand} est arrivé pour {venue} :\n\n{message}\n\nRépondez dans l'application, sous Messages :\n\n{button}\n\nL'équipe {brand}"
+      "body": "Bonjour,\n\nun nouveau message de l'équipe {brand} est arrivé pour {venue} :\n\n{message}\n\nRépondez dans l'application, sous Messages :\n\n{button}\n\nL'équipe {brand}"
     },
     "platform_inbox_venue": {
-      "subject": "Message de {venue} : {subject}",
-      "body": "{venue} a écrit :\n\n{message}\n\nRépondez dans la messagerie de la plateforme :\n\n{button}"
+      "subject": "Message de {venue} : {subject}",
+      "body": "{venue} a écrit :\n\n{message}\n\nRépondez dans la messagerie de la plateforme :\n\n{button}"
     },
     "manage_link": {
-      "subject": "Votre réservation chez {venue} : {date}, {time}",
-      "body": "Bonjour {name},\n\nvoici le lien vers votre réservation, comme demandé :\n\n{details}\n\n{manage}\n\nSi vous n'avez pas demandé cet e-mail, vous pouvez l'ignorer.\n\nÀ bientôt,\n{venue}"
+      "subject": "Votre réservation chez {venue} : {date}, {time}",
+      "body": "Bonjour {name},\n\nvoici le lien vers votre réservation, comme demandé :\n\n{details}\n\n{manage}\n\nSi vous n'avez pas demandé cet e-mail, vous pouvez l'ignorer.\n\nÀ bientôt,\n{venue}"
     }
   },
   "labels": {
@@ -142,12 +142,12 @@
     "deposit_paid": "Acompte payé",
     "deposit_due": "Acompte",
     "reference": "Référence de réservation",
-    "status_requested": "Statut : demande, pas encore confirmée",
+    "status_requested": "Statut : demande, pas encore confirmée",
     "manage": "Modifier ou annuler votre réservation",
-    "manage_text": "Modifier ou annuler votre réservation : {link}",
+    "manage_text": "Modifier ou annuler votre réservation : {link}",
     "refund": "Nous vous rembourserons votre acompte de {amount}.",
     "footer": "Envoyé par {brand} pour le compte de {venue}.",
-    "test_banner": "E-mail de test : la réservation ci-dessous est un exemple.",
+    "test_banner": "E-mail de test : la réservation ci-dessous est un exemple.",
     "line_person": "Personnes",
     "line_booking": "Par réservation",
     "line_unit": "Par unité",
@@ -156,9 +156,9 @@
     "sample_name": "Camille Exemple",
     "sample_notes": "Fête d'anniversaire",
     "review": "Laisser un avis",
-    "review_text": "Laisser un avis : {link}",
+    "review_text": "Laisser un avis : {link}",
     "newsletter": "Confirmer l'inscription",
-    "newsletter_text": "Confirmez votre inscription : {link}",
+    "newsletter_text": "Confirmez votre inscription : {link}",
     "no_bookings": "Aucune réservation aujourd'hui.",
     "requested_short": "demande",
     "guests_short": "{n} personnes",
@@ -172,9 +172,9 @@
     "where": "Où",
     "phone": "Téléphone",
     "email": "E-mail",
-    "invite_alarm": "Rappel : {offer} chez {venue}",
+    "invite_alarm": "Rappel : {offer} chez {venue}",
     "manage_plain": "Modifier ou annuler",
-    "guests_line": "Personnes : {n}",
+    "guests_line": "Personnes : {n}",
     "bank_holder": "Titulaire du compte",
     "bank_iban": "IBAN",
     "bank_bic": "BIC",

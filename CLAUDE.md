@@ -10,14 +10,14 @@ Pilot venue fixture: Schwarzlicht-Insel (Berlin).
 1. **Never hard-code the product name.** Read it from `packages/brand/brand.json`
    (Go: `packages/brand`, web: import the JSON). `scripts/check-brand.sh` runs in CI.
 2. **No hard-coded UI text.** All user-facing strings go through translation files.
-   English (`en`) is the default language, German (`de`) must always be complete.
-   Venues choose their default language.
+   English (`en`) is the default language; German (`de`) and French (`fr`, formal *vous*)
+   must always be complete (tests enforce it). Venues choose their default language.
 3. **24-hour time everywhere (Europe).** Show and accept times as `16:30` by default; 12-hour
    (AM/PM) only when the venue sets `timeFormat: "12h"`. Never use `<input type="time">` or
    locale-default time formatting (they follow the browser and show AM/PM in en-US): use
    `TimeInput.svelte` / `lib/time.js` in admin and `format.time()` in the widget.
    Dates likewise: never `<input type="date">` (mm/dd/yyyy in en-US); use
-   `packages/dateinput/DateInput.svelte` (dd.mm.yyyy de, dd/mm/yyyy en). `scripts/check-inputs.sh` runs in CI.
+   `packages/dateinput/DateInput.svelte` (dd.mm.yyyy de, dd/mm/yyyy en and fr). `scripts/check-inputs.sh` runs in CI.
 4. **TDD.** Write the test from the use case's acceptance criteria first. Every PR keeps
    `make check` green. The availability engine needs exhaustive table tests.
 5. **One booking = one guest intent.** A package may need several resources (table +

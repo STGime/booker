@@ -18,8 +18,6 @@ export default {
     login: 'Log in',
     waitlist: 'Try the app',
     menu: 'Menu',
-    other: 'Deutsch',
-    otherLabel: 'Diese Seite auf Deutsch',
     home: `${B} home`,
   },
   footer: {
@@ -134,7 +132,7 @@ export default {
       eyebrow: 'For bowling, minigolf, activity and party venues',
       h1: 'Bookings that fit your venue, not the other way round.',
       lead: 'Guests book lanes, courses and whole party packages online, and only see times that really work. Your team sees the day on one screen, takes phone bookings in seconds and moves things with a drag.',
-      points: ['No fee per booking', 'English and German', 'Data on EU servers, run by an EU company'],
+      points: ['No fee per booking', 'English, German and French', 'Data on EU servers, run by an EU company'],
       benefitsTitle: 'What makes it different',
       benefits: [
         { h: 'Packages from several things', p: 'Table, lanes, minigolf and drinks as one package. Guests book it in one go, and every part is reserved together.' },
@@ -205,7 +203,7 @@ export default {
         {
           h: 'Online booking',
           items: [
-            { h: 'A widget for your website', p: 'One line of code. It takes your colours, corner radius and font, light or dark, in English or German.' },
+            { h: 'A widget for your website', p: 'One line of code. It takes your colours, corner radius and font, light or dark, in English, German or French.' },
             { h: 'Only times that work', p: 'Start times come from each resource’s grid. A time is offered only if every part of the booking is free, including buffer and opening hours.' },
             { h: 'Packages over several resources', p: 'Table plus lanes, rooms plus a course. Each part can start later and last a different time. All or nothing.' },
             { h: 'Guest categories and extras', p: 'Prices per person, per booking, per hour or per resource. Children and adults at different prices. Extras like drinks or shoes.' },
@@ -229,7 +227,7 @@ export default {
           items: [
             { h: 'Guest records', p: 'All visits of a guest, notes, tags like VIP or league, and a company name. Duplicates can be merged.' },
             { h: 'GDPR requests', p: 'Export everything about a guest, or erase it, including merged duplicates.' },
-            { h: 'Emails', p: 'Confirmation, reminder, change, cancellation and thank-you emails, with your own wording in English and German.' },
+            { h: 'Emails', p: 'Confirmation, reminder, change, cancellation and thank-you emails, with your own wording in English, German and French.' },
             { h: 'Backups', p: 'A backup of each venue every night, kept for 30 days, and one to download whenever you want.' },
           ],
         },
@@ -272,7 +270,7 @@ export default {
           items: [
             { h: 'Book at any time', p: 'Only times that really work, the price before they book, a confirmation right away.' },
             { h: 'Change it themselves', p: 'A private link to change or cancel, within your rules.' },
-            { h: 'In their language', p: 'English and German, and 24-hour times by default.' },
+            { h: 'In their language', p: 'English, German and French, and 24-hour times by default.' },
           ],
         },
       ],
@@ -453,7 +451,7 @@ export default {
         { h: 'Rooms and packages', p: 'A room for three hours with an activity in the middle: one booking.' },
         { h: 'Children and adults', p: 'Price per child, price per adult, extras like a cake.' },
         { h: 'Deposits', p: 'Coming soon: a deposit at booking, paid straight into your own Mollie account.' },
-        { h: 'Reminders', p: 'A reminder email before the party, in English or German.' },
+        { h: 'Reminders', p: 'A reminder email before the party, in English, German or French.' },
       ],
     },
     contact: {

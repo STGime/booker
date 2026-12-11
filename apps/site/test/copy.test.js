@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import en from '../src/lib/copy/en.js';
 import de from '../src/lib/copy/de.js';
+import fr from '../src/lib/copy/fr.js';
 import { legal } from '../src/lib/legal.js';
 import { PAGES, LANGS, pageOf, sitemap, robots, path } from '../src/lib/site.js';
 import { llmsTxt, llmsFull } from '../src/lib/llms.js';
@@ -13,9 +14,11 @@ function shape(v) {
 }
 
 describe('copy', () => {
-  it('German has exactly the English shape', () => {
+  it('German and French have exactly the English shape', () => {
     expect(shape(de)).toEqual(shape(en));
+    expect(shape(fr)).toEqual(shape(en));
     expect(shape(legal.de)).toEqual(shape(legal.en));
+    expect(shape(legal.fr)).toEqual(shape(legal.en));
   });
   it('has no empty texts', () => {
     const walk = (v, at) => {
@@ -24,10 +27,11 @@ describe('copy', () => {
     };
     walk(en, 'en');
     walk(de, 'de');
+    walk(fr, 'fr');
   });
   it('every page has words, a title of at most 72 and a description of 70 to 160 characters', () => {
     for (const lang of LANGS) {
-      const c = { en, de }[lang];
+      const c = { en, de, fr }[lang];
       for (const p of PAGES) {
         const m = p.key === 'confirm' ? c.confirm : c.pages[p.key];
         expect(m, `${lang} ${p.key}`).toBeTruthy();
@@ -48,13 +52,15 @@ describe('site', () => {
     const all = PAGES.flatMap((p) => LANGS.map((l) => p[l]));
     expect(new Set(all).size).toBe(all.length);
     for (const p of PAGES) expect(p.de === '/de' || p.de.startsWith('/de/')).toBe(true);
+    for (const p of PAGES) expect(p.fr === '/fr' || p.fr.startsWith('/fr/')).toBe(true);
+    expect(pageOf('/fr/tarifs')).toEqual({ page: PAGES.find((p) => p.key === 'pricing'), lang: 'fr' });
   });
   it('builds the sitemap without noindex pages', () => {
     const xml = sitemap();
     expect(xml).toContain('<loc>https://site.invalid/de/preise</loc>');
     expect(xml).toContain('hreflang="x-default" href="https://site.invalid/pricing"');
     expect(xml).not.toContain('warteliste');
-    expect((xml.match(/<url>/g) || []).length).toBe(PAGES.filter((p) => !p.noindex).length * 2);
+    expect((xml.match(/<url>/g) || []).length).toBe(PAGES.filter((p) => !p.noindex).length * LANGS.length);
   });
   it('closes staging to crawlers', () => {
     expect(robots(false)).toBe('User-agent: *\nDisallow: /\n');

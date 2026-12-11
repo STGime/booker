@@ -1,11 +1,11 @@
 <!-- Header, footer and the log-in dialog around every page. -->
 <script>
-  import { path, BRAND } from '#lib/site.js';
+  import { path, BRAND, LANGS, LANG_SWITCH } from '#lib/site.js';
   import LoginModal from './LoginModal.svelte';
   import AskUs from './AskUs.svelte';
 
   let { key, lang, c, children } = $props();
-  const other = $derived(lang === 'en' ? 'de' : 'en');
+  const others = $derived(LANGS.filter((l) => l !== lang));
   let loginOpen = $state(false);
   let menuOpen = $state(false);
   const p = (k) => path(k, lang);
@@ -22,8 +22,10 @@
       <a href={p('pricing')} aria-current={key === 'pricing' ? 'page' : undefined}>{c.nav.pricing}</a>
       <a href={p('eu')} aria-current={key === 'eu' ? 'page' : undefined}>{c.nav.eu}</a>
       <a href={p('compare')} aria-current={key.startsWith('vs-') || key === 'compare' ? 'page' : undefined}>{c.nav.compare}</a>
-      <a class="lang" href={path(key, other)} hreflang={other} lang={other} aria-label={c.nav.otherLabel}
-        onclick={() => { document.cookie = `site_lang=${other}; path=/; max-age=31536000; SameSite=Lax`; }}>{c.nav.other}</a>
+      {#each others as o (o)}
+        <a class="lang" href={path(key, o)} hreflang={o} lang={o} aria-label={LANG_SWITCH[o].label} title={LANG_SWITCH[o].label}
+          onclick={() => { document.cookie = `site_lang=${o}; path=/; max-age=31536000; SameSite=Lax`; }}>{LANG_SWITCH[o].short}</a>
+      {/each}
       <button class="link login" onclick={() => (loginOpen = true)}>{c.nav.login}</button>
       <a class="btn primary" href={`${p('home')}#waitlist`}>{c.nav.waitlist}</a>
     </nav>

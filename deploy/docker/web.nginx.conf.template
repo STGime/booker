@@ -1,4 +1,4 @@
-# The website (/, /de/…), the admin app (/app/), the widget script and the
+# The website (/, /de/…, /fr/…), the admin app (/app/), the widget script and the
 # API on one domain: /v1/ goes to the api container (API_UPSTREAM), so
 # neither the site nor the admin app needs CORS.
 # Filled in by envsubst when nginx starts.
@@ -17,15 +17,18 @@ map $host $other_host {
     default 0;
 }
 
-# The site's start page in German for browsers that put German first, unless
-# the visitor picked a language with the site's switch (cookie site_lang).
-map $http_accept_language $first_de {
-    "~*^\s*de(?:-|;|,|\s|$)" 1;
-    default 0;
+# The site's start page in German or French for browsers that put that
+# language first, unless the visitor picked a language with the site's
+# switch (cookie site_lang).
+map $http_accept_language $first_lang {
+    "~*^\s*de(?:-|;|,|\s|$)" de;
+    "~*^\s*fr(?:-|;|,|\s|$)" fr;
+    default "";
 }
-map "$cookie_site_lang:$first_de" $start_de {
-    ":1" 1;
-    default 0;
+map "$cookie_site_lang:$first_lang" $start_lang {
+    ":de" de;
+    ":fr" fr;
+    default "";
 }
 
 server {
@@ -167,10 +170,10 @@ server {
         try_files $uri =404;
     }
     location = / {
-        if ($start_de) {
+        if ($start_lang) {
             add_header Vary "Accept-Language, Cookie" always;
             add_header Cache-Control "no-cache" always;
-            return 302 /de;
+            return 302 /$start_lang;
         }
         add_header Vary "Accept-Language, Cookie";
         sub_filter_once off;

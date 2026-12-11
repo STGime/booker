@@ -1,7 +1,7 @@
 <script>
   import { copy } from '#lib/copy/index.js';
   import { legal, COMPANY } from '#lib/legal.js';
-  import { SITE_URL, BRAND, pageURL, path } from '#lib/site.js';
+  import { SITE_URL, BRAND, LANGS, pageURL, path } from '#lib/site.js';
   import Seo from '#lib/components/Seo.svelte';
   import Shell from '#lib/components/Shell.svelte';
   import Home from '#lib/pages/Home.svelte';
@@ -42,7 +42,7 @@
       applicationCategory: 'BusinessApplication',
       applicationSubCategory: 'Booking and reservation software',
       operatingSystem: 'Web browser',
-      inLanguage: ['en', 'de'],
+      inLanguage: LANGS,
       description: c.pages.home.description,
       publisher: { '@id': org['@id'] },
       offers: plans.map((p) => ({ '@type': 'Offer', name: p.name, price: p.price.replace(/[^0-9]/g, ''), priceCurrency: 'EUR', url: pageURL('pricing', lang) })),

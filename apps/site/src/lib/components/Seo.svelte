@@ -21,7 +21,7 @@
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
   <meta property="og:url" content={url} />
-  <meta property="og:locale" content={lang === 'de' ? 'de_DE' : 'en_GB'} />
+  <meta property="og:locale" content={({ de: 'de_DE', fr: 'fr_FR' })[lang] || 'en_GB'} />
   <meta name="twitter:card" content="summary" />
   <meta name="theme-color" content="#faf9f6" />
   {#if ld.length}
