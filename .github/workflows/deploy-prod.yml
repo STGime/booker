@@ -1,0 +1,109 @@
+name: deploy-prod
+# Builds the images, pushes them to the Scaleway registry and rolls them out
+# to the prod namespace (deploy/deploy.sh prod). By hand only (Actions →
+# deploy-prod → Run workflow); with "check only" it validates PROD_ENV and
+# deploys nothing. The job runs in the GitHub environment "production":
+# add required reviewers there to have each deploy approved.
+#
+# Repo secret PROD_ENV: the whole deploy/prod.env (see deploy/env.example).
+# RESEND_API_KEY and FAL_AI_KEY may be their own repo secrets; the repo's
+# MOLLIE_API_KEY (a test key for staging) never goes to prod.
+on:
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: Only check PROD_ENV, don't deploy
+        type: boolean
+        default: true
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+jobs:
+  deploy:
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # the Scaleway organization (an identifier, not a secret)
+      SCW_DEFAULT_ORGANIZATION_ID: 8da99d9a-ed5b-4c48-9750-d35db66db9ef
+      SCW_DEFAULT_REGION: fr-par
+      SCW_DEFAULT_ZONE: fr-par-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Install the Scaleway CLI
+        env:
+          GH_TOKEN: ${{ github.token }}   # authenticated: no anonymous rate limit
+        run: |
+          for i in 1 2 3; do
+            gh release download --repo scaleway/scaleway-cli --pattern '*_linux_amd64' --output /tmp/scw --clobber && break
+            sleep 10
+          done
+          sudo install -m 755 /tmp/scw /usr/local/bin/scw
+          scw version
+      - name: Settings
+        env:
+          PROD_ENV: ${{ secrets.PROD_ENV }}
+          STAGING_ENV: ${{ secrets.STAGING_ENV }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          FAL_AI_KEY: ${{ secrets.FAL_AI_KEY }}
+        run: |
+          test -n "$PROD_ENV" || { echo "secret PROD_ENV is missing"; exit 1; }
+          umask 077
+          # Windows line endings, a byte-order mark and no-break spaces from
+          # copy and paste don't matter
+          printf '%s\n' "$PROD_ENV" | tr -d '\r' | sed -e '1s/^\xEF\xBB\xBF//' -e 's/\xC2\xA0/ /g' > deploy/raw.env
+          # The shape only (the content is secret): lines, and setting names.
+          echo "PROD_ENV: $(wc -l < deploy/raw.env) line(s); settings found: $(grep -oE '^[[:space:]]*[A-Z][A-Z0-9_]*=' deploy/raw.env | tr -d ' =' | paste -sd' ' -)"
+          bad=$(grep -nvE '^[[:space:]]*($|#|[A-Z][A-Z0-9_]*=)' deploy/raw.env | cut -d: -f1 | paste -sd, - || true)
+          if [ -n "$bad" ]; then
+            echo "::warning::PROD_ENV line(s) $bad are not 'NAME=value' or a '# comment' and are skipped"
+          fi
+          grep -E '^[[:space:]]*($|#|[A-Z][A-Z0-9_]*=)' deploy/raw.env > deploy/prod.env || true
+          rm deploy/raw.env
+          # the Resend key may also be its own repo secret
+          if [ -n "$RESEND_API_KEY" ] && ! grep -qE '^RESEND_API_KEY=.+' deploy/prod.env; then
+            printf 'RESEND_API_KEY=%s\n' "$RESEND_API_KEY" >> deploy/prod.env
+          fi
+          if [ -n "$FAL_AI_KEY" ] && ! grep -qE '^FAL_AI_KEY=.+' deploy/prod.env; then
+            printf 'FAL_AI_KEY=%s\n' "$FAL_AI_KEY" >> deploy/prod.env
+          fi
+          missing=""
+          for v in SCW_ACCESS_KEY SCW_SECRET_KEY SCW_DEFAULT_PROJECT_ID EUROBASE_API_KEY EUROBASE_PUBLIC_KEY EUROBASE_PROJECT_ID SUPERUSERS; do
+            grep -qE "^$v=.+" deploy/prod.env || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::PROD_ENV is missing or has empty:$missing. Each setting must be on its own line as NAME=value."
+            exit 1
+          fi
+          if grep -q 'YOUR-' deploy/prod.env; then echo "::error::PROD_ENV still has a YOUR-… placeholder"; exit 1; fi
+          # production: open for everyone, no test shortcuts, no billing
+          # while testing, its own tables and secrets
+          val() { grep -E "^$1=" deploy/prod.env | tail -1 | cut -d= -f2-; }
+          err=""
+          [ -n "$(val WEB_DOMAIN)" ] || err="$err WEB_DOMAIN is empty;"
+          [ -z "$(val WEB_LOGIN_PASSWORD)" ] || err="$err WEB_LOGIN_PASSWORD must be empty (the site is public);"
+          [ -z "$(val ADMIN_TOKEN)" ] || err="$err ADMIN_TOKEN must be empty;"
+          [ "$(val SIMULATE_PAYMENTS)" != 1 ] || err="$err SIMULATE_PAYMENTS must be empty;"
+          [ -z "$(val MOLLIE_API_KEY)" ] || [ "$(val TESTING_ONLY)" = 0 ] || err="$err MOLLIE_API_KEY must be empty while testing;"
+          [ "$(val TESTING_ONLY)" != 0 ] || echo "::warning::TESTING_ONLY=0: venues can sign up and be paywalled"
+          [ -n "$(val CRON_SECRET)" ] && [ -n "$(val PROXY_SECRET)" ] || err="$err CRON_SECRET and PROXY_SECRET must be set;"
+          [ -n "$(val FAL_AI_KEY)$(val SCALEWAY_LLM_KEY)" ] || echo "::warning::no FAL_AI_KEY or SCALEWAY_LLM_KEY: the free-text search is off"
+          [ -n "$(val RESEND_API_KEY)" ] || echo "::warning::no RESEND_API_KEY: no emails (the waiting list needs them)"
+          # the same Eurobase project as staging needs its own table prefix
+          if [ -n "$STAGING_ENV" ]; then
+            sval() { printf '%s\n' "$STAGING_ENV" | tr -d '\r' | grep -E "^$1=" | tail -1 | cut -d= -f2-; }
+            pp=$(val EUROBASE_PREFIX); sp=$(sval EUROBASE_PREFIX)
+            if [ "$(val EUROBASE_PROJECT)" = "$(sval EUROBASE_PROJECT)" ] && [ "${pp:-bk_}" = "${sp:-bk_}" ]; then
+              err="$err EUROBASE_PREFIX: prod and staging share project $(val EUROBASE_PROJECT) and the prefix ${pp:-bk_} (set e.g. EUROBASE_PREFIX=pr_);"
+            fi
+            for v in CRON_SECRET PROXY_SECRET; do
+              [ "$(val $v)" != "$(sval $v)" ] || err="$err $v is the same as on staging;"
+            done
+          fi
+          if [ -n "$err" ]; then echo "::error::PROD_ENV:$err"; exit 1; fi
+          echo "PROD_ENV looks right: domain $(val WEB_DOMAIN), Eurobase $(val EUROBASE_PROJECT) with prefix $(val EUROBASE_PREFIX)"
+
+      - name: Deploy
+        if: ${{ !inputs.check_only }}
+        run: deploy/deploy.sh prod

@@ -21,7 +21,7 @@
     weekdayName, isDirty, fillOffer, DURATION_CHOICES, STEP_CHOICES, WEEK,
   } from './lib/config.js';
 
-  let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null, demo = false, onGuests = () => {} } = $props();
+  let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null, demo = false, testing = false, onGuests = () => {} } = $props();
 
   let cfg = $state(null);
   let original = $state(null);
@@ -214,7 +214,7 @@
   // Sub-tabs; the save bar below covers all of them.
   // The sub-tab is in the address (#settings/offers), so a reload stays on it.
   // trying the app: no backups and API keys (they belong to real venues)
-  const TABS = $derived(demo ? SETTINGS_TABS.filter((x) => x !== 'backups' && x !== 'api' && x !== 'import' && x !== 'billing' && x !== 'privacy') : SETTINGS_TABS);
+  const TABS = $derived(demo ? SETTINGS_TABS.filter((x) => x !== 'backups' && x !== 'api' && x !== 'import' && x !== 'billing' && x !== 'privacy') : testing ? SETTINGS_TABS.filter((x) => x !== 'billing') : SETTINGS_TABS);
   let sub = $state(parseRoute(location.hash).sub || (() => {
     try { const x = sessionStorage.getItem('admin.settingsTab'); return SETTINGS_TABS.includes(x) ? x : 'general'; } catch { return 'general'; }
   })());

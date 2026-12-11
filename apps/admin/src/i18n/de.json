@@ -1267,5 +1267,9 @@
   "accessLogWho": "Wer",
   "accessLogWhy": "Warum",
   "email_kind_manage_link": "Link zur Buchung (Buchung finden)",
-  "email_desc_manage_link": "Wenn ein Gast im Widget den Link zu seiner Buchung noch einmal anfordert (braucht die eingestellte Verwaltungsseite)."
+  "email_desc_manage_link": "Wenn ein Gast im Widget den Link zu seiner Buchung noch einmal anfordert (braucht die eingestellte Verwaltungsseite).",
+  "testingTitle": "Wir testen gerade",
+  "testingLead": "Betriebe können sich noch nicht anmelden. Probieren Sie die Demo mit Ihrer eigenen Kopie einer Bowling- und Minigolf-Anlage aus und tragen Sie sich in die Warteliste ein: Wir sagen Ihnen Bescheid, sobald Sie starten können.",
+  "testingDemo": "Demo ausprobieren",
+  "testingWaitlist": "Auf die Warteliste"
 }

@@ -134,7 +134,7 @@ func (a *API) paused(w http.ResponseWriter, r *http.Request, venueID string) boo
 // accessOf: a venue's access; the website's demo venue and the demo
 // sessions' copies are never closed (their trial dates mean something else).
 func (a *API) accessOf(ctx context.Context, venueID string) (booking.Access, error) {
-	if venueID == a.cfg.DemoVenue && venueID != "" || store.IsSandbox(venueID) {
+	if a.cfg.TestingOnly || venueID == a.cfg.DemoVenue && venueID != "" || store.IsSandbox(venueID) {
 		return booking.Access{State: booking.AccessOK}, nil
 	}
 	if _, err := a.svc.Engine(ctx, venueID); err != nil {
