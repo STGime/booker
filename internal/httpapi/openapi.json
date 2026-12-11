@@ -5106,6 +5106,72 @@
     "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
+  "/v1/questions": {
+   "post": {
+    "tags": [
+     "site"
+    ],
+    "summary": "\"Ask us!\" on the website, without an account: the asker's email address (to answer to) and the question (at most 2000 characters); page (where on the site) and lang (en/de) are optional. Kept for the superusers and emailed to the team. A hidden honeypot field \"website\" must stay empty; 10 per network and hour, 5 per address and day, 60 per hour in all (429).",
+    "responses": {
+     "202": {
+      "description": "received",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "status": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "email": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string"
+         },
+         "page": {
+          "type": "string"
+         },
+         "lang": {
+          "type": "string"
+         },
+         "website": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "email",
+         "message"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/billing/mollie": {
    "post": {
     "tags": [

@@ -2,6 +2,7 @@
 <script>
   import { path, BRAND } from '#lib/site.js';
   import LoginModal from './LoginModal.svelte';
+  import AskUs from './AskUs.svelte';
 
   let { key, lang, c, children } = $props();
   const other = $derived(lang === 'en' ? 'de' : 'en');
@@ -81,6 +82,7 @@
 </footer>
 
 <LoginModal bind:open={loginOpen} {lang} {c} />
+<AskUs {lang} {c} />
 
 <style>
   .skip { position: absolute; left: -999px; top: 8px; background: #fff; padding: 8px 12px; z-index: 10; }

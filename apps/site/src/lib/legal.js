@@ -104,7 +104,7 @@ const en = {
         blocks: [
           'Once you have confirmed your address we email you a sign-in for the demo: your address and a simple password. We store the password only in scrambled (hashed) form, with the waiting-list entry, and delete it with it.',
           'Each time you sign in you get your own copy of a demo venue with made-up bookings. Everything you change there is deleted when you sign out, at the latest 8 hours after you signed in. Your browser keeps the demo sign-in only in this tab (session storage).',
-          `If you send us a question with “Ask us!”, we store it with your email address, the part of the app you were in and your language, to answer you (Art. 6(1)(b) GDPR). Questions are deleted after one year, or earlier if you ask us at ${c.dpo}.`,
+          `If you send us a question with “Ask us!” (in the app or on this website), we store it with your email address, the page or part of the app you were on and your language, to answer you (Art. 6(1)(b) GDPR). Questions are deleted after one year, or earlier if you ask us at ${c.dpo}.`,
           'To stop people guessing passwords we count sign-in attempts per address and per IP address for a short time, in memory only.',
         ],
       },
@@ -443,7 +443,7 @@ const de = {
         blocks: [
           'Sobald Sie Ihre Adresse bestätigt haben, schicken wir Ihnen einen Zugang zur Demo: Ihre Adresse und ein einfaches Passwort. Das Passwort speichern wir nur verschlüsselt (gehasht) beim Eintrag in der Warteliste und löschen es mit ihm.',
           'Bei jeder Anmeldung bekommen Sie Ihre eigene Kopie einer Demo-Location mit erfundenen Buchungen. Alles, was Sie dort ändern, wird beim Abmelden gelöscht, spätestens 8 Stunden nach der Anmeldung. Ihr Browser behält die Demo-Anmeldung nur in diesem Tab (Session Storage).',
-          `Wenn Sie uns mit „Fragt uns!“ eine Frage schicken, speichern wir sie mit Ihrer E-Mail-Adresse, dem Bereich der App, in dem Sie waren, und Ihrer Sprache, um Ihnen zu antworten (Art. 6 Abs. 1 lit. b DSGVO). Fragen löschen wir nach einem Jahr, oder früher, wenn Sie uns an ${c.dpo} darum bitten.`,
+          `Wenn Sie uns mit „Fragt uns!“ in der App oder „Fragen Sie uns!“ auf dieser Website eine Frage schicken, speichern wir sie mit Ihrer E-Mail-Adresse, der Seite oder dem Bereich der App, in dem Sie waren, und Ihrer Sprache, um Ihnen zu antworten (Art. 6 Abs. 1 lit. b DSGVO). Fragen löschen wir nach einem Jahr, oder früher, wenn Sie uns an ${c.dpo} darum bitten.`,
           'Gegen das Erraten von Passwörtern zählen wir Anmeldeversuche pro Adresse und pro IP-Adresse für kurze Zeit, nur im Arbeitsspeicher.',
         ],
       },
