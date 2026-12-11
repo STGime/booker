@@ -43,5 +43,5 @@
   ul { padding-left: 1.1em; }
   li { margin: 0 0 10px; }
   .us li::marker { color: var(--primary); }
-  @media (max-width: 860px) { .two { grid-template-columns: 1fr; gap: 32px; } }
+  @media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
 </style>

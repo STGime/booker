@@ -596,16 +596,59 @@ for m, pth, summ in CP:
         o["parameters"] = [{"name": "id", "in": "path", "required": True, "schema": S}]
     paths.setdefault(pth, {})[m] = o
 
+DESCRIPTION = """Reservation API: availability and booking for the widget, guest manage links, and the venue admin.
+
+## Conventions
+
+| | Format |
+|---|---|
+| **Times** | RFC 3339 with offset, e.g. `2026-12-05T16:00:00+01:00` |
+| **Dates** | the venue's business dates, `YYYY-MM-DD` (a 00:30 start can belong to the day before) |
+| **Money** | euro cents (`1250` = €12.50) |
+| **Errors** | JSON `{"error": "<code>"}`; the codes are listed in the `Error` schema |
+
+## Webhooks
+
+A venue's admins register endpoints in **Settings → API**, or with `/v1/admin/venues/{venue}/webhooks`.
+
+### Events
+
+| Event | When |
+|---|---|
+| `booking.created` | a booking was made |
+| `booking.confirmed` | a request was confirmed |
+| `booking.changed` | time, guests or resources changed |
+| `booking.cancelled` | the booking was cancelled |
+| `booking.paid` | the deposit was paid |
+
+Each event is a JSON `POST` (schema `WebhookEvent`). Events can arrive out of order: `data.booking` is always the current state.
+
+### Signature (Standard Webhooks)
+
+Headers: `webhook-id`, `webhook-timestamp` (Unix seconds), `webhook-signature`.
+
+```
+key       = base64-decode(secret without the "whsec_" prefix)
+signature = "v1," + base64(HMAC-SHA256(key, id + "." + timestamp + "." + body))
+```
+
+On your side:
+
+1. Verify the signature against the raw body.
+2. Reject old timestamps (e.g. older than 5 minutes).
+3. Use `webhook-id` to drop repeats: a delivery can arrive twice.
+
+### Delivery
+
+- Endpoints must be **https** on port 443 or 8443.
+- Answer **2xx within 10 seconds**.
+- Anything else is retried after 1 min, 5 min, 30 min, 2 h, 6 h and 12 h, then given up.
+"""
+
 spec = {
     "openapi": "3.1.0",
     "info": {"title": "{{PRODUCT_NAME}} API", "version": "1",
-             "description": "Reservation API: availability and booking for the widget, guest manage links, and the venue admin. "
-                            "Times are RFC 3339 with offset; dates are the venue's business dates; money is in euro cents.\n\n"
-                            "**Webhooks.** A venue's admins register endpoints (Settings → API, or /v1/admin/venues/{venue}/webhooks) for booking.created, "
-                            "booking.confirmed (a request confirmed), booking.changed, booking.cancelled and booking.paid. Each event is a JSON POST (schema WebhookEvent) "
-                            "signed like Standard Webhooks: headers webhook-id, webhook-timestamp (Unix seconds) and webhook-signature = \"v1,\" + base64(HMAC-SHA256(key, id + \".\" + timestamp + \".\" + body)), "
-                            "where key is the base64 part of the secret after \"whsec_\". Verify the signature, reject old timestamps (e.g. over 5 minutes), and use webhook-id to drop repeats (a delivery can arrive twice). Endpoints must be https on port 443 or 8443. "
-                            "Answer 2xx within 10 seconds; anything else is retried after 1 min, 5 min, 30 min, 2 h, 6 h and 12 h, then given up. Events can arrive out of order: data.booking is always the current state."},
+             "description": DESCRIPTION},
     "servers": [{"url": "/"}],
     "tags": [{"name": "widget"}, {"name": "guest"}, {"name": "admin"}, {"name": "system"}, {"name": "centralplanner", "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Configuration and contacts are read-only (405). DELETE /api/bookings/{id}?notify=0 cancels without emailing the guest."}],
     "paths": paths,

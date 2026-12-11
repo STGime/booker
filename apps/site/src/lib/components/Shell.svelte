@@ -120,5 +120,5 @@
   .foot li { margin: 6px 0; font-size: 0.95rem; }
   .foot a { color: var(--ink); }
   @media (max-width: 860px) { .cols { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 520px) { .cols { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 </style>
