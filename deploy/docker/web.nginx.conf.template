@@ -10,9 +10,22 @@ map $http_x_forwarded_for $client_ip {
     default $remote_addr;
 }
 
+# The site's start page in German for browsers that put German first, unless
+# the visitor picked a language with the site's switch (cookie site_lang).
+map $http_accept_language $first_de {
+    "~*^\s*de(?:-|;|,|\s|$)" 1;
+    default 0;
+}
+map "$cookie_site_lang:$first_de" $start_de {
+    ":1" 1;
+    default 0;
+}
+
 server {
     listen 8080;
     root /usr/share/nginx/html;
+    # redirects keep the visitor's https (TLS ends before this container)
+    absolute_redirect off;
 
     # Staging asks for a login (deploy/README.md, "Staging login"); "off"
     # everywhere else. BASIC_AUTH comes from 15-basic-auth.envsh.
@@ -141,6 +154,23 @@ server {
         add_header X-Content-Type-Options "nosniff" always;
         add_header Strict-Transport-Security "max-age=31536000" always;
         try_files $uri =404;
+    }
+    location = / {
+        if ($start_de) {
+            add_header Vary "Accept-Language, Cookie" always;
+            add_header Cache-Control "no-cache" always;
+            return 302 /de;
+        }
+        add_header Vary "Accept-Language, Cookie";
+        sub_filter_once off;
+        sub_filter 'https://site.invalid' '${SITE_URL}';
+        add_header Cache-Control "no-cache";
+        add_header X-Robots-Tag "${ROBOTS_TAG}";
+        add_header Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        try_files /index.html =404;
     }
     location / {
         # One address per page: /pricing/ → /pricing.
