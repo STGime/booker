@@ -205,16 +205,25 @@ func (a *API) demoQuestion(w http.ResponseWriter, r *http.Request) {
 	if in.Lang == "de" {
 		lang = "de"
 	}
-	b := make([]byte, 8)
-	_, _ = rand.Read(b)
-	q := store.Question{ID: hex.EncodeToString(b), Email: p.Email, Message: in.Message, Page: page, Lang: lang, CreatedAt: a.svc.Now().UTC()}
-	if err := a.svc.Store.InsertQuestion(r.Context(), q); err != nil {
+	if err := a.keepQuestion(r.Context(), p.Email, in.Message, page, lang, "demo"); err != nil {
 		fail(w, err)
 		return
 	}
+	writeJSON(w, 202, map[string]string{"status": "received"})
+}
+
+// keepQuestion stores an "Ask us!" question for the superusers and emails
+// it to QuestionsTo (reply goes to the asker). from: demo or site.
+func (a *API) keepQuestion(ctx context.Context, email, message, page, lang, from string) error {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	q := store.Question{ID: hex.EncodeToString(b), Email: email, Message: message, Page: page, Lang: lang, CreatedAt: a.svc.Now().UTC()}
+	if err := a.svc.Store.InsertQuestion(ctx, q); err != nil {
+		return err
+	}
 	if a.cfg.QuestionsTo != "" && a.cfg.Notifier != nil && a.cfg.Notifier.Sender != nil {
-		m := notify.Message{From: a.cfg.Notifier.From, To: []string{a.cfg.QuestionsTo}, ReplyTo: p.Email,
-			Subject: "Question from " + p.Email, Text: in.Message + "\n\n-- " + p.Email + " (demo, " + page + ", " + lang + ")\n"}
+		m := notify.Message{From: a.cfg.Notifier.From, To: []string{a.cfg.QuestionsTo}, ReplyTo: email,
+			Subject: "Question from " + email, Text: message + "\n\n-- " + email + " (" + from + ", " + page + ", " + lang + ")\n"}
 		a.mails.Add(1)
 		go func() {
 			defer a.mails.Done()
@@ -225,7 +234,56 @@ func (a *API) demoQuestion(w http.ResponseWriter, r *http.Request) {
 			}
 		}()
 	}
-	writeJSON(w, 202, map[string]string{"status": "received"})
+	return nil
+}
+
+// siteQuestion: "Ask us!" on the website, for people who aren't signed in:
+// their email address and the question. A honeypot field, limits per
+// network and per address, and a cap for everyone together per hour.
+func (a *API) siteQuestion(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Email, Message, Page, Lang string
+		Website                    string `json:"website"` // honeypot: empty for people
+	}
+	if err := decode(r, &in); err != nil {
+		bad(w, "invalid JSON")
+		return
+	}
+	ok := map[string]string{"status": "received"}
+	if in.Website != "" { // a bot filled in the hidden field: answer as usual, keep nothing
+		slog.Info("site question: honeypot", "ip", a.clientIP(r))
+		writeJSON(w, 202, ok)
+		return
+	}
+	email := waitlist.CleanEmail(in.Email)
+	if email == "" {
+		writeJSON(w, 400, apiError{Code: "invalid_email", Message: "an email address is needed, so we can answer"})
+		return
+	}
+	in.Message = strings.TrimSpace(in.Message)
+	if in.Message == "" || utf8.RuneCountInString(in.Message) > MaxQuestion || !utf8.ValidString(in.Message) {
+		bad(w, "a message of at most 2000 characters is needed")
+		return
+	}
+	if !a.siteQWide.allow(widePrefix(a.clientIP(r))) || !a.siteQAddr.allow(email) || !a.siteQAll.allow("all") {
+		writeJSON(w, 429, apiError{Code: "rate_limited", Message: "that's a lot of questions, please try again later"})
+		return
+	}
+	page := "site"
+	if p := strings.Trim(strings.ToLower(in.Page), "/"); p != "" {
+		if c := "site/" + p; pageRe.MatchString(c) {
+			page = c
+		}
+	}
+	lang := "en"
+	if in.Lang == "de" {
+		lang = "de"
+	}
+	if err := a.keepQuestion(r.Context(), email, in.Message, page, lang, "site"); err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 202, ok)
 }
 
 // pageRe: where in the app a question was asked (a route, no free text)

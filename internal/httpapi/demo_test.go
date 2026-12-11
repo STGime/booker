@@ -4,11 +4,13 @@ import (
 	"context"
 	"net/http/httptest"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/STGime/booker/internal/booking"
 	"github.com/STGime/booker/internal/httpapi"
+	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/internal/waitlist"
 )
@@ -215,5 +217,55 @@ func TestPlatformQuestions(t *testing.T) {
 	}
 	if qs, _ := mem.Questions(ctx); len(qs) != 0 {
 		t.Fatal("not deleted")
+	}
+}
+
+// "Ask us!" on the website: no account, an email address to answer to.
+func TestSiteQuestions(t *testing.T) {
+	mem := store.NewMemory()
+	svc := booking.New(mem)
+	capt := &notify.Capture{}
+	api := httpapi.New(svc, httpapi.Config{QuestionsTo: "team@x.test", Notifier: &notify.Notifier{Svc: svc, Sender: capt, From: "res@mail.example"}})
+	ts := httptest.NewServer(api)
+	defer ts.Close()
+	q := ts.URL + "/v1/questions"
+	ctx := context.Background()
+	for name, in := range map[string]map[string]string{
+		"no address":  {"message": "hi"},
+		"bad address": {"email": "nope", "message": "hi"},
+		"no message":  {"email": "a@x.test", "message": "  "},
+	} {
+		if code := call(t, "POST", q, "", in, nil); code != 400 {
+			t.Errorf("%s: %d", name, code)
+		}
+	}
+	// a bot filling the hidden field: the usual answer, nothing kept
+	if code := call(t, "POST", q, "", map[string]string{"email": "bot@x.test", "message": "buy", "website": "http://spam"}, nil); code != 202 {
+		t.Fatalf("honeypot: %d", code)
+	}
+	if qs, _ := mem.Questions(ctx); len(qs) != 0 {
+		t.Fatalf("honeypot kept: %+v", qs)
+	}
+	if code := call(t, "POST", q, "", map[string]string{"email": " Ola@X.test ", "message": "Geht das auch für Escape Rooms?", "page": "/de/preise", "lang": "de"}, nil); code != 202 {
+		t.Fatalf("ask: %d", code)
+	}
+	qs, _ := mem.Questions(ctx)
+	if len(qs) != 1 || qs[0].Email != "ola@x.test" || qs[0].Page != "site/de/preise" || qs[0].Lang != "de" {
+		t.Fatalf("stored: %+v", qs)
+	}
+	api.WaitEmails()
+	if m := capt.To("team@x.test"); len(m) != 1 || m[0].ReplyTo != "ola@x.test" || !strings.Contains(m[0].Text, "Escape Rooms") {
+		t.Fatalf("email: %+v", capt.Sent())
+	}
+	// five a day per address
+	n := 1
+	for i := 0; i < 10; i++ {
+		if call(t, "POST", q, "", map[string]string{"email": "ola@x.test", "message": "again"}, nil) == 429 {
+			break
+		}
+		n++
+	}
+	if n != 5 {
+		t.Fatalf("questions before the brake: %d", n)
 	}
 }

@@ -129,6 +129,7 @@ type API struct {
 	chLim      *limiter // challenges per client address
 	// the waiting list: sign-ups and confirmations per address, emails per hour
 	wlJoin, wlConfirm, wlWide, wlMails *limiter
+	siteQWide, siteQAddr, siteQAll     *limiter // "Ask us!" on the website
 	keyLim                             *limiter // per API key
 	badKey                             *limiter // failed API key lookups per client address
 }
@@ -143,7 +144,8 @@ func New(svc *booking.Service, cfg Config) *API {
 		askLim: newLimiter(10, time.Minute), askDay: newLimiter(500, 24*time.Hour),
 		askTrial: newLimiter(50, 24*time.Hour), askAll: newLimiter(5000, 24*time.Hour), msgLim: newLimiter(30, 24*time.Hour), findIP: newLimiter(10, time.Hour), findAddr: newLimiter(3, 24*time.Hour),
 		askIP: newLimiter(30, 24*time.Hour), transferIP: newLimiter(5, 24*time.Hour), imgLim: newLimiter(300, time.Minute), imgUp: newLimiter(EmailImagesPerHour, time.Hour), demoIP: newLimiter(20, 10*time.Minute), demoMail: newLimiter(10, time.Hour), questLim: newLimiter(QuestionsPerHour, time.Hour), chLim: newLimiter(30, time.Minute), mollieLim: newLimiter(120, time.Minute),
-		wlJoin: newLimiter(5, 10*time.Minute), wlConfirm: newLimiter(20, 10*time.Minute), wlWide: newLimiter(30, time.Hour), wlMails: newLimiter(300, time.Hour)}
+		wlJoin: newLimiter(5, 10*time.Minute), wlConfirm: newLimiter(20, 10*time.Minute), wlWide: newLimiter(30, time.Hour), wlMails: newLimiter(300, time.Hour),
+		siteQWide: newLimiter(10, time.Hour), siteQAddr: newLimiter(5, 24*time.Hour), siteQAll: newLimiter(60, time.Hour)}
 	a.sessionKey = a.cfg.SessionKey
 	if len(a.sessionKey) == 0 {
 		a.sessionKey = make([]byte, 32)
@@ -227,6 +229,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/demo/login", a.limitedBy(a.demoIP, a.demoLogin))
 	m.HandleFunc("POST /v1/demo/logout", a.demoLogout)
 	m.HandleFunc("POST /v1/demo/question", a.signedIn(a.demoQuestion))
+	m.HandleFunc("POST /v1/questions", a.siteQuestion)
 	m.HandleFunc("GET /v1/platform/questions", a.super(a.platformQuestions))
 	m.HandleFunc("POST /v1/platform/questions/{id}/answered", a.super(a.answerQuestion))
 	m.HandleFunc("DELETE /v1/platform/questions/{id}", a.super(a.deleteQuestion))
