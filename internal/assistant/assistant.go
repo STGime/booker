@@ -159,9 +159,13 @@ Holidays: Heiligabend/Christmas Eve is 12-24, Silvester/New Year's Eve 12-31,
 Neujahr/New Year's Day 01-01 (the next one in the calendar).
 In German "morgen"/"morgn" means tomorrow
 (day "tomorrow"); only "morgens", "am Morgen" or "früh" mean the morning.
+In French "demain" means tomorrow, "ce soir" tonight (today, evening),
+"après-midi" afternoon, "matin" morning, "midi" noon, "samedi prochain"
+next Saturday (weekday only), "anniversaire" birthday, "enfants" children;
+"Noël" is 12-25, "veille de Noël" 12-24, "Saint-Sylvestre" 12-31.
 When the guest names a plain activity (bowling, minigolf) without a party,
 birthday or package, pick that activity's own offer, not a package.
-The guest may write German or English. Never invent offers that are not in
+The guest may write German, English or French. Never invent offers that are not in
 the list.`
 
 // prompt describes the venue's offers and today, then the question.
@@ -175,8 +179,10 @@ func prompt(v engine.Venue, today time.Time, lang, text string) string {
 	var offers []off
 	for _, o := range v.Offers {
 		name := o.Name.Get(lang)
-		if alt := o.Name.Get("de"); alt != name {
-			name += " / " + alt
+		for _, l := range engine.Langs { // guests may use any language's name
+			if alt := o.Name.Get(l); alt != "" && !strings.Contains(" / "+name+" / ", " / "+alt+" / ") {
+				name += " / " + alt
+			}
 		}
 		offers = append(offers, off{ID: o.ID, Name: name, Guests: fmt.Sprintf("%d-%d", o.MinGuests, o.MaxGuests), Durations: o.Durations})
 	}

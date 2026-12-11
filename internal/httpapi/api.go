@@ -588,7 +588,11 @@ func (a *API) newsletterOffer(v engine.Venue) engine.I18n {
 	if !v.NewsletterOn() || a.cfg.Notifier == nil || a.cfg.Notifier.PublicURL == "" {
 		return nil
 	}
-	return engine.I18n{"en": v.NewsletterText("en"), "de": v.NewsletterText("de")}
+	out := engine.I18n{}
+	for _, l := range engine.Langs {
+		out[l] = v.NewsletterText(l)
+	}
+	return out
 }
 
 func parseQuery(r *http.Request) (engine.Query, error) {

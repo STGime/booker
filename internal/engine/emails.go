@@ -22,7 +22,7 @@ var EmailKinds = []string{
 var EmailsOffByDefault = map[string]bool{"thank_you": true, "staff_daily": true}
 
 // EmailLangs: languages email templates can be written in.
-var EmailLangs = []string{"en", "de"}
+var EmailLangs = Langs
 
 // IsEmailKind reports whether k is one of EmailKinds.
 func IsEmailKind(k string) bool {
@@ -216,7 +216,7 @@ func (e EmailSettings) validate() error {
 			line  bool
 		}{{t.Subject, MaxEmailSubject, true}, {t.Body, MaxEmailBody, false}} {
 			for lang, s := range part.texts {
-				ok := lang == "en" || lang == "de"
+				ok := IsLang(lang)
 				if !ok || utf8.RuneCountInString(s) > part.max || !utf8.ValidString(s) || (part.line && strings.ContainsAny(s, "\r\n")) {
 					return cfgErr("email_template", A{"kind": k, "lang": lang})
 				}

@@ -321,7 +321,7 @@ type AddOn struct {
 	Max int `json:"max,omitempty"`
 }
 
-// I18n maps a language code ("en", "de") to text.
+// I18n maps a language code (one of Langs) to text.
 type I18n map[string]string
 
 // Get returns the text in lang, falling back to English, then any.

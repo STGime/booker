@@ -21,7 +21,7 @@ import (
 var exportFS embed.FS
 
 // ExportLangs: the languages of the guest export.
-var ExportLangs = []string{"en", "de"}
+var ExportLangs = engine.Langs
 
 var exportTexts = sync.OnceValue(func() map[string]map[string]string {
 	m := map[string]map[string]string{}
@@ -272,8 +272,11 @@ func money(cents int64, lang string) string {
 	}
 	whole, frac := strconv.FormatInt(cents/100, 10), fmt.Sprintf("%02d", cents%100)
 	sep, dec := ",", "."
-	if lang == "de" {
+	switch lang {
+	case "de":
 		sep, dec = ".", ","
+	case "fr":
+		sep, dec = "\u202f", ","
 	}
 	var b strings.Builder
 	for i, r := range whole {

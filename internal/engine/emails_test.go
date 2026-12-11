@@ -35,7 +35,7 @@ func TestValidateEmailSettings(t *testing.T) {
 		{"review url", engine.EmailSettings{ReviewURL: "http://g.co/r"}, "review_url"},
 		{"review ok", engine.EmailSettings{ReviewURL: "https://g.page/r/abc/review", ThankYouHours: 3, SummaryHour: 8}, ""},
 		{"unknown kind", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"spam": {}}}, "email_kind"},
-		{"unknown lang", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"confirmation": {Subject: engine.I18n{"fr": "x"}}}}, "email_template"},
+		{"unknown lang", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"confirmation": {Subject: engine.I18n{"es": "x"}}}}, "email_template"},
 		{"subject newline", engine.EmailSettings{Templates: map[string]engine.EmailTemplate{"confirmation": {Subject: engine.I18n{"en": "a\nb"}}}}, "email_template"},
 		{"look", engine.EmailSettings{Look: engine.EmailLook{Header: "logo", Image: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png", ImageW: 400, ImageH: 200,
 			HeaderBg: "#111111", HeaderFg: "#ffd23f", Accent: "#e4002b", Background: "#f0f0f0"}}, ""},

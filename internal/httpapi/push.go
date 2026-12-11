@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/notify"
 	"github.com/STGime/booker/internal/store"
 	"github.com/STGime/booker/internal/webpush"
@@ -165,9 +166,7 @@ func (a *API) pushSubscribe(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 429, apiError{Code: "rate_limited", Message: "too many devices get notifications for this venue"})
 		return
 	}
-	if in.Lang != "de" {
-		in.Lang = "en"
-	}
+	in.Lang = engine.NormLang(in.Lang)
 	sub := store.PushSub{ID: id, VenueID: venueID, UserID: p.UserID, Endpoint: in.Endpoint, P256dh: in.P256dh, Auth: in.Auth, Lang: in.Lang, CreatedAt: a.svc.Now().UTC()}
 	if err := a.svc.Store.PutPushSub(r.Context(), sub); err != nil {
 		fail(w, err)

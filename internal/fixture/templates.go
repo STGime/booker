@@ -86,15 +86,15 @@ func defaultHours(kind string) (engine.Minutes, engine.Minutes) {
 	return h(14), h(23)
 }
 
-func name(en, de string) engine.I18n { return engine.I18n{"en": en, "de": de} }
+func name(en, de, fr string) engine.I18n { return engine.I18n{"en": en, "de": de, "fr": fr} }
 
 // bowlingCenter: lanes on the full hour, a minigolf course shared per person
 // in 15-minute slots, party tables, and a kids' party package.
 func bowlingCenter(v *engine.Venue, lanes int) {
 	v.ResourceTypes = []engine.ResourceType{
-		{ID: "lane", Name: name("Bowling lane", "Bowlingbahn"), Rule: engine.SlotRule{StartEvery: 60, Unit: 60}},
-		{ID: "table", Name: name("Party table", "Partytisch"), Rule: engine.SlotRule{StartEvery: 60, Unit: 60}},
-		{ID: "minigolf", Name: name("Minigolf", "Minigolf"), Rule: engine.SlotRule{StartEvery: 15, Unit: 15}, Pool: true},
+		{ID: "lane", Name: name("Bowling lane", "Bowlingbahn", "Piste de bowling"), Rule: engine.SlotRule{StartEvery: 60, Unit: 60}},
+		{ID: "table", Name: name("Party table", "Partytisch", "Table de fête"), Rule: engine.SlotRule{StartEvery: 60, Unit: 60}},
+		{ID: "minigolf", Name: name("Minigolf", "Minigolf", "Minigolf"), Rule: engine.SlotRule{StartEvery: 15, Unit: 15}, Pool: true},
 	}
 	for i := 1; i <= lanes; i++ {
 		v.Resources = append(v.Resources, engine.Resource{ID: fmt.Sprintf("lane-%d", i), TypeID: "lane", Name: fmt.Sprintf("%d", i), Capacity: 1, Sort: i})
@@ -109,19 +109,19 @@ func bowlingCenter(v *engine.Venue, lanes int) {
 	party := min(24, 6*most, 12*tables)
 	v.Offers = []engine.Offer{
 		{
-			ID: "bowling", Name: name("Bowling", "Bowling"),
+			ID: "bowling", Name: name("Bowling", "Bowling", "Bowling"),
 			Requirements: []engine.Requirement{{TypeID: "lane", Count: perLane}},
 			Durations:    []engine.Minutes{60, 120}, MinGuests: 1, MaxGuests: 6 * most,
 			Price: engine.Price{PerUnit: 3000, UnitType: "lane", PerHour: true},
 		},
 		{
-			ID: "minigolf", Name: name("Minigolf", "Minigolf"),
+			ID: "minigolf", Name: name("Minigolf", "Minigolf", "Minigolf"),
 			Requirements: []engine.Requirement{{TypeID: "minigolf"}},
 			Durations:    []engine.Minutes{45}, MinGuests: 1, MaxGuests: 20,
 			Price: engine.Price{PerPerson: 900},
 		},
 		{
-			ID: "kids-party", Name: name("Kids' party: table + bowling", "Kindergeburtstag: Tisch + Bowling"),
+			ID: "kids-party", Name: name("Kids' party: table + bowling", "Kindergeburtstag: Tisch + Bowling", "Anniversaire enfant : table + bowling"),
 			Requirements: []engine.Requirement{
 				{TypeID: "table", Count: engine.Quantity{BySeats: true}},
 				{TypeID: "lane", Count: perLane},
@@ -135,7 +135,7 @@ func bowlingCenter(v *engine.Venue, lanes int) {
 // partyVenue: party rooms booked whole for a few hours.
 func partyVenue(v *engine.Venue, rooms int) {
 	v.ResourceTypes = []engine.ResourceType{
-		{ID: "room", Name: name("Party room", "Partyraum"), Rule: engine.SlotRule{StartEvery: 60, Unit: 60}},
+		{ID: "room", Name: name("Party room", "Partyraum", "Salle de fête"), Rule: engine.SlotRule{StartEvery: 60, Unit: 60}},
 	}
 	for i := 1; i <= rooms; i++ {
 		v.Resources = append(v.Resources, engine.Resource{ID: fmt.Sprintf("room-%d", i), TypeID: "room", Name: fmt.Sprintf(roomWord(v.DefaultLang)+" %d", i), Capacity: 1, Seats: 20, Sort: i})
@@ -143,12 +143,12 @@ func partyVenue(v *engine.Venue, rooms int) {
 	room := []engine.Requirement{{TypeID: "room", Count: engine.Quantity{Fixed: 1}}}
 	v.Offers = []engine.Offer{
 		{
-			ID: "kids-party", Name: name("Kids' birthday party", "Kindergeburtstag"),
+			ID: "kids-party", Name: name("Kids' birthday party", "Kindergeburtstag", "Anniversaire enfant"),
 			Requirements: room, Durations: []engine.Minutes{120, 180}, MinGuests: 4, MaxGuests: 20,
 			Price: engine.Price{PerPerson: 1500}, // deposits once payments are connected
 		},
 		{
-			ID: "party", Name: name("Party room", "Partyraum"),
+			ID: "party", Name: name("Party room", "Partyraum", "Salle de fête"),
 			Requirements: room, Durations: []engine.Minutes{180, 240}, MinGuests: 6, MaxGuests: 20,
 			Price: engine.Price{PerUnit: 4000, UnitType: "room", PerHour: true},
 		},
@@ -159,7 +159,7 @@ func partyVenue(v *engine.Venue, rooms int) {
 // pushed together in pairs, one "table by seats" reservation.
 func restaurant(v *engine.Venue, tables int) {
 	v.ResourceTypes = []engine.ResourceType{
-		{ID: "table", Name: name("Table", "Tisch"), Rule: engine.SlotRule{StartEvery: 15, Unit: 15}},
+		{ID: "table", Name: name("Table", "Tisch", "Table"), Rule: engine.SlotRule{StartEvery: 15, Unit: 15}},
 	}
 	sizes := []int{2, 2, 4, 4, 4, 6}
 	biggest := 0
@@ -175,15 +175,18 @@ func restaurant(v *engine.Venue, tables int) {
 		biggest = max(biggest, a.Seats+b.Seats)
 	}
 	v.Offers = []engine.Offer{{
-		ID: "table", Name: name("Table reservation", "Tischreservierung"),
+		ID: "table", Name: name("Table reservation", "Tischreservierung", "Réservation de table"),
 		Requirements: []engine.Requirement{{TypeID: "table", Count: engine.Quantity{BySeats: true}}},
 		Durations:    []engine.Minutes{90, 120}, MinGuests: 1, MaxGuests: biggest,
 	}}
 }
 
 func roomWord(lang string) string {
-	if lang == "de" {
+	switch lang {
+	case "de":
 		return "Raum"
+	case "fr":
+		return "Salle"
 	}
 	return "Room"
 }

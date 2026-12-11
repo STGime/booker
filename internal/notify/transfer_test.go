@@ -24,6 +24,7 @@ func TestTransferEmails(t *testing.T) {
 	for lang, want := range map[string][]string{
 		"de": {"Kontoinhaber", "Schwarzlicht-Insel GmbH", "DE89 3704 0044 0532 0130 00", "COBADEFFXXX", "ABCDEF12", "11.12.2026", "50,00"},
 		"en": {"Account holder", "DE89 3704 0044 0532 0130 00", "ABCDEF12", "11/12/2026", "50.00"},
+		"fr": {"Titulaire du compte", "DE89 3704 0044 0532 0130 00", "ABCDEF12", "11/12/2026", "50,00\u00a0€"},
 	} {
 		for _, kind := range []string{"transfer_details", "transfer_reminder"} {
 			r := notify.Render(v, loc, b, kind, lang, false)
@@ -39,7 +40,7 @@ func TestTransferEmails(t *testing.T) {
 		c := b
 		c.Status = store.Cancelled
 		r := notify.Render(v, loc, c, "transfer_cancelled", lang, false)
-		if strings.Contains(r.Text, "{") || !strings.Contains(r.Text, map[string]string{"de": "11.12.2026", "en": "11/12/2026"}[lang]) {
+		if strings.Contains(r.Text, "{") || !strings.Contains(r.Text, map[string]string{"de": "11.12.2026", "en": "11/12/2026", "fr": "11/12/2026"}[lang]) {
 			t.Errorf("%s cancelled: %s", lang, r.Text)
 		}
 	}

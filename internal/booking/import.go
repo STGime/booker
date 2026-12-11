@@ -65,27 +65,27 @@ type ImportResult struct {
 // Column headings (lower case) of CentralPlanner's export, German and
 // English, by the field they fill.
 var cpColumns = map[string][]string{
-	"id":         {"centralplanner kontakt id", "centralplanner contact id", "kontakt id", "contact id"},
-	"salutation": {"anrede", "salutation"},
-	"title":      {"titel", "title"},
-	"first":      {"vorname", "first name", "firstname"},
-	"last":       {"nachname", "last name", "lastname", "surname"},
-	"phone":      {"telefon", "phone", "telephone"},
-	"phone2":     {"telefon (alternativ)", "phone (alternative)", "alternative phone"},
-	"email":      {"e-mail", "email"},
-	"company":    {"firmenname", "firma", "company", "company name"},
-	"street":     {"straße & hausnummer", "strasse & hausnummer", "straße", "street", "street & number"},
-	"zip":        {"postleitzahl", "plz", "zip", "postal code", "zip code"},
-	"city":       {"stadt", "ort", "city"},
-	"country":    {"land", "country"},
-	"note":       {"bemerkung", "notiz", "note", "notes", "remark"},
-	"gender":     {"geschlecht", "gender"},
-	"tags":       {"schlagworte", "tags"},
+	"id":         {"centralplanner kontakt id", "centralplanner contact id", "kontakt id", "contact id", "id contact", "id du contact"},
+	"salutation": {"anrede", "salutation", "civilité", "civilite"},
+	"title":      {"titel", "title", "titre"},
+	"first":      {"vorname", "first name", "firstname", "prénom", "prenom"},
+	"last":       {"nachname", "last name", "lastname", "surname", "nom", "nom de famille"},
+	"phone":      {"telefon", "phone", "telephone", "téléphone"},
+	"phone2":     {"telefon (alternativ)", "phone (alternative)", "alternative phone", "téléphone (alternatif)", "autre téléphone"},
+	"email":      {"e-mail", "email", "courriel", "adresse e-mail"},
+	"company":    {"firmenname", "firma", "company", "company name", "entreprise", "société", "nom de l'entreprise"},
+	"street":     {"straße & hausnummer", "strasse & hausnummer", "straße", "street", "street & number", "rue", "adresse", "rue & numéro"},
+	"zip":        {"postleitzahl", "plz", "zip", "postal code", "zip code", "code postal"},
+	"city":       {"stadt", "ort", "city", "ville"},
+	"country":    {"land", "country", "pays"},
+	"note":       {"bemerkung", "notiz", "note", "notes", "remark", "remarque", "remarques", "commentaire"},
+	"gender":     {"geschlecht", "gender", "genre", "sexe"},
+	"tags":       {"schlagworte", "tags", "étiquettes", "mots-clés"},
 	"newsletter": {"newsletter"},
 }
 
-var cpSalutation = map[string]string{"herr": "mr", "mr": "mr", "mr.": "mr", "frau": "ms", "ms": "ms", "mrs": "ms", "ms.": "ms", "mrs.": "ms", "divers": "mx", "mx": "mx"}
-var cpGender = map[string]string{"male": "mr", "männlich": "mr", "female": "ms", "weiblich": "ms", "diverse": "mx", "divers": "mx"}
+var cpSalutation = map[string]string{"herr": "mr", "mr": "mr", "mr.": "mr", "frau": "ms", "ms": "ms", "mrs": "ms", "ms.": "ms", "mrs.": "ms", "divers": "mx", "mx": "mx", "m.": "mr", "monsieur": "mr", "mme": "ms", "mme.": "ms", "madame": "ms"}
+var cpGender = map[string]string{"male": "mr", "männlich": "mr", "female": "ms", "weiblich": "ms", "diverse": "mx", "divers": "mx", "homme": "mr", "masculin": "mr", "femme": "ms", "féminin": "ms"}
 
 // ParseCentralPlanner reads the rows of a contacts export (first row:
 // headings, in any order). Rows without a name or company are skipped;
@@ -233,13 +233,13 @@ func newsletterState(v string) string {
 	switch {
 	case v == "":
 		return "none"
-	case has("abgemeldet", "abbestellt", "widerruf", "unsubscribed", "ausgetragen"):
+	case has("abgemeldet", "abbestellt", "widerruf", "unsubscribed", "ausgetragen", "désinscrit", "desinscrit", "désabonné"):
 		return "unsubscribed"
-	case has("warte", "waiting", "opt-in", "opt_in", "optin", "ausstehend", "unbestätigt", "nicht bestätigt", "pending", "angefragt"):
+	case has("warte", "waiting", "opt-in", "opt_in", "optin", "ausstehend", "unbestätigt", "nicht bestätigt", "pending", "angefragt", "en attente", "non confirmé"):
 		return "pending"
 	case cpConfirmed[v]:
 		return "confirmed"
-	case has("kein", "nicht", "not_", "not ", "none") || v == "no" || v == "nein" || v == "false" || v == "0":
+	case has("kein", "nicht", "not_", "not ", "none") || v == "no" || v == "nein" || v == "non" || v == "false" || v == "0":
 		return "none"
 	}
 	return "unknown"
@@ -248,7 +248,7 @@ func newsletterState(v string) string {
 // cpConfirmed: CentralPlanner's labels for a confirmed subscription.
 var cpConfirmed = map[string]bool{
 	"newsletter": true, "abonniert": true, "newsletter abonniert": true, "angemeldet": true, "newsletter angemeldet": true,
-	"bestätigt": true, "newsletter bestätigt": true, "subscribed": true, "confirmed": true,
+	"bestätigt": true, "newsletter bestätigt": true, "subscribed": true, "confirmed": true, "inscrit": true, "abonné": true, "confirmé": true,
 }
 
 // blank: a row without any text.

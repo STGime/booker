@@ -77,6 +77,7 @@ var sampleGuests = []struct{ name, email, phone string }{
 // what guests write when they book, by language (sample content)
 var sampleNotes = map[string][]string{
 	"de": {"Kindergeburtstag, Max wird 8", "Bitte eine Bahn nebeneinander", "Wir kommen evtl. 10 Min. später", "Eine Person im Rollstuhl", "Teamevent, Rechnung an die Firma", "Vegetarisch für alle"},
+	"fr": {"Anniversaire, Max fête ses 8 ans", "Des pistes côte à côte, s'il vous plaît", "Nous aurons peut-être 10 min de retard", "Une personne en fauteuil roulant", "Événement d'équipe, facture à l'entreprise", "Végétarien pour tout le monde"},
 	"en": {"Birthday party, Max turns 8", "Lanes next to each other, please", "We may be 10 minutes late", "One guest uses a wheelchair", "Team event, invoice to the company", "Vegetarian for everyone"},
 }
 

@@ -299,9 +299,7 @@ func (s *Service) CreateVenue(ctx context.Context, userID, email, name, timeZone
 	if _, err := time.LoadLocation(timeZone); err != nil || timeZone == "" {
 		return engine.Venue{}, fmt.Errorf("%w: unknown time zone", ErrInvalid)
 	}
-	if lang != "de" && lang != "en" {
-		lang = "en"
-	}
+	lang = engine.NormLang(lang)
 	// one signup per account at a time, so the cap holds
 	utok := newID()
 	if err := s.Store.Lock(ctx, "signup-"+userID, utok, time.Minute); err != nil {

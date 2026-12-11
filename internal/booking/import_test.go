@@ -219,3 +219,20 @@ func TestImportGuests(t *testing.T) {
 		t.Fatalf("too many: %v", err)
 	}
 }
+
+// UC: a French CentralPlanner export (French column headings) imports too.
+func TestParseCentralPlannerFrench(t *testing.T) {
+	rows := [][]string{
+		{"ID du contact", "Civilité", "Prénom", "Nom", "Téléphone", "E-mail", "Entreprise", "Code postal", "Ville", "Pays", "Remarque", "Newsletter"},
+		{"7", "Madame", "Camille", "Martin", "+33 1 23 45 67 89", "camille@example.fr", "", "75001", "Paris", "France", "table près de la piste", "Abonné"},
+	}
+	cs, _, err := booking.ParseCentralPlanner(rows)
+	if err != nil || len(cs) != 1 {
+		t.Fatalf("%v %+v", err, cs)
+	}
+	c := cs[0]
+	if c.SourceID != "7" || c.Profile.Salutation != "ms" || c.Profile.Name != "Camille Martin" || c.Profile.Email != "camille@example.fr" ||
+		c.Profile.City != "Paris" || c.Profile.Zip != "75001" || c.Note != "table près de la piste" || !c.Newsletter {
+		t.Fatalf("%+v", c)
+	}
+}
