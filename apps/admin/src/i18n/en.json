@@ -1301,5 +1301,14 @@
   "capPlaces": "{from}–{to}: {free} of {total} places free",
   "qcMarkTitle": "The quick check fits at {time}",
   "qcMarksNote": "Quick check: {n} people for {offer} fit at the green marks.",
-  "liveFits": "Free: {what}"
+  "liveFits": "Free: {what}",
+  "themePresets": "Start from a style",
+  "themePresetsHint": "One click sets colours, corners and font together; change any detail below. Nothing is saved until you save the settings.",
+  "preset_standard": "Standard",
+  "preset_neon": "Blacklight",
+  "preset_minimal": "Minimal",
+  "preset_warm": "Warm",
+  "preset_kids": "Kids",
+  "preset_fresh": "Fresh",
+  "preset_elegant": "Elegant"
 }

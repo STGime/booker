@@ -1,4 +1,5 @@
 <script>
+  import { PRESETS, presetTheme, presetOf } from './lib/presets.js';
   import { locale, LANGS, langName, FRENCH } from './lib/lang.js';
   import OnlineSwitch from './OnlineSwitch.svelte';
   import { ApiError } from './lib/api.js';
@@ -82,6 +83,12 @@
   load();
 
   // ---- widget look ----
+  // A preset replaces the whole look (nothing is saved until Save).
+  function applyPreset(id) {
+    const th = presetTheme(id);
+    if (th.mode !== 'dark') th.mode = ''; // the select's value for light
+    cfg.theme = th;
+  }
   // Colours the venue can set; empty = the widget's default for the mode.
   const themeColors = [
     ['primary', '#5b3df5', '#ffd23f'], ['onPrimary', '#ffffff', '#121117'], ['background', '#ffffff', '#121117'],
@@ -532,6 +539,19 @@
     <section>
       <h3>{t('widgetLook')}</h3>
       <p class="hint">{t('widgetLookHint')}</p>
+      <div class="presets" role="group" aria-label={t('themePresets')}>
+        <span class="plabel">{t('themePresets')}</span>
+        {#each Object.keys(PRESETS) as id}
+          {@const p = PRESETS[id]}
+          <button type="button" class="preset" class:on={presetOf(cfg.theme) === id} aria-pressed={presetOf(cfg.theme) === id} onclick={() => applyPreset(id)}>
+            <span class="sw" style:background={p.background || '#ffffff'} style:border-color={p.line || '#e4e2ea'} style:border-radius="{Math.min(p.radius ?? 10, 12)}px" aria-hidden="true">
+              <b style:color={p.text || '#16151a'} style:font-family={p.font === 'serif' ? 'Georgia, serif' : p.font === 'rounded' ? "ui-rounded, 'Nunito', system-ui" : 'system-ui'}>Aa</b><i style:background={p.primary || '#5b3df5'}></i>
+            </span>
+            {t(`preset_${id}`)}
+          </button>
+        {/each}
+        <p class="hint">{t('themePresetsHint')}</p>
+      </div>
       <div class="look">
         <div class="look-controls">
           <label>{t('themeMode')}
@@ -1069,4 +1089,12 @@
   .look-preview { position: sticky; top: 10px; }
   .embed pre { white-space: pre-wrap; word-break: break-all; background: var(--paper); border-radius: 8px; padding: 8px; font-size: 0.8rem; }
   @media (max-width: 900px) { .look { grid-template-columns: 1fr; } }
+  .presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 14px; }
+  .presets .plabel { font-weight: 600; margin-right: 4px; }
+  .presets .hint { flex-basis: 100%; margin: 0; }
+  .preset { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font: inherit; font-size: 0.8rem; cursor: pointer; color: var(--ink); }
+  .preset.on { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .preset .sw { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 64px; height: 34px; padding: 0 7px; border: 1px solid; box-sizing: border-box; }
+  .preset .sw b { font-size: 0.95rem; }
+  .preset .sw i { width: 18px; height: 12px; border-radius: 4px; }
 </style>

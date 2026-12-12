@@ -1301,5 +1301,14 @@
   "capPlaces": "{from}–{to} : {free} places libres sur {total}",
   "qcMarkTitle": "La vérification rapide est possible à {time}",
   "qcMarksNote": "Vérification rapide : {n} personnes pour {offer} sont possibles aux points verts.",
-  "liveFits": "Libre : {what}"
+  "liveFits": "Libre : {what}",
+  "themePresets": "Partir d’un style",
+  "themePresetsHint": "Un clic règle ensemble les couleurs, les coins et la police ; chaque détail reste modifiable ci-dessous. Rien n’est enregistré avant que vous enregistriez les paramètres.",
+  "preset_standard": "Standard",
+  "preset_neon": "Lumière noire",
+  "preset_minimal": "Minimal",
+  "preset_warm": "Chaleureux",
+  "preset_kids": "Enfants",
+  "preset_fresh": "Frais",
+  "preset_elegant": "Élégant"
 }
