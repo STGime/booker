@@ -1340,5 +1340,11 @@
   "pictureFailed": "L’image n’a pas pu être téléversée. Veuillez réessayer.",
   "cfg_picture": "Une image manque ou n’est pas valide : veuillez la téléverser à nouveau.",
   "pictureTooLarge": "L’image est trop lourde : 10 Mo au plus.",
-  "pictureNotUsable": "Ce fichier ne peut pas être utilisé : téléversez une image JPEG, PNG ou WebP (40 mégapixels au plus ; jusqu’à 60 images par établissement)."
+  "pictureNotUsable": "Ce fichier ne peut pas être utilisé : téléversez une image JPEG, PNG ou WebP (40 mégapixels au plus ; jusqu’à 60 images par établissement).",
+  "ownTextWhere_title": "Tout en haut du widget.",
+  "ownTextWhere_chooseOffer": "Première étape, au-dessus des offres.",
+  "ownTextWhere_book": "Dernière étape : apparaît une fois que le client a choisi une heure (cliquez sur une heure dans l’aperçu). S’applique aussi en cas d’acompte ; le montant figure juste au-dessus.",
+  "ownTextWhere_note": "Dernière étape, juste au-dessus du bouton de réservation.",
+  "ownTextWhere_doneTitle": "Après la réservation.",
+  "ownTextWhere_thanks": "Après la réservation, sous la confirmation."
 }

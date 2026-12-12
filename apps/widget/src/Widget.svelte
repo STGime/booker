@@ -848,7 +848,7 @@
           {#if own('note')}<p class="ownnote">{own('note')}</p>{/if}
           <div class="actions">
             <button type="button" class="ghost" onclick={() => (step = 'pick')}>{t('back')}</button>
-            <button type="submit" class="primary" disabled={submitting || !priceReady}>{chosen.deposit ? t('bookAndPay') : own('book') || t('book')}</button>
+            <button type="submit" class="primary" disabled={submitting || !priceReady}>{own('book') || (chosen.deposit ? t('bookAndPay') : t('book'))}</button>
           </div>
         </form>
       </section>
