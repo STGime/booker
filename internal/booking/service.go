@@ -1249,11 +1249,35 @@ func (s *Service) AddBlock(ctx context.Context, venueID string, r BlockRequest) 
 		allocs = append(allocs, store.Allocation{ID: newID(), VenueID: venueID, BlockID: bl.ID, ResourceID: id,
 			Start: r.Start, End: r.End, Units: units, CreatedAt: now})
 	}
-	if err := s.Store.InsertAllocations(ctx, allocs); err != nil {
+	rollback := func() {
 		cctx := context.WithoutCancel(ctx)
 		_ = s.Store.DeleteBlockAllocations(cctx, bl.ID)
 		_ = s.Store.DeleteBlock(cctx, bl.ID)
+	}
+	if err := s.Store.InsertAllocations(ctx, allocs); err != nil {
+		rollback()
 		return bl, nil, err
+	}
+	// verify after write, as bookings do: another API instance may have
+	// booked one of these resources between our check and our write. Our
+	// block is now visible to its verify, and its booking to ours, so at
+	// least one of the two backs off (a forced block keeps them on purpose).
+	if !r.Force {
+		after, err := s.Store.Allocations(ctx, venueID, r.Start, r.End)
+		if err != nil {
+			rollback()
+			return bl, nil, err
+		}
+		for _, a := range after {
+			if a.Active(s.Now()) && a.BookingID != "" && want[a.ResourceID] {
+				conflicts = append(conflicts, Conflict{a.BookingID, a.ResourceID, a.Start, a.End})
+			}
+		}
+		if len(conflicts) > 0 {
+			rollback()
+			sort.Slice(conflicts, func(i, j int) bool { return conflicts[i].Start.Before(conflicts[j].Start) })
+			return store.Block{}, conflicts, ErrBlockOverlap
+		}
 	}
 	return bl, conflicts, nil
 }

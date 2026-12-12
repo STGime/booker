@@ -866,3 +866,34 @@ func TestChangePolicyFixed(t *testing.T) {
 		t.Fatalf("staff may cancel: %v", err)
 	}
 }
+
+// Another instance books a lane between the block's check and its write.
+// The block must see the booking after writing and roll back (staff get the
+// usual "bookings in the way" answer), so a lane never holds both. Found by
+// TestNoOverbookingUnderMixedLoad.
+func TestBlockVerifiesAfterWrite(t *testing.T) {
+	s, mem, c := setup(t, lanesOnly(1))
+	mem.BeforeInsertAllocations = func() {
+		mem.BeforeInsertAllocations = nil
+		_ = mem.InsertAllocations(ctx, []store.Allocation{{
+			ID: "other", VenueID: "schwarzlicht-insel", BookingID: "other-booking", ResourceID: "lane-1",
+			Start: at(16, 0), End: at(17, 0), Units: 1, CreatedAt: c.now(),
+		}})
+	}
+	_, conflicts, err := s.AddBlock(ctx, "schwarzlicht-insel", booking.BlockRequest{ResourceIDs: []string{"lane-1"}, Start: at(15, 0), End: at(18, 0), Reason: "Christmas party"})
+	if !errors.Is(err, booking.ErrBlockOverlap) || len(conflicts) != 1 || conflicts[0].BookingID != "other-booking" {
+		t.Fatalf("want ErrBlockOverlap with the new booking, got %v %+v", err, conflicts)
+	}
+	as, _ := mem.Allocations(ctx, "schwarzlicht-insel", at(0, 0), at(23, 0))
+	if len(as) != 1 || as[0].ID != "other" {
+		t.Fatalf("the block must be rolled back, got %+v", as)
+	}
+	bs, _ := mem.Blocks(ctx, "schwarzlicht-insel", at(0, 0), at(23, 0))
+	if len(bs) != 0 {
+		t.Fatalf("block row left: %+v", bs)
+	}
+	// forced blocks keep overlapping bookings on purpose (staff resolve them)
+	if _, _, err := s.AddBlock(ctx, "schwarzlicht-insel", booking.BlockRequest{ResourceIDs: []string{"lane-1"}, Start: at(15, 0), End: at(18, 0), Force: true}); err != nil {
+		t.Fatalf("forced block: %v", err)
+	}
+}
