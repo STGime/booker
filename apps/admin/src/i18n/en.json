@@ -1329,5 +1329,16 @@
   "embedShowHint_button": "A \"Book now\" button where you paste the code; it opens the booking in a popup.",
   "embedShow_floating": "Floating button",
   "embedShowHint_floating": "A round button at the bottom right of every page it is on, always in reach.",
-  "embedDevMode": "Show a button instead of the full widget (in the page or floating at the bottom right) that opens the booking in a popup; label words the button (default: your own heading, else \"Book now\")."
+  "embedDevMode": "Show a button instead of the full widget (in the page or floating at the bottom right) that opens the booking in a popup; label words the button (default: your own heading, else \"Book now\").",
+  "widgetLogo": "Logo",
+  "widgetLogoHint": "Shown at the top of the widget. JPEG, PNG or WebP; a PNG with a transparent background looks best.",
+  "offerPhoto": "Photo",
+  "offerPhotoHint": "Shown on the offer's card in the widget (cut to 16:9). JPEG, PNG or WebP up to 10 MB; we make it smaller and remove location data.",
+  "pictureUpload": "Upload picture",
+  "pictureReplace": "Replace",
+  "pictureUploading": "Uploading…",
+  "pictureFailed": "The picture could not be uploaded. Please try again.",
+  "cfg_picture": "A picture is missing or invalid: please upload it again.",
+  "pictureTooLarge": "The picture is too large: at most 10 MB.",
+  "pictureNotUsable": "This file can't be used: upload a JPEG, PNG or WebP picture (at most 40 megapixels; up to 60 pictures per venue)."
 }

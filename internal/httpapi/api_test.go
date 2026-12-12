@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -1095,5 +1097,59 @@ func TestQuickCheck(t *testing.T) {
 	}
 	if code := call(t, "GET", adm+q+"&resources=nope", "secret", nil, nil); code != 400 {
 		t.Fatalf("unknown resource: %d", code)
+	}
+}
+
+// UC: the venue uploads a logo; the widget shows it from a public, cached URL.
+func TestPictureEndpoints(t *testing.T) {
+	ts, _ := server(t)
+	adm := ts.URL + "/v1/admin/venues/schwarzlicht-insel"
+	upload := func(data []byte, token string) (int, string) {
+		var buf bytes.Buffer
+		w := multipart.NewWriter(&buf)
+		fw, _ := w.CreateFormFile("file", "logo.png")
+		_, _ = fw.Write(data)
+		_ = w.Close()
+		req, _ := http.NewRequest("POST", adm+"/pictures", &buf)
+		req.Header.Set("Content-Type", w.FormDataContentType())
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var out struct{ ID string }
+		_ = json.NewDecoder(res.Body).Decode(&out)
+		return res.StatusCode, out.ID
+	}
+	img := image.NewNRGBA(image.Rect(0, 0, 40, 20))
+	var png1 bytes.Buffer
+	_ = png.Encode(&png1, img) // fully transparent: stays PNG
+	if code, _ := upload(png1.Bytes(), ""); code != 401 {
+		t.Fatalf("needs sign-in: %d", code)
+	}
+	code, id := upload(png1.Bytes(), "secret")
+	if code != 201 || !strings.HasSuffix(id, ".png") {
+		t.Fatalf("upload: %d %q", code, id)
+	}
+	if code, _ := upload([]byte("<svg onload=alert(1)>"), "secret"); code != 400 {
+		t.Fatalf("svg: %d", code)
+	}
+	res, err := http.Get(ts.URL + "/v1/venues/schwarzlicht-insel/pictures/" + id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "image/png" || !strings.Contains(res.Header.Get("Cache-Control"), "immutable") || res.Header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("get: %d %v", res.StatusCode, res.Header)
+	}
+	for _, p := range []string{"0123456789abcdef0123.png", "x.js", "..%2Fbackups"} {
+		res, _ := http.Get(ts.URL + "/v1/venues/schwarzlicht-insel/pictures/" + p)
+		res.Body.Close()
+		if res.StatusCode != 404 {
+			t.Fatalf("%s: %d", p, res.StatusCode)
+		}
 	}
 }

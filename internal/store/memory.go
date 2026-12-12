@@ -14,6 +14,8 @@ import (
 
 // Memory is an in-memory Store for tests and local demos.
 type Memory struct {
+	// Now: the time files get as modified (tests set a clock); nil = time.Now.
+	Now       func() time.Time
 	accessLog map[string]AccessLogEntry
 	threads   map[string]Thread
 	tmsgs     map[string]ThreadMessage
@@ -505,7 +507,11 @@ type memFile struct {
 func (m *Memory) PutFile(_ context.Context, key, ct string, data []byte) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.files[key] = memFile{append([]byte(nil), data...), ct, time.Now()}
+	now := time.Now
+	if m.Now != nil {
+		now = m.Now
+	}
+	m.files[key] = memFile{append([]byte(nil), data...), ct, now()}
 	return nil
 }
 

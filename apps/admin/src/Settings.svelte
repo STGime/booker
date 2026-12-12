@@ -1,5 +1,6 @@
 <script>
   import { PRESETS, presetTheme, presetOf } from './lib/presets.js';
+  import PictureInput from './PictureInput.svelte';
   import widgetEn from '../../widget/src/i18n/en.json';
   import widgetDe from '../../widget/src/i18n/de.json';
   import widgetFr from '../../widget/src/i18n/fr.json';
@@ -99,6 +100,8 @@
     if (Object.keys(byLang).length) texts[key] = byLang; else delete texts[key];
     if (Object.keys(texts).length) cfg.theme.texts = texts; else delete cfg.theme.texts;
   }
+  // the server's reasons in the admin's language
+  const picErr = (e) => t(e?.status === 413 ? 'pictureTooLarge' : e?.status === 400 ? 'pictureNotUsable' : 'pictureFailed');
   // A preset replaces the whole look (nothing is saved until Save); the
   // venue's own texts stay.
   function applyPreset(id) {
@@ -591,6 +594,8 @@
             <input type="range" min="0" max="24" step="1" value={Number.isInteger(cfg.theme.radius) ? cfg.theme.radius : 10} oninput={(e) => (cfg.theme.radius = Number(e.currentTarget.value))} />
           </label>
           {#if Number.isInteger(cfg.theme.radius)}<button class="link" onclick={() => delete cfg.theme.radius}>{t('themeResetOne', { what: t('themeRadius') })}</button>{/if}
+          <PictureInput {client} {t} errText={picErr} kind="logo" label={t('widgetLogo')} hint={t('widgetLogoHint')}
+            bind:value={() => cfg.theme.logo || '', (id) => { if (id) cfg.theme.logo = id; else delete cfg.theme.logo; }} />
           <fieldset class="owntexts">
             <legend>{t('ownTexts')}</legend>
             <p class="hint">{t('ownTextsHint')}</p>
@@ -620,7 +625,8 @@
           <span class="label">{t('preview')}{#if dirty} · {t('previewUnsaved')}{/if}</span>
           <p class="hint">{t('previewNoBooking')}</p>
           {#key `${previewOffers.join(',')}|${lang}`}
-            <Widget {api} venue={venueId} lang={ownLang} theme={cfg.theme.mode || 'light'} offers={previewOffers.join(',')} fetch={previewFetch} texts={cfg.theme.texts || {}} />
+            <Widget {api} venue={venueId} lang={ownLang} theme={cfg.theme.mode || 'light'} offers={previewOffers.join(',')} fetch={previewFetch}
+              draft={{ texts: cfg.theme.texts || {}, logo: cfg.theme.logo || '', pictures: Object.fromEntries(cfg.offers.map((o) => [o.id, o.picture || ''])) }} />
           {/key}
         </div>
       </div>
@@ -834,6 +840,8 @@
             <OnlineSwitch on={!o.onlineOff} label={t('offerOnlineBookable')} onLabel={t('onlineOn')} offLabel={t('onlineOffLabel')}
               onchange={(on) => (o.onlineOff = on ? undefined : { until: '', note: '' })} />
           </h3>
+          <PictureInput {client} {t} errText={picErr} label={t('offerPhoto')} hint={t('offerPhotoHint')}
+            bind:value={() => o.picture || '', (id) => { if (id) o.picture = id; else delete o.picture; }} />
           <div class="grid3">
             <label>{t('nameEn')} <input bind:value={o.name.en} /></label>
             <label>{t('nameDe')} <input bind:value={o.name.de} /></label>

@@ -41,3 +41,10 @@ export function client(base, venue, fetchImpl = globalThis.fetch.bind(globalThis
     transfer: (id, token) => req('POST', `${root}/v1/bookings/${encodeURIComponent(id)}/transfer`, undefined, token),
   };
 }
+
+// The address of a venue picture (logo, offer photo), or '' when the id
+// isn't one (ids come from the venue's settings: never a path or a URL).
+export function pictureUrl(base, venue, id) {
+  if (!/^[0-9a-f]{20}\.(jpg|png)$/.test(id || '')) return '';
+  return `${String(base).replace(/\/$/, '')}/v1/venues/${encodeURIComponent(venue)}/pictures/${id}`;
+}

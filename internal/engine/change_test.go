@@ -182,3 +182,30 @@ func TestThemeValidation(t *testing.T) {
 		}
 	}
 }
+
+// Pictures (logo, offer photos) are referred to by the id the upload gave.
+func TestPictureRefs(t *testing.T) {
+	ok := "0123456789abcdef0123.jpg"
+	v := fixture.Schwarzlicht()
+	v.Theme.Logo = "0123456789abcdef0123.png"
+	v.Offers[0].Picture = ok
+	if err := v.Validate(); err != nil {
+		t.Fatalf("valid pictures: %v", err)
+	}
+	if got := v.PictureIDs(); len(got) != 2 {
+		t.Fatalf("PictureIDs: %v", got)
+	}
+	for _, bad := range []string{"../x.jpg", "0123456789abcdef0123.gif", "https://evil.example/x.jpg", "0123456789ABCDEF0123.jpg"} {
+		v := fixture.Schwarzlicht()
+		v.Offers[0].Picture = bad
+		var ce *engine.ConfigError
+		if err := v.Validate(); !errors.As(err, &ce) || ce.Code != "picture" {
+			t.Fatalf("%q: %v", bad, err)
+		}
+		v = fixture.Schwarzlicht()
+		v.Theme.Logo = bad
+		if err := v.Validate(); !errors.As(err, &ce) || ce.Code != "picture" {
+			t.Fatalf("logo %q: %v", bad, err)
+		}
+	}
+}

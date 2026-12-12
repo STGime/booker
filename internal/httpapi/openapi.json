@@ -192,6 +192,139 @@
     ]
    }
   },
+  "/v1/venues/{venue}/pictures/{pic}": {
+   "get": {
+    "tags": [
+     "widget"
+    ],
+    "summary": "A logo or offer photo (JPEG or PNG; cached for a year, ids never change content)",
+    "responses": {
+     "200": {
+      "description": "the picture",
+      "content": {
+       "image/jpeg": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       },
+       "image/png": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "no such picture"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "pic",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{20}\\.(jpg|png)$",
+       "description": "an uploaded picture (POST /v1/admin/venues/{venue}/pictures); shown from GET /v1/venues/{venue}/pictures/{pic}"
+      }
+     }
+    ]
+   }
+  },
+  "/v1/admin/venues/{venue}/pictures": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Upload a logo or offer photo (JPEG, PNG or WebP, max 10 MB, 40 megapixels); answers its id for theme.logo or an offer's picture",
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string",
+           "pattern": "^[0-9a-f]{20}\\.(jpg|png)$",
+           "description": "an uploaded picture (POST /v1/admin/venues/{venue}/pictures); shown from GET /v1/venues/{venue}/pictures/{pic}"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "file": {
+          "type": "string",
+          "format": "binary"
+         }
+        },
+        "required": [
+         "file"
+        ]
+       }
+      }
+     }
+    },
+    "description": "Access: admin. The picture is drawn anew (no metadata kept), at most 1600 px wide or high, stored as JPEG or, with transparency, PNG. Uploads no saved settings use are removed after a day; at most 60 per venue.",
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin"
+   }
+  },
   "/v1/venues/{venue}/availability/range": {
    "get": {
     "tags": [
@@ -10102,6 +10235,11 @@
        "mono"
       ]
      },
+     "logo": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{20}\\.(jpg|png)$",
+      "description": "an uploaded picture (POST /v1/admin/venues/{venue}/pictures); shown from GET /v1/venues/{venue}/pictures/{pic}"
+     },
      "texts": {
       "type": "object",
       "description": "the venue's own widget texts per language (empty = the widget's default); keys and maximum lengths: title 60, chooseOffer 120, book 40, note 300, doneTitle 80, thanks 300; no < or >",
@@ -10196,6 +10334,11 @@
        "en": "Bowling lane",
        "de": "Bowlingbahn"
       }
+     },
+     "picture": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{20}\\.(jpg|png)$",
+      "description": "an uploaded picture (POST /v1/admin/venues/{venue}/pictures); shown from GET /v1/venues/{venue}/pictures/{pic}"
      },
      "requirements": {
       "type": "array",
