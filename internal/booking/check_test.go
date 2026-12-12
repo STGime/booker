@@ -102,3 +102,31 @@ func TestCheckClosedAndBadInput(t *testing.T) {
 		t.Fatal("start after midnight of the day accepted")
 	}
 }
+
+// The new booking form checks the lanes staff picked by hand.
+func TestCheckWithChosenResources(t *testing.T) {
+	s, _, _ := setup(t, lanesOnly(2))
+	staff := req("bowling", 2, 60, at(16, 0))
+	staff.Channel = engine.Staff
+	staff.Resources = []string{"lane-1"}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", staff); err != nil {
+		t.Fatal(err)
+	}
+	q := engine.Query{OfferID: "bowling", Guests: 2, Date: sat, Duration: 60}
+	if r, err := s.Check(ctx, "schwarzlicht-insel", q, 16*60); err != nil || !r.Fits || r.Option.Allocations[0].ResourceID != "lane-2" {
+		t.Fatalf("lane 2 is free: %+v %v", r, err)
+	}
+	q.Exact = []string{"lane-1"}
+	r, err := s.Check(ctx, "schwarzlicht-insel", q, 16*60)
+	if err != nil || r.Fits {
+		t.Fatalf("lane 1 is taken at 16:00: %+v %v", r, err)
+	}
+	if _, err := s.Check(ctx, "schwarzlicht-insel", engine.Query{OfferID: "bowling", Guests: 2, Date: sat, Duration: 60, Exact: []string{"table-1"}}, 16*60); !errors.Is(err, booking.ErrInvalid) {
+		t.Fatalf("a table for bowling: %v", err)
+	}
+	for _, o := range r.SameDay {
+		if o.Allocations[0].ResourceID != "lane-1" {
+			t.Fatalf("alternatives must keep the chosen lane: %+v", o)
+		}
+	}
+}

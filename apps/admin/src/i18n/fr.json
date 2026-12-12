@@ -1300,5 +1300,6 @@
   "capUnits": "{from}–{to} : {free} sur {total} libres",
   "capPlaces": "{from}–{to} : {free} places libres sur {total}",
   "qcMarkTitle": "La vérification rapide est possible à {time}",
-  "qcMarksNote": "Vérification rapide : {n} personnes pour {offer} sont possibles aux points verts."
+  "qcMarksNote": "Vérification rapide : {n} personnes pour {offer} sont possibles aux points verts.",
+  "liveFits": "Libre : {what}"
 }

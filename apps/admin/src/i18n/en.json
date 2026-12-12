@@ -1300,5 +1300,6 @@
   "capUnits": "{from}–{to}: {free} of {total} free",
   "capPlaces": "{from}–{to}: {free} of {total} places free",
   "qcMarkTitle": "The quick check fits at {time}",
-  "qcMarksNote": "Quick check: {n} people for {offer} fit at the green marks."
+  "qcMarksNote": "Quick check: {n} people for {offer} fit at the green marks.",
+  "liveFits": "Free: {what}"
 }

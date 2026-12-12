@@ -1726,6 +1726,9 @@ func (a *API) quickCheck(w http.ResponseWriter, r *http.Request) {
 		bad(w, "start is a time of day (HH:MM)")
 		return
 	}
+	if rs := r.URL.Query().Get("resources"); rs != "" {
+		q.Exact = strings.Split(rs, ",")
+	}
 	res, err := a.svc.Check(r.Context(), r.PathValue("venue"), q, engine.Minutes(h*60+m))
 	if err != nil {
 		fail(w, err)
