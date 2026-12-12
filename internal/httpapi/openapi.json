@@ -599,6 +599,14 @@
            "items": {
             "$ref": "#/components/schemas/CheckSlot"
            }
+          },
+          "starts": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "format": "date-time"
+           },
+           "description": "every start that fits that day"
           }
          }
         }

@@ -2,7 +2,7 @@
   import { locale, numDate, browserLang, sitePath } from './lib/lang.js';
   import { adminClient, ApiError } from './lib/api.js';
   import { t as translate, languages } from './lib/i18n.js';
-  import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget, todayIn, earliestStart } from './lib/timeline.js';
+  import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget, todayIn, earliestStart, freeByHour } from './lib/timeline.js';
   import Platform from './Platform.svelte';
   import Settings from './Settings.svelte';
   import Guests from './Guests.svelte';
@@ -222,6 +222,14 @@
   const plainBooking = (b) => b.kind === 'booking' && b.booking.status === 'confirmed' && !b.booking.stage;
   const fmt = $derived(venue?.timeFormat === '12h' ? '12h' : '24h');
   const labels = $derived(rng ? hoursLabels(rng, fmt) : []);
+  // the capacity row of each resource type: what is still free per hour
+  const capacity = $derived(venue && rng && !rng.closed ? freeByHour(venue, date, rng, barList) : []);
+  const capOf = (typeId) => capacity.find((g) => g.typeId === typeId);
+  const capLevel = (h) => (h.free === 0 ? 'full' : h.free / h.total < 0.34 ? 'low' : 'ok');
+  const hourPct = $derived(rng ? (60 / (rng.to - rng.from)) * 100 : 0);
+  // the quick check's answer for the shown date: its starts marked on the hours
+  let qc = $state(null);
+  const qcMarks = $derived(qc && !qc.error && qc.q.date === date && rng ? (qc.starts || []).map((iso) => minuteOf(iso, tz, date)).filter((m) => m >= rng.from && m < rng.to) : []);
   const tf = (min) => formatMinutes(min, fmt);
   const dateLabels = $derived({ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') });
   const name = (i18n) => i18n?.[lang] || i18n?.en || Object.values(i18n || {})[0] || '';
@@ -770,7 +778,7 @@
     {/if}
   </div>{/if}
   {#if me && connected && !creating && !closed && venue && ['day', 'guests'].includes(tab)}
-    {#key venueId}<QuickCheck client={c} {venue} {t} {lang} {tz} {fmt} today={todayIn(tz)} {dateLabels} {canBook} {errText} onbook={bookFromCheck} />{/key}
+    {#key venueId}<QuickCheck client={c} {venue} {t} {lang} {tz} {fmt} today={todayIn(tz)} {dateLabels} {canBook} {errText} onbook={bookFromCheck} onresult={(r) => (qc = r)} />{/key}
   {/if}
   {#if me && connected && !creating && !closed && tab === 'day'}
     <WeekStrip client={c} {date} {lang} today={todayIn(tz)} {t} version={loadVersion} onpick={(d) => { date = d; load(); }} />
@@ -828,16 +836,29 @@
     <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{canBook ? t(touch ? 'hintTouch' : 'hint') : t('viewOnlyHint')}</span></p>
     {#if status}<p class="status">{status}</p>{/if}
     {#if day.over?.length}<p class="overlimit" role="status">⚠ {t('overLimit', { limit: day.venue.maxGuestsAtOnce, times: day.over.map((o) => t('overLimitAt', { from: tf(minuteOf(o.start, tz, day.date)), to: tf(minuteOf(o.end, tz, day.date)), guests: o.guests })).join(', ') })}</p>{/if}
+    {#if qcMarks.length}<p class="qcnote"><span class="fitmark inline" aria-hidden="true"></span> {t('qcMarksNote', { n: qc.q.guests, offer: name(venue.offers.find((o) => o.id === qc.q.offer)?.name) })}</p>{/if}
     <div class="timeline" class:movable={canBook} role="grid">
       <div class="head" role="row">
         <div class="label"></div>
         <div class="track">
           {#each labels as l}<span class="hour" style:left="{l.left}%">{l.label}</span>{/each}
+          {#each qcMarks as m}<span class="fitmark" style:left="{((m - rng.from) / (rng.to - rng.from)) * 100}%" title={t('qcMarkTitle', { time: tf(m) })}></span>{/each}
         </div>
       </div>
       {#each resourceRows as r, i (r.id)}
         {#if i === 0 || resourceRows[i - 1].typeId !== r.typeId}
-          <div class="group">{name(r.type.name)}</div>
+          {@const cap = capOf(r.typeId)}
+          <div class="row caprow" role="row">
+            <div class="label group">{name(r.type.name)}</div>
+            <div class="track captrack" aria-label={t('capRow')}>
+              {#each cap?.hours || [] as h}
+                {#if h.free !== null}
+                  <span class="cap {capLevel(h)}" style:left="{((h.min - rng.from) / (rng.to - rng.from)) * 100}%" style:width="{hourPct}%"
+                    title={t(cap.pool ? 'capPlaces' : 'capUnits', { free: h.free, total: h.total, from: tf(h.min), to: tf(h.min + 60) })}>{h.free}{#if !cap.pool}<small>/{h.total}</small>{/if}</span>
+                {/if}
+              {/each}
+            </div>
+          </div>
         {/if}
         <div class="row" role="row">
           <div class="label">{r.name}{#if r.type.pool}<small> · {r.capacity}</small>{/if}{#if offOnline(r)}<span class="offline" title={offNote(r) || t('offlineHint')}>{t('offline')}</span>{/if}</div>
@@ -1262,7 +1283,17 @@
   .head .track { height: 22px; }
   .hour { position: absolute; transform: translateX(-50%); font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   /* names and group headings stay in view while the hours scroll sideways */
-  .group { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 10px 0 4px; position: sticky; left: 0; width: max-content; }
+  .group { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 10px 0 4px; position: sticky; left: 0; }
+  /* capacity row: per hour what is still free (green, yellow under a third, red none) */
+  .caprow .track.captrack { height: 30px; border-bottom: 0; cursor: default; margin-top: 6px; }
+  .cap { position: absolute; top: 4px; bottom: 4px; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; border-radius: 6px; box-sizing: border-box; border: 2px solid var(--card); }
+  .cap small { font-weight: 400; opacity: 0.7; }
+  .cap.ok { background: #eaf6ee; color: #1f7a4d; }
+  .cap.low { background: #fff6d9; color: #7a5a00; }
+  .cap.full { background: #fdecea; color: #b3261e; }
+  .fitmark { position: absolute; bottom: 0; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #2e9e5b; box-shadow: 0 0 0 2px var(--card); }
+  .fitmark.inline { position: static; display: inline-block; margin: 0 2px 0 0; vertical-align: 0; }
+  .qcnote { margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
   .label { font-size: 0.85rem; display: flex; align-items: center; position: sticky; left: 0; z-index: 2; background: #fff; overflow: hidden; }
   .label small { color: var(--muted); white-space: nowrap; }
   .label { flex-wrap: wrap; line-height: 1.15; }

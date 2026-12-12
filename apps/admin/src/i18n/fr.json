@@ -1295,5 +1295,10 @@
   "qcSameDay": "Libre ce jour-là :",
   "qcNoneDay": "rien pour ce groupe",
   "qcOtherDays": "À {time} le :",
-  "qcNoneDays": "pas dans les 7 prochains jours"
+  "qcNoneDays": "pas dans les 7 prochains jours",
+  "capRow": "Encore libre par heure",
+  "capUnits": "{from}–{to} : {free} sur {total} libres",
+  "capPlaces": "{from}–{to} : {free} places libres sur {total}",
+  "qcMarkTitle": "La vérification rapide est possible à {time}",
+  "qcMarksNote": "Vérification rapide : {n} personnes pour {offer} sont possibles aux points verts."
 }

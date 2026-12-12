@@ -22,6 +22,10 @@ func TestCheckFitsWithLanes(t *testing.T) {
 	if n := len(r.Option.Allocations); n != 2 {
 		t.Fatalf("8 people need 2 lanes, got %d", n)
 	}
+	// every bookable start of the day, for the day plan to mark
+	if len(r.Starts) < 2 || !r.Starts[0].Before(r.Starts[1]) {
+		t.Fatalf("starts: %v", r.Starts)
+	}
 }
 
 func TestCheckFullSuggestsNearestTimesAndOtherDays(t *testing.T) {
@@ -37,6 +41,11 @@ func TestCheckFullSuggestsNearestTimesAndOtherDays(t *testing.T) {
 	}
 	if r.Fits || r.Option != nil {
 		t.Fatalf("both lanes are taken at 16:00: %+v", r)
+	}
+	for _, st := range r.Starts {
+		if st.Equal(at(16, 0)) {
+			t.Fatal("16:00 among the starts that fit")
+		}
 	}
 	if len(r.SameDay) == 0 || len(r.SameDay) > booking.CheckSameDay {
 		t.Fatalf("want 1..%d other times that day, got %d", booking.CheckSameDay, len(r.SameDay))

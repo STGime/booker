@@ -23,6 +23,7 @@ type CheckResult struct {
 	Option    *engine.Option  `json:"option,omitempty"` // the booking it would be (lanes chosen)
 	SameDay   []engine.Option `json:"sameDay"`          // other free times that day, by time
 	OtherDays []engine.Option `json:"otherDays"`        // the same time on later days
+	Starts    []time.Time     `json:"starts"`           // every start that fits that day (day plan marks)
 }
 
 // Check answers whether the query fits at minute `start` of its date (staff
@@ -59,13 +60,14 @@ func (s *Service) Check(ctx context.Context, venueID string, q engine.Query, sta
 		return CheckResult{}, err
 	}
 	_, _, open := e.DayLoad(q.Date, occ)
-	res := CheckResult{Open: open, SameDay: []engine.Option{}, OtherDays: []engine.Option{}}
+	res := CheckResult{Open: open, SameDay: []engine.Option{}, OtherDays: []engine.Option{}, Starts: []time.Time{}}
 	at := func(day time.Time) time.Time {
 		return time.Date(day.Year(), day.Month(), day.Day(), int(start)/60, int(start)%60, 0, 0, e.Location())
 	}
 	want := at(first)
 	var others []engine.Option
 	for i := range opts {
+		res.Starts = append(res.Starts, opts[i].Start)
 		if opts[i].Start.Equal(want) {
 			res.Fits, res.Option = true, &opts[i]
 		} else {

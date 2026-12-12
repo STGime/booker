@@ -1738,7 +1738,7 @@ func (a *API) quickCheck(w http.ResponseWriter, r *http.Request) {
 		}
 		return out
 	}
-	body := map[string]any{"fits": res.Fits, "open": res.Open, "sameDay": list(res.SameDay), "otherDays": list(res.OtherDays)}
+	body := map[string]any{"fits": res.Fits, "open": res.Open, "sameDay": list(res.SameDay), "otherDays": list(res.OtherDays), "starts": res.Starts}
 	if res.Option != nil {
 		body["option"] = checkSlot(*res.Option)
 	}
