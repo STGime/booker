@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -252,6 +253,7 @@ func New(svc *booking.Service, cfg Config) *API {
 
 	m.HandleFunc("GET /v1/admin/venues/{venue}/day", a.view(a.day))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/load", a.view(a.dayLoads))
+	m.HandleFunc("GET /v1/admin/venues/{venue}/check", a.view(a.quickCheck))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/config", a.view(a.getConfig))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/config", a.admin(a.putConfig))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/config/validate", a.admin(a.validateConfig))
@@ -1689,6 +1691,60 @@ func onlineFields(fs []engine.Field) []engine.Field {
 }
 
 // dayLoads: how full each date is (the day plan's week strip).
+// CheckSlot is one possible booking in a quick check: when, and which
+// resources (lanes, tables…) it would take.
+type CheckSlot struct {
+	Start     time.Time `json:"start"`
+	End       time.Time `json:"end"`
+	Price     int64     `json:"price"`
+	Deposit   int64     `json:"deposit"`
+	Resources []string  `json:"resources"`
+}
+
+func checkSlot(o engine.Option) CheckSlot {
+	rs := []string{}
+	for _, al := range o.Allocations {
+		if !slices.Contains(rs, al.ResourceID) {
+			rs = append(rs, al.ResourceID)
+		}
+	}
+	return CheckSlot{o.Start, o.End, o.Price, o.Deposit, rs}
+}
+
+// quickCheck: does a party fit at a time (staff rules)? With the nearest
+// other times that day and the same time on the next days.
+func (a *API) quickCheck(w http.ResponseWriter, r *http.Request) {
+	q, err := parseQuery(r)
+	if err != nil {
+		bad(w, err.Error())
+		return
+	}
+	hh, mm, ok := strings.Cut(r.URL.Query().Get("start"), ":")
+	h, err1 := strconv.Atoi(hh)
+	m, err2 := strconv.Atoi(mm)
+	if !ok || err1 != nil || err2 != nil || h < 0 || h > 23 || m < 0 || m > 59 || len(mm) != 2 {
+		bad(w, "start is a time of day (HH:MM)")
+		return
+	}
+	res, err := a.svc.Check(r.Context(), r.PathValue("venue"), q, engine.Minutes(h*60+m))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	list := func(os []engine.Option) []CheckSlot {
+		out := make([]CheckSlot, 0, len(os))
+		for _, o := range os {
+			out = append(out, checkSlot(o))
+		}
+		return out
+	}
+	body := map[string]any{"fits": res.Fits, "open": res.Open, "sameDay": list(res.SameDay), "otherDays": list(res.OtherDays)}
+	if res.Option != nil {
+		body["option"] = checkSlot(*res.Option)
+	}
+	writeJSON(w, 200, body)
+}
+
 func (a *API) dayLoads(w http.ResponseWriter, r *http.Request) {
 	ds, err := a.svc.DayLoads(r.Context(), r.PathValue("venue"), r.URL.Query().Get("from"), r.URL.Query().Get("to"))
 	if err != nil {

@@ -564,6 +564,121 @@
     "description": "Access: view."
    }
   },
+  "/v1/admin/venues/{venue}/check": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Quick check for a phone call: does the party fit at this time (staff rules: online pauses and lead times don't apply)? With the resources it would take, the nearest other free times that day (up to 4, by time) and the same time on the next 7 days where it fits",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "fits": {
+           "type": "boolean"
+          },
+          "open": {
+           "type": "boolean",
+           "description": "the venue opens that day"
+          },
+          "option": {
+           "$ref": "#/components/schemas/CheckSlot"
+          },
+          "sameDay": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/CheckSlot"
+           }
+          },
+          "otherDays": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/CheckSlot"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "offer",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "guests",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "date",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "example": "2026-12-05"
+      }
+     },
+     {
+      "name": "duration",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "start",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+      },
+      "description": "time of day, HH:MM"
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "view",
+    "description": "Access: view."
+   }
+  },
   "/v1/admin/venues/{venue}/invites/{id}": {
    "delete": {
     "tags": [
@@ -10527,6 +10642,34 @@
      }
     },
     "description": "a bookable start; only times that can really be booked are returned"
+   },
+   "CheckSlot": {
+    "type": "object",
+    "properties": {
+     "start": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "price": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     },
+     "deposit": {
+      "type": "integer",
+      "description": "amount in euro cents"
+     },
+     "resources": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "description": "a possible booking: when, and the resources (lane, table…) it would take"
    },
    "GuestBookingRequest": {
     "allOf": [

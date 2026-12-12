@@ -17,6 +17,7 @@
   import Messages from './Messages.svelte';
   import TimeInput from './TimeInput.svelte';
   import WeekStrip from './WeekStrip.svelte';
+  import QuickCheck from './QuickCheck.svelte';
   import GuestSearch from './GuestSearch.svelte';
   import AppMenu from './AppMenu.svelte';
   import { openDate } from './lib/pwa.js';
@@ -300,6 +301,16 @@
     if (earliest >= rng.to) { status = t('pastDay'); return; }
     const start = Math.max(minute == null ? rng.from : Math.floor(minute / step) * step, earliest);
     panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', fields: {}, resources: [], repeat: '', every: 1, ends: 'count', count: 10, until: '', check: null, notify: true, seriesId: crypto.randomUUID?.() || `s${Date.now()}${Math.random().toString(36).slice(2)}`, error: '' };
+  }
+
+  // Book from the quick check: open that day and the new booking with the
+  // offer, party, time and resources filled in.
+  async function bookFromCheck(x) {
+    tab = 'day';
+    if (date !== x.date) { date = x.date; await load(); }
+    newBooking(null, null);
+    if (panel?.kind !== 'booking') return;
+    Object.assign(panel, { offer: x.offer, guests: x.guests, duration: x.duration, start: x.start, resources: x.resources });
   }
 
   // what we know about the returning guest picked in a new booking
@@ -758,6 +769,9 @@
       {/if}
     {/if}
   </div>{/if}
+  {#if me && connected && !creating && !closed && venue && ['day', 'guests'].includes(tab)}
+    {#key venueId}<QuickCheck client={c} {venue} {t} {lang} {tz} {fmt} today={todayIn(tz)} {dateLabels} {canBook} {errText} onbook={bookFromCheck} />{/key}
+  {/if}
   {#if me && connected && !creating && !closed && tab === 'day'}
     <WeekStrip client={c} {date} {lang} today={todayIn(tz)} {t} version={loadVersion} onpick={(d) => { date = d; load(); }} />
   {/if}

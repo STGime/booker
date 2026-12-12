@@ -1058,3 +1058,35 @@ func TestGuestViewNotOnline(t *testing.T) {
 		t.Fatalf("no online cancel: %d %v", code, e)
 	}
 }
+
+// UC: phone call "space for 8 for bowling Saturday 16:00, one hour?"
+func TestQuickCheck(t *testing.T) {
+	ts, _ := server(t)
+	adm := ts.URL + "/v1/admin/venues/schwarzlicht-insel"
+	type opt struct {
+		Start     time.Time
+		Resources []string
+	}
+	var res struct {
+		Fits      bool
+		Open      bool
+		Option    *opt
+		SameDay   []opt
+		OtherDays []opt
+	}
+	q := "/check?offer=bowling&guests=8&date=2026-12-05&duration=60&start=16:00"
+	if code := call(t, "GET", adm+q, "secret", nil, &res); code != 200 || !res.Fits || res.Option == nil || len(res.Option.Resources) != 2 {
+		t.Fatalf("check: %d %+v", code, res)
+	}
+	if !res.Option.Start.Equal(time.Date(2026, 12, 5, 16, 0, 0, 0, berlin)) || res.SameDay == nil || res.OtherDays == nil {
+		t.Fatalf("option: %+v", res)
+	}
+	for _, bad := range []string{"guests=8&start=25:00", "guests=8&start=", "guests=8&start=4pm", "guests=x&start=16:00"} {
+		if code := call(t, "GET", adm+"/check?offer=bowling&date=2026-12-05&duration=60&"+bad, "secret", nil, nil); code != 400 {
+			t.Fatalf("%s: %d", bad, code)
+		}
+	}
+	if code := call(t, "GET", adm+q, "", nil, nil); code != 401 {
+		t.Fatalf("no sign-in: %d", code)
+	}
+}
