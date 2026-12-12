@@ -163,3 +163,37 @@ export function earliestStart(date, tz, step, now = new Date()) {
   if (m <= -1440 || m >= 2880) return m;
   return Math.floor(m / step) * step;
 }
+
+// The capacity row of the day plan: per resource type and hour of the range,
+// how much is still free. Lanes and tables: resources with nothing booked
+// or blocked in that hour. Pools (minigolf): the fewest free places at any
+// moment of the hour. null outside the opening times.
+export function freeByHour(venue, date, rng, barList) {
+  const ws = venue.exceptions?.[date] ?? venue.hours?.[weekday(date)] ?? [];
+  const isOpen = (m) => ws.some((w) => w.from < m + 60 && w.to > m);
+  const out = [];
+  for (const t of venue.resourceTypes || []) {
+    const rs = (venue.resources || []).filter((r) => r.typeId === t.id);
+    if (!rs.length) continue;
+    const ids = new Set(rs.map((r) => r.id));
+    const mine = barList.filter((b) => ids.has(b.resourceId));
+    const total = t.pool ? rs.reduce((n, r) => n + (r.capacity || 0), 0) : rs.length;
+    const hours = [];
+    for (let m = rng.from; m < rng.to; m += 60) {
+      let free = null;
+      if (isOpen(m)) {
+        const over = mine.filter((b) => b.startMin < m + 60 && b.endMin > m);
+        if (t.pool) {
+          let most = 0;
+          for (let x = m; x < m + 60; x += 5) most = Math.max(most, over.filter((b) => b.startMin <= x && b.endMin > x).reduce((n, b) => n + (b.units || 0), 0));
+          free = Math.max(0, total - most);
+        } else {
+          free = rs.filter((r) => !over.some((b) => b.resourceId === r.id)).length;
+        }
+      }
+      hours.push({ min: m, free, total });
+    }
+    out.push({ typeId: t.id, type: t, pool: !!t.pool, hours });
+  }
+  return out;
+}

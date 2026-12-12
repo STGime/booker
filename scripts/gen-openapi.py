@@ -237,7 +237,7 @@ paths = {
     "/v1/admin/venues/{venue}/check": {"get": op("admin", "Quick check for a phone call: does the party fit at this time (staff rules: online pauses and lead times don't apply)? With the resources it would take, the nearest other free times that day (up to 4, by time) and the same time on the next 7 days where it fits", [P_VENUE,
         *[p for p in SEARCH if p["name"] != "seating"], q("start", {**S, "pattern": "^[0-2][0-9]:[0-5][0-9]$"}, True, "time of day, HH:MM")],
         resp=ok(obj({"fits": B, "open": {**B, "description": "the venue opens that day"}, "option": ref("CheckSlot"),
-            "sameDay": arr(ref("CheckSlot")), "otherDays": arr(ref("CheckSlot"))})), admin=True)},
+            "sameDay": arr(ref("CheckSlot")), "otherDays": arr(ref("CheckSlot")), "starts": {**arr(DT), "description": "every start that fits that day"}})), admin=True)},
     "/v1/admin/venues/{venue}/invites/{id}": {"delete": op("admin", "Withdraw an invite to the team", [P_VENUE, P_ID], admin=True)},
     "/v1/admin/venues/{venue}/api-keys/{id}": {"delete": op("admin", "Revoke an API key (admin only); other servers stop accepting it within 30 seconds",
         [P_VENUE, {"name": "id", "in": "path", "required": True, "schema": S}], resp=ok(ref("APIKey")), admin=True)},

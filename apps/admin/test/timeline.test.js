@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { minuteOf, isoAt, range, rows, bars, weekday, moveTarget, snapStart, earliestStart } from '../src/lib/timeline.js';
+import { minuteOf, isoAt, range, rows, bars, weekday, moveTarget, snapStart, earliestStart, freeByHour } from '../src/lib/timeline.js';
 
 const tz = 'Europe/Berlin';
 const venue = {
@@ -113,5 +113,37 @@ describe('earliestStart', () => {
     expect(earliestStart('2026-12-04', 'Europe/Berlin', 60, now)).toBeGreaterThanOrEqual(1440 + 14 * 60);
     expect(earliestStart('2026-12-01', 'Europe/Berlin', 60, now)).toBe(2880);
     expect(earliestStart('2026-12-06', 'Europe/Berlin', 60, now)).toBeLessThan(0);
+  });
+});
+
+describe('freeByHour (capacity row)', () => {
+  const venue = {
+    resourceTypes: [{ id: 'lane', name: { en: 'Lane' } }, { id: 'golf', name: { en: 'Minigolf' }, pool: true }],
+    resources: [{ id: 'l1', typeId: 'lane', name: '1' }, { id: 'l2', typeId: 'lane', name: '2' }, { id: 'l3', typeId: 'lane', name: '3' }, { id: 'g', typeId: 'golf', name: 'Course', capacity: 40 }],
+    hours: { 3: [{ from: 960, to: 1260 }] }, // Wednesday 16–21
+  };
+  const rng = { from: 960, to: 1260 };
+  const bars = [
+    { resourceId: 'l1', startMin: 960, endMin: 1080 }, // 16–18
+    { resourceId: 'l2', startMin: 1020, endMin: 1050 }, // 17:00–17:30
+    { resourceId: 'g', startMin: 960, endMin: 1005, units: 12 },
+    { resourceId: 'g', startMin: 975, endMin: 1020, units: 20 }, // 16:15–17:00: 32 at once
+  ];
+  it('counts free lanes and the fewest free places per hour', () => {
+    const out = freeByHour(venue, '2026-12-16', rng, bars);
+    expect(out.map((g) => g.typeId)).toEqual(['lane', 'golf']);
+    const lane = out[0].hours, golf = out[1].hours;
+    expect(lane.map((h) => h.free)).toEqual([2, 1, 3, 3, 3]);
+    expect(lane[0]).toMatchObject({ min: 960, total: 3 });
+    expect(golf.map((h) => h.free)).toEqual([8, 40, 40, 40, 40]);
+    expect(golf[0].total).toBe(40);
+  });
+  it('leaves hours outside the opening times empty', () => {
+    const out = freeByHour({ ...venue, hours: { 3: [{ from: 1020, to: 1140 }] } }, '2026-12-16', rng, []);
+    expect(out[0].hours.map((h) => h.free)).toEqual([null, 3, 3, null, null]);
+  });
+  it('a special day replaces the weekday hours', () => {
+    const out = freeByHour({ ...venue, exceptions: { '2026-12-16': [] } }, '2026-12-16', rng, []);
+    expect(out[0].hours.every((h) => h.free === null)).toBe(true);
   });
 });

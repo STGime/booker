@@ -9,7 +9,7 @@
   // Quick check for phone calls: "space for 8 for bowling on Wednesday at
   // 16:00 for an hour?" Answers as the fields change; Book opens the new
   // booking with everything filled in.
-  let { client, venue, t, lang = 'en', tz, fmt = '24h', today, dateLabels, canBook = false, errText, onbook } = $props();
+  let { client, venue, t, lang = 'en', tz, fmt = '24h', today, dateLabels, canBook = false, errText, onbook, onresult } = $props();
 
   const name = (i18n) => i18n?.[lang] || i18n?.en || Object.values(i18n || {})[0] || '';
   const tf = (m) => formatMinutes(m, fmt);
@@ -44,13 +44,13 @@
   $effect(() => {
     const q = query;
     const n = ++seq;
-    if (!q) { res = null; return; }
+    if (!q) { res = null; onresult?.(null); return; }
     const timer = setTimeout(async () => {
       try {
         const r = await client.check(q);
-        if (n === seq) res = { q, key: JSON.stringify(q), ...r };
+        if (n === seq) { res = { q, key: JSON.stringify(q), ...r }; onresult?.({ q, ...r }); }
       } catch (e) {
-        if (n === seq) res = { q, key: JSON.stringify(q), error: errText(e) };
+        if (n === seq) { res = { q, key: JSON.stringify(q), error: errText(e) }; onresult?.(null); }
       }
     }, 250);
     return () => clearTimeout(timer);
