@@ -257,10 +257,12 @@
     }
   }
 
-  async function load() {
+  // quiet: the automatic refresh every 30 s shows no "Loading…" line (it
+  // pushed the day plan down for a moment); only a failure is shown.
+  async function load(quiet) {
     if (closed) { status = ''; return; }
     const seq = ++loadSeq;
-    status = t('loading');
+    if (quiet !== true) status = t('loading');
     try {
       const d = await c.day(date);
       if (seq !== loadSeq) return; // a newer request (another date) wins
@@ -291,7 +293,7 @@
   $effect(() => { save('admin.lang', lang); });
   $effect(() => {
     if (!connected) return;
-    const id = setInterval(load, 30000);
+    const id = setInterval(() => load(true), 30000);
     return () => clearInterval(id);
   });
   start();
