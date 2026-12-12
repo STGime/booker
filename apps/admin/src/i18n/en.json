@@ -1340,5 +1340,11 @@
   "pictureFailed": "The picture could not be uploaded. Please try again.",
   "cfg_picture": "A picture is missing or invalid: please upload it again.",
   "pictureTooLarge": "The picture is too large: at most 10 MB.",
-  "pictureNotUsable": "This file can't be used: upload a JPEG, PNG or WebP picture (at most 40 megapixels; up to 60 pictures per venue)."
+  "pictureNotUsable": "This file can't be used: upload a JPEG, PNG or WebP picture (at most 40 megapixels; up to 60 pictures per venue).",
+  "ownTextWhere_title": "At the top of the widget.",
+  "ownTextWhere_chooseOffer": "First step, above the offers.",
+  "ownTextWhere_book": "Last step: shown once the guest has picked a time (click a time in the preview). Also used when a deposit is due; the amount is shown just above it.",
+  "ownTextWhere_note": "Last step, just above the booking button.",
+  "ownTextWhere_doneTitle": "After the booking is made.",
+  "ownTextWhere_thanks": "After the booking is made, below the confirmation."
 }

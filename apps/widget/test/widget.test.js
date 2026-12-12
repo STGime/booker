@@ -503,3 +503,16 @@ describe('pictures', () => {
     expect(document.querySelector('.ophoto').getAttribute('src')).toContain('bbbbbbbbbbbbbbbbbbbb.jpg');
   });
 });
+
+describe('own booking button text', () => {
+  it('is used also when a deposit is due (the amount is shown above it)', async () => {
+    const { f } = api();
+    mount(Widget, { target: document.body, props: { api: 'https://api.example', venue: 'v', fetch: f, draft: { texts: { book: { en: 'Rocket' } } } } });
+    await settle();
+    btn(document.body, '15:00').click();
+    await settle();
+    const submit = document.querySelector('form button[type="submit"]');
+    expect(submit.textContent).toBe('Rocket');
+    expect(document.body.textContent).toContain(en.deposit);
+  });
+});

@@ -1340,5 +1340,11 @@
   "pictureFailed": "Das Bild konnte nicht hochgeladen werden. Bitte versuch es noch einmal.",
   "cfg_picture": "Ein Bild fehlt oder ist ungültig: bitte lade es noch einmal hoch.",
   "pictureTooLarge": "Das Bild ist zu groß: höchstens 10 MB.",
-  "pictureNotUsable": "Diese Datei geht nicht: lade ein JPEG-, PNG- oder WebP-Bild hoch (höchstens 40 Megapixel; bis zu 60 Bilder pro Standort)."
+  "pictureNotUsable": "Diese Datei geht nicht: lade ein JPEG-, PNG- oder WebP-Bild hoch (höchstens 40 Megapixel; bis zu 60 Bilder pro Standort).",
+  "ownTextWhere_title": "Ganz oben im Widget.",
+  "ownTextWhere_chooseOffer": "Erster Schritt, über den Angeboten.",
+  "ownTextWhere_book": "Letzter Schritt: erscheint, sobald der Gast eine Uhrzeit gewählt hat (in der Vorschau eine Uhrzeit anklicken). Gilt auch bei Anzahlung; der Betrag steht direkt darüber.",
+  "ownTextWhere_note": "Letzter Schritt, direkt über dem Buchungsknopf.",
+  "ownTextWhere_doneTitle": "Nach dem Buchen.",
+  "ownTextWhere_thanks": "Nach dem Buchen, unter der Bestätigung."
 }

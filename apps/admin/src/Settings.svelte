@@ -607,6 +607,7 @@
             {#each OWN_TEXTS as [key, max, wkey]}
               {@const val = cfg.theme.texts?.[key]?.[ownLang] || ''}
               <label>{t(`ownText_${key}`)}
+                <small class="where">{t(`ownTextWhere_${key}`)}</small>
                 {#if max > 100}
                   <textarea rows="2" maxlength={max} value={val} placeholder={wkey ? widgetDefaults[ownLang]?.[wkey] : t('ownTextEmpty')} oninput={(e) => setOwnText(key, ownLang, e.currentTarget.value)}></textarea>
                 {:else}
@@ -1149,4 +1150,5 @@
   .langtabs { display: flex; gap: 4px; }
   .langtabs button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 3px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }
   .langtabs button.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-ink); }
+  .owntexts .where { font-size: 0.78rem; color: var(--muted); font-weight: 400; margin-top: -2px; }
 </style>
