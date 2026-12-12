@@ -87,6 +87,10 @@ if [[ ${SKIP_BUILD:-} != 1 && -n $(git status --porcelain) ]]; then
 	TAG=$TAG-dirty
 fi
 if [[ $ENV_NAME == prod ]]; then MIN=1 MAX=5; else MIN=0 MAX=3; fi
+# French is built into the web image (LANG_FR=1): its own tag, so an image
+# built with the other setting is never picked up (SKIP_BUILD=1).
+[[ ${LANG_FR:-} == 1 ]] && LANG_FR=1 || LANG_FR=0
+WEB_TAG=$TAG$([[ $LANG_FR == 1 ]] && echo -fr || true)
 
 say() { printf '\n== %s\n' "$*"; }
 
@@ -97,7 +101,7 @@ if [[ ${SKIP_BUILD:-} != 1 ]]; then
 		scw registry namespace create name="$SCW_REGISTRY_NAMESPACE" region=$REGION is-public=false ${PROJECT[@]+"${PROJECT[@]}"} >/dev/null
 	printf '%s' "${SCW_SECRET_KEY:-$(scw config get secret-key)}" | docker login "rg.$REGION.scw.cloud" -u nologin --password-stdin >/dev/null
 	docker buildx build --platform linux/amd64 --push -f deploy/docker/api.Dockerfile -t "$REGISTRY/api:$TAG" .
-	docker buildx build --platform linux/amd64 --push -f deploy/docker/web.Dockerfile -t "$REGISTRY/web:$TAG" .
+	docker buildx build --platform linux/amd64 --push -f deploy/docker/web.Dockerfile --build-arg LANG_FR="$LANG_FR" -t "$REGISTRY/web:$WEB_TAG" .
 fi
 
 # --- namespace --------------------------------------------------------------
@@ -198,7 +202,7 @@ if [[ -n ${WEB_LOGIN_USER:-} && -n ${WEB_LOGIN_PASSWORD:-} ]]; then
 fi
 
 say "web"
-WEB=$(upsert "$SLUG-web" "$REGISTRY/web:$TAG" 128 "$MIN" "$MAX" /healthz timeout=900s \
+WEB=$(upsert "$SLUG-web" "$REGISTRY/web:$WEB_TAG" 128 "$MIN" "$MAX" /healthz timeout=900s \
 	environment-variables.API_UPSTREAM="https://$API_HOST" \
 	${WEB_DOMAIN:+environment-variables.SITE_URL=https://$WEB_DOMAIN} \
 	${WEB_DOMAIN_REDIRECT:+environment-variables.REDIRECT_HOST=$WEB_DOMAIN_REDIRECT} \

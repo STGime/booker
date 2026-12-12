@@ -63,6 +63,7 @@ import (
 	"github.com/STGime/booker/internal/billing"
 	"github.com/STGime/booker/internal/billing/mollie"
 	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/engine"
 	"github.com/STGime/booker/internal/fixture"
 	"github.com/STGime/booker/internal/httpapi"
 	"github.com/STGime/booker/internal/notify"
@@ -135,6 +136,10 @@ func main() {
 			log.Info("guest keys backfilled", "venue", id, "bookings", n, "err", err)
 		}
 	}
+	// French: switched off until LANG_FR=1 (the website, admin app and widget
+	// are built with the same setting).
+	engine.SetFrench(os.Getenv("LANG_FR") == "1")
+	log.Info("languages", "offered", engine.Langs)
 	testing := env("TESTING_ONLY", map[bool]string{true: "1", false: "0"}[os.Getenv("ENVIRONMENT") == "prod"]) == "1"
 	if testing {
 		log.Info("testing phase: only superusers create venues, no paywall, no billing")

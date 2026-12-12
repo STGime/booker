@@ -30,7 +30,7 @@ var ErrLogin = errors.New("email or password not right")
 var demoTexts = func() map[string]map[string]string {
 	out := map[string]map[string]string{}
 	r := strings.NewReplacer("{brand}", brand.Get().Name)
-	for _, l := range engine.Langs {
+	for _, l := range engine.AllLangs {
 		b, err := i18nFS.ReadFile("i18n/" + l + ".json")
 		if err != nil {
 			panic(err)

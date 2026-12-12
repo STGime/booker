@@ -10,5 +10,6 @@ export default defineConfig({
     target: 'es2020',
   },
   resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
-  test: { environment: 'jsdom' },
+  // tests run with French built in; test/lib.test.js also checks it off
+  test: { environment: 'jsdom', env: { VITE_LANG_FR: '1' } },
 });

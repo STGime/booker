@@ -21,7 +21,7 @@ import (
 var exportFS embed.FS
 
 // ExportLangs: the languages of the guest export.
-var ExportLangs = engine.Langs
+var ExportLangs = engine.AllLangs
 
 var exportTexts = sync.OnceValue(func() map[string]map[string]string {
 	m := map[string]map[string]string{}
@@ -53,12 +53,10 @@ func (s *Service) ExportGuestXLSX(ctx context.Context, venueID, key, lang string
 		return nil, "", err
 	}
 	v := e.Venue()
-	if _, ok := exportTexts()[lang]; !ok {
+	if !engine.IsLang(lang) {
 		lang = v.DefaultLang
 	}
-	if _, ok := exportTexts()[lang]; !ok {
-		lang = "en"
-	}
+	lang = engine.NormLang(lang)
 	tx := exportTexts()[lang]
 	t := func(k string, kv ...string) string {
 		return strings.NewReplacer(kv...).Replace(tx[k])

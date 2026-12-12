@@ -40,7 +40,7 @@
   let apiUrl = $state(saved('admin.api', import.meta.env.DEV ? 'http://localhost:8080' : location.origin));
   let venueId = $state(saved('admin.venue', 'schwarzlicht-insel'));
   try { sessionStorage.removeItem('admin.token'); } catch {} // replaced by sign-in
-  let lang = $state(saved('admin.lang', browserLang()));
+  let lang = $state(languages.includes(saved('admin.lang', '')) ? saved('admin.lang', '') : browserLang());
   let connected = $state(false);
   // the staff device's local date until the venue's time zone is known
   let date = $state(openDate() || todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone));

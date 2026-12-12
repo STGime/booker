@@ -8,7 +8,10 @@ import brand from '../../../../packages/brand/brand.json';
  * server replaces with the real one; in the browser the page's origin.
  */
 export const SITE_URL = import.meta.env.SSR || typeof location === 'undefined' ? 'https://site.invalid' : location.origin;
-export const LANGS = ['en', 'de', 'fr'];
+// French is built only with VITE_LANG_FR=1 (the LANG_FR setting): without it
+// there are no /fr pages, no FR in the switch and no French in the sitemap.
+export const FRENCH = import.meta.env.VITE_LANG_FR === '1';
+export const LANGS = FRENCH ? ['en', 'de', 'fr'] : ['en', 'de'];
 
 /** The language switch: each language named in itself. */
 export const LANG_SWITCH = {
@@ -56,8 +59,8 @@ export function pageOf(pathname) {
 }
 
 export function langOf(pathname) {
-  const m = /^\/(de|fr)(\/|$)/.exec(pathname);
-  return m ? m[1] : 'en';
+  const m = /^\/([a-z]{2})(\/|$)/.exec(pathname);
+  return m && m[1] !== 'en' && LANGS.includes(m[1]) ? m[1] : 'en';
 }
 
 /** Path of a page in a language. */
@@ -89,7 +92,7 @@ export function sitemap() {
 /** robots.txt: open (production) or closed (staging). AI crawlers are welcome. */
 export function robots(open) {
   if (!open) return 'User-agent: *\nDisallow: /\n';
-  return ['User-agent: *', 'Allow: /', 'Disallow: /app/', 'Disallow: /v1/', 'Disallow: /waitlist/', 'Disallow: /de/warteliste/', 'Disallow: /fr/liste-attente/', '', `Sitemap: ${SITE_URL}/sitemap.xml`, ''].join('\n');
+  return ['User-agent: *', 'Allow: /', 'Disallow: /app/', 'Disallow: /v1/', 'Disallow: /waitlist/', 'Disallow: /de/warteliste/', ...(FRENCH ? ['Disallow: /fr/liste-attente/'] : []), '', `Sitemap: ${SITE_URL}/sitemap.xml`, ''].join('\n');
 }
 
 /** A value for <script type="application/ld+json">. */

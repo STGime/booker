@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { locale, numDate, browserLang, sitePath } from '../src/lib/lang.js';
 
 describe('languages', () => {
@@ -19,5 +19,24 @@ describe('languages', () => {
     expect(sitePath('fr')).toBe('/fr');
     expect(sitePath('de')).toBe('/de');
     expect(sitePath('en')).toBe('/');
+  });
+});
+
+describe('French switched off (VITE_LANG_FR unset)', () => {
+  it('offers only English and German', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_LANG_FR', '');
+    try {
+      const lang = await import('../src/lib/lang.js');
+      const i18n = await import('../src/lib/i18n.js');
+      expect(lang.FRENCH).toBe(false);
+      expect(lang.LANGS).toEqual(['en', 'de']);
+      expect(lang.browserLang({ languages: ['fr-FR', 'de'] })).toBe('de');
+      expect(lang.sitePath('fr')).toBe('/');
+      expect(i18n.languages).toEqual(['en', 'de']);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 });

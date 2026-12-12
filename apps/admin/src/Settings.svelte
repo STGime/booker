@@ -1,5 +1,5 @@
 <script>
-  import { locale, LANGS, langName } from './lib/lang.js';
+  import { locale, LANGS, langName, FRENCH } from './lib/lang.js';
   import OnlineSwitch from './OnlineSwitch.svelte';
   import { ApiError } from './lib/api.js';
   import TimeInput from './TimeInput.svelte';
@@ -653,7 +653,7 @@
             <div class="grid3">
               <label>{t('nameEn')} <input bind:value={f.name.en} maxlength="100" /></label>
               <label>{t('nameDe')} <input bind:value={f.name.de} maxlength="100" /></label>
-              <label>{t('nameFr')} <input bind:value={f.name.fr} maxlength="100" /></label>
+              {#if FRENCH}<label>{t('nameFr')} <input bind:value={f.name.fr} maxlength="100" /></label>{:else}<span></span>{/if}
               <label>{t('fieldType')}
                 <select value={f.type} onchange={(e) => setFieldType(f, e.currentTarget.value)}>
                   {#each FIELD_TYPES as ty}<option value={ty}>{t(`fieldType_${ty}`)}</option>{/each}
@@ -667,7 +667,7 @@
                   <span class="res">
                     <input class="short" bind:value={o.name.en} placeholder={t('nameEn')} aria-label={t('nameEn')} />
                     <input class="short" bind:value={o.name.de} placeholder={t('nameDe')} aria-label={t('nameDe')} />
-                    <input class="short" bind:value={o.name.fr} placeholder={t('nameFr')} aria-label={t('nameFr')} />
+                    {#if FRENCH}<input class="short" bind:value={o.name.fr} placeholder={t('nameFr')} aria-label={t('nameFr')} />{/if}
                     {#if f.options.length > 1}<button class="x" onclick={() => (f.options = f.options.filter((_, j) => j !== i))} aria-label={t('remove')}>×</button>{/if}
                   </span>
                 {/each}
@@ -702,7 +702,7 @@
           <div class="grid3">
             <label>{t('nameEn')} <input bind:value={type.name.en} /></label>
             <label>{t('nameDe')} <input bind:value={type.name.de} /></label>
-            <label>{t('nameFr')} <input bind:value={type.name.fr} /></label>
+            {#if FRENCH}<label>{t('nameFr')} <input bind:value={type.name.fr} /></label>{:else}<span></span>{/if}
             <label class="check pool"><input type="checkbox" checked={type.pool} onchange={(e) => setPool(type, e.currentTarget.checked)} /> {t('pool')}</label>
             <label>{t('startEvery')}
               <select bind:value={type.rule.startEvery}>{#each STEP_CHOICES as m}<option value={m}>{t('minutes', { n: m })}</option>{/each}</select>
@@ -779,7 +779,7 @@
           <div class="grid3">
             <label>{t('nameEn')} <input bind:value={o.name.en} /></label>
             <label>{t('nameDe')} <input bind:value={o.name.de} /></label>
-            <label>{t('nameFr')} <input bind:value={o.name.fr} /></label>
+            {#if FRENCH}<label>{t('nameFr')} <input bind:value={o.name.fr} /></label>{:else}<span></span>{/if}
             <span></span>
             <label>{t('minGuests')} <input type="number" min="1" bind:value={o.minGuests} /></label>
             <label>{t('maxGuests')} <input type="number" min="1" bind:value={o.maxGuests} /></label>
@@ -818,7 +818,7 @@
               <div class="part">
                 <input class="mid" bind:value={cat.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} />
                 <input class="mid" bind:value={cat.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} />
-                <input class="mid" bind:value={cat.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} />
+                {#if FRENCH}<input class="mid" bind:value={cat.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} />{/if}
                 <label class="inline">{t('pricePerPerson')} <input class="num" inputmode="decimal" value={centsToEuros(cat.perPerson)} onchange={(e) => (cat.perPerson = eurosToCents(e.currentTarget.value))} /></label>
                 <button class="x" onclick={() => (o.price.categories = o.price.categories.filter((_, j) => j !== i))} aria-label={t('remove')}>×</button>
               </div>
@@ -831,7 +831,7 @@
               <div class="part">
                 <input class="mid" bind:value={a.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} />
                 <input class="mid" bind:value={a.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} />
-                <input class="mid" bind:value={a.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} />
+                {#if FRENCH}<input class="mid" bind:value={a.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} />{/if}
                 <label class="inline">{t('addOnPrice')} <input class="num" inputmode="decimal" value={centsToEuros(a.price)} onchange={(e) => (a.price = eurosToCents(e.currentTarget.value))} /></label>
                 <label class="check"><input type="checkbox" bind:checked={a.perPerson} /> {t('perPersonAddOn')}</label>
                 {#if !a.perPerson}<label class="inline">{t('maxQty')} <input class="num" type="number" min="0" bind:value={a.max} /></label>{/if}

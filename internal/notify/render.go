@@ -95,7 +95,7 @@ type Rendered struct {
 // Lang picks a supported email language.
 func Lang(want, fallback string) string {
 	for _, l := range []string{want, fallback} {
-		if _, ok := catalog[l]; ok {
+		if _, ok := catalog[l]; ok && engine.IsLang(l) {
 			return l
 		}
 	}

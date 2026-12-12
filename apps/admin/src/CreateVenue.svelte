@@ -4,6 +4,7 @@
   // chosen template, to adapt in Settings afterwards.
   import TimeInput from './TimeInput.svelte';
   import { weekdayName } from './lib/config.js';
+  import { FRENCH } from './lib/lang.js';
 
   let { client, t, lang, onCreated = () => {}, onCancel = null } = $props();
 
@@ -95,7 +96,7 @@
         <select bind:value={timeZone}>{#each zones as z}<option value={z}>{z.replace('Europe/', '').replace('_', ' ')}</option>{/each}</select>
       </label>
       <label>{t('venueLanguage')}
-        <select bind:value={venueLang}><option value="de">Deutsch</option><option value="en">English</option><option value="fr">Français</option></select>
+        <select bind:value={venueLang}><option value="de">Deutsch</option><option value="en">English</option>{#if FRENCH}<option value="fr">Français</option>{/if}</select>
       </label>
       <div class="row">
         <button type="button" onclick={() => (step = 1)}>{t('back')}</button>

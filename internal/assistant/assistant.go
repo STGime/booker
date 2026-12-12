@@ -179,7 +179,7 @@ func prompt(v engine.Venue, today time.Time, lang, text string) string {
 	var offers []off
 	for _, o := range v.Offers {
 		name := o.Name.Get(lang)
-		for _, l := range engine.Langs { // guests may use any language's name
+		for _, l := range engine.AllLangs { // guests may use any language's name
 			if alt := o.Name.Get(l); alt != "" && !strings.Contains(" / "+name+" / ", " / "+alt+" / ") {
 				name += " / " + alt
 			}

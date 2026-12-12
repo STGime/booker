@@ -1,5 +1,7 @@
 // The product's languages and how each writes dates and numbers.
-export const LANGS = ['en', 'de', 'fr'];
+// French is built in only with VITE_LANG_FR=1 (the LANG_FR setting).
+export const FRENCH = import.meta.env.VITE_LANG_FR === '1';
+export const LANGS = FRENCH ? ['en', 'de', 'fr'] : ['en', 'de'];
 
 const LOCALES = { en: 'en-GB', de: 'de-DE', fr: 'fr-FR' };
 

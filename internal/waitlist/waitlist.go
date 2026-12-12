@@ -70,7 +70,7 @@ type texts struct{ Subject, Hello, Ask, Button, After, NotYou, Footer string }
 
 var mailTexts = func() map[string]texts {
 	out := map[string]texts{}
-	for _, l := range engine.Langs {
+	for _, l := range engine.AllLangs {
 		b, err := i18nFS.ReadFile("i18n/" + l + ".json")
 		if err != nil {
 			panic(err)

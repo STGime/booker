@@ -82,7 +82,7 @@ func ValidatePlatform(ts map[string]engine.EmailTemplate) error {
 			line  bool
 		}{{t.Subject, engine.MaxEmailSubject, true}, {t.Body, engine.MaxEmailBody, false}} {
 			for lang, s := range part.texts {
-				if !engine.IsLang(lang) || utf8.RuneCountInString(s) > part.max || !utf8.ValidString(s) || (part.line && strings.ContainsAny(s, "\r\n")) {
+				if !engine.KnownLang(lang) || utf8.RuneCountInString(s) > part.max || !utf8.ValidString(s) || (part.line && strings.ContainsAny(s, "\r\n")) {
 					return fmt.Errorf("%w: email %q (%s): the subject must be one line (at most %d characters), the text at most %d", booking.ErrInvalid, k, lang, engine.MaxEmailSubject, engine.MaxEmailBody)
 				}
 			}

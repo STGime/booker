@@ -216,7 +216,7 @@ func (e EmailSettings) validate() error {
 			line  bool
 		}{{t.Subject, MaxEmailSubject, true}, {t.Body, MaxEmailBody, false}} {
 			for lang, s := range part.texts {
-				ok := IsLang(lang)
+				ok := KnownLang(lang)
 				if !ok || utf8.RuneCountInString(s) > part.max || !utf8.ValidString(s) || (part.line && strings.ContainsAny(s, "\r\n")) {
 					return cfgErr("email_template", A{"kind": k, "lang": lang})
 				}

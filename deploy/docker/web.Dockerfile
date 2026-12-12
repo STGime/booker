@@ -4,6 +4,9 @@
 # repo root. Nothing secret goes into these files: the admin app gets the
 # Eurobase URL and public key from the API (/v1/auth/config).
 FROM node:22-alpine AS build
+# French (LANG_FR=1 in the environment's settings; deploy.sh passes it):
+# without it the site has no /fr pages and the admin app and widget no French.
+ARG LANG_FR=0
 WORKDIR /src
 COPY packages/ packages/
 COPY apps/widget/package.json apps/widget/package-lock.json apps/widget/
@@ -13,9 +16,12 @@ RUN cd apps/widget && npm ci && cd ../admin && npm ci && cd ../site && npm ci
 COPY apps/widget/ apps/widget/
 COPY apps/admin/ apps/admin/
 COPY apps/site/ apps/site/
-RUN cd apps/widget && npm run build && cd ../admin && npm run build && cd ../site && npm run build
+RUN export VITE_LANG_FR=$LANG_FR && cd apps/widget && npm run build && cd ../admin && npm run build && cd ../site && npm run build
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
+ARG LANG_FR=0
+# the start page sends French browsers to /fr only when it was built
+ENV LANG_FR=$LANG_FR
 # Where /v1/ goes (set per environment; the default suits docker run locally).
 ENV API_UPSTREAM=http://host.docker.internal:8080 PROXY_SECRET= SITE_URL= SITE_INDEX= REDIRECT_HOST=redirect.invalid
 COPY deploy/docker/web.nginx.conf.template /etc/nginx/templates/default.conf.template
