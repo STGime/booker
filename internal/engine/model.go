@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Minutes is a duration or a time of day in whole minutes.
@@ -446,7 +447,16 @@ type Theme struct {
 	Radius *int `json:"radius,omitempty"`
 	// Font: one of ThemeFonts; "inherit" uses the venue site's font.
 	Font string `json:"font,omitempty"`
+	// Texts: the venue's own wording for some widget texts, per language
+	// (WidgetTexts; a language left out keeps the widget's default).
+	Texts map[string]I18n `json:"texts,omitempty"`
 }
+
+// WidgetTexts: the widget texts a venue may word itself, and how long each
+// may be. title: the heading; chooseOffer: the question above the offers;
+// book: the booking button; note: a line above the button (new); doneTitle:
+// the heading after booking; thanks: a line after booking (new).
+var WidgetTexts = map[string]int{"title": 60, "chooseOffer": 120, "book": 40, "note": 300, "doneTitle": 80, "thanks": 300}
 
 // ThemeFonts are the font choices (no web fonts loaded: system stacks only).
 var ThemeFonts = []string{"system", "inherit", "serif", "rounded", "mono"}
@@ -465,6 +475,20 @@ func (t Theme) validate() error {
 	}
 	if t.Font != "" && !slices.Contains(ThemeFonts, t.Font) {
 		return cfgErr("theme_font", A{"font": t.Font})
+	}
+	for key, byLang := range t.Texts {
+		max, ok := WidgetTexts[key]
+		if !ok {
+			return cfgErr("widget_text", A{"key": key})
+		}
+		for l, text := range byLang {
+			if !KnownLang(l) {
+				return cfgErr("widget_text", A{"key": key, "lang": l})
+			}
+			if n := utf8.RuneCountInString(text); n > max || strings.ContainsAny(text, "\x00<>") {
+				return cfgErr("widget_text_long", A{"key": key, "lang": l, "max": max})
+			}
+		}
 	}
 	return nil
 }
@@ -526,7 +550,7 @@ var ConfigErrorCodes = []string{"time_zone", "assistant_max", "time_format", "in
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
 	"negative_price", "unit_type", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy", "policy_fixed",
-	"theme_mode", "theme_color", "theme_radius", "theme_font",
+	"theme_mode", "theme_color", "theme_radius", "theme_font", "widget_text", "widget_text_long",
 	"email_address", "email_look", "manage_url", "reminder_hours", "email_kind", "email_template",
 	"thank_you_hours", "summary_hour", "review_url", "contact", "website",
 	"seats_missing", "seats_too_few", "max_guests_at_once", "seats_range", "seats_pool", "count_mixed", "combo_invalid", "combo_table", "seats_too_few_combo", "industry", "description", "newsletter_text"}

@@ -1,13 +1,13 @@
 <script>
   import { tick } from 'svelte';
   import { client, ApiError } from './lib/api.js';
-  import { pickLang, t as translate, languages } from './lib/i18n.js';
+  import { pickLang, t as translate, languages, ownText } from './lib/i18n.js';
   import { money, time, day, today, durationKey, phoneOk } from './lib/format.js';
   import { readLink, linkFor } from './lib/manage.js';
   import { solve } from './lib/robot.js';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
 
-  let { api = '', venue = '', lang = '', offer: preselect = '', offers: offerFilter = '', theme = '', booking: bookingAttr = '', token: tokenAttr = '', fetch: fetchImpl = undefined } = $props();
+  let { api = '', venue = '', lang = '', offer: preselect = '', offers: offerFilter = '', theme = '', texts: draftTexts = null, booking: bookingAttr = '', token: tokenAttr = '', fetch: fetchImpl = undefined } = $props();
 
   const c = $derived(client(api, venue, fetchImpl));
 
@@ -77,6 +77,8 @@
   let reqSeq = 0;
 
   const t = (key, vars) => translate(currentLang, key, vars);
+  // the venue's own wording (the admin preview passes its unsaved draft)
+  const own = (key) => ownText(draftTexts || v?.theme?.texts, key, currentLang);
   const dateLabels = $derived({ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), prevDay: t('prevDay'), nextDay: t('nextDay'), invalid: t('invalidDate') });
   const offer = $derived(v?.offers.find((o) => o.id === offerId));
   const categories = $derived(offer?.price.categories || []);
@@ -606,7 +608,7 @@
     <p class="error">{t('error')}</p>
   {:else}
     <header>
-      <h2>{t('title')} <span class="venue">{v.name}</span></h2>
+      <h2>{own('title') || t('title')} <span class="venue">{v.name}</span></h2>
       {#if name(v.description)}<p class="about">{name(v.description)}</p>{/if}
       <label class="lang">
         <span class="sr">{t('language')}</span>
@@ -672,7 +674,7 @@
         </section>
       {/if}
       <section>
-        <h3>{t('chooseOffer')}</h3>
+        <h3>{own('chooseOffer') || t('chooseOffer')}</h3>
         <div class="offers" role="radiogroup">
           {#each v.offers as o}
             <button type="button" role="radio" aria-checked={o.id === offerId} class="offer" class:active={o.id === offerId} onclick={() => selectOffer(o.id)}>
@@ -856,9 +858,10 @@
             <label class="field check newsletter"><input type="checkbox" bind:checked={newsletter} /> <span>{name(v.newsletter)}</span></label>
           {/if}
           {#if formError}<p class="error" role="alert">{formError}</p>{/if}
+          {#if own('note')}<p class="ownnote">{own('note')}</p>{/if}
           <div class="actions">
             <button type="button" class="ghost" onclick={() => (step = 'pick')}>{t('back')}</button>
-            <button type="submit" class="primary" disabled={submitting || !priceReady}>{chosen.deposit ? t('bookAndPay') : t('book')}</button>
+            <button type="submit" class="primary" disabled={submitting || !priceReady}>{chosen.deposit ? t('bookAndPay') : own('book') || t('book')}</button>
           </div>
         </form>
       </section>
@@ -883,9 +886,10 @@
           <h3>{t('requestedTitle')}</h3>
           <p>{t('requestedText')}</p>
         {:else}
-          <h3>{t('confirmedTitle')}</h3>
+          <h3>{own('doneTitle') || t('confirmedTitle')}</h3>
           <p>{t('confirmedText', { email: result.email })}</p>
         {/if}
+        {#if own('thanks')}<p class="ownthanks">{own('thanks')}</p>{/if}
         {#if askedNewsletter}<p class="muted">{t('newsletterCheckInbox')}</p>{/if}
         <p class="summary">{t('summary', { offer: name(offer.name), guests: result.guests, date: day(result.start, v.timeZone, currentLang), start: time(result.start, v.timeZone, currentLang, v.timeFormat), end: time(result.end, v.timeZone, currentLang, v.timeFormat) })}</p>
         {#if result.manageToken && manageLink(result, result.manageToken)}
@@ -1130,4 +1134,6 @@
   @media (max-width: 420px) { .w { padding: 14px; } .row { gap: 10px; } }
   .find { margin-top: 18px; font-size: 0.92rem; }
   .find .link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+  .ownnote { margin: 4px 0 10px; font-size: 0.9em; color: var(--w-fg); opacity: 0.85; white-space: pre-line; }
+  .ownthanks { white-space: pre-line; }
 </style>

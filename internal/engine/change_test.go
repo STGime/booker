@@ -2,6 +2,7 @@ package engine_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -144,11 +145,19 @@ func TestThemeValidation(t *testing.T) {
 			t.Fatalf("%+v: %v", th, err)
 		}
 	}
+	if v := fixture.Schwarzlicht(); true {
+		v.Theme = engine.Theme{Texts: map[string]engine.I18n{"title": {"de": "Bahn reservieren", "en": "Reserve a lane"}, "note": {"de": ""}}}
+		if err := v.Validate(); err != nil {
+			t.Fatalf("own widget texts: %v", err)
+		}
+	}
 	bad := map[string]engine.Theme{
-		"theme_mode":   {Mode: "neon"},
-		"theme_color":  {Primary: "red; background:url(x)"},
-		"theme_radius": {Radius: r(25)},
-		"theme_font":   {Font: "Comic Sans"},
+		"widget_text":      {Texts: map[string]engine.I18n{"footer": {"en": "x"}}},
+		"widget_text_long": {Texts: map[string]engine.I18n{"book": {"en": strings.Repeat("x", 41)}}},
+		"theme_mode":       {Mode: "neon"},
+		"theme_color":      {Primary: "red; background:url(x)"},
+		"theme_radius":     {Radius: r(25)},
+		"theme_font":       {Font: "Comic Sans"},
 	}
 	for code, th := range bad {
 		v := fixture.Schwarzlicht()
@@ -162,6 +171,14 @@ func TestThemeValidation(t *testing.T) {
 		v.Theme = engine.Theme{Line: "#12345"}
 		if err := v.Validate(); err == nil {
 			t.Fatal("short hex accepted")
+		}
+		v.Theme = engine.Theme{Texts: map[string]engine.I18n{"title": {"xx": "Hallo"}}}
+		if err := v.Validate(); err == nil {
+			t.Fatal("unknown language accepted")
+		}
+		v.Theme = engine.Theme{Texts: map[string]engine.I18n{"title": {"en": "<b>Hi</b>"}}}
+		if err := v.Validate(); err == nil {
+			t.Fatal("markup accepted")
 		}
 	}
 }

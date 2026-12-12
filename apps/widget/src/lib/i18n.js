@@ -20,3 +20,9 @@ export function t(lang, key, vars = {}) {
   const s = messages[lang]?.[key] ?? messages.en[key] ?? key;
   return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }
+
+// The venue's own wording for a widget text in this language (settings →
+// widget look → own texts), or '' to use the default.
+export function ownText(texts, key, lang) {
+  return String(texts?.[key]?.[lang] ?? '').trim();
+}
