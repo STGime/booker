@@ -1321,5 +1321,13 @@
   "ownText_thanks": "Zeile nach dem Buchen",
   "ownTextEmpty": "Leer wird nichts angezeigt",
   "cfg_widget_text": "Unbekannter Widget-Text „{key}“ oder unbekannte Sprache.",
-  "cfg_widget_text_long": "Widget-Text „{key}“ ({lang}) ist zu lang (höchstens {max} Zeichen) oder enthält < oder >."
+  "cfg_widget_text_long": "Widget-Text „{key}“ ({lang}) ist zu lang (höchstens {max} Zeichen) oder enthält < oder >.",
+  "embedStepShow": "Wähle, wie es erscheint",
+  "embedShow_full": "Ganzes Widget",
+  "embedShowHint_full": "Das Buchungsformular direkt auf der Seite. Am besten auf einer eigenen Seite („Buchen“).",
+  "embedShow_button": "Knopf",
+  "embedShowHint_button": "Ein „Jetzt buchen“-Knopf dort, wo du den Code einfügst; er öffnet die Buchung in einem Fenster.",
+  "embedShow_floating": "Schwebender Knopf",
+  "embedShowHint_floating": "Ein runder Knopf unten rechts auf jeder Seite mit dem Code, immer erreichbar.",
+  "embedDevMode": "Zeigt statt des ganzen Widgets einen Knopf (in der Seite oder unten rechts schwebend), der die Buchung in einem Fenster öffnet; label legt den Knopftext fest (Standard: deine eigene Überschrift, sonst „Jetzt buchen“)."
 }

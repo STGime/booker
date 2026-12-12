@@ -16,7 +16,13 @@ Attributes: `api`, `venue`, `lang` (`en` default, `de`; otherwise the venue defa
 `offer` (preselect; ignored if it isn't among `offers`), `offers` (comma-separated
 offer ids: only these are offered; unknown ids are ignored, none matching = all),
 `theme` (`light` | `dark`; overrides the venue's mode), `booking` + `token` (open the
-guest's manage view; normally the link `#booking=…&token=…&venue=…` does that).
+guest's manage view; normally the link `#booking=…&token=…&venue=…` does that),
+`mode` (`button`: a "Book now" button in its place; `floating`: a button fixed at the
+bottom right; either opens the widget in a popup), `label` (the button text; default:
+the venue's own heading from Settings → Widget → Own texts, else "Book now").
+
+The bundle is ASCII only (non-ASCII as `\u` escapes), so it also works on pages
+without a UTF-8 charset.
 
 ## Theming
 

@@ -142,11 +142,12 @@
   };
   const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   let previewOffers = $state([]);
+  let shownAs = $state(''); // '' full widget, 'button', 'floating'
   // (the closing script tag is split so the Svelte script block stays intact)
   const tag = (name) => `<${name}`;
   const embed = $derived(
     `${tag('script')} src="${attr(api.replace(/\/$/, ''))}/widget.js" defer></${'script'}>\n` +
-      `${tag(brand.widgetTag)} api="${attr(api)}" venue="${attr(venueId)}"${previewOffers.length ? ` offers="${attr(previewOffers.join(','))}"` : ''}></${brand.widgetTag}>`,
+      `${tag(brand.widgetTag)} api="${attr(api)}" venue="${attr(venueId)}"${previewOffers.length ? ` offers="${attr(previewOffers.join(','))}"` : ''}${shownAs ? ` mode="${shownAs}"` : ''}></${brand.widgetTag}>`,
   );
 
   // What goes to the API: combination groups still being picked (under 2
@@ -525,7 +526,7 @@
     {/if}
     {#if sub === 'widget'}
     <header class="panelhead"><h2>{t('widgetTab')}</h2><p>{t('widgetIntro')}</p></header>
-    <EmbedGuide {t} {lang} {embed} {api} offers={cfg.offers} bind:selected={previewOffers} manageUrl={cfg.emails?.manageUrl} onEmails={() => (sub = 'emails')} />
+    <EmbedGuide {t} {lang} {embed} {api} offers={cfg.offers} bind:selected={previewOffers} bind:shownAs manageUrl={cfg.emails?.manageUrl} onEmails={() => (sub = 'emails')} />
     <section>
       <h3>{t('assistantTitle')}</h3>
       <label class="check"><input type="checkbox" checked={!cfg.assistantOff} onchange={(e) => (cfg.assistantOff = !e.currentTarget.checked)} /> {t('assistantOn')}</label>

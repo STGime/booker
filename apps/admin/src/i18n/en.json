@@ -1321,5 +1321,13 @@
   "ownText_thanks": "Line after booking",
   "ownTextEmpty": "Not shown when empty",
   "cfg_widget_text": "Unknown widget text \"{key}\" or language.",
-  "cfg_widget_text_long": "Widget text \"{key}\" ({lang}) is too long (at most {max} characters) or contains < or >."
+  "cfg_widget_text_long": "Widget text \"{key}\" ({lang}) is too long (at most {max} characters) or contains < or >.",
+  "embedStepShow": "Choose how it shows",
+  "embedShow_full": "Full widget",
+  "embedShowHint_full": "The booking form right on the page. Best on a page of its own (\"Book\").",
+  "embedShow_button": "Button",
+  "embedShowHint_button": "A \"Book now\" button where you paste the code; it opens the booking in a popup.",
+  "embedShow_floating": "Floating button",
+  "embedShowHint_floating": "A round button at the bottom right of every page it is on, always in reach.",
+  "embedDevMode": "Show a button instead of the full widget (in the page or floating at the bottom right) that opens the booking in a popup; label words the button (default: your own heading, else \"Book now\")."
 }
