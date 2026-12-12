@@ -19,10 +19,11 @@ map $host $other_host {
 
 # The site's start page in German or French for browsers that put that
 # language first, unless the visitor picked a language with the site's
-# switch (cookie site_lang).
+# switch (cookie site_lang). SITE_FR is "fr" when French is built in
+# (LANG_FR=1), else empty: no redirect.
 map $http_accept_language $first_lang {
     "~*^\s*de(?:-|;|,|\s|$)" de;
-    "~*^\s*fr(?:-|;|,|\s|$)" fr;
+    "~*^\s*fr(?:-|;|,|\s|$)" "${SITE_FR}";
     default "";
 }
 map "$cookie_site_lang:$first_lang" $start_lang {

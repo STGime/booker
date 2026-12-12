@@ -4,6 +4,7 @@
   // default; "Reset to default" removes the venue's text again. Everything
   // is saved with the settings' save bar.
   import { hourLabel } from './lib/time.js';
+  import { LANGS } from './lib/lang.js';
 
   // mode "platform": the superusers' platform emails (no sending options;
   // texts saved by the platform area).
@@ -94,7 +95,7 @@
   let defs = $state(null);
   let loadError = $state('');
   let open = $state(null); // kind being edited
-  let elang = $state(['de', 'fr'].includes(defaultLang) ? defaultLang : 'en');
+  let elang = $state(LANGS.includes(defaultLang) ? defaultLang : 'en');
   let preview = $state(null);
   let previewError = $state('');
   let testMsg = $state('');

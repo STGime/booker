@@ -107,12 +107,10 @@ func (s *Service) ExportBookingsXLSX(ctx context.Context, venueID, fromDate, toD
 		return rows[i].ID < rows[j].ID
 	})
 
-	if _, ok := exportTexts()[lang]; !ok {
+	if !engine.IsLang(lang) {
 		lang = v.DefaultLang
 	}
-	if _, ok := exportTexts()[lang]; !ok {
-		lang = "en"
-	}
+	lang = engine.NormLang(lang)
 	tx := exportTexts()[lang]
 	t := func(k string, kv ...string) string { return strings.NewReplacer(kv...).Replace(tx[k]) }
 	dateFmt := "02.01.2006"

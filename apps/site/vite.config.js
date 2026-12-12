@@ -43,5 +43,6 @@ export default defineConfig({
     port: 5174,
     proxy: { '/v1': 'http://localhost:8080', '/widget.js': 'http://localhost:8080' },
   },
-  test: { include: ['test/**/*.test.js'] },
+  // tests run with French built in; copy.test.js also checks it off
+  test: { include: ['test/**/*.test.js'], env: { VITE_LANG_FR: '1' } },
 });

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/STGime/booker/internal/engine"
+	"github.com/STGime/booker/internal/notify"
 )
 
 var placeholder = regexp.MustCompile(`\{[a-z_A-Z0-9]+\}`)
@@ -86,5 +87,20 @@ func TestTranslationsComplete(t *testing.T) {
 			}
 			sameKeys(t, f+" "+l, en, other)
 		}
+	}
+}
+
+func TestLangFrenchOff(t *testing.T) {
+	t.Cleanup(func() { engine.SetFrench(true) })
+	engine.SetFrench(false)
+	if got := notify.Lang("fr", "de"); got != "de" {
+		t.Fatalf("Lang(fr, de) with French off = %q, want de", got)
+	}
+	if got := notify.Lang("fr", "fr"); got != "en" {
+		t.Fatalf("Lang(fr, fr) with French off = %q, want en", got)
+	}
+	engine.SetFrench(true)
+	if got := notify.Lang("fr", "de"); got != "fr" {
+		t.Fatalf("Lang(fr, de) with French on = %q, want fr", got)
 	}
 }

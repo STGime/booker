@@ -9,3 +9,9 @@ if [ "${SITE_INDEX:-}" = "1" ]; then
 else
 	export ROBOTS_FILE=robots-closed.txt ROBOTS_TAG="noindex"
 fi
+# LANG_FR=1 (baked into the image): French browsers go from / to /fr.
+if [ "${LANG_FR:-}" = "1" ]; then
+	export SITE_FR=fr
+else
+	export SITE_FR=""
+fi

@@ -67,3 +67,19 @@ describe('phoneOk', () => {
     for (const p of ['2234e5r65643', 'call me', '12', '++49 1234', '49+1234']) expect(phoneOk(p)).toBe(false);
   });
 });
+
+describe('French switched off (VITE_LANG_FR unset)', () => {
+  it('falls back to the venue default, then English', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_LANG_FR', '');
+    try {
+      const i18n = await import('../src/lib/i18n.js');
+      expect(i18n.languages).toEqual(['en', 'de']);
+      expect(i18n.pickLang('fr', 'de')).toBe('de');
+      expect(i18n.pickLang('', 'fr')).toBe('en');
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+});

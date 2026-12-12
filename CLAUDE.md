@@ -12,6 +12,10 @@ Pilot venue fixture: Schwarzlicht-Insel (Berlin).
 2. **No hard-coded UI text.** All user-facing strings go through translation files.
    English (`en`) is the default language; German (`de`) and French (`fr`, formal *vous*)
    must always be complete (tests enforce it). Venues choose their default language.
+   French is behind the feature flag `LANG_FR=1` (off by default, off on staging and prod):
+   API `engine.SetFrench`/`engine.Langs` (texts of all `engine.AllLangs` stay loaded and
+   valid), web builds `VITE_LANG_FR=1` (admin/widget `lib`, site `LANGS`). Offer languages
+   from `Langs`/`LANGS`, never a hard-coded list. Tests run with the flag on.
 3. **24-hour time everywhere (Europe).** Show and accept times as `16:30` by default; 12-hour
    (AM/PM) only when the venue sets `timeFormat: "12h"`. Never use `<input type="time">` or
    locale-default time formatting (they follow the browser and show AM/PM in en-US): use
@@ -65,6 +69,7 @@ Pilot venue fixture: Schwarzlicht-Insel (Berlin).
 
 ```
 STORE=memory SEED_FIXTURE=1 ADMIN_TOKEN=dev SIMULATE_PAYMENTS=1 go run ./services/api/cmd/api
+# with French: LANG_FR=1 for the API and VITE_LANG_FR=1 for npm run dev/build
 # against Eurobase (test project only):
 STORE=eurobase EUROBASE_PROJECT=newtek EUROBASE_API_KEY=eb_sk_… SEED_FIXTURE=1 ADMIN_TOKEN=dev go run ./services/api/cmd/api
 # store contract tests against Eurobase (throwaway tables, dropped after):

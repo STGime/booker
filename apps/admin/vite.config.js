@@ -47,5 +47,6 @@ export default defineConfig({
   base: '/app/',
   plugins: [svelte(), appManifest()],
   resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
-  test: { environment: 'jsdom' },
+  // tests run with French built in; test/lang.test.js also checks it off
+  test: { environment: 'jsdom', env: { VITE_LANG_FR: '1' } },
 });

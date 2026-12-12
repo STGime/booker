@@ -2,7 +2,8 @@ import en from '../i18n/en.json';
 import de from '../i18n/de.json';
 import fr from '../i18n/fr.json';
 
-export const messages = { en, de, fr };
+// French is built in only with VITE_LANG_FR=1 (the LANG_FR setting).
+export const messages = import.meta.env.VITE_LANG_FR === '1' ? { en, de, fr } : { en, de };
 export const languages = Object.keys(messages);
 
 // English is the product default; a venue may set its own default, and the

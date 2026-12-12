@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import en from '../src/lib/copy/en.js';
 import de from '../src/lib/copy/de.js';
 import fr from '../src/lib/copy/fr.js';
@@ -71,5 +71,24 @@ describe('site', () => {
     const txt = llmsTxt();
     for (const p of PAGES.filter((x) => !x.noindex && x.key !== 'home')) expect(txt).toContain(`https://site.invalid${path(p.key, 'en')}`);
     expect(llmsFull()).toContain('| Fee per booking | none | none | none |');
+  });
+});
+
+describe('French switched off (VITE_LANG_FR unset)', () => {
+  it('has no French pages, switch entry, sitemap entries or robots line', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_LANG_FR', '');
+    try {
+      const site = await import('../src/lib/site.js');
+      expect(site.LANGS).toEqual(['en', 'de']);
+      expect(site.pageOf('/fr/tarifs')).toBeNull();
+      expect(site.langOf('/fr/tarifs')).toBe('en');
+      expect(site.langOf('/de/preise')).toBe('de');
+      expect(site.sitemap()).not.toContain('/fr');
+      expect(site.robots(true)).not.toContain('/fr/');
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 });

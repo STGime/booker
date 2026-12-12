@@ -16,3 +16,15 @@ func TestLangs(t *testing.T) {
 		t.Fatal("CommaDecimal")
 	}
 }
+
+func TestSetFrench(t *testing.T) {
+	t.Cleanup(func() { engine.SetFrench(true) })
+	engine.SetFrench(false)
+	if engine.IsLang("fr") || engine.NormLang("fr") != "en" || !engine.KnownLang("fr") || len(engine.Langs) != 2 {
+		t.Fatalf("off: Langs %v", engine.Langs)
+	}
+	engine.SetFrench(true)
+	if !engine.IsLang("fr") || engine.NormLang("fr") != "fr" || len(engine.AllLangs) != 3 {
+		t.Fatalf("on: Langs %v", engine.Langs)
+	}
+}
