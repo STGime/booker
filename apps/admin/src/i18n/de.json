@@ -1301,5 +1301,14 @@
   "capPlaces": "{from}–{to}: {free} von {total} Plätzen frei",
   "qcMarkTitle": "Die Schnellprüfung passt um {time}",
   "qcMarksNote": "Schnellprüfung: {n} Personen für {offer} passen bei den grünen Punkten.",
-  "liveFits": "Frei: {what}"
+  "liveFits": "Frei: {what}",
+  "themePresets": "Mit einem Stil beginnen",
+  "themePresetsHint": "Ein Klick setzt Farben, Ecken und Schrift zusammen; jedes Detail lässt sich darunter ändern. Gespeichert wird erst, wenn Sie die Einstellungen speichern.",
+  "preset_standard": "Standard",
+  "preset_neon": "Schwarzlicht",
+  "preset_minimal": "Minimal",
+  "preset_warm": "Warm",
+  "preset_kids": "Kinder",
+  "preset_fresh": "Frisch",
+  "preset_elegant": "Elegant"
 }
