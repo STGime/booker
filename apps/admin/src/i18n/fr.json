@@ -1284,5 +1284,16 @@
   "guestsMayCancel": "Les clients peuvent annuler en ligne",
   "cfg_policy_fixed": "{offer} : élément de réservation inconnu dans « Ils peuvent modifier ».",
   "lang_fr": "Français",
-  "nameFr": "Nom (français)"
+  "nameFr": "Nom (français)",
+  "qcTitle": "Vérification rapide",
+  "qcHint": "Pour les appels : choisissez l’offre, le nombre de personnes, la date et l’heure pour voir tout de suite si c’est possible.",
+  "qcChecking": "Vérification…",
+  "qcFits": "Disponible :",
+  "qcBook": "Réserver",
+  "qcNotAt": "Pas libre à {time}",
+  "qcClosed": "Fermé ce jour-là",
+  "qcSameDay": "Libre ce jour-là :",
+  "qcNoneDay": "rien pour ce groupe",
+  "qcOtherDays": "À {time} le :",
+  "qcNoneDays": "pas dans les 7 prochains jours"
 }

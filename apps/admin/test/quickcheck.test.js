@@ -1,0 +1,31 @@
+import { describe, it, expect } from 'vitest';
+import { checkQuery, resourcesText, slotAt } from '../src/lib/quickcheck.js';
+
+const offers = [{ id: 'bowling', durations: [60, 120] }];
+const venue = {
+  resourceTypes: [{ id: 'lane', name: { en: 'Lane', de: 'Bahn' } }, { id: 'table', name: { en: 'Table' } }],
+  resources: [{ id: 'l1', typeId: 'lane', name: '1' }, { id: 't2', typeId: 'table', name: '2' }, { id: 'l3', typeId: 'lane', name: '3' }, { id: 'l4', typeId: 'lane', name: '4' }],
+};
+const name = (n) => n.en;
+
+describe('quick check', () => {
+  it('builds the query only when everything is there', () => {
+    const f = { offer: 'bowling', guests: 8, date: '2026-12-16', start: 960, duration: 60 };
+    expect(checkQuery(f, offers)).toEqual({ offer: 'bowling', guests: '8', date: '2026-12-16', duration: '60', start: '16:00' });
+    expect(checkQuery({ ...f, start: 965 }, offers).start).toBe('16:05');
+    expect(checkQuery({ ...f, guests: '' }, offers)).toBeNull();
+    expect(checkQuery({ ...f, guests: 0 }, offers)).toBeNull();
+    expect(checkQuery({ ...f, start: null }, offers)).toBeNull();
+    expect(checkQuery({ ...f, duration: 45 }, offers)).toBeNull();
+    expect(checkQuery({ ...f, offer: 'x' }, offers)).toBeNull();
+    expect(checkQuery({ ...f, date: '' }, offers)).toBeNull();
+  });
+  it('names the resources by type in the venue order', () => {
+    expect(resourcesText(['t2', 'l4', 'l3'], venue, name)).toBe('Lane 3 + 4 · Table 2');
+    expect(resourcesText([], venue, name)).toBe('');
+  });
+  it('reads a slot in the venue time zone', () => {
+    expect(slotAt({ start: '2026-12-16T15:00:00Z', end: '2026-12-16T16:00:00Z', resources: ['l3'] }, 'Europe/Berlin'))
+      .toEqual({ date: '2026-12-16', start: 960, end: 1020, resources: ['l3'], price: undefined });
+  });
+});

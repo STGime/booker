@@ -1,0 +1,95 @@
+package booking_test
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/STGime/booker/internal/booking"
+	"github.com/STGime/booker/internal/engine"
+)
+
+// UC: a call comes in — "do you have space for 8 for bowling Saturday at
+// 16:00 for an hour?" Staff get the answer in one step.
+func TestCheckFitsWithLanes(t *testing.T) {
+	s, _, _ := setup(t, lanesOnly(2))
+	r, err := s.Check(ctx, "schwarzlicht-insel", engine.Query{OfferID: "bowling", Guests: 8, Date: sat, Duration: 60}, 16*60)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Fits || r.Option == nil || !r.Option.Start.Equal(at(16, 0)) {
+		t.Fatalf("8 people at 16:00 should fit: %+v", r)
+	}
+	if n := len(r.Option.Allocations); n != 2 {
+		t.Fatalf("8 people need 2 lanes, got %d", n)
+	}
+}
+
+func TestCheckFullSuggestsNearestTimesAndOtherDays(t *testing.T) {
+	s, _, _ := setup(t, lanesOnly(2))
+	staff := req("bowling", 8, 60, at(16, 0))
+	staff.Channel = engine.Staff
+	if _, err := s.Book(ctx, "schwarzlicht-insel", staff); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.Check(ctx, "schwarzlicht-insel", engine.Query{OfferID: "bowling", Guests: 8, Date: sat, Duration: 60}, 16*60)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Fits || r.Option != nil {
+		t.Fatalf("both lanes are taken at 16:00: %+v", r)
+	}
+	if len(r.SameDay) == 0 || len(r.SameDay) > booking.CheckSameDay {
+		t.Fatalf("want 1..%d other times that day, got %d", booking.CheckSameDay, len(r.SameDay))
+	}
+	got := map[string]bool{}
+	for i, o := range r.SameDay {
+		got[o.Start.In(berlin).Format("15:04")] = true
+		if i > 0 && !o.Start.After(r.SameDay[i-1].Start) {
+			t.Fatal("same-day times not in order")
+		}
+	}
+	if !got["15:00"] || !got["17:00"] {
+		t.Fatalf("15:00 and 17:00 are the nearest free times: %v", r.SameDay)
+	}
+	if len(r.OtherDays) == 0 {
+		t.Fatal("the next days at 16:00 are free")
+	}
+	for _, o := range r.OtherDays {
+		lt := o.Start.In(berlin)
+		if lt.Hour() != 16 || lt.Minute() != 0 || !lt.After(at(23, 0)) {
+			t.Fatalf("other days must be later dates at 16:00: %v", lt)
+		}
+	}
+	if len(r.OtherDays) > booking.CheckOtherDays {
+		t.Fatalf("at most %d other days", booking.CheckOtherDays)
+	}
+}
+
+// Staff may book what guests can't online (here: inside the lead time).
+func TestCheckUsesStaffRules(t *testing.T) {
+	s, _, _ := setup(t, lanesOnly(2), func(v *engine.Venue) {
+		for i := range v.Offers {
+			if v.Offers[i].ID == "bowling" {
+				v.Offers[i].LeadTime = 3 * 24 * 60
+			}
+		}
+	})
+	r, err := s.Check(ctx, "schwarzlicht-insel", engine.Query{OfferID: "bowling", Guests: 2, Date: sat, Duration: 60, Channel: engine.Online}, 16*60)
+	if err != nil || !r.Fits {
+		t.Fatalf("staff check: %+v %v", r, err)
+	}
+}
+
+func TestCheckClosedAndBadInput(t *testing.T) {
+	s, _, _ := setup(t, lanesOnly(2))
+	r, err := s.Check(ctx, "schwarzlicht-insel", engine.Query{OfferID: "bowling", Guests: 2, Date: sat, Duration: 60}, 9*60)
+	if err != nil || r.Fits || !r.Open {
+		t.Fatalf("9:00 is before opening on an open day: %+v %v", r, err)
+	}
+	if _, err := s.Check(ctx, "schwarzlicht-insel", engine.Query{OfferID: "bowling", Guests: 99, Date: sat, Duration: 60}, 16*60); !errors.Is(err, engine.ErrGuests) {
+		t.Fatalf("too many guests: %v", err)
+	}
+	if _, err := s.Check(ctx, "schwarzlicht-insel", engine.Query{OfferID: "bowling", Guests: 2, Date: sat, Duration: 60}, 24*60); err == nil {
+		t.Fatal("start after midnight of the day accepted")
+	}
+}

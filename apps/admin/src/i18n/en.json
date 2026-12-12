@@ -1284,5 +1284,16 @@
   "guestsMayCancel": "Guests can cancel online",
   "cfg_policy_fixed": "{offer}: unknown part of the booking in \"They may change\".",
   "lang_fr": "French",
-  "nameFr": "Name (French)"
+  "nameFr": "Name (French)",
+  "qcTitle": "Quick check",
+  "qcHint": "For phone calls: choose the offer, number of people, date and time to see at once whether it fits.",
+  "qcChecking": "Checking…",
+  "qcFits": "Fits:",
+  "qcBook": "Book",
+  "qcNotAt": "Not free at {time}",
+  "qcClosed": "Closed on that day",
+  "qcSameDay": "Free that day:",
+  "qcNoneDay": "nothing for this group",
+  "qcOtherDays": "At {time} on:",
+  "qcNoneDays": "not in the next 7 days"
 }

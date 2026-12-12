@@ -1284,5 +1284,16 @@
   "guestsMayCancel": "Gäste können online stornieren",
   "cfg_policy_fixed": "{offer}: unbekannter Teil der Buchung bei „Sie dürfen ändern“.",
   "lang_fr": "Französisch",
-  "nameFr": "Name (Französisch)"
+  "nameFr": "Name (Französisch)",
+  "qcTitle": "Schnellprüfung",
+  "qcHint": "Für Anrufe: Angebot, Personen, Datum und Uhrzeit wählen – sofort sehen, ob es passt.",
+  "qcChecking": "Wird geprüft…",
+  "qcFits": "Passt:",
+  "qcBook": "Buchen",
+  "qcNotAt": "Um {time} nicht frei",
+  "qcClosed": "An diesem Tag geschlossen",
+  "qcSameDay": "Frei an dem Tag:",
+  "qcNoneDay": "nichts für diese Gruppe",
+  "qcOtherDays": "Um {time} am:",
+  "qcNoneDays": "nicht in den nächsten 7 Tagen"
 }
