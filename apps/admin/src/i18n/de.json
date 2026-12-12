@@ -1310,5 +1310,16 @@
   "preset_warm": "Warm",
   "preset_kids": "Kinder",
   "preset_fresh": "Frisch",
-  "preset_elegant": "Elegant"
+  "preset_elegant": "Elegant",
+  "ownTexts": "Eigene Texte",
+  "ownTextsHint": "Formuliere das Widget auf deine Art, je Sprache. Leere Felder behalten den grau angezeigten Standardtext.",
+  "ownText_title": "Überschrift",
+  "ownText_chooseOffer": "Frage über den Angeboten",
+  "ownText_book": "Buchungsknopf",
+  "ownText_note": "Hinweis über dem Knopf (z. B. bitte 10 Minuten vorher da sein)",
+  "ownText_doneTitle": "Überschrift nach dem Buchen",
+  "ownText_thanks": "Zeile nach dem Buchen",
+  "ownTextEmpty": "Leer wird nichts angezeigt",
+  "cfg_widget_text": "Unbekannter Widget-Text „{key}“ oder unbekannte Sprache.",
+  "cfg_widget_text_long": "Widget-Text „{key}“ ({lang}) ist zu lang (höchstens {max} Zeichen) oder enthält < oder >."
 }

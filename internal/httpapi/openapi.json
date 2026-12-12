@@ -10101,6 +10101,73 @@
        "rounded",
        "mono"
       ]
+     },
+     "texts": {
+      "type": "object",
+      "description": "the venue's own widget texts per language (empty = the widget's default); keys and maximum lengths: title 60, chooseOffer 120, book 40, note 300, doneTitle 80, thanks 300; no < or >",
+      "properties": {
+       "title": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        },
+        "example": {
+         "en": "Bowling lane",
+         "de": "Bowlingbahn"
+        }
+       },
+       "chooseOffer": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        },
+        "example": {
+         "en": "Bowling lane",
+         "de": "Bowlingbahn"
+        }
+       },
+       "book": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        },
+        "example": {
+         "en": "Bowling lane",
+         "de": "Bowlingbahn"
+        }
+       },
+       "note": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        },
+        "example": {
+         "en": "Bowling lane",
+         "de": "Bowlingbahn"
+        }
+       },
+       "doneTitle": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        },
+        "example": {
+         "en": "Bowling lane",
+         "de": "Bowlingbahn"
+        }
+       },
+       "thanks": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string"
+        },
+        "example": {
+         "en": "Bowling lane",
+         "de": "Bowlingbahn"
+        }
+       }
+      },
+      "additionalProperties": false
      }
     }
    },

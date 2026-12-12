@@ -446,3 +446,29 @@ describe('many start times', () => {
     expect(target.querySelector('.more-times')).toBeNull();
   });
 });
+
+describe('own widget texts', () => {
+  it('uses the venue wording in its language, the default elsewhere', async () => {
+    venue.theme = { texts: { title: { en: 'Reserve a lane' }, chooseOffer: { en: '  ', de: 'Was darf es sein?' } } };
+    try {
+      const { f } = api();
+      mount(Widget, { target: document.body, props: { api: 'https://api.example', venue: 'v', fetch: f } });
+      await settle();
+      expect(document.querySelector('header h2').textContent).toContain('Reserve a lane');
+      expect(document.body.textContent).toContain(en.chooseOffer); // blank = default
+      document.body.innerHTML = '';
+      mount(Widget, { target: document.body, props: { api: 'https://api.example', venue: 'v', lang: 'de', fetch: f } });
+      await settle();
+      expect(document.body.textContent).toContain('Was darf es sein?');
+      expect(document.querySelector('header h2').textContent).not.toContain('Reserve a lane');
+    } finally {
+      delete venue.theme;
+    }
+  });
+  it('the admin preview shows draft texts before saving', async () => {
+    const { f } = api();
+    mount(Widget, { target: document.body, props: { api: 'https://api.example', venue: 'v', fetch: f, texts: { title: { en: 'Draft title' } } } });
+    await settle();
+    expect(document.querySelector('header h2').textContent).toContain('Draft title');
+  });
+});

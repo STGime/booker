@@ -1310,5 +1310,16 @@
   "preset_warm": "Chaleureux",
   "preset_kids": "Enfants",
   "preset_fresh": "Frais",
-  "preset_elegant": "Élégant"
+  "preset_elegant": "Élégant",
+  "ownTexts": "Textes personnalisés",
+  "ownTextsHint": "Formulez le widget à votre façon, par langue. Les champs vides gardent le texte standard affiché en gris.",
+  "ownText_title": "Titre",
+  "ownText_chooseOffer": "Question au-dessus des offres",
+  "ownText_book": "Bouton de réservation",
+  "ownText_note": "Remarque au-dessus du bouton (p. ex. merci d’arriver 10 minutes en avance)",
+  "ownText_doneTitle": "Titre après la réservation",
+  "ownText_thanks": "Ligne après la réservation",
+  "ownTextEmpty": "Rien n’est affiché si vide",
+  "cfg_widget_text": "Texte du widget « {key} » ou langue inconnus.",
+  "cfg_widget_text_long": "Le texte du widget « {key} » ({lang}) est trop long (au plus {max} caractères) ou contient < ou >."
 }

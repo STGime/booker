@@ -1,5 +1,8 @@
 <script>
   import { PRESETS, presetTheme, presetOf } from './lib/presets.js';
+  import widgetEn from '../../widget/src/i18n/en.json';
+  import widgetDe from '../../widget/src/i18n/de.json';
+  import widgetFr from '../../widget/src/i18n/fr.json';
   import { locale, LANGS, langName, FRENCH } from './lib/lang.js';
   import OnlineSwitch from './OnlineSwitch.svelte';
   import { ApiError } from './lib/api.js';
@@ -83,10 +86,25 @@
   load();
 
   // ---- widget look ----
-  // A preset replaces the whole look (nothing is saved until Save).
+  // Own widget texts: the keys a venue may word itself (engine.WidgetTexts),
+  // their length limit and the widget's default text shown as placeholder.
+  const OWN_TEXTS = [['title', 60, 'title'], ['chooseOffer', 120, 'chooseOffer'], ['book', 40, 'book'], ['note', 300, ''], ['doneTitle', 80, 'confirmedTitle'], ['thanks', 300, '']];
+  const widgetDefaults = { en: widgetEn, de: widgetDe, fr: widgetFr };
+  let textLang = $state('');
+  const ownLang = $derived(LANGS.includes(textLang) ? textLang : LANGS.includes(cfg?.defaultLang) ? cfg.defaultLang : 'en');
+  function setOwnText(key, l, value) {
+    const texts = { ...(cfg.theme.texts || {}) };
+    const byLang = { ...(texts[key] || {}) };
+    if (value.trim()) byLang[l] = value; else delete byLang[l];
+    if (Object.keys(byLang).length) texts[key] = byLang; else delete texts[key];
+    if (Object.keys(texts).length) cfg.theme.texts = texts; else delete cfg.theme.texts;
+  }
+  // A preset replaces the whole look (nothing is saved until Save); the
+  // venue's own texts stay.
   function applyPreset(id) {
     const th = presetTheme(id);
     if (th.mode !== 'dark') th.mode = ''; // the select's value for light
+    if (cfg.theme.texts) th.texts = cfg.theme.texts;
     cfg.theme = th;
   }
   // Colours the venue can set; empty = the widget's default for the mode.
@@ -572,6 +590,25 @@
             <input type="range" min="0" max="24" step="1" value={Number.isInteger(cfg.theme.radius) ? cfg.theme.radius : 10} oninput={(e) => (cfg.theme.radius = Number(e.currentTarget.value))} />
           </label>
           {#if Number.isInteger(cfg.theme.radius)}<button class="link" onclick={() => delete cfg.theme.radius}>{t('themeResetOne', { what: t('themeRadius') })}</button>{/if}
+          <fieldset class="owntexts">
+            <legend>{t('ownTexts')}</legend>
+            <p class="hint">{t('ownTextsHint')}</p>
+            {#if LANGS.length > 1}
+              <div class="langtabs" role="tablist">
+                {#each LANGS as l}<button type="button" role="tab" class:on={ownLang === l} aria-selected={ownLang === l} onclick={() => (textLang = l)}>{langName(l)}</button>{/each}
+              </div>
+            {/if}
+            {#each OWN_TEXTS as [key, max, wkey]}
+              {@const val = cfg.theme.texts?.[key]?.[ownLang] || ''}
+              <label>{t(`ownText_${key}`)}
+                {#if max > 100}
+                  <textarea rows="2" maxlength={max} value={val} placeholder={wkey ? widgetDefaults[ownLang]?.[wkey] : t('ownTextEmpty')} oninput={(e) => setOwnText(key, ownLang, e.currentTarget.value)}></textarea>
+                {:else}
+                  <input maxlength={max} value={val} placeholder={wkey ? widgetDefaults[ownLang]?.[wkey] : ''} oninput={(e) => setOwnText(key, ownLang, e.currentTarget.value)} />
+                {/if}
+              </label>
+            {/each}
+          </fieldset>
           <label>{t('themeFont')}
             <select value={cfg.theme.font || 'system'} onchange={(e) => { if (e.currentTarget.value === 'system') delete cfg.theme.font; else cfg.theme.font = e.currentTarget.value; }}>
               {#each Object.keys(FONTS) as f}<option value={f}>{t(`themeFont_${f}`)}</option>{/each}
@@ -582,7 +619,7 @@
           <span class="label">{t('preview')}{#if dirty} · {t('previewUnsaved')}{/if}</span>
           <p class="hint">{t('previewNoBooking')}</p>
           {#key `${previewOffers.join(',')}|${lang}`}
-            <Widget {api} venue={venueId} {lang} theme={cfg.theme.mode || 'light'} offers={previewOffers.join(',')} fetch={previewFetch} />
+            <Widget {api} venue={venueId} lang={ownLang} theme={cfg.theme.mode || 'light'} offers={previewOffers.join(',')} fetch={previewFetch} texts={cfg.theme.texts || {}} />
           {/key}
         </div>
       </div>
@@ -1097,4 +1134,10 @@
   .preset .sw { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 64px; height: 34px; padding: 0 7px; border: 1px solid; box-sizing: border-box; }
   .preset .sw b { font-size: 0.95rem; }
   .preset .sw i { width: 18px; height: 12px; border-radius: 4px; }
+  .owntexts { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 12px; margin: 10px 0; display: flex; flex-direction: column; gap: 8px; }
+  .owntexts legend { font-weight: 600; padding: 0 4px; }
+  .owntexts .hint { margin: 0; }
+  .langtabs { display: flex; gap: 4px; }
+  .langtabs button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 3px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+  .langtabs button.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-ink); }
 </style>

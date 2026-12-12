@@ -1310,5 +1310,16 @@
   "preset_warm": "Warm",
   "preset_kids": "Kids",
   "preset_fresh": "Fresh",
-  "preset_elegant": "Elegant"
+  "preset_elegant": "Elegant",
+  "ownTexts": "Own texts",
+  "ownTextsHint": "Word the widget your way, per language. Empty fields keep the standard text shown in grey.",
+  "ownText_title": "Heading",
+  "ownText_chooseOffer": "Question above the offers",
+  "ownText_book": "Booking button",
+  "ownText_note": "Note above the button (e.g. please arrive 10 minutes early)",
+  "ownText_doneTitle": "Heading after booking",
+  "ownText_thanks": "Line after booking",
+  "ownTextEmpty": "Not shown when empty",
+  "cfg_widget_text": "Unknown widget text \"{key}\" or language.",
+  "cfg_widget_text_long": "Widget text \"{key}\" ({lang}) is too long (at most {max} characters) or contains < or >."
 }
