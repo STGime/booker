@@ -10,7 +10,9 @@ export function checkQuery(f, offers) {
   if (!o.durations.includes(Number(f.duration))) return null;
   const hh = String(Math.floor(f.start / 60)).padStart(2, '0');
   const mm = String(f.start % 60).padStart(2, '0');
-  return { offer: o.id, guests: String(g), date: f.date, duration: String(Number(f.duration)), start: `${hh}:${mm}` };
+  const q = { offer: o.id, guests: String(g), date: f.date, duration: String(Number(f.duration)), start: `${hh}:${mm}` };
+  if (f.resources?.length) q.resources = f.resources.join(','); // chosen by hand in a new booking
+  return q;
 }
 
 // "Lane 3 + 4 · Table 2": the resources of a possible booking, by type in

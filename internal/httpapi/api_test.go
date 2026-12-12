@@ -1089,4 +1089,11 @@ func TestQuickCheck(t *testing.T) {
 	if code := call(t, "GET", adm+q, "", nil, nil); code != 401 {
 		t.Fatalf("no sign-in: %d", code)
 	}
+	// lanes chosen by hand: the answer uses exactly those
+	if code := call(t, "GET", adm+q+"&resources=lane-3,lane-4", "secret", nil, &res); code != 200 || !res.Fits || strings.Join(res.Option.Resources, ",") != "lane-3,lane-4" {
+		t.Fatalf("chosen lanes: %d %+v", code, res.Option)
+	}
+	if code := call(t, "GET", adm+q+"&resources=nope", "secret", nil, nil); code != 400 {
+		t.Fatalf("unknown resource: %d", code)
+	}
 }

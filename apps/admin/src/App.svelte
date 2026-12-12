@@ -18,6 +18,7 @@
   import TimeInput from './TimeInput.svelte';
   import WeekStrip from './WeekStrip.svelte';
   import QuickCheck from './QuickCheck.svelte';
+  import { checkQuery, resourcesText, slotAt } from './lib/quickcheck.js';
   import GuestSearch from './GuestSearch.svelte';
   import AppMenu from './AppMenu.svelte';
   import { openDate } from './lib/pwa.js';
@@ -310,6 +311,27 @@
     const start = Math.max(minute == null ? rng.from : Math.floor(minute / step) * step, earliest);
     panel = { kind: 'booking', offer: offer.id, guests: Math.max(offer.minGuests, 2), duration: offer.durations[0], start, name: '', phone: '', email: '', notes: '', fields: {}, resources: [], repeat: '', every: 1, ends: 'count', count: 10, until: '', check: null, notify: true, seriesId: crypto.randomUUID?.() || `s${Date.now()}${Math.random().toString(36).slice(2)}`, error: '' };
   }
+
+  // New booking: whether it fits, checked while staff fill in the form
+  // (series have their own check).
+  let live = $state(null);
+  let liveSeq = 0;
+  const liveQuery = $derived(panel?.kind === 'booking' && !panel.repeat && venue
+    ? checkQuery({ offer: panel.offer, guests: panel.guests, date, start: panel.start, duration: panel.duration, resources: panel.resources }, venue.offers) : null);
+  $effect(() => {
+    const q = liveQuery;
+    const n = ++liveSeq;
+    if (!q) { live = null; return; }
+    const timer = setTimeout(async () => {
+      try {
+        const r = await c.check(q);
+        if (n === liveSeq) live = { key: JSON.stringify(q), ...r };
+      } catch (err) {
+        if (n === liveSeq) live = { key: JSON.stringify(q), error: errText(err) };
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  });
 
   // Book from the quick check: open that day and the new booking with the
   // offer, party, time and resources filled in.
@@ -903,6 +925,25 @@
             </label>
           </div>
           <label>{t('start')} <TimeInput bind:value={panel.start} {fmt} label={t('start')} invalidText={t('invalidTime')} /></label>
+          {#if liveQuery}
+            <div class="live" role="status" aria-live="polite">
+              {#if !live || live.key !== JSON.stringify(liveQuery)}
+                <span class="lmuted">{t('qcChecking')}</span>
+              {:else if live.error}
+                <span class="lno">{live.error}</span>
+              {:else if live.fits}
+                <span class="lyes">✓ {t('liveFits', { what: resourcesText(slotAt(live.option, tz).resources, venue, name) })}</span>
+              {:else}
+                <span class="lno">✕ {live.open ? t('qcNotAt', { time: tf(panel.start) }) : t('qcClosed')}</span>
+                {#each live.sameDay as o}
+                  {@const s = slotAt(o, tz)}
+                  <button type="button" class="lchip" title={resourcesText(s.resources, venue, name)} onclick={() => (panel.start = s.start)}>{tf(s.start)}</button>
+                {:else}
+                  {#if live.open}<span class="lmuted">{t('qcNoneDay')}</span>{/if}
+                {/each}
+              {/if}
+            </div>
+          {/if}
           <GuestSearch client={c} {t} bind:value={panel.name} label={t('name')} dateText={(iso) => fmtDate(todayIn(tz, new Date(iso)))}
             onpick={(g) => { panel.phone = g.phone || panel.phone; panel.email = g.email || panel.email; panel.known = g; }} />
           {#if panel.known && panel.known.name === panel.name}
@@ -1293,6 +1334,11 @@
   .cap.full { background: #fdecea; color: #b3261e; }
   .fitmark { position: absolute; bottom: 0; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #2e9e5b; box-shadow: 0 0 0 2px var(--card); }
   .fitmark.inline { position: static; display: inline-block; margin: 0 2px 0 0; vertical-align: 0; }
+  .live { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.85rem; margin: -2px 0 4px; }
+  .lyes { color: var(--ok); font-weight: 600; }
+  .lno { color: var(--bad); font-weight: 600; }
+  .lmuted { color: var(--muted); }
+  .lchip { border: 1px solid var(--line); background: var(--primary-soft); color: var(--primary-ink); border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 0.85rem; cursor: pointer; min-height: 0; }
   .qcnote { margin: 0 0 6px; font-size: 0.85rem; color: var(--muted); }
   .label { font-size: 0.85rem; display: flex; align-items: center; position: sticky; left: 0; z-index: 2; background: #fff; overflow: hidden; }
   .label small { color: var(--muted); white-space: nowrap; }

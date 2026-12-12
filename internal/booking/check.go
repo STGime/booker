@@ -27,7 +27,8 @@ type CheckResult struct {
 }
 
 // Check answers whether the query fits at minute `start` of its date (staff
-// channel: online-only rules don't apply) and, either way, the nearest
+// channel: online-only rules don't apply; q.Exact: resources staff chose)
+// and, either way, the nearest
 // other times that day and the same time on the next days.
 func (s *Service) Check(ctx context.Context, venueID string, q engine.Query, start engine.Minutes) (CheckResult, error) {
 	if start < 0 || start >= 24*60 {
@@ -40,6 +41,11 @@ func (s *Service) Check(ctx context.Context, venueID string, q engine.Query, sta
 	first, err := time.ParseInLocation("2006-01-02", q.Date, e.Location())
 	if err != nil {
 		return CheckResult{}, engine.ErrDate
+	}
+	if o, ok := e.Offer(q.OfferID); ok && len(q.Exact) > 0 {
+		if err := checkResources(e, o, q.Exact); err != nil {
+			return CheckResult{}, err
+		}
 	}
 	q.Channel, q.Now = engine.Staff, s.Now()
 	from, _, err := dayRange(e, q.Date)

@@ -676,6 +676,15 @@
        "pattern": "^[0-2][0-9]:[0-5][0-9]$"
       },
       "description": "time of day, HH:MM"
+     },
+     {
+      "name": "resources",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "comma-separated resource ids staff chose (e.g. lane-3,lane-4): the booking must use them"
      }
     ],
     "security": [

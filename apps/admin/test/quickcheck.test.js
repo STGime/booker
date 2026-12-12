@@ -19,6 +19,8 @@ describe('quick check', () => {
     expect(checkQuery({ ...f, duration: 45 }, offers)).toBeNull();
     expect(checkQuery({ ...f, offer: 'x' }, offers)).toBeNull();
     expect(checkQuery({ ...f, date: '' }, offers)).toBeNull();
+    expect(checkQuery({ ...f, resources: ['l3', 'l4'] }, offers).resources).toBe('l3,l4');
+    expect(checkQuery({ ...f, resources: [] }, offers)).not.toHaveProperty('resources');
   });
   it('names the resources by type in the venue order', () => {
     expect(resourcesText(['t2', 'l4', 'l3'], venue, name)).toBe('Lane 3 + 4 · Table 2');
