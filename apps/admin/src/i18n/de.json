@@ -1303,7 +1303,7 @@
   "qcMarksNote": "Schnellprüfung: {n} Personen für {offer} passen bei den grünen Punkten.",
   "liveFits": "Frei: {what}",
   "themePresets": "Mit einem Stil beginnen",
-  "themePresetsHint": "Ein Klick setzt Farben, Ecken und Schrift zusammen; jedes Detail lässt sich darunter ändern. Gespeichert wird erst, wenn Sie die Einstellungen speichern.",
+  "themePresetsHint": "Ein Klick setzt Farben, Ecken und Schrift zusammen; jedes Detail lässt sich darunter ändern. Gespeichert wird erst, wenn du die Einstellungen speicherst.",
   "preset_standard": "Standard",
   "preset_neon": "Schwarzlicht",
   "preset_minimal": "Minimal",
