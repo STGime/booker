@@ -467,8 +467,39 @@ describe('own widget texts', () => {
   });
   it('the admin preview shows draft texts before saving', async () => {
     const { f } = api();
-    mount(Widget, { target: document.body, props: { api: 'https://api.example', venue: 'v', fetch: f, texts: { title: { en: 'Draft title' } } } });
+    mount(Widget, { target: document.body, props: { api: 'https://api.example', venue: 'v', fetch: f, draft: { texts: { title: { en: 'Draft title' } } } } });
     await settle();
     expect(document.querySelector('header h2').textContent).toContain('Draft title');
+  });
+});
+
+describe('pictures', () => {
+  it('shows the logo and offer photos from the API, never other addresses', async () => {
+    venue.theme = { logo: '0123456789abcdef0123.png' };
+    venue.offers[0].picture = '0123456789abcdef0123.jpg';
+    try {
+      const { f } = api();
+      mount(Widget, { target: document.body, props: { api: 'https://api.example/', venue: 'v', fetch: f } });
+      await settle();
+      expect(document.querySelector('img.logo').getAttribute('src')).toBe('https://api.example/v1/venues/v/pictures/0123456789abcdef0123.png');
+      expect(document.querySelector('img.logo').getAttribute('alt')).toBe('Test Venue');
+      expect(document.querySelector('.offer img.ophoto').getAttribute('src')).toBe('https://api.example/v1/venues/v/pictures/0123456789abcdef0123.jpg');
+      document.body.innerHTML = '';
+      venue.theme = { logo: 'https://evil.example/x.png' };
+      venue.offers[0].picture = '../x.jpg';
+      mount(Widget, { target: document.body, props: { api: 'https://api.example', venue: 'v', fetch: f } });
+      await settle();
+      expect(document.querySelector('img')).toBeNull();
+    } finally {
+      delete venue.theme;
+      delete venue.offers[0].picture;
+    }
+  });
+  it('the admin preview shows a draft logo and photo before saving', async () => {
+    const { f } = api();
+    mount(Widget, { target: document.body, props: { api: 'https://api.example', venue: 'v', fetch: f, draft: { logo: 'aaaaaaaaaaaaaaaaaaaa.png', pictures: { 'kids-party': 'bbbbbbbbbbbbbbbbbbbb.jpg' } } } });
+    await settle();
+    expect(document.querySelector('img.logo').getAttribute('src')).toContain('aaaaaaaaaaaaaaaaaaaa.png');
+    expect(document.querySelector('.ophoto').getAttribute('src')).toContain('bbbbbbbbbbbbbbbbbbbb.jpg');
   });
 });

@@ -1329,5 +1329,16 @@
   "embedShowHint_button": "Ein „Jetzt buchen“-Knopf dort, wo du den Code einfügst; er öffnet die Buchung in einem Fenster.",
   "embedShow_floating": "Schwebender Knopf",
   "embedShowHint_floating": "Ein runder Knopf unten rechts auf jeder Seite mit dem Code, immer erreichbar.",
-  "embedDevMode": "Zeigt statt des ganzen Widgets einen Knopf (in der Seite oder unten rechts schwebend), der die Buchung in einem Fenster öffnet; label legt den Knopftext fest (Standard: deine eigene Überschrift, sonst „Jetzt buchen“)."
+  "embedDevMode": "Zeigt statt des ganzen Widgets einen Knopf (in der Seite oder unten rechts schwebend), der die Buchung in einem Fenster öffnet; label legt den Knopftext fest (Standard: deine eigene Überschrift, sonst „Jetzt buchen“).",
+  "widgetLogo": "Logo",
+  "widgetLogoHint": "Erscheint oben im Widget. JPEG, PNG oder WebP; ein PNG mit durchsichtigem Hintergrund sieht am besten aus.",
+  "offerPhoto": "Foto",
+  "offerPhotoHint": "Erscheint auf der Karte des Angebots im Widget (auf 16:9 zugeschnitten). JPEG, PNG oder WebP bis 10 MB; wir verkleinern es und entfernen Standortdaten.",
+  "pictureUpload": "Bild hochladen",
+  "pictureReplace": "Ersetzen",
+  "pictureUploading": "Wird hochgeladen…",
+  "pictureFailed": "Das Bild konnte nicht hochgeladen werden. Bitte versuch es noch einmal.",
+  "cfg_picture": "Ein Bild fehlt oder ist ungültig: bitte lade es noch einmal hoch.",
+  "pictureTooLarge": "Das Bild ist zu groß: höchstens 10 MB.",
+  "pictureNotUsable": "Diese Datei geht nicht: lade ein JPEG-, PNG- oder WebP-Bild hoch (höchstens 40 Megapixel; bis zu 60 Bilder pro Standort)."
 }

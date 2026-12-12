@@ -3,12 +3,13 @@
   import { client, ApiError } from './lib/api.js';
   import { pickLang, t as translate, languages, ownText } from './lib/i18n.js';
   import { themeStyle } from './lib/theme.js';
+  import { pictureUrl } from './lib/api.js';
   import { money, time, day, today, durationKey, phoneOk } from './lib/format.js';
   import { readLink, linkFor } from './lib/manage.js';
   import { solve } from './lib/robot.js';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
 
-  let { api = '', venue = '', lang = '', offer: preselect = '', offers: offerFilter = '', theme = '', texts: draftTexts = null, booking: bookingAttr = '', token: tokenAttr = '', fetch: fetchImpl = undefined } = $props();
+  let { api = '', venue = '', lang = '', offer: preselect = '', offers: offerFilter = '', theme = '', draft = null, booking: bookingAttr = '', token: tokenAttr = '', fetch: fetchImpl = undefined } = $props();
 
   const c = $derived(client(api, venue, fetchImpl));
 
@@ -78,8 +79,12 @@
   let reqSeq = 0;
 
   const t = (key, vars) => translate(currentLang, key, vars);
-  // the venue's own wording (the admin preview passes its unsaved draft)
-  const own = (key) => ownText(draftTexts || v?.theme?.texts, key, currentLang);
+  // the venue's own wording and pictures; the admin preview passes its
+  // unsaved draft ({ texts, logo, pictures: { offerId: pictureId } })
+  const own = (key) => ownText(draft ? draft.texts : v?.theme?.texts, key, currentLang);
+  const logo = $derived(draft ? draft.logo : v?.theme?.logo);
+  const offerPicture = (o) => (draft?.pictures ? draft.pictures[o.id] : o.picture);
+  const picUrl = (id) => pictureUrl(api, venue, id);
   const dateLabels = $derived({ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), prevDay: t('prevDay'), nextDay: t('nextDay'), invalid: t('invalidDate') });
   const offer = $derived(v?.offers.find((o) => o.id === offerId));
   const categories = $derived(offer?.price.categories || []);
@@ -588,6 +593,7 @@
     <p class="error">{t('error')}</p>
   {:else}
     <header>
+      {#if picUrl(logo)}<img class="logo" src={picUrl(logo)} alt={v.name} />{/if}
       <h2>{own('title') || t('title')} <span class="venue">{v.name}</span></h2>
       {#if name(v.description)}<p class="about">{name(v.description)}</p>{/if}
       <label class="lang">
@@ -657,7 +663,8 @@
         <h3>{own('chooseOffer') || t('chooseOffer')}</h3>
         <div class="offers" role="radiogroup">
           {#each v.offers as o}
-            <button type="button" role="radio" aria-checked={o.id === offerId} class="offer" class:active={o.id === offerId} onclick={() => selectOffer(o.id)}>
+            <button type="button" role="radio" aria-checked={o.id === offerId} class="offer" class:active={o.id === offerId} class:pictured={!!picUrl(offerPicture(o))} onclick={() => selectOffer(o.id)}>
+              {#if picUrl(offerPicture(o))}<img class="ophoto" src={picUrl(offerPicture(o))} alt="" loading="lazy" />{/if}
               <span class="oname">{name(o.name)}</span>
               {#if o.durations?.length}<span class="muted">{durations(o)}</span>{/if}
               {#if o.price.categories?.length}<span class="muted">{t('fromPerPerson', { price: money(Math.min(...o.price.categories.map((c) => c.perPerson)), currentLang) })}</span>
@@ -1116,4 +1123,9 @@
   .find .link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
   .ownnote { margin: 4px 0 10px; font-size: 0.9em; color: var(--_fg); opacity: 0.85; white-space: pre-line; }
   .ownthanks { white-space: pre-line; }
+  /* its own line above the heading, left-aligned, never taller than 56px */
+  header:has(.logo) { flex-wrap: wrap; }
+  .logo { display: block; flex: 0 0 100%; width: 100%; height: 56px; object-fit: contain; object-position: left center; margin: 0 0 8px; }
+  .offer.pictured { padding-top: 0; overflow: hidden; }
+  .ophoto { display: block; width: calc(100% + 2 * var(--_pad, 12px)); margin: 0 calc(-1 * var(--_pad, 12px)) 8px; aspect-ratio: 16 / 9; object-fit: cover; background: var(--_line); }
 </style>

@@ -163,9 +163,11 @@ func (rq Requirement) typeIDs() []string {
 
 // Offer is what a guest books: a package of resource requirements.
 type Offer struct {
-	ID           string        `json:"id"`
-	Name         I18n          `json:"name"`
-	Description  I18n          `json:"description,omitempty"`
+	ID          string `json:"id"`
+	Name        I18n   `json:"name"`
+	Description I18n   `json:"description,omitempty"`
+	// Picture: a photo shown in the widget (an uploaded picture's id).
+	Picture      string        `json:"picture,omitempty"`
 	Requirements []Requirement `json:"requirements"`
 	// Durations the guest may choose, in minutes (e.g. 60, 120).
 	Durations []Minutes `json:"durations"`
@@ -447,6 +449,8 @@ type Theme struct {
 	Radius *int `json:"radius,omitempty"`
 	// Font: one of ThemeFonts; "inherit" uses the venue site's font.
 	Font string `json:"font,omitempty"`
+	// Logo: shown in the widget's header (an uploaded picture's id).
+	Logo string `json:"logo,omitempty"`
 	// Texts: the venue's own wording for some widget texts, per language
 	// (WidgetTexts; a language left out keeps the widget's default).
 	Texts map[string]I18n `json:"texts,omitempty"`
@@ -476,6 +480,9 @@ func (t Theme) validate() error {
 	if t.Font != "" && !slices.Contains(ThemeFonts, t.Font) {
 		return cfgErr("theme_font", A{"font": t.Font})
 	}
+	if t.Logo != "" && !PictureID(t.Logo) {
+		return cfgErr("picture", A{"id": t.Logo})
+	}
 	for key, byLang := range t.Texts {
 		max, ok := WidgetTexts[key]
 		if !ok {
@@ -491,6 +498,35 @@ func (t Theme) validate() error {
 		}
 	}
 	return nil
+}
+
+// PictureID: the id of an uploaded picture (20 hex characters and .jpg or
+// .png, as booking.AddPicture gives them); nothing else can be a picture.
+func PictureID(id string) bool {
+	base, ext, ok := strings.Cut(id, ".")
+	if !ok || (ext != "jpg" && ext != "png") || len(base) != 20 {
+		return false
+	}
+	for _, r := range base {
+		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// PictureIDs: every picture the config uses (logo, offer photos).
+func (v Venue) PictureIDs() []string {
+	var out []string
+	if v.Theme.Logo != "" {
+		out = append(out, v.Theme.Logo)
+	}
+	for _, o := range v.Offers {
+		if o.Picture != "" {
+			out = append(out, o.Picture)
+		}
+	}
+	return out
 }
 
 // hexColor: "#rrggbb" only, so the value is safe to put into CSS.
@@ -550,7 +586,7 @@ var ConfigErrorCodes = []string{"time_zone", "assistant_max", "time_format", "in
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
 	"negative_price", "unit_type", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy", "policy_fixed",
-	"theme_mode", "theme_color", "theme_radius", "theme_font", "widget_text", "widget_text_long",
+	"theme_mode", "theme_color", "theme_radius", "theme_font", "widget_text", "widget_text_long", "picture",
 	"email_address", "email_look", "manage_url", "reminder_hours", "email_kind", "email_template",
 	"thank_you_hours", "summary_hour", "review_url", "contact", "website",
 	"seats_missing", "seats_too_few", "max_guests_at_once", "seats_range", "seats_pool", "count_mixed", "combo_invalid", "combo_table", "seats_too_few_combo", "industry", "description", "newsletter_text"}
@@ -714,6 +750,9 @@ func (v *Venue) Validate() error {
 		offerIDs[o.ID] = true
 		if err := o.OnlineOff.validate(o.ID); err != nil {
 			return err
+		}
+		if o.Picture != "" && !PictureID(o.Picture) {
+			return cfgErr("picture", A{"offer": o.ID, "id": o.Picture})
 		}
 		if len(o.Durations) == 0 {
 			return cfgErr("no_durations", A{"offer": o.ID})

@@ -183,6 +183,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/openapi.json", a.openapi)
 	a.cpRoutes(m) // CentralPlanner-shaped /api/… (cpcompat.go)
 	m.HandleFunc("GET /v1/venues/{venue}", a.venue)
+	m.HandleFunc("GET /v1/venues/{venue}/pictures/{pic}", a.picture)
 	m.HandleFunc("GET /v1/venues/{venue}/availability", a.open(a.availability))
 	m.HandleFunc("GET /v1/venues/{venue}/availability/range", a.open(a.availabilityRange))
 	m.HandleFunc("GET /v1/docs", a.docs)
@@ -254,6 +255,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/admin/venues/{venue}/day", a.view(a.day))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/load", a.view(a.dayLoads))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/check", a.view(a.quickCheck))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/pictures", a.admin(a.addPicture))
 	m.HandleFunc("GET /v1/admin/venues/{venue}/config", a.view(a.getConfig))
 	m.HandleFunc("PUT /v1/admin/venues/{venue}/config", a.admin(a.putConfig))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/config/validate", a.admin(a.validateConfig))
@@ -355,7 +357,7 @@ func uploadRoute(r *http.Request) bool {
 	}
 	p := strings.Split(strings.TrimPrefix(r.URL.Path, "/v1/admin/"), "/")
 	return strings.HasPrefix(r.URL.Path, "/v1/admin/") &&
-		(len(p) == 3 && (p[0] == "bookings" && p[2] == "attachments" || p[0] == "venues" && p[2] == "restore") ||
+		(len(p) == 3 && (p[0] == "bookings" && p[2] == "attachments" || p[0] == "venues" && (p[2] == "restore" || p[2] == "pictures")) ||
 			len(p) == 4 && p[0] == "venues" && (p[2] == "guests" || p[2] == "bookings") && p[3] == "import")
 }
 
@@ -1500,42 +1502,86 @@ func (a *API) attachments(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"attachments": as})
 }
 
-// addAttachment takes one file as multipart/form-data field "file".
-func (a *API) addAttachment(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, booking.MaxAttachmentSize+1<<20)
+// readUpload reads one file sent as multipart/form-data field "file", at
+// most max bytes; on failure it has answered and ok is false.
+func readUpload(w http.ResponseWriter, r *http.Request, max int64) (data []byte, filename string, ok bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, max+1<<20)
+	tooLarge := func() {
+		writeJSON(w, 413, apiError{Code: "invalid_request", Message: fmt.Sprintf("files can be at most %d MB", max>>20)})
+	}
 	// parts beyond 1 MB go to a temp file instead of memory
 	if err := r.ParseMultipartForm(1 << 20); err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			writeJSON(w, 413, apiError{Code: "invalid_request", Message: fmt.Sprintf("files can be at most %d MB", booking.MaxAttachmentSize>>20)})
-			return
+			tooLarge()
+			return nil, "", false
 		}
 		bad(w, "send the file as multipart/form-data field \"file\"")
-		return
+		return nil, "", false
 	}
 	defer r.MultipartForm.RemoveAll()
 	f, hdr, err := r.FormFile("file")
 	if err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			writeJSON(w, 413, apiError{Code: "invalid_request", Message: fmt.Sprintf("files can be at most %d MB", booking.MaxAttachmentSize>>20)})
-			return
+			tooLarge()
+			return nil, "", false
 		}
 		bad(w, "send the file as multipart/form-data field \"file\"")
-		return
+		return nil, "", false
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, booking.MaxAttachmentSize+1))
+	data, err = io.ReadAll(io.LimitReader(f, max+1))
 	if err != nil {
 		bad(w, "could not read the file")
+		return nil, "", false
+	}
+	return data, hdr.Filename, true
+}
+
+// addAttachment takes one file as multipart/form-data field "file".
+func (a *API) addAttachment(w http.ResponseWriter, r *http.Request) {
+	data, name, ok := readUpload(w, r, booking.MaxAttachmentSize)
+	if !ok {
 		return
 	}
-	at, err := a.svc.AddAttachment(r.Context(), r.PathValue("id"), hdr.Filename, data)
+	at, err := a.svc.AddAttachment(r.Context(), r.PathValue("id"), name, data)
 	if err != nil {
 		fail(w, err)
 		return
 	}
 	writeJSON(w, 201, at)
+}
+
+// addPicture: a logo or offer photo for the widget (multipart field "file");
+// answers its id for the settings.
+func (a *API) addPicture(w http.ResponseWriter, r *http.Request) {
+	data, _, ok := readUpload(w, r, booking.MaxPictureUpload)
+	if !ok {
+		return
+	}
+	id, err := a.svc.AddPicture(r.Context(), r.PathValue("venue"), data)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 201, map[string]string{"id": id})
+}
+
+// picture: a venue's picture for the widget. Ids never change content, so
+// browsers and proxies may keep it for a year.
+func (a *API) picture(w http.ResponseWriter, r *http.Request) {
+	data, ct, err := a.svc.Picture(r.Context(), r.PathValue("venue"), r.PathValue("pic"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	w.Header().Set("Cross-Origin-Resource-Policy", "cross-origin")
+	_, _ = w.Write(data)
 }
 
 func (a *API) downloadAttachment(w http.ResponseWriter, r *http.Request) {

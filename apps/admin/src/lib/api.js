@@ -125,6 +125,16 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     },
     emailImageURL: (name) => `${root}/v1/venues/${encodeURIComponent(venue)}/email-image/${encodeURIComponent(name)}`,
     emailTest: (draft) => req('POST', `${v}/emails/test`, draft),
+    // a logo or offer photo for the widget; answers { id }
+    uploadPicture: async (file) => {
+      const fd = new FormData();
+      fd.append('file', file, file.name);
+      const res = await authed(`${v}/pictures`, { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(res.status, data);
+      return data;
+    },
+    pictureURL: (id) => `${root}/v1/venues/${encodeURIComponent(venue)}/pictures/${encodeURIComponent(id)}`,
     attachments: (id) => req('GET', `${a}/bookings/${encodeURIComponent(id)}/attachments`).then((d) => d.attachments),
     attach: async (id, file) => {
       const fd = new FormData();

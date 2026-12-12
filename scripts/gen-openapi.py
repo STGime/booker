@@ -27,6 +27,7 @@ ERROR_CODES = ["unconfirmed_account", "too_soon", "unauthorized", "rate_limited"
                "invalid_date", "invalid_selection", "invalid_seating", "invalid_fields", "invalid_request", "invalid_config", "config_conflict", "block_overlap", "forbidden",
                "wrong_state", "busy", "too_late", "not_online", "future_bookings", "transfers_outstanding", "file_type", "invalid_backup", "last_owner", "too_many_venues", "guest_exists", "not_contact_export", "not_booking_export", "payment_required", "venue_paused", "billing_offline", "invalid_vat_id", "announcement", "too_many_threads", "access_reason_required", "no_account", "too_large", "not_an_image", "image_size", "too_many_images", "demo", "unauthorized", "account_suspended", "email_not_confirmed", "internal"]
 HEX = {**S, "pattern": "^#[0-9a-fA-F]{6}$"}
+PICTURE = {**S, "pattern": "^[0-9a-f]{20}\\.(jpg|png)$", "description": "an uploaded picture (POST /v1/admin/venues/{venue}/pictures); shown from GET /v1/venues/{venue}/pictures/{pic}"}
 SLOTS = obj({"slots": arr({"$ref": "#/components/schemas/Slot"})})
 
 schemas = {
@@ -42,10 +43,10 @@ schemas = {
                   "description": "not bookable online (the team can still book it); not shown to guests"},
     "Theme": obj({"mode": {**S, "enum": ["light", "dark"]}, "primary": HEX, "onPrimary": HEX, "background": HEX,
                   "text": HEX, "surface": HEX, "line": HEX, "radius": {"type": "integer", "minimum": 0, "maximum": 24},
-                  "font": {**S, "enum": ["system", "inherit", "serif", "rounded", "mono"]},
+                  "font": {**S, "enum": ["system", "inherit", "serif", "rounded", "mono"]}, "logo": PICTURE,
                   "texts": {"type": "object", "description": "the venue's own widget texts per language (empty = the widget's default); keys and maximum lengths: title 60, chooseOffer 120, book 40, note 300, doneTitle 80, thanks 300; no < or >",
                       "properties": {k: I18N for k in ["title", "chooseOffer", "book", "note", "doneTitle", "thanks"]}, "additionalProperties": False}}),
-    "Offer": obj({"id": S, "name": I18N, "description": I18N,
+    "Offer": obj({"id": S, "name": I18N, "description": I18N, "picture": PICTURE,
                   "requirements": arr(obj({"typeId": S, "count": {"type": "object", "description": "fixed count ({fixed}), one per n guests ({perGuests, max}) or tables by seats ({bySeats: true}: the fewest free tables, preferably neighbours, whose seats fit the group)"},
                                            "offset": {**I, "description": "minutes after the booking start"}, "duration": {**I, "description": "0 = the booking's duration"},
                                            "alternatives": {**arr(S), "maxItems": 5, "description": "other resource types that can serve this part (same start grid, unit and kind); guests may choose with seating"}})),
@@ -224,6 +225,11 @@ paths = {
     "/v1/docs/{file}": {"get": op("system", "The page's script and style", [{"name": "file", "in": "path", "required": True, "schema": S}],
         resp={"200": {"description": "file"}})},
     "/v1/venues/{venue}": {"get": op("widget", "Venue, offers and widget theme", [P_VENUE], resp=ok(ref("Venue")))},
+    "/v1/venues/{venue}/pictures/{pic}": {"get": op("widget", "A logo or offer photo (JPEG or PNG; cached for a year, ids never change content)", [P_VENUE, {"name": "pic", "in": "path", "required": True, "schema": PICTURE}],
+        resp={"200": {"description": "the picture", "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}, "image/png": {"schema": {"type": "string", "format": "binary"}}}}, "404": {"description": "no such picture"}})},
+    "/v1/admin/venues/{venue}/pictures": {"post": op("admin", "Upload a logo or offer photo (JPEG, PNG or WebP, max 10 MB, 40 megapixels); answers its id for theme.logo or an offer's picture", [P_VENUE],
+        {"required": True, "content": {"multipart/form-data": {"schema": obj({"file": {"type": "string", "format": "binary"}}, ["file"])}}},
+        ok(obj({"id": PICTURE}), "201"), admin=True, desc="The picture is drawn anew (no metadata kept), at most 1600 px wide or high, stored as JPEG or, with transparency, PNG. Uploads no saved settings use are removed after a day; at most 60 per venue.")},
     "/v1/venues/{venue}/availability/range": {"get": op("widget", "Bookable start times for several days (at most 14)",
         [P_VENUE, *[p for p in SEARCH if p["name"] != "date"], q("from", DATE, True, "first date"), q("to", DATE, True, "last date (included)")],
         resp=ok(obj({"days": arr(obj({"date": DATE, "slots": arr(ref("Slot"))}))})))},

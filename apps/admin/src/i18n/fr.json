@@ -1329,5 +1329,16 @@
   "embedShowHint_button": "Un bouton « Réserver » à l’endroit où vous collez le code ; il ouvre la réservation dans une fenêtre.",
   "embedShow_floating": "Bouton flottant",
   "embedShowHint_floating": "Un bouton rond en bas à droite de chaque page qui contient le code, toujours à portée de main.",
-  "embedDevMode": "Affiche un bouton au lieu du widget complet (dans la page ou flottant en bas à droite) qui ouvre la réservation dans une fenêtre ; label définit le texte du bouton (par défaut : votre propre titre, sinon « Réserver »)."
+  "embedDevMode": "Affiche un bouton au lieu du widget complet (dans la page ou flottant en bas à droite) qui ouvre la réservation dans une fenêtre ; label définit le texte du bouton (par défaut : votre propre titre, sinon « Réserver »).",
+  "widgetLogo": "Logo",
+  "widgetLogoHint": "Affiché en haut du widget. JPEG, PNG ou WebP ; un PNG à fond transparent rend le mieux.",
+  "offerPhoto": "Photo",
+  "offerPhotoHint": "Affichée sur la carte de l’offre dans le widget (recadrée en 16:9). JPEG, PNG ou WebP jusqu’à 10 Mo ; nous la réduisons et supprimons les données de localisation.",
+  "pictureUpload": "Téléverser une image",
+  "pictureReplace": "Remplacer",
+  "pictureUploading": "Téléversement…",
+  "pictureFailed": "L’image n’a pas pu être téléversée. Veuillez réessayer.",
+  "cfg_picture": "Une image manque ou n’est pas valide : veuillez la téléverser à nouveau.",
+  "pictureTooLarge": "L’image est trop lourde : 10 Mo au plus.",
+  "pictureNotUsable": "Ce fichier ne peut pas être utilisé : téléversez une image JPEG, PNG ou WebP (40 mégapixels au plus ; jusqu’à 60 images par établissement)."
 }
