@@ -125,5 +125,6 @@
   "changeOffline": "Modifications uniquement en contactant l'établissement.",
   "cancelOffline": "Annulation uniquement en contactant l'établissement.",
   "notOnline": "Ce n'est pas possible en ligne. Veuillez contacter l'établissement.",
-  "colon": " :"
+  "colon": " :",
+  "close": "Fermer"
 }

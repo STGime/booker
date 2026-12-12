@@ -2,6 +2,7 @@
   import { tick } from 'svelte';
   import { client, ApiError } from './lib/api.js';
   import { pickLang, t as translate, languages, ownText } from './lib/i18n.js';
+  import { themeStyle } from './lib/theme.js';
   import { money, time, day, today, durationKey, phoneOk } from './lib/format.js';
   import { readLink, linkFor } from './lib/manage.js';
   import { solve } from './lib/robot.js';
@@ -99,29 +100,8 @@
 
   // The venue's theme (from its settings) as CSS defaults; CSS variables set
   // on the element by the page still win.
-  const FONTS = {
-    system: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-    inherit: 'inherit',
-    serif: "Georgia, 'Times New Roman', serif",
-    rounded: "ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif",
-    mono: "ui-monospace, 'SFMono-Regular', Menlo, monospace",
-  };
-  const hex = (c) => (/^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '');
   const mode = $derived(theme || v?.theme?.mode || 'light');
-  const venueStyle = $derived.by(() => {
-    const th = v?.theme || {};
-    // the venue's colours were chosen for its mode: if the page forces the
-    // other mode, use that mode's defaults instead
-    const own = mode === (th.mode || 'light');
-    const col = (c) => (own ? hex(c) : '');
-    const vars = {
-      '--v-primary': col(th.primary), '--v-on-primary': col(th.onPrimary), '--v-bg': col(th.background),
-      '--v-fg': col(th.text), '--v-surface': col(th.surface), '--v-line': col(th.line),
-      '--v-radius': Number.isInteger(th.radius) && th.radius >= 0 && th.radius <= 24 ? `${th.radius}px` : '',
-      '--v-font': Object.hasOwn(FONTS, th.font || '') ? FONTS[th.font] : '',
-    };
-    return Object.entries(vars).filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`).join('; ');
-  });
+  const venueStyle = $derived(themeStyle(v?.theme || {}, mode));
 
   // The manage link: attributes, else #booking=…&token=… on the page.
   function manageParams() {
@@ -1134,6 +1114,6 @@
   @media (max-width: 420px) { .w { padding: 14px; } .row { gap: 10px; } }
   .find { margin-top: 18px; font-size: 0.92rem; }
   .find .link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
-  .ownnote { margin: 4px 0 10px; font-size: 0.9em; color: var(--w-fg); opacity: 0.85; white-space: pre-line; }
+  .ownnote { margin: 4px 0 10px; font-size: 0.9em; color: var(--_fg); opacity: 0.85; white-space: pre-line; }
   .ownthanks { white-space: pre-line; }
 </style>

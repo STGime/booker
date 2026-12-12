@@ -1321,5 +1321,13 @@
   "ownText_thanks": "Ligne après la réservation",
   "ownTextEmpty": "Rien n’est affiché si vide",
   "cfg_widget_text": "Texte du widget « {key} » ou langue inconnus.",
-  "cfg_widget_text_long": "Le texte du widget « {key} » ({lang}) est trop long (au plus {max} caractères) ou contient < ou >."
+  "cfg_widget_text_long": "Le texte du widget « {key} » ({lang}) est trop long (au plus {max} caractères) ou contient < ou >.",
+  "embedStepShow": "Choisissez l’affichage",
+  "embedShow_full": "Widget complet",
+  "embedShowHint_full": "Le formulaire de réservation directement sur la page. Idéal sur une page dédiée (« Réserver »).",
+  "embedShow_button": "Bouton",
+  "embedShowHint_button": "Un bouton « Réserver » à l’endroit où vous collez le code ; il ouvre la réservation dans une fenêtre.",
+  "embedShow_floating": "Bouton flottant",
+  "embedShowHint_floating": "Un bouton rond en bas à droite de chaque page qui contient le code, toujours à portée de main.",
+  "embedDevMode": "Affiche un bouton au lieu du widget complet (dans la page ou flottant en bas à droite) qui ouvre la réservation dans une fenêtre ; label définit le texte du bouton (par défaut : votre propre titre, sinon « Réserver »)."
 }

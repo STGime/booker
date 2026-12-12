@@ -125,5 +125,6 @@
   "changeOffline": "Changes only by contacting the venue.",
   "cancelOffline": "Cancellation only by contacting the venue.",
   "notOnline": "This can't be done online. Please contact the venue.",
-  "colon": ":"
+  "colon": ":",
+  "close": "Close"
 }
