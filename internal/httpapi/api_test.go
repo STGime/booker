@@ -1153,3 +1153,16 @@ func TestPictureEndpoints(t *testing.T) {
 		}
 	}
 }
+
+// The quick check's answer says whether the asked time has gone by, so
+// the admin can say "already passed" instead of "not free".
+func TestQuickCheckSaysPast(t *testing.T) {
+	ts, _ := server(t)
+	var raw map[string]any
+	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/check?offer=bowling&guests=8&date=2026-12-05&duration=60&start=16:00", "secret", nil, &raw); code != 200 {
+		t.Fatalf("check: %d", code)
+	}
+	if _, ok := raw["past"]; !ok {
+		t.Fatalf("no past field: %v", raw)
+	}
+}
