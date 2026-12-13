@@ -71,7 +71,7 @@ func TestSubscriptionLifecycle(t *testing.T) {
 		t.Fatalf("checkout: %q %v", url, err)
 	}
 	first := r.lastPayment()
-	if p := r.mol.Payments[first]; p.Amount.Value != "29.00" || p.SequenceType != mollie.SequenceTypeFirst || p.Metadata["venue"] != r.venue {
+	if p := r.mol.Payments[first]; p.Amount.Value != "39.00" || p.SequenceType != mollie.SequenceTypeFirst || p.Metadata["venue"] != r.venue {
 		t.Fatalf("first payment: %+v", p)
 	}
 	// abandoned: nothing changes
@@ -94,10 +94,10 @@ func TestSubscriptionLifecycle(t *testing.T) {
 		p.PaidUntil == nil || p.PaidUntil.Format("2006-01-02") != "2027-01-09" || !booking.AccessOf(p, r.now).Open() {
 		t.Fatalf("after checkout: %+v %v", p, p.PaidUntil)
 	}
-	if len(r.paid) != 1 || r.paid[0].Purpose != "checkout" || r.paid[0].Amount != 2900 || r.paid[0].PayerEmail != "owner@x.test" {
+	if len(r.paid) != 1 || r.paid[0].Purpose != "checkout" || r.paid[0].Amount != 3900 || r.paid[0].PayerEmail != "owner@x.test" {
 		t.Fatalf("paid hook: %+v", r.paid)
 	}
-	if sub := r.mol.Subs[p.MollieSubscription]; sub.StartDate != "2027-01-10" || sub.MandateID != "mdt_1" || sub.Amount.Value != "29.00" {
+	if sub := r.mol.Subs[p.MollieSubscription]; sub.StartDate != "2027-01-10" || sub.MandateID != "mdt_1" || sub.Amount.Value != "39.00" {
 		t.Fatalf("subscription: %+v", sub)
 	}
 	// a second checkout while it runs: refused
@@ -241,7 +241,7 @@ func TestChargebackOfRefundedAndCheckoutWhilePaid(t *testing.T) {
 	late := r.mol.Charge(old, "paid")
 	r.bill.Webhook(ctx, late)
 	r.mol.Mu.Lock()
-	r.mol.Payments[late].AmountChargedBack = &mollie.Amount{Currency: "EUR", Value: "29.00"}
+	r.mol.Payments[late].AmountChargedBack = &mollie.Amount{Currency: "EUR", Value: "39.00"}
 	r.mol.Mu.Unlock()
 	r.bill.Webhook(ctx, late)
 	if p := r.plan(t); p.PastDueSince != nil || p.MollieSubscription != cur.MollieSubscription || r.mol.Subs[cur.MollieSubscription].Status != "active" {
@@ -287,7 +287,7 @@ func TestVAT(t *testing.T) {
 	// no details: Estonian VAT on the net price
 	r.bill.Checkout(ctx, r.venue, "basic", r.payer)
 	first := r.lastPayment()
-	if p := r.mol.Payments[first]; p.Amount.Value != "35.96" || p.Metadata["net"] != "2900" || p.Metadata["vat"] != "696" || p.Metadata["vat_rate"] != "2400" {
+	if p := r.mol.Payments[first]; p.Amount.Value != "48.36" || p.Metadata["net"] != "3900" || p.Metadata["vat"] != "936" || p.Metadata["vat_rate"] != "2400" {
 		t.Fatalf("first payment: %+v", p)
 	}
 	r.mol.Set(first, "paid", "mdt_1")
@@ -295,10 +295,10 @@ func TestVAT(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := r.plan(t)
-	if sub := r.mol.Subs[p.MollieSubscription]; sub.Amount.Value != "35.96" || sub.Metadata["vat"] != "696" {
+	if sub := r.mol.Subs[p.MollieSubscription]; sub.Amount.Value != "48.36" || sub.Metadata["vat"] != "936" {
 		t.Fatalf("subscription: %+v", sub)
 	}
-	if len(r.paid) != 1 || r.paid[0].Amount != 3596 || r.paid[0].Net != 2900 || r.paid[0].VAT != 696 || r.paid[0].VATRate != 2400 {
+	if len(r.paid) != 1 || r.paid[0].Amount != 4836 || r.paid[0].Net != 3900 || r.paid[0].VAT != 936 || r.paid[0].VATRate != 2400 {
 		t.Fatalf("paid: %+v", r.paid)
 	}
 
@@ -317,14 +317,14 @@ func TestVAT(t *testing.T) {
 		t.Fatalf("details: %+v", p)
 	}
 	sub := r.mol.Subs[p.MollieSubscription]
-	if sub.Amount.Value != "29.00" || sub.Metadata["reverse_charge"] != "1" || sub.MandateID != "mdt_1" {
+	if sub.Amount.Value != "39.00" || sub.Metadata["reverse_charge"] != "1" || sub.MandateID != "mdt_1" {
 		t.Fatalf("subscription after details: %+v", sub)
 	}
 	r.now = r.now.AddDate(0, 1, 0)
 	if err := r.bill.Webhook(ctx, r.mol.Charge(p.MollieSubscription, "paid")); err != nil {
 		t.Fatal(err)
 	}
-	if x := r.paid[1]; x.Amount != 2900 || x.Net != 2900 || x.VAT != 0 || !x.ReverseCharge || x.BuyerVATID != "DE123456789" ||
+	if x := r.paid[1]; x.Amount != 3900 || x.Net != 3900 || x.VAT != 0 || !x.ReverseCharge || x.BuyerVATID != "DE123456789" ||
 		x.SellerVATID != "EE102345678" || x.TaxNote != billing.NoteReverseCharge {
 		t.Fatalf("reverse charge: %+v", x)
 	}
@@ -333,7 +333,7 @@ func TestVAT(t *testing.T) {
 	}
 
 	// a charge still at the old price (sync failed): VAT worked out of it
-	r.bill.SetDetails(ctx, r.venue, billing.Details{}) // back to Estonian VAT: 35.96
+	r.bill.SetDetails(ctx, r.venue, billing.Details{}) // back to Estonian VAT: 48.36
 	r.mol.Subs[p.MollieSubscription].Amount = mollie.AmountFromCents(2900, "EUR")
 	r.now = r.now.AddDate(0, 1, 0)
 	if err := r.bill.Webhook(ctx, r.mol.Charge(p.MollieSubscription, "paid")); err != nil {
@@ -352,7 +352,7 @@ func TestVAT(t *testing.T) {
 	if errs := r.bill.SyncPrices(ctx); len(errs) > 0 {
 		t.Fatal(errs)
 	}
-	if sub := r.mol.Subs[p.MollieSubscription]; sub.Amount.Value != "29.00" {
+	if sub := r.mol.Subs[p.MollieSubscription]; sub.Amount.Value != "39.00" {
 		t.Fatalf("synced: %+v", sub)
 	}
 }

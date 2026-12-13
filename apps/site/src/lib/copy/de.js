@@ -163,8 +163,56 @@ export default {
         { img: 'resources', h: 'Einmal einrichten, nie mehr doppelt gebucht', p: 'Bahnen, Tische, Minigolf und Laser legen Sie einmal an, jeweils mit eigenem Zeitraster und eigener Kapazität. Angeboten wird nur, was wirklich passt. Keine Doppelbuchungen, keine Entschuldigungsanrufe, keine verärgerten Gäste.', alt: 'Einstellungen: Bowlingbahnen und Partytische mit Einheiten und Kapazitäten' },
         { img: 'package', h: 'Pakete verkaufen statt Einzelstunden', p: 'Bowling, Minigolf, Laser und Getränk als ein Paket zu einem Preis. Der Gast bucht alles in einem Schritt, alle Teile sind sofort zusammen reserviert. Das bringt mehr Umsatz pro Gast als die einzelne Bahnstunde.', alt: 'Ein Paket aus Bowling, Minigolf und Laser mit Beginn und Dauer jedes Teils' },
         { img: 'dayplan', h: 'Der ganze Tag auf einem Bildschirm', p: 'Jede Bahn und jeder Tisch als Zeile, jede Buchung als Balken. Telefonbuchungen sind in Sekunden eingetragen, Verschieben geht per Ziehen. Das spart Zeit an der Theke, und freie Lücken sehen Sie sofort.', alt: 'Der Tagesplan eines vollen Samstags: Buchungen als Balken in den Farben von Bahnen und Tischen, Pakete gestreift in beiden, darüber die Woche nach Auslastung gefärbt' },
+        {"img": "quickcheck", "h": "„Habt ihr Samstag um 18 Uhr Platz für 8?“ Beantwortet, solange der Gast noch am Telefon ist", "p": "Ein Anrufer möchte Samstag um 18:00 zwei Stunden bowlen, mit 8 Personen. Statt im Plan zu scrollen und Bahnen zu zählen, tippt Ihr Team die Anfrage in den Schnellcheck über dem Tagesplan. Die Antwort steht sofort da: passt, auf welchen Bahnen, zu welchem Preis, oder sonst die nächsten freien Zeiten. Jeder Anruf dauert Sekunden statt Minuten, und keine Anfrage geht verloren, weil niemand schnell antworten konnte.", "steps": ["Eintippen: Bowling, 8 Personen, Samstag, 18:00, 2 Stunden.", "Antwort lesen: „Passt: 18:00–20:00, Bahn 3 + 4, 120 €“.", "Auf Buchen klicken: Name und Telefon, fertig. Der Gast bekommt die Bestätigung per E-Mail."], "alt": "Der Tagesplan eines vollen Samstags mit dem Schnellcheck darüber: 8 Personen Bowling um 18:00 für 120 Minuten passen auf Bahn 3 und 4 für 120 €, mit Buchen-Button"},
         { img: 'guests', h: 'Stammgäste erkennen', p: 'Besuche, Umsatz und Notizen je Gast, automatisch aus den Buchungen. Ihr Team weiß, wer kommt und was gebraucht wird, und Sie sehen, wer Ihre besten Gäste sind. Wer sich gut aufgehoben fühlt, kommt wieder.', alt: 'Die Gästeliste mit einem geöffneten Stammgast: Besuche, Merkmale, Notiz und kommende Buchungen' },
       ],
+      ai: {
+        "badge": "Pro",
+        "h": "KI-Freitextsuche: Gäste schreiben einfach, was sie wollen",
+        "p": "Viele Gäste kennen Ihre Angebotsnamen nicht. Wollen sie „Dark Olympic“ oder „Kindergeburtstag: Tisch + Bowling“? Mit der Freitextsuche schreiben sie ihren Wunsch in einem Satz, und das Widget antwortet mit Angeboten, die sie sofort buchen können. So läuft es ab:",
+        "steps": [
+          {
+            "h": "Der Gast schreibt einen Satz",
+            "label": "Eingabe",
+            "box": [
+              "„Samstagnachmittag, 8 Leute, bowlen und danach was essen“"
+            ],
+            "p": "Im Suchfeld oben im Widget, auf Deutsch, Englisch oder Französisch."
+          },
+          {
+            "h": "Die KI liest den Wunsch",
+            "label": "Verstanden",
+            "box": [
+              "Tag: Samstag",
+              "Zeit: nachmittags",
+              "Personen: 8",
+              "Wunsch: Bowling + Essen"
+            ],
+            "p": "Ein Mistral-Modell, betrieben in der EU, liest nur diese Angaben heraus. Was nicht zu Ihrem Betrieb passt, fällt weg."
+          },
+          {
+            "h": "Ihre Verfügbarkeit findet die Angebote",
+            "label": "Geprüft",
+            "box": [
+              "Passende Angebote: Partypaket mit Tisch, Bowling 2 Std.",
+              "Nur Zeiten, die wirklich frei sind"
+            ],
+            "p": "Zeiten und Preise kommen immer aus Ihrem echten Kalender und Ihrer Preisliste, nie von der KI."
+          },
+          {
+            "h": "Der Gast wählt und bucht",
+            "label": "Ergebnis",
+            "box": [
+              "Partypaket · 8 Personen · Sa.",
+              "14:00–17:00 · 216,00 €",
+              "+3 weitere Zeiten"
+            ],
+            "p": "Ein Tipp auf die Zeit, Name und Telefon, fertig. Eine Buchung, eine Bestätigung."
+          }
+        ],
+        "resultLabel": "Was Sie davon haben:",
+        "result": "Gäste finden das passende Paket, ohne Ihre Angebote zu kennen und ohne anzurufen. Buchungen, die sonst abends verloren gehen oder an einem schnellen „Ich ruf morgen an“ scheitern. Im Pro-Tarif enthalten."
+      },
       jobsTitle: 'Drei Dinge, die Ihrem Team jeden Tag Zeit sparen',
       jobs: [
         {
@@ -297,21 +345,54 @@ export default {
       note: 'Das sind die geplanten Preise zum Start des Early Access. Betriebe auf der Warteliste bekommen sie bestätigt, bevor sie etwas bezahlen.',
       plans: [
         { name: 'Demo', price: '0 €', per: 'kostenlos', lead: 'Mit Ihrem eigenen Betrieb ausprobieren, ohne E-Mails an Gäste.', cta: 'Auf die Warteliste' },
-        { name: 'Basic', price: '29 €', per: 'pro Monat, zzgl. MwSt.', lead: 'Für einen Betrieb mit Onlinebuchung.', cta: 'Auf die Warteliste', featured: true },
-        { name: 'Pro', price: '59 €', per: 'pro Monat, zzgl. MwSt.', lead: 'Mit KI-Suche, API und mehr Personen.', cta: 'Auf die Warteliste' },
+        { name: 'Basic', price: '39 €', per: 'pro Monat, zzgl. MwSt.', lead: 'Für einen Betrieb mit Onlinebuchung.', cta: 'Auf die Warteliste', featured: true },
+        { name: 'Pro', price: '59 €', per: 'pro Monat, zzgl. MwSt.', lead: 'Mit KI-Freitextsuche für Gäste, API, Webhooks und unbegrenztem Team.', cta: 'Auf die Warteliste' },
       ],
       rows: [
+        { group: 'Umfang' },
         { label: 'Onlinebuchungen', values: ['30 pro Monat', 'unbegrenzt', 'unbegrenzt'] },
         { label: 'Ressourcen (Bahnen, Tische, Räume …)', values: ['bis zu 4', 'unbegrenzt', 'unbegrenzt'] },
-        { label: 'Pakete, Startraster, Serienbuchungen', values: [true, true, true] },
-        { label: 'Tagesplan, Gästekartei, DSGVO-Export und -Löschung', values: [true, true, true] },
         { label: 'Teammitglieder', values: ['1', '5', 'unbegrenzt'] },
-        { label: 'Kombinierbare Einheiten (z. B. Tische)', values: [false, true, true] },
-        { label: 'E-Mails an Gäste mit Ihren Texten', values: [false, true, true] },
-        { label: 'Anzahlungen über Mollie (auf Ihr eigenes Konto)', values: [false, 'bald', 'bald'] },
-        { label: 'KI-Freitextsuche (Mistral, EU)', values: [false, false, true] },
-        { label: 'API-Schlüssel und API', values: [false, false, true] },
         { label: 'Gebühr pro Buchung', values: ['keine', 'keine', 'keine'] },
+        { group: 'Buchungs-Widget auf Ihrer Website' },
+        { label: 'Widget für Ihre Website, mit einem kurzen Code-Schnipsel', values: [true, true, true] },
+        { label: 'Ihr Look: Farben, Schrift, Ecken, Logo, Fotos, fertige Designs', values: [true, true, true] },
+        { label: 'Eigene Texte im Widget', values: [true, true, true] },
+        { label: 'Eingebettet, als „Jetzt buchen“-Button oder als Pop-up-Fenster', values: [true, true, true] },
+        { label: 'Nur Startzeiten, die wirklich gehen (Startraster pro Ressource)', values: [true, true, true] },
+        { label: 'Pakete über mehrere Ressourcen, in einem Schritt gebucht', values: [true, true, true] },
+        { label: 'Preise für Kinder, Erwachsene und Extras', values: [true, true, true] },
+        { label: 'Nächste freie Zeiten, wenn die gewählte belegt ist', values: [true, true, true] },
+        { label: 'Anfragen statt Sofortbuchung (z. B. große Gruppen)', values: [true, true, true] },
+        { label: 'Eigene Fragen im Buchungsformular', values: [true, true, true] },
+        { label: 'Gäste ändern und stornieren über ihren Link', values: [true, true, true] },
+        { label: 'Newsletter-Anmeldung mit Double-Opt-in', values: [false, true, true] },
+        { label: 'KI-Freitextsuche (Mistral, EU): Gäste schreiben ihren Wunsch und bekommen buchbare Angebote', values: [false, false, true] },
+        { label: 'Anzahlungen über Mollie (auf Ihr eigenes Konto)', values: [false, 'bald', 'bald'] },
+        { group: 'An der Theke und am Telefon' },
+        { label: 'Tagesplan: buchen per Klick, verschieben per Ziehen', values: [true, true, true] },
+        { label: 'Schnellcheck für Anrufe („Passen 8 am Samstag um 18:00?“)', values: [true, true, true] },
+        { label: 'Freie Plätze pro Stunde auf einen Blick', values: [true, true, true] },
+        { label: 'Telefonbuchungen und Laufkundschaft', values: [true, true, true] },
+        { label: 'Serienbuchungen (Ligen, Vereinsabende)', values: [true, true, true] },
+        { label: 'Bahnen oder Tische sperren (Wartung, Events)', values: [true, true, true] },
+        { label: 'Dateien an Buchungen', values: [true, true, true] },
+        { label: 'No-Shows erfassen', values: [true, true, true] },
+        { label: 'Warnung bei Überbelegung', values: [true, true, true] },
+        { label: 'Kombinierbare Einheiten (z. B. Tische für große Gruppen)', values: [false, true, true] },
+        { label: 'Zugriffsstufen: Ansehen, Buchen, Admin', values: [true, true, true] },
+        { group: 'Gäste und Daten' },
+        { label: 'Gästekartei: Besuche, Umsatz, Notizen, Labels, Dubletten zusammenführen', values: [true, true, true] },
+        { label: 'E-Mails an Gäste: Bestätigung, Erinnerung, Änderung, Storno, Dankeschön', values: [false, true, true] },
+        { label: 'E-Mails mit Ihren eigenen Texten', values: [false, true, true] },
+        { label: 'DSGVO-Export und -Löschung pro Gast', values: [true, true, true] },
+        { label: 'Buchungsexport nach Excel', values: [true, true, true] },
+        { label: 'Import von Gästen und Buchungen aus unterstützten Systemen', values: [true, true, true] },
+        { label: 'Nächtliche Backups, 30 Tage aufbewahrt; jederzeit herunterladen', values: [true, true, true] },
+        { label: 'Daten in der EU gespeichert', values: [true, true, true] },
+        { group: 'Schnittstellen' },
+        { label: 'Offene API mit Schlüsseln und interaktiver Doku', values: [false, false, true] },
+        { label: 'Webhooks: Buchungsereignisse an Kasse, CRM oder Automatisierung', values: [false, false, true] },
       ],
       faq: [
         { q: 'Gibt es eine Mindestlaufzeit?', a: 'Basic und Pro laufen monatlich. Jährliche Zahlung wird es mit zwei Monaten gratis geben.' },
@@ -349,7 +430,7 @@ export default {
       tableHead: ['', B, 'Anbieter A', 'Anbieter B', 'Anbieter C'],
       rows: [
         ['Gemacht für', 'Bowling, Minigolf, Freizeit- und Partylocations; Restauranttische', 'vor allem Restaurants und Cafés', 'Freizeitaktivitäten, Touren, Kurse', 'Restaurants, mit Marketing und Bestellungen'],
-        ['Monatspreis', '0 € / 29 € / 59 € (geplant)', 'kostenloser Einstieg, bezahlte Tarife bis etwa 60 €', 'etwa 50–120 €, größere Tarife auf Anfrage', 'kostenloser Einstieg, bezahlte Tarife ab etwa 70 €'],
+        ['Monatspreis', '0 € / 39 € / 59 € (geplant)', 'kostenloser Einstieg, bezahlte Tarife bis etwa 60 €', 'etwa 50–120 €, größere Tarife auf Anfrage', 'kostenloser Einstieg, bezahlte Tarife ab etwa 70 €'],
         ['Gebühr pro Buchung', 'keine', 'keine angegeben', 'ja: Buchungs- und Zahlungsgebühren in Prozent plus eine Gebühr pro Ticket', 'keine auf Reservierungen; Gebühren auf Bestellungen und Gutscheine'],
       ],
       pagesTitle: 'Im direkten Vergleich',

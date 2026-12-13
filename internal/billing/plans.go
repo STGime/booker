@@ -13,7 +13,7 @@ type Tier struct {
 // Tiers: the paid plans, cheapest first. Eurobase OÜ is not VAT
 // registered: the price is the total.
 var Tiers = []Tier{
-	{ID: "basic", Amount: 2900, Currency: "EUR"},
+	{ID: "basic", Amount: 3900, Currency: "EUR"},
 	{ID: "pro", Amount: 5900, Currency: "EUR"},
 }
 

@@ -163,8 +163,56 @@ export default {
         { img: 'resources', h: 'Set up once, never double-booked', p: 'Add your lanes, tables, minigolf and laser once, each with its own start grid and capacity. Only what really fits is offered: no double bookings, no apology calls, no annoyed guests.', alt: 'Settings: bowling lanes and party tables with their units and capacities' },
         { img: 'package', h: 'Sell packages, not single hours', p: 'Bowling, minigolf, laser and a drink as one package at one price. Guests book it all in one step, and every part is reserved together. That earns more per guest than a single lane hour.', alt: 'A package of bowling, minigolf and laser with start times and durations for each part' },
         { img: 'dayplan', h: 'The whole day on one screen', p: 'Every lane and table as a row, every booking as a bar. Phone bookings go in within seconds, moving one is a drag. That saves time at the counter, and you see free gaps at once.', alt: 'The day plan of a busy Saturday: bookings as bars in the colours of lanes and tables, packages striped in both, and the week above coloured by how full each day is' },
+        {"img": "quickcheck", "h": "“Do you have room for 8 on Saturday at 6?” Answered while they’re still on the phone", "p": "A caller wants bowling for 8 people on Saturday at 18:00, for two hours. Instead of scrolling through the plan and counting lanes, your team types the request into the quick check above the day plan. The answer is there at once: it fits, on which lanes, at what price, or the nearest free times if not. Each call takes seconds instead of minutes, and no enquiry is lost because nobody could answer quickly.", "steps": ["Type it in: bowling, 8 guests, Saturday, 18:00, 2 hours.", "Read the answer: “Fits: 18:00–20:00, lanes 3 + 4, €120”.", "Click Book: name and phone, done. The guest gets the confirmation by email."], "alt": "The day plan of a busy Saturday with the quick check above it: 8 guests for bowling at 18:00 for 120 minutes fit on lanes 3 and 4 for €120, with a Book button"},
         { img: 'guests', h: 'Know your regulars', p: 'Visits, spending and notes per guest, built from their bookings. Your team knows who is coming and what they need, and you see who your best guests are. Guests who feel looked after come back.', alt: 'The guest list with a regular guest opened: visits, labels, a note and upcoming bookings' },
       ],
+      ai: {
+        "badge": "Pro",
+        "h": "AI free-text search: guests just write what they want",
+        "p": "Many guests don’t know your offer names. Do they want “Dark Olympic” or “Kids’ party: table + bowling”? With the free-text search they write their wish in a sentence, and the widget answers with offers they can book straight away. This is what happens:",
+        "steps": [
+          {
+            "h": "The guest writes a sentence",
+            "label": "Input",
+            "box": [
+              "“Saturday afternoon, 8 people, bowling and then something to eat”"
+            ],
+            "p": "In the search field at the top of the widget, in English, German or French."
+          },
+          {
+            "h": "The AI reads the wish",
+            "label": "Understood",
+            "box": [
+              "Day: Saturday",
+              "Time: afternoon",
+              "Guests: 8",
+              "Wants: bowling + food"
+            ],
+            "p": "A Mistral model, run in the EU, only picks out these details. Anything it can’t match to your venue is dropped."
+          },
+          {
+            "h": "Your availability finds the offers",
+            "label": "Checked",
+            "box": [
+              "Your offers that fit: party package with table, bowling 2 h",
+              "Only times that are really free"
+            ],
+            "p": "Times and prices always come from your real calendar and price list, never from the AI."
+          },
+          {
+            "h": "The guest picks and books",
+            "label": "Result",
+            "box": [
+              "Party package · 8 guests · Sat",
+              "14:00–17:00 · €216.00",
+              "+3 more times"
+            ],
+            "p": "One tap on a time, name and phone, done. One booking, one confirmation."
+          }
+        ],
+        "resultLabel": "What you get:",
+        "result": "guests find the right package without knowing your offers and without calling. Bookings you would otherwise lose in the evening or to a quick “I’ll call tomorrow”. Included in Pro."
+      },
       jobsTitle: 'Three things that save your team time every day',
       jobs: [
         {
@@ -297,21 +345,54 @@ export default {
       note: 'These are the planned prices for the start of early access. Venues on the waiting list get them confirmed before they pay anything.',
       plans: [
         { name: 'Demo', price: '0 €', per: 'free', lead: 'Try it with your own venue, without emails to guests.', cta: 'Join the waiting list' },
-        { name: 'Basic', price: '29 €', per: 'per month, excl. VAT', lead: 'For one venue with online booking.', cta: 'Join the waiting list', featured: true },
-        { name: 'Pro', price: '59 €', per: 'per month, excl. VAT', lead: 'With AI search, API and more people.', cta: 'Join the waiting list' },
+        { name: 'Basic', price: '39 €', per: 'per month, excl. VAT', lead: 'For one venue with online booking.', cta: 'Join the waiting list', featured: true },
+        { name: 'Pro', price: '59 €', per: 'per month, excl. VAT', lead: 'With AI free-text search for guests, API, webhooks and an unlimited team.', cta: 'Join the waiting list' },
       ],
       rows: [
+        { group: 'Plan limits' },
         { label: 'Online bookings', values: ['30 per month', 'unlimited', 'unlimited'] },
         { label: 'Resources (lanes, tables, rooms …)', values: ['up to 4', 'unlimited', 'unlimited'] },
-        { label: 'Packages, start grids, recurring bookings', values: [true, true, true] },
-        { label: 'Day plan, guest records, GDPR export and erasure', values: [true, true, true] },
         { label: 'Team members', values: ['1', '5', 'unlimited'] },
-        { label: 'Combinable units (e.g. tables)', values: [false, true, true] },
-        { label: 'Emails to guests in your wording', values: [false, true, true] },
-        { label: 'Deposits via Mollie (to your own account)', values: [false, 'coming soon', 'coming soon'] },
-        { label: 'AI free-text search (Mistral, EU)', values: [false, false, true] },
-        { label: 'API keys and API', values: [false, false, true] },
         { label: 'Fee per booking', values: ['none', 'none', 'none'] },
+        { group: 'Booking widget on your website' },
+        { label: 'Widget for your website, with a short code snippet', values: [true, true, true] },
+        { label: 'Your look: colours, font, corners, logo, photos, ready-made designs', values: [true, true, true] },
+        { label: 'Your own wording in the widget', values: [true, true, true] },
+        { label: 'Embedded, as a “Book now” button or as a pop-up window', values: [true, true, true] },
+        { label: 'Only start times that really work (start grid per resource)', values: [true, true, true] },
+        { label: 'Packages over several resources, booked at once', values: [true, true, true] },
+        { label: 'Prices for children, adults and extras', values: [true, true, true] },
+        { label: 'Nearest free times when the chosen one is taken', values: [true, true, true] },
+        { label: 'Requests instead of instant bookings (e.g. big groups)', values: [true, true, true] },
+        { label: 'Your own questions in the booking form', values: [true, true, true] },
+        { label: 'Guests change and cancel via their link', values: [true, true, true] },
+        { label: 'Newsletter sign-up with double opt-in', values: [false, true, true] },
+        { label: 'AI free-text search (Mistral, EU): guests type their wish, get bookable offers', values: [false, false, true] },
+        { label: 'Deposits via Mollie (to your own account)', values: [false, 'coming soon', 'coming soon'] },
+        { group: 'At the counter and on the phone' },
+        { label: 'Day plan: book by click, move by drag', values: [true, true, true] },
+        { label: 'Quick check for phone enquiries (“Do 8 fit on Saturday at 18:00?”)', values: [true, true, true] },
+        { label: 'Free capacity per hour at a glance', values: [true, true, true] },
+        { label: 'Phone bookings and walk-ins', values: [true, true, true] },
+        { label: 'Recurring bookings (leagues, club nights)', values: [true, true, true] },
+        { label: 'Block lanes or tables (maintenance, events)', values: [true, true, true] },
+        { label: 'Files attached to bookings', values: [true, true, true] },
+        { label: 'No-show tracking', values: [true, true, true] },
+        { label: 'Over-capacity warning', values: [true, true, true] },
+        { label: 'Combinable units (e.g. tables for big groups)', values: [false, true, true] },
+        { label: 'Access levels: View, Book, Admin', values: [true, true, true] },
+        { group: 'Guests and data' },
+        { label: 'Guest records: visits, spending, notes, labels, merge duplicates', values: [true, true, true] },
+        { label: 'Emails to guests: confirmation, reminder, change, cancellation, thank-you', values: [false, true, true] },
+        { label: 'Emails in your own wording', values: [false, true, true] },
+        { label: 'GDPR export and erasure per guest', values: [true, true, true] },
+        { label: 'Bookings export to Excel', values: [true, true, true] },
+        { label: 'Import guests and bookings from supported systems', values: [true, true, true] },
+        { label: 'Nightly backups, kept 30 days; download any time', values: [true, true, true] },
+        { label: 'Data stored in the EU', values: [true, true, true] },
+        { group: 'Integrations' },
+        { label: 'Open API with keys and interactive docs', values: [false, false, true] },
+        { label: 'Webhooks: booking events to your till, CRM or automation tool', values: [false, false, true] },
       ],
       faq: [
         { q: 'Is there a minimum term?', a: 'Basic and Pro run month by month. Yearly payment will be offered with two months free.' },
@@ -349,7 +430,7 @@ export default {
       tableHead: ['', B, 'Provider A', 'Provider B', 'Provider C'],
       rows: [
         ['Made for', 'Bowling, minigolf, activity and party venues; restaurant tables', 'mainly restaurants and cafés', 'Leisure activities, tours, courses', 'Restaurants, with marketing and ordering'],
-        ['Monthly price', '0 € / 29 € / 59 € (planned)', 'free entry plan, paid plans up to about 60 €', 'about 50–120 €, bigger plans on request', 'free entry plan, paid plans from about 70 €'],
+        ['Monthly price', '0 € / 39 € / 59 € (planned)', 'free entry plan, paid plans up to about 60 €', 'about 50–120 €, bigger plans on request', 'free entry plan, paid plans from about 70 €'],
         ['Fee per booking', 'none', 'none listed', 'yes: percentage booking and payment fees plus a fee per ticket', 'none on reservations; fees on orders and vouchers'],
       ],
       pagesTitle: 'Side by side',

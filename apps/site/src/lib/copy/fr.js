@@ -163,8 +163,56 @@ export default {
         { img: 'resources', h: 'Configuré une fois, plus jamais de double réservation', p: 'Vous créez une fois vos pistes, tables, minigolf et laser, chacun avec sa grille de départs et sa capacité. Seul ce qui convient vraiment est proposé : pas de doubles réservations, pas d’appels d’excuse, pas de clients mécontents.', alt: 'Réglages : pistes de bowling et tables de fête avec leurs unités et capacités' },
         { img: 'package', h: 'Vendre des forfaits plutôt que des heures', p: 'Bowling, minigolf, laser et boisson en un seul forfait, à un seul prix. Le client réserve tout en une étape, et tous les éléments sont réservés ensemble. Cela rapporte plus par client qu’une heure de piste seule.', alt: 'Un forfait bowling, minigolf et laser avec les heures de début et les durées de chaque élément' },
         { img: 'dayplan', h: 'Toute la journée sur un seul écran', p: 'Chaque piste et chaque table sur une ligne, chaque réservation en barre. Une réservation téléphonique se saisit en quelques secondes, un déplacement d’un glisser-déposer. Du temps gagné à l’accueil, et les créneaux libres se voient tout de suite.', alt: 'Le planning d’un samedi chargé : les réservations en barres aux couleurs des pistes et des tables, les forfaits rayés aux couleurs des deux, et la semaine au-dessus colorée selon le taux de remplissage' },
+        {"img": "quickcheck", "h": "« Vous avez de la place pour 8 samedi à 18 h ? » Réponse pendant que le client est encore au téléphone", "p": "Un client appelle pour jouer au bowling à 8 samedi à 18 h, pendant deux heures. Au lieu de parcourir le planning et de compter les pistes, votre équipe saisit la demande dans la vérification rapide, au-dessus du planning du jour. La réponse s’affiche aussitôt : c’est possible, sur quelles pistes, à quel prix, ou sinon les horaires libres les plus proches. Chaque appel prend quelques secondes au lieu de plusieurs minutes, et aucune demande ne se perd faute de réponse rapide.", "steps": ["Saisir : bowling, 8 personnes, samedi, 18:00, 2 heures.", "Lire la réponse : « Disponible : 18:00–20:00, pistes 3 + 4, 120 € ».", "Cliquer sur Réserver : nom et téléphone, c’est fait. Le client reçoit la confirmation par e-mail."], "alt": "Le planning d’un samedi chargé avec la vérification rapide au-dessus : 8 personnes au bowling à 18:00 pour 120 minutes tiennent sur les pistes 3 et 4 pour 120 €, avec un bouton Réserver"},
         { img: 'guests', h: 'Reconnaître vos habitués', p: 'Visites, dépenses et notes par client, issues automatiquement des réservations. Votre équipe sait qui vient et ce qu’il faut prévoir, et vous voyez qui sont vos meilleurs clients. Un client bien reçu revient.', alt: 'La liste des clients avec un habitué ouvert : visites, étiquettes, une note et les réservations à venir' },
       ],
+      ai: {
+        "badge": "Pro",
+        "h": "Recherche IA en texte libre : le client écrit simplement ce qu’il veut",
+        "p": "Beaucoup de clients ne connaissent pas le nom de vos formules. Veulent-ils « Dark Olympic » ou « Anniversaire enfant : table + bowling » ? Avec la recherche en texte libre, ils écrivent leur souhait en une phrase, et le widget répond avec des offres réservables tout de suite. Voici comment cela se passe :",
+        "steps": [
+          {
+            "h": "Le client écrit une phrase",
+            "label": "Saisie",
+            "box": [
+              "« Samedi après-midi, 8 personnes, bowling puis manger un morceau »"
+            ],
+            "p": "Dans le champ de recherche en haut du widget, en français, en anglais ou en allemand."
+          },
+          {
+            "h": "L’IA lit le souhait",
+            "label": "Compris",
+            "box": [
+              "Jour : samedi",
+              "Moment : après-midi",
+              "Personnes : 8",
+              "Souhait : bowling + repas"
+            ],
+            "p": "Un modèle Mistral, exécuté dans l’UE, ne fait qu’extraire ces informations. Ce qui ne correspond pas à votre établissement est écarté."
+          },
+          {
+            "h": "Vos disponibilités trouvent les offres",
+            "label": "Vérifié",
+            "box": [
+              "Formules qui conviennent : forfait fête avec table, bowling 2 h",
+              "Uniquement des horaires vraiment libres"
+            ],
+            "p": "Les horaires et les prix viennent toujours de votre vrai planning et de vos tarifs, jamais de l’IA."
+          },
+          {
+            "h": "Le client choisit et réserve",
+            "label": "Résultat",
+            "box": [
+              "Forfait fête · 8 personnes · sam.",
+              "14:00–17:00 · 216,00 €",
+              "+3 autres horaires"
+            ],
+            "p": "Un clic sur un horaire, nom et téléphone, c’est fait. Une réservation, une confirmation."
+          }
+        ],
+        "resultLabel": "Ce que vous y gagnez :",
+        "result": "vos clients trouvent le bon forfait sans connaître vos formules et sans appeler. Des réservations que vous perdriez sinon le soir ou sur un « je rappelle demain ». Inclus dans l’offre Pro."
+      },
       jobsTitle: 'Trois tâches qui font gagner du temps à votre équipe chaque jour',
       jobs: [
         {
@@ -297,21 +345,54 @@ export default {
       note: 'Ce sont les prix prévus pour le début de l’accès anticipé. Les établissements de la liste d’attente les voient confirmés avant de payer quoi que ce soit.',
       plans: [
         { name: 'Démo', price: '0 €', per: 'gratuit', lead: 'Essayez avec votre propre établissement, sans e-mails aux clients.', cta: 'Rejoindre la liste d’attente' },
-        { name: 'Basic', price: '29 €', per: 'par mois, HT', lead: 'Pour un établissement avec réservation en ligne.', cta: 'Rejoindre la liste d’attente', featured: true },
-        { name: 'Pro', price: '59 €', per: 'par mois, HT', lead: 'Avec recherche IA, API et davantage de membres d’équipe.', cta: 'Rejoindre la liste d’attente' },
+        { name: 'Basic', price: '39 €', per: 'par mois, HT', lead: 'Pour un établissement avec réservation en ligne.', cta: 'Rejoindre la liste d’attente', featured: true },
+        { name: 'Pro', price: '59 €', per: 'par mois, HT', lead: 'Avec recherche IA en texte libre pour vos clients, API, webhooks et une équipe illimitée.', cta: 'Rejoindre la liste d’attente' },
       ],
       rows: [
+        { group: 'Limites de l’offre' },
         { label: 'Réservations en ligne', values: ['30 par mois', 'illimitées', 'illimitées'] },
         { label: 'Ressources (pistes, tables, salles…)', values: ['jusqu’à 4', 'illimitées', 'illimitées'] },
-        { label: 'Forfaits, grilles de départs, réservations récurrentes', values: [true, true, true] },
-        { label: 'Planning du jour, fiches clients, export et effacement RGPD', values: [true, true, true] },
         { label: 'Membres de l’équipe', values: ['1', '5', 'illimités'] },
-        { label: 'Unités combinables (p. ex. tables)', values: [false, true, true] },
-        { label: 'E-mails aux clients avec vos textes', values: [false, true, true] },
-        { label: 'Acomptes via Mollie (sur votre propre compte)', values: [false, 'bientôt disponible', 'bientôt disponible'] },
-        { label: 'Recherche IA en texte libre (Mistral, UE)', values: [false, false, true] },
-        { label: 'Clés API et API', values: [false, false, true] },
         { label: 'Frais par réservation', values: ['aucun', 'aucun', 'aucun'] },
+        { group: 'Widget de réservation sur votre site' },
+        { label: 'Widget pour votre site, avec un court extrait de code', values: [true, true, true] },
+        { label: 'Votre style : couleurs, police, angles, logo, photos, designs prêts à l’emploi', values: [true, true, true] },
+        { label: 'Vos propres textes dans le widget', values: [true, true, true] },
+        { label: 'Intégré, en bouton « Réserver » ou en fenêtre pop-up', values: [true, true, true] },
+        { label: 'Uniquement des horaires qui tiennent (grille de départs par ressource)', values: [true, true, true] },
+        { label: 'Forfaits sur plusieurs ressources, réservés en une fois', values: [true, true, true] },
+        { label: 'Prix enfants, adultes et suppléments', values: [true, true, true] },
+        { label: 'Horaires libres les plus proches si celui choisi est pris', values: [true, true, true] },
+        { label: 'Demandes plutôt que réservation immédiate (p. ex. grands groupes)', values: [true, true, true] },
+        { label: 'Vos propres questions dans le formulaire', values: [true, true, true] },
+        { label: 'Les clients modifient et annulent via leur lien', values: [true, true, true] },
+        { label: 'Inscription à la newsletter avec double opt-in', values: [false, true, true] },
+        { label: 'Recherche IA en texte libre (Mistral, UE) : le client écrit son souhait et reçoit des offres réservables', values: [false, false, true] },
+        { label: 'Acomptes via Mollie (sur votre propre compte)', values: [false, 'bientôt disponible', 'bientôt disponible'] },
+        { group: 'À l’accueil et au téléphone' },
+        { label: 'Planning du jour : réserver d’un clic, déplacer en glissant', values: [true, true, true] },
+        { label: 'Vérification rapide pour les appels (« Y a-t-il de la place pour 8 samedi à 18 h ? »)', values: [true, true, true] },
+        { label: 'Places libres par heure en un coup d’œil', values: [true, true, true] },
+        { label: 'Réservations téléphoniques et clients sans réservation', values: [true, true, true] },
+        { label: 'Réservations récurrentes (ligues, soirées de club)', values: [true, true, true] },
+        { label: 'Bloquer pistes ou tables (maintenance, événements)', values: [true, true, true] },
+        { label: 'Fichiers joints aux réservations', values: [true, true, true] },
+        { label: 'Suivi des absences', values: [true, true, true] },
+        { label: 'Alerte de dépassement de capacité', values: [true, true, true] },
+        { label: 'Unités combinables (p. ex. tables pour grands groupes)', values: [false, true, true] },
+        { label: 'Niveaux d’accès : Consulter, Réserver, Administrateur', values: [true, true, true] },
+        { group: 'Clients et données' },
+        { label: 'Fiches clients : visites, dépenses, notes, étiquettes, fusion des doublons', values: [true, true, true] },
+        { label: 'E-mails aux clients : confirmation, rappel, modification, annulation, remerciement', values: [false, true, true] },
+        { label: 'E-mails avec vos propres textes', values: [false, true, true] },
+        { label: 'Export et effacement RGPD par client', values: [true, true, true] },
+        { label: 'Export des réservations vers Excel', values: [true, true, true] },
+        { label: 'Import des clients et réservations depuis les systèmes pris en charge', values: [true, true, true] },
+        { label: 'Sauvegardes chaque nuit, conservées 30 jours ; téléchargeables à tout moment', values: [true, true, true] },
+        { label: 'Données stockées dans l’UE', values: [true, true, true] },
+        { group: 'Intégrations' },
+        { label: 'API ouverte avec clés et documentation interactive', values: [false, false, true] },
+        { label: 'Webhooks : événements de réservation vers caisse, CRM ou automatisation', values: [false, false, true] },
       ],
       faq: [
         { q: 'Y a-t-il une durée minimale ?', a: 'Basic et Pro sont sans engagement, au mois. Un paiement annuel sera proposé avec deux mois offerts.' },
@@ -349,7 +430,7 @@ export default {
       tableHead: ['', B, 'Fournisseur A', 'Fournisseur B', 'Fournisseur C'],
       rows: [
         ['Conçu pour', 'Bowlings, minigolfs, centres d’activités et salles de fête ; tables de restaurant', 'surtout les restaurants et les cafés', 'Activités de loisirs, visites, cours', 'Restaurants, avec marketing et commande'],
-        ['Prix mensuel', '0 € / 29 € / 59 € (prévu)', 'offre d’entrée gratuite, offres payantes jusqu’à environ 60 €', 'environ 50–120 €, offres plus grandes sur demande', 'offre d’entrée gratuite, offres payantes à partir d’environ 70 €'],
+        ['Prix mensuel', '0 € / 39 € / 59 € (prévu)', 'offre d’entrée gratuite, offres payantes jusqu’à environ 60 €', 'environ 50–120 €, offres plus grandes sur demande', 'offre d’entrée gratuite, offres payantes à partir d’environ 70 €'],
         ['Frais par réservation', 'aucun', 'aucun indiqué', 'oui : frais de réservation et de paiement en pourcentage, plus des frais par billet', 'aucun sur les réservations ; frais sur les commandes et les bons'],
       ],
       pagesTitle: 'Côte à côte',
