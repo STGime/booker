@@ -132,7 +132,7 @@ export default {
       eyebrow: 'Für Bowling, Minigolf, Freizeit- und Partylocations',
       h1: 'Online-Buchungen rund um die Uhr. Weniger Telefon, mehr Umsatz.',
       lead: 'Gäste buchen Bahnen, Minigolf und komplette Partypakete selbst, auch abends und am Wochenende, und sehen nur Zeiten, die wirklich frei sind. Ihr Team hat den ganzen Tag auf einem Bildschirm, trägt Telefonbuchungen in Sekunden ein und verschiebt per Ziehen.',
-      points: ['Keine Gebühr pro Buchung', 'Deutsch, Englisch und Französisch', 'Daten auf Servern in der EU, Betreiber aus der EU'],
+      points: ['Keine Gebühr pro Buchung', 'Deutsch und Englisch', 'Daten auf Servern in der EU, Betreiber aus der EU'],
       benefitsTitle: 'Was Ihnen das bringt',
       benefits: [
         { h: 'Partypakete in einer Buchung', p: 'Tisch, Bahnen, Minigolf und Getränke als ein Paket. Der Gast bucht alles auf einmal, Sie verkaufen mehr pro Buchung.' },
@@ -177,7 +177,7 @@ export default {
             "box": [
               "„Samstagnachmittag, 8 Leute, bowlen und danach was essen“"
             ],
-            "p": "Im Suchfeld oben im Widget, auf Deutsch, Englisch oder Französisch."
+            "p": "Im Suchfeld oben im Widget, auf Deutsch oder Englisch."
           },
           {
             "h": "Die KI liest den Wunsch",
@@ -289,7 +289,7 @@ export default {
           items: [
             { h: 'Gästekartei', p: 'Alle Besuche eines Gastes, Notizen, Merkmale wie VIP oder Liga und ein Firmenname. Doppelte lassen sich zusammenführen. Ihr Team erkennt Stammgäste sofort.' },
             { h: 'DSGVO-Anfragen', p: 'Alles über einen Gast mit einem Klick exportieren oder löschen, auch zusammengeführte Doppelte. Auskunftsanfragen sind in Minuten erledigt.' },
-            { h: 'E-Mails', p: 'Bestätigung, Erinnerung, Änderung, Stornierung und Dankeschön, mit Ihren eigenen Texten auf Deutsch, Englisch und Französisch. Erinnerungen senken die No-Shows.' },
+            { h: 'E-Mails', p: 'Bestätigung, Erinnerung, Änderung, Stornierung und Dankeschön, mit Ihren eigenen Texten auf Deutsch und Englisch. Erinnerungen senken die No-Shows.' },
             { h: 'Datensicherungen', p: 'Jede Nacht eine Sicherung jedes Betriebs, 30 Tage aufbewahrt, dazu jederzeit eine zum Herunterladen. Ein Fehler ist schnell rückgängig gemacht.' },
           ],
         },
@@ -332,7 +332,7 @@ export default {
           items: [
             { h: 'Jederzeit buchen', p: 'Nur Zeiten, die wirklich gehen, der Preis vor der Buchung, die Bestätigung sofort.' },
             { h: 'Selbst ändern', p: 'Ein persönlicher Link zum Ändern oder Stornieren, nach Ihren Regeln.' },
-            { h: 'In ihrer Sprache', p: 'Deutsch, Englisch und Französisch, und standardmäßig 24-Stunden-Zeiten.' },
+            { h: 'In ihrer Sprache', p: 'Deutsch und Englisch, und standardmäßig 24-Stunden-Zeiten.' },
           ],
         },
       ],
@@ -546,7 +546,7 @@ export default {
         { h: 'Räume und Pakete', p: 'Ein Raum für drei Stunden mit einer Aktivität in der Mitte: eine Buchung.' },
         { h: 'Kinder und Erwachsene', p: 'Preis pro Kind, Preis pro Erwachsenem, Extras wie ein Kuchen.' },
         { h: 'Anzahlungen', p: 'Bald: eine Anzahlung bei der Buchung, direkt auf Ihr eigenes Mollie-Konto.' },
-        { h: 'Erinnerungen', p: 'Eine Erinnerungs-E-Mail vor der Feier, auf Deutsch, Englisch oder Französisch.' },
+        { h: 'Erinnerungen', p: 'Eine Erinnerungs-E-Mail vor der Feier, auf Deutsch oder Englisch.' },
       ],
     },
     contact: {
