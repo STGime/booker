@@ -92,3 +92,15 @@ describe('French switched off (VITE_LANG_FR unset)', () => {
     }
   });
 });
+
+describe('widget looks carousel', () => {
+  it('has a picture in every language for every look', async () => {
+    const { existsSync } = await import('node:fs');
+    for (const c of [en, de, fr]) {
+      expect(c.pages.home.looks.items.length).toBeGreaterThanOrEqual(4);
+      for (const it of c.pages.home.looks.items) {
+        for (const l of ['en', 'de', 'fr']) expect(existsSync(`static/shots/widget-${it.id}-${l}.webp`), `${it.id}-${l}`).toBe(true);
+      }
+    }
+  });
+});
