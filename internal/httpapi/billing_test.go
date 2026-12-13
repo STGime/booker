@@ -104,7 +104,7 @@ func TestBillingEndToEnd(t *testing.T) {
 		t.Fatalf("still closed: %d", code)
 	}
 	mine, copy := capt.To("owner@x.test"), capt.To(billing.AccountingCopy)
-	if len(mine) != 1 || len(copy) != 1 || !strings.Contains(mine[0].Subject, "TB-2026-000001") || !strings.Contains(mine[0].Text, "€29.00") {
+	if len(mine) != 1 || len(copy) != 1 || !strings.Contains(mine[0].Subject, "TB-2026-000001") || !strings.Contains(mine[0].Text, "€39.00") {
 		t.Fatalf("invoice emails: %v", subjects(capt.Sent()))
 	}
 	// the copy carries the PDF, the buyer's doesn't
@@ -130,7 +130,7 @@ func TestBillingEndToEnd(t *testing.T) {
 	bill.Tax = billing.TaxConfig{Enabled: true, SellerVATID: "EE102345678", RateBP: 2400}
 	bv = httpapi.BillingView{}
 	if code := call(t, "PUT", base+"/details", "tok-owner", map[string]string{"country": "AT", "vatId": "ATU12345678"}, &bv); code != 200 ||
-		bv.Country != "AT" || bv.VATID != "ATU12345678" || !bv.VAT || !bv.Prices["basic"].ReverseCharge || bv.Prices["basic"].Gross != 2900 {
+		bv.Country != "AT" || bv.VATID != "ATU12345678" || !bv.VAT || !bv.Prices["basic"].ReverseCharge || bv.Prices["basic"].Gross != 3900 {
 		t.Fatalf("details: %d %+v", code, bv)
 	}
 	if code := call(t, "PUT", base+"/details", "tok-staff", map[string]string{"country": "AT"}, nil); code != 403 {

@@ -18,6 +18,7 @@
     package: { en: [1600, 1252], de: [1600, 1252], fr: [1398, 1089] },
     dayplan: [1600, 1000],
     guests: [1600, 1000],
+    quickcheck: { en: [1600, 1000], de: [1600, 1000], fr: [1600, 956] },
   };
   // the widget looks carousel (static/shots/widget-<look>-<lang>.webp)
   const LOOK = {
@@ -62,7 +63,10 @@
     <ol class="shots">
       {#each h.see as s, i (s.img)}
         <li class:flip={i % 2 === 1}>
-          <div class="text"><span class="num" aria-hidden="true">0{i + 1}</span><h3>{s.h}</h3><p class="muted">{s.p}</p></div>
+          <div class="text">
+            <span class="num" aria-hidden="true">0{i + 1}</span><h3>{s.h}</h3><p class="muted">{s.p}</p>
+            {#if s.steps}<ol class="mini">{#each s.steps as st (st)}<li>{st}</li>{/each}</ol>{/if}
+          </div>
           {#if s.img === 'widget'}
             <figure class="frame widget looks"><WidgetLooks looks={h.looks} lang={shotLang()} sizes={lookSize} /></figure>
           {:else}
@@ -71,6 +75,29 @@
             </figure>
           {/if}
         </li>
+        {#if s.img === 'widget' && h.ai}
+          <li class="ai" aria-labelledby="ai-title">
+            <div class="aihead">
+              <span class="badge">{h.ai.badge}</span>
+              <h3 id="ai-title">{h.ai.h}</h3>
+              <p class="muted">{h.ai.p}</p>
+            </div>
+            <ol class="aisteps">
+              {#each h.ai.steps as st, j (st.h)}
+                <li>
+                  <span class="num" aria-hidden="true">{j + 1}</span>
+                  <h4>{st.h}</h4>
+                  <div class="io" class:says={j === 0} class:out={j === 3}>
+                    <span class="iolabel">{st.label}</span>
+                    {#each st.box as line (line)}<span class="line">{line}</span>{/each}
+                  </div>
+                  <p class="muted">{st.p}</p>
+                </li>
+              {/each}
+            </ol>
+            <p class="result"><strong>{h.ai.resultLabel}</strong> {h.ai.result}</p>
+          </li>
+        {/if}
       {/each}
     </ol>
   </div>
@@ -185,6 +212,31 @@
   .shots .text { border-top: 2px solid var(--ink); padding-top: 18px; }
   .shots h3 { font-size: 1.5rem; margin: 0 0 12px; letter-spacing: -0.01em; }
   .shots .text p { font-size: 1.08rem; line-height: 1.6; margin: 0; max-width: 46ch; }
+  .mini { margin: 16px 0 0; padding-left: 1.3em; display: grid; gap: 6px; max-width: 46ch; }
+  .shots .mini li { display: list-item; color: var(--ink); line-height: 1.5; }
+  /* the AI free-text search, step by step: what goes in, what comes out */
+  .shots li.ai { display: block; margin-top: -40px; padding: 32px; border: 2px solid var(--ink); border-radius: 14px; background: #fff; }
+  .aihead { max-width: 70ch; }
+  .aihead h3 { margin: 10px 0 10px; }
+  .aihead p { margin: 0; font-size: 1.05rem; line-height: 1.6; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--primary); color: #fff; font: 600 0.78rem/1.4 var(--mono); letter-spacing: 0.04em; }
+  .aisteps { list-style: none; padding: 0; margin: 28px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; counter-reset: none; }
+  .shots .aisteps li { display: flex; flex-direction: column; align-items: stretch; gap: 10px; position: relative; }
+  .aisteps li:not(:last-child)::after { content: '→'; position: absolute; right: -19px; top: 64px; color: var(--muted); font-size: 1.1rem; }
+  .aisteps h4 { margin: 0; font-size: 1.05rem; min-height: 2.6em; }
+  .aisteps .num { margin: 0; }
+  .aisteps p { margin: 0; font-size: 0.95rem; line-height: 1.5; }
+  .io { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--paper-2); display: flex; flex-direction: column; gap: 4px; min-height: 108px; font-size: 0.95rem; }
+  .io.says { background: #fff; border-color: var(--ink); }
+  .io.says .line { font-style: italic; }
+  .io.out { background: color-mix(in srgb, var(--ok) 8%, #fff); border-color: color-mix(in srgb, var(--ok) 45%, #fff); }
+  .iolabel { font: 400 0.72rem/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 2px; }
+  .line { line-height: 1.45; }
+  @media (max-width: 1180px) and (min-width: 901px) {
+    .aisteps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 32px; }
+    .aisteps li::after { display: none; }
+  }
+  .result { margin: 28px 0 0; padding-top: 18px; border-top: 1px solid var(--line); font-size: 1.05rem; line-height: 1.6; max-width: 80ch; }
   .frame { margin: 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #fff;
     box-shadow: 0 1px 2px rgb(28 27 34 / 0.06), 0 24px 48px -20px rgb(58 34 196 / 0.28), 10px 10px 0 var(--accent);
     aspect-ratio: 16 / 10; }
@@ -198,6 +250,10 @@
     .shots { gap: 56px; }
     .shots li, .shots li.flip { grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .shots li.flip .text { order: 0; }
+    .shots li.ai { margin-top: 0; padding: 22px 18px; }
+    .aisteps { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .aisteps h4 { min-height: 0; }
+    .aisteps li:not(:last-child)::after { content: '↓'; right: auto; left: 50%; top: auto; bottom: -21px; }
     .frame { box-shadow: 0 16px 32px -16px rgb(58 34 196 / 0.28), 6px 6px 0 var(--accent); }
     .frame.widget { aspect-ratio: auto; padding: 20px; }
     .frame.widget.looks { height: auto; }

@@ -31,8 +31,12 @@
       <table class="data compare">
         <thead><tr><th></th>{#each pg.plans as plan (plan.name)}<th scope="col">{plan.name}</th>{/each}</tr></thead>
         <tbody>
-          {#each pg.rows as r (r.label)}
-            <tr><th scope="row">{r.label}</th>{#each r.values as v, i (i)}<td>{cell(v)}</td>{/each}</tr>
+          {#each pg.rows as r (r.group || r.label)}
+            {#if r.group}
+              <tr class="group"><th scope="colgroup" colspan={pg.plans.length + 1}>{r.group}</th></tr>
+            {:else}
+              <tr><th scope="row">{r.label}</th>{#each r.values as v, i (i)}<td class:yes={v === true} class:no={v === false}>{cell(v)}</td>{/each}</tr>
+            {/if}
           {/each}
         </tbody>
       </table>
@@ -59,7 +63,11 @@
   .price strong { font-size: 2.2rem; font-weight: 600; letter-spacing: -0.02em; }
   .plan .btn { margin-top: auto; align-self: flex-start; }
   .compare th[scope='row'] { font-weight: 500; }
-  .compare td { white-space: nowrap; }
+  .compare td { white-space: nowrap; text-align: center; }
+  .compare th[scope='row'] { white-space: normal; }
+  .compare td.yes { color: var(--ok); font-weight: 600; }
+  .compare td.no { color: var(--muted); }
+  .compare tr.group th { padding-top: 28px; font: 400 0.78rem/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--ink); text-align: left; }
   @media (max-width: 760px) {
     .plans { grid-template-columns: minmax(0, 1fr); }
     .plan { border-left: 0; border-top: 1px solid var(--line); }

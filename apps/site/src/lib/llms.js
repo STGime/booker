@@ -66,7 +66,7 @@ export function llmsFull() {
   out.push(`## ${p.pricing.h1}`, '', p.pricing.lead, '');
   out.push(`| | ${p.pricing.plans.map((x) => x.name).join(' | ')} |`, `|---|${p.pricing.plans.map(() => '---').join('|')}|`);
   out.push(`| Price | ${p.pricing.plans.map((x) => `${x.price} ${x.per}`).join(' | ')} |`);
-  for (const r of p.pricing.rows) out.push(`| ${r.label} | ${r.values.map((v) => (v === true ? 'yes' : v === false ? 'no' : v)).join(' | ')} |`);
+  for (const r of p.pricing.rows) out.push(r.group ? `| **${r.group}** |${p.pricing.plans.map(() => ' |').join('')}` : `| ${r.label} | ${r.values.map((v) => (v === true ? 'yes' : v === false ? 'no' : v)).join(' | ')} |`);
   out.push('', p.pricing.note, '');
   out.push(`## ${p.eu.h1}`, '', p.eu.lead, '', ...p.eu.table.map((r) => `- ${r[0]}: ${r[1]} (${r[2]})`), '', p.eu.honest, '', ...items(p.eu.points), '');
   out.push(`## ${p.compare.h1}`, '', en.common.asOf, '');
