@@ -366,7 +366,7 @@ export default {
         { label: 'Anfragen statt Sofortbuchung (z. B. große Gruppen)', values: [true, true, true] },
         { label: 'Eigene Fragen im Buchungsformular', values: [true, true, true] },
         { label: 'Gäste ändern und stornieren über ihren Link', values: [true, true, true] },
-        { label: 'Newsletter-Anmeldung mit Double-Opt-in', values: [false, true, true] },
+        { label: 'Newsletter-Abonnenten sammeln (Double-Opt-in), als CSV für Ihr Newsletter-Tool exportieren', values: [false, true, true] },
         { label: 'KI-Freitextsuche (Mistral, EU): Gäste schreiben ihren Wunsch und bekommen buchbare Angebote', values: [false, false, true] },
         { label: 'Anzahlungen über Mollie (auf Ihr eigenes Konto)', values: [false, 'bald', 'bald'] },
         { group: 'An der Theke und am Telefon' },
