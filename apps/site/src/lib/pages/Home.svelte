@@ -3,6 +3,7 @@
   import WidgetDemo from '../components/WidgetDemo.svelte';
   import WaitlistForm from '../components/WaitlistForm.svelte';
   import Faq from '../components/Faq.svelte';
+  import WidgetLooks from '../components/WidgetLooks.svelte';
 
   let { lang, c } = $props();
   const h = $derived(c.pages.home);
@@ -13,12 +14,21 @@
   const shotLang = () => (SHOT_LANGS.includes(lang) ? lang : 'en');
   const size = (img) => (Array.isArray(SHOT[img]) ? SHOT[img] : SHOT[img][shotLang()]);
   const SHOT = {
-    widget: { en: [1120, 1372], de: [1120, 1454], fr: [1120, 1456] },
     resources: { en: [1600, 1660], de: [1600, 1660], fr: [1536, 1660] },
     package: { en: [1600, 1252], de: [1600, 1252], fr: [1398, 1089] },
     dayplan: [1600, 1000],
     guests: [1600, 1000],
   };
+  // the widget looks carousel (static/shots/widget-<look>-<lang>.webp)
+  const LOOK = {
+    standard: { en: [1120, 1548], de: [1120, 1632], fr: [1120, 1632] },
+    blacklight: { en: [1120, 2096], de: [1120, 2096], fr: [1120, 2096] },
+    kids: { en: [1120, 1538], de: [1120, 1580], fr: [1120, 1580] },
+    minimal: { en: [1120, 1354], de: [1120, 1396], fr: [1120, 1396] },
+    elegant: { en: [1120, 1076], de: [1120, 1118], fr: [1120, 1076] },
+    button: { en: [1680, 1050], de: [1680, 1050], fr: [1680, 1050] },
+  };
+  const lookSize = (id) => LOOK[id][shotLang()];
 </script>
 
 <section class="hero">
@@ -53,9 +63,13 @@
       {#each h.see as s, i (s.img)}
         <li class:flip={i % 2 === 1}>
           <div class="text"><span class="num" aria-hidden="true">0{i + 1}</span><h3>{s.h}</h3><p class="muted">{s.p}</p></div>
-          <figure class="frame {s.img}">
-            <img src="/shots/{s.img}-{shotLang()}.webp" alt={s.alt} width={size(s.img)[0]} height={size(s.img)[1]} loading="lazy" decoding="async" />
-          </figure>
+          {#if s.img === 'widget'}
+            <figure class="frame widget looks"><WidgetLooks looks={h.looks} lang={shotLang()} sizes={lookSize} /></figure>
+          {:else}
+            <figure class="frame {s.img}">
+              <img src="/shots/{s.img}-{shotLang()}.webp" alt={s.alt} width={size(s.img)[0]} height={size(s.img)[1]} loading="lazy" decoding="async" />
+            </figure>
+          {/if}
         </li>
       {/each}
     </ol>
@@ -179,14 +193,13 @@
   /* the widget as guests see it: whole, upright, on a soft violet ground */
   .frame.widget { aspect-ratio: 16 / 10; display: flex; align-items: center; justify-content: center; padding: 28px; box-sizing: border-box;
     background: radial-gradient(120% 90% at 30% 20%, #ece9fb, #d9d2fb 60%, #c9bef8); }
-  .frame.widget img { width: auto; height: 100%; max-height: 520px; object-fit: contain; border-radius: 12px;
-    box-shadow: 0 18px 40px -12px rgb(28 27 34 / 0.35); background: #fff; }
+  .frame.widget.looks { aspect-ratio: auto; height: 700px; padding: 24px 20px 16px; }
   @media (max-width: 900px) {
     .shots { gap: 56px; }
     .shots li, .shots li.flip { grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .shots li.flip .text { order: 0; }
     .frame { box-shadow: 0 16px 32px -16px rgb(58 34 196 / 0.28), 6px 6px 0 var(--accent); }
     .frame.widget { aspect-ratio: auto; padding: 20px; }
-    .frame.widget img { height: auto; width: 100%; max-width: 420px; }
+    .frame.widget.looks { height: auto; }
   }
 </style>
