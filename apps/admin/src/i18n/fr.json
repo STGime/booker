@@ -500,8 +500,8 @@
   "trialEmailsNote": "Compte de test : vous pouvez configurer et prévisualiser tous les e-mails, mais ils ne sont envoyés qu'avec un abonnement payant.",
   "trialEmailsNoteDays": "Période d'essai ({days} jours restants) : vous pouvez configurer et prévisualiser tous les e-mails, mais ils ne sont envoyés qu'avec un abonnement payant.",
   "trialEndedEmailsNote": "Votre période d'essai est terminée. Les e-mails ne sont envoyés qu'avec un abonnement payant.",
-  "trialBanner": "Période d'essai : encore {days} jours. Tout fonctionne, sauf les e-mails à vos clients et à votre équipe : ils ne sont envoyés qu'avec un abonnement payant.",
-  "trialBannerOpen": "Compte de test : tout fonctionne, sauf les e-mails à vos clients et à votre équipe : ils ne sont envoyés qu'avec un abonnement payant.",
+  "trialBanner": "Période d’essai : encore {days} jours. Vous pouvez essayer le planning, le widget et les réservations. Les e-mails aux clients, votre équipe, la recherche IA, l’API et les webhooks viennent avec un abonnement payant.",
+  "trialBannerOpen": "Compte de test : vous pouvez essayer le planning, le widget et les réservations. Les e-mails aux clients, votre équipe, la recherche IA, l’API et les webhooks viennent avec un abonnement payant.",
   "trialEndedBanner": "Votre période d'essai est terminée. Les e-mails à vos clients et à votre équipe ne sont envoyés qu'avec un abonnement payant.",
   "email_kind_thank_you": "Remerciement après la visite",
   "email_desc_thank_you": "Envoyé quelques heures après la visite, avec un bouton d'avis. Désactivé jusqu'à ce que vous l'activiez.",
@@ -517,7 +517,7 @@
   "ph_dates": "Liste des dates (réservations récurrentes)",
   "ph_count": "Nombre de dates ou de réservations",
   "ph_bookings": "Tableau des réservations du jour (récapitulatif quotidien)",
-  "err_plan_required": "Les e-mails ne sont envoyés qu'avec un abonnement payant.",
+  "err_plan_required": "Ce n’est pas inclus dans votre offre. Voir les offres sous Réglages → Abonnement et facturation.",
   "waitlistCountOne": "1 inscription confirmée depuis le site",
   "waitlistRemoveConfirm": "Retirer {email} de la liste d'attente ? L'inscription sera supprimée.",
   "waitlistTab": "Liste d'attente",
@@ -1347,5 +1347,11 @@
   "ownTextWhere_book": "Dernière étape : apparaît une fois que le client a choisi une heure (cliquez sur une heure dans l’aperçu). S’applique aussi en cas d’acompte ; le montant figure juste au-dessus.",
   "ownTextWhere_note": "Dernière étape, juste au-dessus du bouton de réservation.",
   "ownTextWhere_doneTitle": "Après la réservation.",
-  "ownTextWhere_thanks": "Après la réservation, sous la confirmation."
+  "ownTextWhere_thanks": "Après la réservation, sous la confirmation.",
+  "proUpgrade": "Voir les offres sous Abonnement et facturation",
+  "proAi": "La recherche IA en texte libre est incluse dans l’offre Pro. Avec votre offre, les clients ne la voient pas dans le widget.",
+  "proApi": "Les clés API sont incluses dans l’offre Pro. Avec votre offre, vous ne pouvez pas en créer et les clés existantes ne fonctionnent pas.",
+  "proHooks": "Les webhooks sont inclus dans l’offre Pro. Avec votre offre, aucun événement n’est envoyé.",
+  "teamLimit": "Votre offre permet {n} personnes dans l’équipe, invitations en attente comprises. Pro n’a pas de limite.",
+  "teamLimitTrial": "L’essai est pour une seule personne. Basic permet une équipe de 5, Pro n’a pas de limite."
 }

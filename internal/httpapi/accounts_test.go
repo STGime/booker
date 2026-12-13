@@ -60,6 +60,7 @@ func accountsServer(t *testing.T) (string, fakeAuth, *booking.Service) {
 	}}
 	svc := booking.New(store.NewMemory())
 	svc.Now = func() time.Time { return time.Date(2026, 12, 4, 10, 0, 0, 0, berlin) }
+	svc.FullFeatures = func(string) bool { return true } // plan limits: plan_test.go
 	if err := httpapi.Seed(context.Background(), svc, fixture.Schwarzlicht()); err != nil {
 		t.Fatal(err)
 	}

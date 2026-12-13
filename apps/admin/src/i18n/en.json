@@ -500,8 +500,8 @@
   "trialEmailsNote": "Test account: you can set up and preview all emails, but they are only sent with a paid plan.",
   "trialEmailsNoteDays": "Test period ({days} days left): you can set up and preview all emails, but they are only sent with a paid plan.",
   "trialEndedEmailsNote": "Your test period has ended. Emails are sent with a paid plan.",
-  "trialBanner": "Test period: {days} days left. Everything works except emails to guests and your team – they start with a paid plan.",
-  "trialBannerOpen": "Test account: everything works except emails to guests and your team – they start with a paid plan.",
+  "trialBanner": "Test period: {days} days left. You can try the day plan, the widget and bookings. Emails to guests, your team, AI search, API and webhooks come with a paid plan.",
+  "trialBannerOpen": "Test account: you can try the day plan, the widget and bookings. Emails to guests, your team, AI search, API and webhooks come with a paid plan.",
   "trialEndedBanner": "Your test period has ended. Emails to guests and your team are sent with a paid plan.",
   "email_kind_thank_you": "Thank you after the visit",
   "email_desc_thank_you": "Sent a few hours after the visit, with a review button. Off until you switch it on.",
@@ -517,7 +517,7 @@
   "ph_dates": "List of the dates (recurring bookings)",
   "ph_count": "Number of dates or bookings",
   "ph_bookings": "Table of today's bookings (daily summary)",
-  "err_plan_required": "Emails are sent on a paid plan.",
+  "err_plan_required": "This isn’t included in your plan. See the plans under Settings → Plan & billing.",
   "waitlistCountOne": "1 confirmed sign-up from the website",
   "waitlistRemoveConfirm": "Take {email} off the waiting list? This deletes the entry.",
   "waitlistTab": "Waiting list",
@@ -1347,5 +1347,11 @@
   "ownTextWhere_book": "Last step: shown once the guest has picked a time (click a time in the preview). Also used when a deposit is due; the amount is shown just above it.",
   "ownTextWhere_note": "Last step, just above the booking button.",
   "ownTextWhere_doneTitle": "After the booking is made.",
-  "ownTextWhere_thanks": "After the booking is made, below the confirmation."
+  "ownTextWhere_thanks": "After the booking is made, below the confirmation.",
+  "proUpgrade": "See the plans under Plan & billing",
+  "proAi": "The AI free-text search is included in Pro. On your plan, guests don’t see it in the widget.",
+  "proApi": "API keys are included in Pro. On your plan, keys can’t be created and existing ones don’t work.",
+  "proHooks": "Webhooks are included in Pro. On your plan, no events are sent.",
+  "teamLimit": "Your plan allows {n} people on the team, open invites included. Pro has no limit.",
+  "teamLimitTrial": "The trial is for one person. Basic allows a team of 5, Pro has no limit."
 }

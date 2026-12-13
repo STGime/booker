@@ -500,8 +500,8 @@
   "trialEmailsNote": "Test-Account: Ihr könnt alle E-Mails einrichten und ansehen, verschickt werden sie erst mit einem bezahlten Tarif.",
   "trialEmailsNoteDays": "Testzeitraum (noch {days} Tage): Ihr könnt alle E-Mails einrichten und ansehen, verschickt werden sie erst mit einem bezahlten Tarif.",
   "trialEndedEmailsNote": "Euer Testzeitraum ist vorbei. E-Mails werden mit einem bezahlten Tarif verschickt.",
-  "trialBanner": "Testzeitraum: noch {days} Tage. Alles funktioniert außer E-Mails an Gäste und euer Team – die starten mit einem bezahlten Tarif.",
-  "trialBannerOpen": "Test-Account: Alles funktioniert außer E-Mails an Gäste und euer Team – die starten mit einem bezahlten Tarif.",
+  "trialBanner": "Testzeitraum: noch {days} Tage. Tagesplan, Widget und Buchungen könnt ihr ausprobieren. E-Mails an Gäste, euer Team, KI-Suche, API und Webhooks gibt es mit einem bezahlten Tarif.",
+  "trialBannerOpen": "Test-Account: Tagesplan, Widget und Buchungen könnt ihr ausprobieren. E-Mails an Gäste, euer Team, KI-Suche, API und Webhooks gibt es mit einem bezahlten Tarif.",
   "trialEndedBanner": "Euer Testzeitraum ist vorbei. E-Mails an Gäste und euer Team werden mit einem bezahlten Tarif verschickt.",
   "email_kind_thank_you": "Danke nach dem Besuch",
   "email_desc_thank_you": "Wird einige Stunden nach dem Besuch verschickt, mit Bewertungs-Button. Aus, bis ihr sie einschaltet.",
@@ -517,7 +517,7 @@
   "ph_dates": "Liste der Termine (Serienbuchungen)",
   "ph_count": "Anzahl der Termine bzw. Buchungen",
   "ph_bookings": "Tabelle der heutigen Buchungen (Tagesübersicht)",
-  "err_plan_required": "E-Mails werden mit einem bezahlten Tarif verschickt.",
+  "err_plan_required": "Das ist in eurem Tarif nicht enthalten. Die Tarife findet ihr unter Einstellungen → Tarif & Abrechnung.",
   "waitlistCountOne": "1 bestätigte Anmeldung von der Website",
   "waitlistRemoveConfirm": "{email} von der Warteliste nehmen? Der Eintrag wird gelöscht.",
   "waitlistTab": "Warteliste",
@@ -1347,5 +1347,11 @@
   "ownTextWhere_book": "Letzter Schritt: erscheint, sobald der Gast eine Uhrzeit gewählt hat (in der Vorschau eine Uhrzeit anklicken). Gilt auch bei Anzahlung; der Betrag steht direkt darüber.",
   "ownTextWhere_note": "Letzter Schritt, direkt über dem Buchungsknopf.",
   "ownTextWhere_doneTitle": "Nach dem Buchen.",
-  "ownTextWhere_thanks": "Nach dem Buchen, unter der Bestätigung."
+  "ownTextWhere_thanks": "Nach dem Buchen, unter der Bestätigung.",
+  "proUpgrade": "Tarife unter Tarif & Abrechnung ansehen",
+  "proAi": "Die KI-Freitextsuche ist im Pro-Tarif enthalten. In eurem Tarif sehen Gäste sie im Widget nicht.",
+  "proApi": "API-Schlüssel sind im Pro-Tarif enthalten. In eurem Tarif könnt ihr keine anlegen, und bestehende funktionieren nicht.",
+  "proHooks": "Webhooks sind im Pro-Tarif enthalten. In eurem Tarif werden keine Ereignisse gesendet.",
+  "teamLimit": "Euer Tarif erlaubt {n} Personen im Team, offene Einladungen mitgezählt. Pro hat keine Grenze.",
+  "teamLimitTrial": "Der Test ist nur für eine Person. Basic erlaubt ein Team von 5, Pro hat keine Grenze."
 }

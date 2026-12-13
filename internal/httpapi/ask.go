@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/STGime/booker/internal/assistant"
+	"github.com/STGime/booker/internal/booking"
 )
 
 // ask answers a guest's free-text question with bookable proposals.
@@ -22,6 +23,10 @@ func (a *API) ask(w http.ResponseWriter, r *http.Request) {
 	}
 	if as == nil || e.Venue().AssistantOff {
 		writeJSON(w, 404, apiError{Code: "assistant_off", Message: "the assistant is not available here"})
+		return
+	}
+	if err := a.svc.NeedFeature(r.Context(), venueID, booking.FeatureAI); err != nil {
+		fail(w, err)
 		return
 	}
 	var in struct {

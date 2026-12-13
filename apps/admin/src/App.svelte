@@ -849,13 +849,13 @@
       <Guests client={c} {lang} {t} {tz} {tf} {errText} fields={venue?.fields || []} newsletter={!!venue?.newsletter?.on} canGdpr={isAdmin && !demo} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
     {/key}
   {:else if tab === 'settings' && isAdmin}
-    <Settings client={c} {lang} {t} {demo} onGuests={() => { guestQuery = ''; tab = 'guests'; }} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} testing={!!me?.testing} />
+    <Settings client={c} {lang} {t} {demo} onGuests={() => { guestQuery = ''; tab = 'guests'; }} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} testing={!!me?.testing} features={myVenue?.features} />
   {:else if tab === 'platform' && me.super}
     <Platform client={c} {t} {lang} {errText} sub={platformSub} onOpenVenue={(id) => { pickVenue(id); tab = 'day'; }} />
   {:else if tab === 'messages' && isAdmin && !demo}
     {#key venueId}<Messages client={c} {t} {lang} tz={venue?.timeZone} {errText} onUnread={(n) => (unread = n)} />{/key}
   {:else if tab === 'team' && isAdmin && !demo}
-    {#key venueId}<Team client={c} {t} {lang} tz={venue?.timeZone} me={me.user.id} />{/key}
+    {#key venueId}<Team client={c} {t} {lang} tz={venue?.timeZone} me={me.user.id} features={myVenue?.features} />{/key}
   {:else if day && rng}
     <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{canBook ? t(touch ? 'hintTouch' : 'hint') : t('viewOnlyHint')}</span></p>
     {#if status}<p class="status">{status}</p>{/if}

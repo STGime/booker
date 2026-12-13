@@ -26,7 +26,7 @@
 //	MAIL_FROM            sending address (default reservations@ the brand domain)
 //	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
 //	APP_URL              the admin app's address, for buttons in platform emails
-//	TESTING_ONLY         1 = the public testing phase: only superusers create venues, no paywall, no billing
+//	TESTING_ONLY         1 = the public testing phase: only superusers create venues, no paywall, no billing, no plan limits
 //	                     (default: 1 on ENVIRONMENT=prod, else 0)
 //	MOLLIE_API_KEY       the venues' subscriptions (test_… or live_…; empty: the paywall asks to write to support)
 //	VAT_ENABLED          1 = charge VAT on the subscriptions (the tiers' prices are net); off: no VAT (not registered)

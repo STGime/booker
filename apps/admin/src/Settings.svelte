@@ -1,4 +1,6 @@
 <script>
+  import ProNote from './ProNote.svelte';
+  import { locked } from './lib/plan.js';
   import { PRESETS, presetTheme, presetOf } from './lib/presets.js';
   import PictureInput from './PictureInput.svelte';
   import widgetEn from '../../widget/src/i18n/en.json';
@@ -27,7 +29,7 @@
     weekdayName, isDirty, fillOffer, setChangeable, CHANGE_PARTS, DURATION_CHOICES, STEP_CHOICES, WEEK,
   } from './lib/config.js';
 
-  let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null, demo = false, testing = false, onGuests = () => {} } = $props();
+  let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null, demo = false, testing = false, onGuests = () => {}, features = null } = $props();
 
   let cfg = $state(null);
   let original = $state(null);
@@ -248,6 +250,9 @@
   let sub = $state(parseRoute(location.hash).sub || (() => {
     try { const x = sessionStorage.getItem('admin.settingsTab'); return SETTINGS_TABS.includes(x) ? x : 'general'; } catch { return 'general'; }
   })());
+  // plan limits: where to change the plan (no billing in the testing phase)
+  const upgrade = $derived(testing || demo ? null : () => pick('billing'));
+
   function pick(x) {
     sub = x;
     try { sessionStorage.setItem('admin.settingsTab', x); } catch {}
@@ -532,6 +537,7 @@
     <EmbedGuide {t} {lang} {embed} {api} offers={cfg.offers} bind:selected={previewOffers} bind:shownAs manageUrl={cfg.emails?.manageUrl} onEmails={() => (sub = 'emails')} />
     <section>
       <h3>{t('assistantTitle')}</h3>
+      {#if locked(features, 'ai')}<ProNote {t} text={t('proAi')} onUpgrade={upgrade} />{/if}
       <label class="check"><input type="checkbox" checked={!cfg.assistantOff} onchange={(e) => (cfg.assistantOff = !e.currentTarget.checked)} /> {t('assistantOn')}</label>
       <p class="hint">{t('assistantHint')}</p>
       {#if !cfg.assistantOff}
@@ -997,8 +1003,8 @@
     <CPImport {client} {t} {lang} {onGuests} onTab={pick} onImported={onSaved} />
     {/if}
     {#if sub === 'api'}
-    <ApiKeys {client} {lang} {t} tz={cfg.timeZone} {fmt} venueId={cfg.id} />
-    <Webhooks {client} {lang} {t} tz={cfg.timeZone} {fmt} />
+    <ApiKeys {client} {lang} {t} tz={cfg.timeZone} {fmt} venueId={cfg.id} locked={locked(features, 'api')} onUpgrade={upgrade} />
+    <Webhooks {client} {lang} {t} tz={cfg.timeZone} {fmt} locked={locked(features, 'webhooks')} onUpgrade={upgrade} />
     {/if}
     </div>
 

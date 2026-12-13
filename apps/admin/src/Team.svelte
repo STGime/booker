@@ -1,10 +1,13 @@
 <script>
+  import ProNote from './ProNote.svelte';
+  import { teamFull } from './lib/plan.js';
   import { locale } from './lib/lang.js';
   // The venue's team: who may open it, with which access level (admins
   // only). Someone without an account is invited by email and joins when
   // they first sign in.
   import { normRole } from './lib/config.js';
-  let { client, t, me, lang = 'en', tz = 'Europe/Berlin' } = $props();
+  let { client, t, me, lang = 'en', tz = 'Europe/Berlin', features = null } = $props();
+  const full = $derived(list !== null && teamFull(features, list.length + invites.length));
 
   let list = $state(null);
   let invites = $state([]);
@@ -105,12 +108,13 @@
       <h2 id="invite-h">{t('inviteTitle')}</h2>
       <p class="hint">{t('inviteHint')}</p>
     </header>
+    {#if full}<ProNote {t} text={features.tier === 'trial' ? t('teamLimitTrial') : t('teamLimit', { n: features.members })} />{/if}
     <form class="add" onsubmit={add}>
       <label class="grow">{t('emailAddress')} <input type="email" required autocomplete="off" placeholder="name@…" bind:value={email} /></label>
       <label>{t('role')}
         <select bind:value={role}>{#each roles as r}<option value={r}>{t(`role_${r}`)}</option>{/each}</select>
       </label>
-      <button class="primary" disabled={busy || !email.trim()}>{t('addMember')}</button>
+      <button class="primary" disabled={full || busy || !email.trim()}>{t('addMember')}</button>
     </form>
 
     {#if invites.length}

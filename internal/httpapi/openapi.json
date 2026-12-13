@@ -10030,6 +10030,7 @@
      "error": {
       "type": "string",
       "enum": [
+       "plan_required",
        "unconfirmed_account",
        "too_soon",
        "unauthorized",
