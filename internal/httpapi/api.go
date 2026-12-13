@@ -160,6 +160,17 @@ func New(svc *booking.Service, cfg Config) *API {
 	if a.cfg.Robot.Claim == nil {
 		a.cfg.Robot.Claim = svc.Store.ClaimOnce // used answers, shared by all instances
 	}
+	// plan features: the website's demo, demo sessions and the testing
+	// phase get everything (like the paywall, accessOf)
+	full := svc.FullFeatures
+	svc.FullFeatures = func(id string) bool {
+		return cfg.TestingOnly || id != "" && id == cfg.DemoVenue || store.IsSandbox(id) || full != nil && full(id)
+	}
+	if w := cfg.Webhooks; w != nil && w.Allowed == nil {
+		w.Allowed = func(ctx context.Context, venueID string) bool {
+			return svc.NeedFeature(ctx, venueID, booking.FeatureWebhooks) == nil
+		}
+	}
 	if b := a.cfg.Billing; b != nil {
 		b.Changed = a.access.forget
 		b.Notify = a.billingNotify
@@ -408,8 +419,8 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 // statusOf maps the service's error codes (booking.ErrorCode) to HTTP.
 var statusOf = map[string]int{
-	"rate_limited": 429,
-	"not_found":    404, "unknown_offer": 404, "unavailable": 409, "in_past": 409, "block_overlap": 409,
+	"rate_limited": 429, "plan_required": 403,
+	"not_found": 404, "unknown_offer": 404, "unavailable": 409, "in_past": 409, "block_overlap": 409,
 	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400, "invalid_seating": 400, "invalid_fields": 400,
 	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "transfers_outstanding": 409, "file_type": 415, "invalid_backup": 400, "wrong_state": 409, "busy": 409, "too_late": 409, "not_online": 409,
 	"last_owner": 409, "too_many_venues": 409, "guest_exists": 409, "no_account": 404, "unauthorized": 401, "account_suspended": 403, "email_not_confirmed": 403,
@@ -420,6 +431,11 @@ func fail(w http.ResponseWriter, err error) {
 	status, ok := statusOf[code]
 	if !ok {
 		status, code = http.StatusInternalServerError, "internal"
+	}
+	var pe *booking.PlanError
+	if errors.As(err, &pe) {
+		writeJSON(w, 403, apiError{Code: code, Message: err.Error(), Details: map[string]any{"feature": pe.Feature, "tier": pe.Tier, "limit": pe.Limit}})
+		return
 	}
 	var ce *engine.ConfigError
 	if errors.As(err, &ce) {
@@ -583,7 +599,7 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, PublicVenue{Paused: !acc.Open(), FindBooking: v.Emails.ManageURL != "", ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: publicOffers(v.Offers), Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
-		Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff, Newsletter: a.newsletterOffer(v)})
+		Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff && a.svc.NeedFeature(r.Context(), v.ID, booking.FeatureAI) == nil, Newsletter: a.newsletterOffer(v)})
 }
 
 // newsletterOffer: the consent texts if the widget offers the newsletter

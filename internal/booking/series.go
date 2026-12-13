@@ -84,6 +84,8 @@ func ErrorCode(err error) string {
 		return ""
 	case errors.Is(err, store.ErrNotFound):
 		return "not_found"
+	case errors.Is(err, ErrPlan):
+		return "plan_required"
 	case errors.Is(err, ErrBlockOverlap):
 		return "block_overlap"
 	case errors.Is(err, ErrForbidden):

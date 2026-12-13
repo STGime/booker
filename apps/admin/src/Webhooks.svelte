@@ -1,11 +1,12 @@
 <script>
+  import ProNote from './ProNote.svelte';
   import { numDate } from './lib/lang.js';
   // Webhooks: the venue's own endpoints that get booking events (a CRM, a
   // POS, an automation tool). A secret is shown once, when made or
   // renewed; the last deliveries show what was sent and how it went.
   import { formatMinutes } from './lib/time.js';
 
-  let { client, lang, t, tz, fmt = '24h' } = $props();
+  let { client, lang, t, tz, fmt = '24h', locked = false, onUpgrade = null } = $props();
 
   let list = $state(null);
   let events = $state([]);
@@ -106,6 +107,7 @@
 
 <section>
   <h3>{t('hooksTitle')}</h3>
+  {#if locked}<ProNote {t} text={t('proHooks')} {onUpgrade} />{/if}
   <p class="hint">{t('hooksIntro')}</p>
   {#if secret}
     <div class="secret" role="status">
@@ -123,7 +125,7 @@
         <label class="check"><input type="checkbox" checked={chosen.includes(e)} onchange={() => toggle(e)} /> {evName(e)}</label>
       {/each}
     </fieldset>
-    <button class="primary" disabled={busy || !url.trim() || !chosen.length || (list || []).length >= 10}>{t('hookAdd')}</button>
+    <button class="primary" disabled={locked || busy || !url.trim() || !chosen.length || (list || []).length >= 10}>{t('hookAdd')}</button>
   </form>
   {#if err}<p class="error" role="alert">{err}</p>{/if}
   {#if msg}<p class="ok" role="status">{msg}</p>{/if}
@@ -143,9 +145,9 @@
           <label class="check"><input type="checkbox" checked={!w.disabled} disabled={busy} onchange={(e) => setOn(w, e.currentTarget.checked)} /> {t('hookOn')}</label>
         </div>
         <div class="actions">
-          <button disabled={busy || w.disabled} onclick={() => test(w)}>{t('hookTest')}</button>
+          <button disabled={locked || busy || w.disabled} onclick={() => test(w)}>{t('hookTest')}</button>
           <button onclick={() => showLog(w)}>{open === w.id ? t('hookHideLog') : t('hookLog')}</button>
-          <button disabled={busy} onclick={() => rotate(w)}>{t('hookRotate')}</button>
+          <button disabled={locked || busy} onclick={() => rotate(w)}>{t('hookRotate')}</button>
           <button class="danger" disabled={busy} onclick={() => remove(w)}>{t('hookDelete')}</button>
         </div>
         {#if open === w.id}

@@ -251,6 +251,13 @@ func (a *API) venueAccess(need string, keys bool, h http.HandlerFunc) http.Handl
 		if a.paywalled(w, r, venueID) {
 			return
 		}
+		// API keys only work on a plan with the API (Pro)
+		if p.Key != nil {
+			if err := a.svc.NeedFeature(r.Context(), venueID, booking.FeatureAPI); err != nil {
+				fail(w, err)
+				return
+			}
+		}
 		h(w, r)
 	})
 }
@@ -403,7 +410,8 @@ func (a *API) createVenue(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, 201, booking.MyVenue{ID: v.ID, Name: v.Name, Role: booking.RoleAdmin, Plan: store.PlanTrial})
+	f, _ := a.svc.Features(r.Context(), v.ID)
+	writeJSON(w, 201, booking.MyVenue{ID: v.ID, Name: v.Name, Role: booking.RoleAdmin, Plan: store.PlanTrial, Features: f})
 }
 
 func (a *API) members(w http.ResponseWriter, r *http.Request) {
@@ -456,6 +464,10 @@ func (a *API) addMember(w http.ResponseWriter, r *http.Request) {
 	known := false
 	if ms, err := a.svc.Members(r.Context(), r.PathValue("venue")); err == nil {
 		known = slices.ContainsFunc(ms, func(x store.Membership) bool { return x.UserID == u.ID })
+	}
+	if err := a.svc.RoomOnTeam(r.Context(), r.PathValue("venue"), u.ID, u.Email); err != nil {
+		fail(w, err)
+		return
 	}
 	m, err := a.svc.SetMember(r.Context(), r.PathValue("venue"), u.ID, u.Email, in.Role)
 	if err != nil {
@@ -570,6 +582,10 @@ func (a *API) createAPIKey(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := decode(r, &in); err != nil {
 		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	if err := a.svc.NeedFeature(r.Context(), r.PathValue("venue"), booking.FeatureAPI); err != nil {
+		fail(w, err)
 		return
 	}
 	secret, k, err := a.svc.CreateAPIKey(r.Context(), r.PathValue("venue"), in.Name, in.Scope, who(r).Email)

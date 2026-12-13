@@ -42,6 +42,9 @@ type Service struct {
 	// Background runs work that needn't hold up a request (e.g. a demo
 	// copy's sample bookings); nil runs it right away.
 	Background func(func())
+	// FullFeatures: venues that get every feature whatever their plan
+	// (the website's demo, demo sessions, the testing phase); nil: none.
+	FullFeatures func(venueID string) bool
 
 	mu      sync.Mutex
 	locks   map[string]*sync.Mutex

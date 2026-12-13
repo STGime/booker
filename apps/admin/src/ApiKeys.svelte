@@ -1,4 +1,5 @@
 <script>
+  import ProNote from './ProNote.svelte';
   import { numDate } from './lib/lang.js';
   // API keys for integrators (a POS, the venue's website, a script), each
   // with an access level like a team member (view, book, admin). A secret
@@ -6,7 +7,7 @@
   import { formatMinutes } from './lib/time.js';
   import { normRole } from './lib/config.js';
 
-  let { client, lang, t, tz, fmt = '24h', venueId } = $props();
+  let { client, lang, t, tz, fmt = '24h', venueId, locked = false, onUpgrade = null } = $props();
 
   let list = $state(null);
   let name = $state('');
@@ -85,6 +86,7 @@
 
 <header class="panelhead"><h2>{t('apiTab')}</h2><p>{t('apiIntro')}</p></header>
 <section>
+  {#if locked}<ProNote {t} text={t('proApi')} {onUpgrade} />{/if}
   {#if secret}
     <div class="secret" role="status">
       <p><strong>{t('apiSecretOnce')}</strong></p>
@@ -100,7 +102,7 @@
         {#each ['view', 'book', 'admin'] as r}<option value={r}>{t(`role_${r}`)}</option>{/each}
       </select>
     </label>
-    <button class="primary" disabled={busy || !name.trim() || active.length >= 10}>{t('apiCreate')}</button>
+    <button class="primary" disabled={locked || busy || !name.trim() || active.length >= 10}>{t('apiCreate')}</button>
   </form>
   {#if err}<p class="error" role="alert">{err}</p>{/if}
   {#if list === null}

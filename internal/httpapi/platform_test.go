@@ -54,6 +54,7 @@ func TestPlatformArea(t *testing.T) {
 	}}, mu: &sync.Mutex{}}
 	svc := booking.New(store.NewMemory())
 	svc.Now = func() time.Time { return now }
+	svc.FullFeatures = func(string) bool { return true } // plan limits: plan_test.go
 	if err := httpapi.Seed(context.Background(), svc, fixture.Schwarzlicht()); err != nil {
 		t.Fatal(err)
 	}

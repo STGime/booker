@@ -11,6 +11,7 @@ import (
 
 func TestInvites(t *testing.T) {
 	s, _, clock := setup(t)
+	s.FullFeatures = func(string) bool { return true } // team size: plan_limits_test
 	const venue = "schwarzlicht-insel"
 	invite := func(email, role string) (bool, error) {
 		_, send, err := s.Invite(ctx, venue, email, role, "o@x.test")
@@ -81,6 +82,7 @@ func TestInvites(t *testing.T) {
 
 func TestInvitesOfRemovedAdminsGo(t *testing.T) {
 	s, _, _ := setup(t)
+	s.FullFeatures = func(string) bool { return true }
 	const venue = "schwarzlicht-insel"
 	_, _ = s.SetMember(ctx, venue, "u-owner", "owner@x.test", "admin")
 	_, _ = s.SetMember(ctx, venue, "u-adm", "adm@x.test", "admin")

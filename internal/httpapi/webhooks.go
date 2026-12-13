@@ -66,6 +66,10 @@ func (a *API) createWebhook(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if err := a.svc.NeedFeature(r.Context(), r.PathValue("venue"), booking.FeatureWebhooks); err != nil {
+		fail(w, err)
+		return
+	}
 	var in webhook.Input
 	if err := decode(r, &in); err != nil {
 		bad(w, "invalid JSON: "+err.Error())
@@ -82,6 +86,10 @@ func (a *API) createWebhook(w http.ResponseWriter, r *http.Request) {
 func (a *API) updateWebhook(w http.ResponseWriter, r *http.Request) {
 	h, ok := a.hooks(w)
 	if !ok {
+		return
+	}
+	if err := a.svc.NeedFeature(r.Context(), r.PathValue("venue"), booking.FeatureWebhooks); err != nil {
+		fail(w, err)
 		return
 	}
 	var in webhook.Input
@@ -114,6 +122,10 @@ func (a *API) rotateWebhook(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if err := a.svc.NeedFeature(r.Context(), r.PathValue("venue"), booking.FeatureWebhooks); err != nil {
+		fail(w, err)
+		return
+	}
 	x, err := h.RotateSecret(r.Context(), r.PathValue("venue"), r.PathValue("id"))
 	if err != nil {
 		fail(w, err)
@@ -125,6 +137,10 @@ func (a *API) rotateWebhook(w http.ResponseWriter, r *http.Request) {
 func (a *API) testWebhook(w http.ResponseWriter, r *http.Request) {
 	h, ok := a.hooks(w)
 	if !ok {
+		return
+	}
+	if err := a.svc.NeedFeature(r.Context(), r.PathValue("venue"), booking.FeatureWebhooks); err != nil {
+		fail(w, err)
 		return
 	}
 	d, err := h.Test(r.Context(), r.PathValue("venue"), r.PathValue("id"))

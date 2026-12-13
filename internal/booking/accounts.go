@@ -57,6 +57,8 @@ type MyVenue struct {
 	Tier      string     `json:"tier,omitempty"`
 	// Access: whether the venue can be used (see AccessOf).
 	Access Access `json:"access"`
+	// Features: what its plan includes (AI search, API, webhooks, team).
+	Features Features `json:"features"`
 }
 
 // TrialDays: the test period of a new venue.
@@ -214,6 +216,11 @@ func (s *Service) myVenue(ctx context.Context, v engine.Venue, role string) MyVe
 		mv.Access = AccessOf(p, s.Now())
 	} else {
 		mv.Access = Access{State: AccessOK}
+	}
+	if f, err := s.Features(ctx, v.ID); err == nil {
+		mv.Features = f
+	} else {
+		mv.Features = proFeatures // shown only; the server checks each use
 	}
 	return mv
 }

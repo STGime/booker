@@ -90,6 +90,19 @@ func (s *Service) Invite(ctx context.Context, venueID, email, role, by string) (
 	if open >= MaxInvites {
 		return store.Invite{}, false, ErrTooManyInvites
 	}
+	// the plan's team size: members, other open invites and this one (a
+	// renewed invite to the same address counts once)
+	f, err := s.Features(ctx, venueID)
+	if err != nil {
+		return store.Invite{}, false, err
+	}
+	ms, err := s.Store.VenueMembers(ctx, venueID)
+	if err != nil {
+		return store.Invite{}, false, err
+	}
+	if team := len(ms) + open + 1; !f.MembersFit(team) {
+		return store.Invite{}, false, &PlanError{Feature: FeatureMembers, Tier: f.Tier, Limit: f.Members}
+	}
 	if send && today >= InviteEmailsPerDay {
 		return store.Invite{}, false, ErrInviteLimit
 	}

@@ -368,3 +368,27 @@ func TestOldDeliveriesAreGivenUp(t *testing.T) {
 		t.Fatalf("sent %d", rcv.n())
 	}
 }
+
+// A venue whose plan has no webhooks (downgraded) records and sends no
+// events; once it has them again, new events go out.
+func TestFireOnlyWhenThePlanAllows(t *testing.T) {
+	s, mem, rcv, url, _ := setup(t)
+	if err := mem.InsertBooking(ctx, store.Booking{ID: "bk1", VenueID: "v", Status: store.Confirmed}); err != nil {
+		t.Fatal(err)
+	}
+	w, err := s.Create(ctx, "v", "me", in(url+"/hook", Created, Changed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowed := false
+	s.Allowed = func(_ context.Context, venueID string) bool { return venueID == "v" && allowed }
+	s.Fire(ctx, "v", Created, "bk1")
+	if ds, _ := s.Deliveries(ctx, "v", w.ID, 50); rcv.n() != 0 || len(ds) != 0 {
+		t.Fatalf("not allowed: sent %d, logged %d", rcv.n(), len(ds))
+	}
+	allowed = true
+	s.Fire(ctx, "v", Changed, "bk1")
+	if rcv.n() != 1 {
+		t.Fatalf("allowed: sent %d", rcv.n())
+	}
+}

@@ -76,6 +76,9 @@ var ErrInvalid = booking.ErrInvalid
 type Service struct {
 	Store store.Store
 	Now   func() time.Time
+	// Allowed: whether the venue's plan includes webhooks (nil: all do).
+	// Events of a venue without them are not recorded or sent.
+	Allowed func(ctx context.Context, venueID string) bool
 	// AllowPrivate lets endpoints use http:// and private or local
 	// addresses (tests and local development only).
 	AllowPrivate bool
@@ -308,6 +311,9 @@ func eventID(webhookID, event, bookingID string) string {
 // Fire never fails its caller.
 func (s *Service) Fire(ctx context.Context, venueID, event string, bookingIDs ...string) {
 	if s == nil || len(bookingIDs) == 0 {
+		return
+	}
+	if s.Allowed != nil && !s.Allowed(ctx, venueID) {
 		return
 	}
 	ws, err := s.Store.Webhooks(ctx, venueID)
