@@ -33,3 +33,11 @@ export function slotAt(s, tz) {
   const date = todayIn(tz, new Date(s.start));
   return { date, start: minuteOf(s.start, tz, date), end: minuteOf(s.end, tz, date), resources: s.resources || [], price: s.price };
 }
+
+// The headline when it doesn't fit: the venue is closed that day, the
+// time has already gone by (earlier today), or it is taken.
+export function missKey(res) {
+  if (!res.open) return 'qcClosed';
+  if (res.past) return 'qcPast';
+  return 'qcNotAt';
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { checkQuery, resourcesText, slotAt } from '../src/lib/quickcheck.js';
+import { checkQuery, missKey, resourcesText, slotAt } from '../src/lib/quickcheck.js';
 
 const offers = [{ id: 'bowling', durations: [60, 120] }];
 const venue = {
@@ -29,5 +29,13 @@ describe('quick check', () => {
   it('reads a slot in the venue time zone', () => {
     expect(slotAt({ start: '2026-12-16T15:00:00Z', end: '2026-12-16T16:00:00Z', resources: ['l3'] }, 'Europe/Berlin'))
       .toEqual({ date: '2026-12-16', start: 960, end: 1020, resources: ['l3'], price: undefined });
+  });
+});
+
+describe('missKey', () => {
+  it('says closed, past or taken', () => {
+    expect(missKey({ open: false, past: false })).toBe('qcClosed');
+    expect(missKey({ open: true, past: true })).toBe('qcPast');
+    expect(missKey({ open: true, past: false })).toBe('qcNotAt');
   });
 });

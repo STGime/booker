@@ -20,6 +20,7 @@ const (
 type CheckResult struct {
 	Fits      bool            `json:"fits"`
 	Open      bool            `json:"open"`             // the venue opens that day
+	Past      bool            `json:"past"`             // the asked time has gone by (today, earlier)
 	Option    *engine.Option  `json:"option,omitempty"` // the booking it would be (lanes chosen)
 	SameDay   []engine.Option `json:"sameDay"`          // other free times that day, by time
 	OtherDays []engine.Option `json:"otherDays"`        // the same time on later days
@@ -80,6 +81,7 @@ func (s *Service) Check(ctx context.Context, venueID string, q engine.Query, sta
 			others = append(others, opts[i])
 		}
 	}
+	res.Past = !res.Fits && e.Past(q, want)
 	dist := func(o engine.Option) time.Duration { return max(o.Start.Sub(want), want.Sub(o.Start)) }
 	slices.SortStableFunc(others, func(a, b engine.Option) int { return int(dist(a) - dist(b)) })
 	res.SameDay = append(res.SameDay, others[:min(len(others), CheckSameDay)]...)
