@@ -366,7 +366,7 @@ export default {
         { label: 'Requests instead of instant bookings (e.g. big groups)', values: [true, true, true] },
         { label: 'Your own questions in the booking form', values: [true, true, true] },
         { label: 'Guests change and cancel via their link', values: [true, true, true] },
-        { label: 'Newsletter sign-up with double opt-in', values: [false, true, true] },
+        { label: 'Collect newsletter subscribers (double opt-in), export as CSV for your newsletter tool', values: [false, true, true] },
         { label: 'AI free-text search (Mistral, EU): guests type their wish, get bookable offers', values: [false, false, true] },
         { label: 'Deposits via Mollie (to your own account)', values: [false, 'coming soon', 'coming soon'] },
         { group: 'At the counter and on the phone' },

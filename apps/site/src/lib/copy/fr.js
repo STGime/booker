@@ -366,7 +366,7 @@ export default {
         { label: 'Demandes plutôt que réservation immédiate (p. ex. grands groupes)', values: [true, true, true] },
         { label: 'Vos propres questions dans le formulaire', values: [true, true, true] },
         { label: 'Les clients modifient et annulent via leur lien', values: [true, true, true] },
-        { label: 'Inscription à la newsletter avec double opt-in', values: [false, true, true] },
+        { label: 'Collecte d’abonnés à la newsletter (double opt-in), export CSV pour votre outil d’e-mailing', values: [false, true, true] },
         { label: 'Recherche IA en texte libre (Mistral, UE) : le client écrit son souhait et reçoit des offres réservables', values: [false, false, true] },
         { label: 'Acomptes via Mollie (sur votre propre compte)', values: [false, 'bientôt disponible', 'bientôt disponible'] },
         { group: 'À l’accueil et au téléphone' },
