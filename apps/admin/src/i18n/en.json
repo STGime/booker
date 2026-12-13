@@ -1291,6 +1291,7 @@
   "qcFits": "Fits:",
   "qcBook": "Book",
   "qcNotAt": "Not free at {time}",
+  "qcPast": "{time} has already passed today",
   "qcClosed": "Closed on that day",
   "qcSameDay": "Free that day:",
   "qcNoneDay": "nothing for this group",

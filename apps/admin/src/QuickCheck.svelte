@@ -4,7 +4,7 @@
   import { locale } from './lib/lang.js';
   import { formatMinutes } from './lib/time.js';
   import { minuteOf } from './lib/timeline.js';
-  import { checkQuery, resourcesText, slotAt } from './lib/quickcheck.js';
+  import { checkQuery, missKey, resourcesText, slotAt } from './lib/quickcheck.js';
 
   // Quick check for phone calls: "space for 8 for bowling on Wednesday at
   // 16:00 for an hour?" Answers as the fields change; Book opens the new
@@ -97,7 +97,7 @@
             {tf(s.start)}–{tf(s.end)} · {resourcesText(s.resources, venue, name)}{#if s.price} · {money(s.price)}{/if}
             {#if canBook}<button type="button" class="primary" onclick={() => book(res.option)}>{t('qcBook')}</button>{/if}</p>
         {:else}
-          <p class="no"><span class="mark" aria-hidden="true">✕</span> <strong>{res.open ? t('qcNotAt', { time: tf(qMin(res.q.start)) }) : t('qcClosed')}</strong></p>
+          <p class="no"><span class="mark" aria-hidden="true">✕</span> <strong>{t(missKey(res), { time: tf(qMin(res.q.start)) })}</strong></p>
         {/if}
         {#if !res.fits}
           <div class="alts">

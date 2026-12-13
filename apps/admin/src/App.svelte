@@ -18,7 +18,7 @@
   import TimeInput from './TimeInput.svelte';
   import WeekStrip from './WeekStrip.svelte';
   import QuickCheck from './QuickCheck.svelte';
-  import { checkQuery, resourcesText, slotAt } from './lib/quickcheck.js';
+  import { checkQuery, missKey, resourcesText, slotAt } from './lib/quickcheck.js';
   import GuestSearch from './GuestSearch.svelte';
   import AppMenu from './AppMenu.svelte';
   import { openDate } from './lib/pwa.js';
@@ -936,7 +936,7 @@
               {:else if live.fits}
                 <span class="lyes">✓ {t('liveFits', { what: resourcesText(slotAt(live.option, tz).resources, venue, name) })}</span>
               {:else}
-                <span class="lno">✕ {live.open ? t('qcNotAt', { time: tf(panel.start) }) : t('qcClosed')}</span>
+                <span class="lno">✕ {t(missKey(live), { time: tf(panel.start) })}</span>
                 {#each live.sameDay as o}
                   {@const s = slotAt(o, tz)}
                   <button type="button" class="lchip" title={resourcesText(s.resources, venue, name)} onclick={() => (panel.start = s.start)}>{tf(s.start)}</button>

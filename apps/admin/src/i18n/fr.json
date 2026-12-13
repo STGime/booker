@@ -1291,6 +1291,7 @@
   "qcFits": "Disponible :",
   "qcBook": "Réserver",
   "qcNotAt": "Pas libre à {time}",
+  "qcPast": "{time} est déjà passé aujourd’hui",
   "qcClosed": "Fermé ce jour-là",
   "qcSameDay": "Libre ce jour-là :",
   "qcNoneDay": "rien pour ce groupe",

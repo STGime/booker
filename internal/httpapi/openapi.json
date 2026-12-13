@@ -718,6 +718,10 @@
            "type": "boolean",
            "description": "the venue opens that day"
           },
+          "past": {
+           "type": "boolean",
+           "description": "the asked time has gone by (earlier today)"
+          },
           "option": {
            "$ref": "#/components/schemas/CheckSlot"
           },

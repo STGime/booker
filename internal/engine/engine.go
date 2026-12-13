@@ -223,6 +223,13 @@ func (e *Engine) Options(q Query, occ []Allocation) ([]Option, error) {
 	return out, nil
 }
 
+// Past: the start has gone by for the query's channel (see past); false
+// for an unknown offer.
+func (e *Engine) Past(q Query, start time.Time) bool {
+	o, ok := e.Offer(q.OfferID)
+	return ok && e.past(o, q, start)
+}
+
 // past: the start has gone by. Staff can still enter the slot that is
 // running now (a walk-in at 12:05 on a lane that starts on the hour);
 // guests only starts from now on. Without a clock nothing is past.

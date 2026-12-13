@@ -130,3 +130,36 @@ func TestCheckWithChosenResources(t *testing.T) {
 		}
 	}
 }
+
+// UC: staff check a time of today that has gone by. The answer says so
+// instead of "not free", and still offers what is left today.
+func TestCheckPastTimeSaysPast(t *testing.T) {
+	s, _, c := setup(t, lanesOnly(2))
+	c.set(at(19, 22))
+	r, err := s.Check(ctx, "schwarzlicht-insel", engine.Query{OfferID: "bowling", Guests: 6, Date: sat, Duration: 120}, 17*60)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Fits || !r.Past {
+		t.Fatalf("17:00 at 19:22 is past: %+v", r)
+	}
+	if len(r.SameDay) == 0 || r.SameDay[0].Start.Before(at(19, 0)) {
+		t.Fatalf("still offers the rest of the day: %+v", r.SameDay)
+	}
+	// the running slot is not past (walk-in), a future one neither
+	for _, h := range []int{19, 20} {
+		r, err = s.Check(ctx, "schwarzlicht-insel", engine.Query{OfferID: "bowling", Guests: 6, Date: sat, Duration: 60}, engine.Minutes(h*60))
+		if err != nil || r.Past || !r.Fits {
+			t.Fatalf("%d:00 at 19:22: %+v %v", h, r, err)
+		}
+	}
+	// a fully booked future time is "not free", not past
+	staff := req("bowling", 8, 60, at(21, 0))
+	staff.Channel = engine.Staff
+	if _, err := s.Book(ctx, "schwarzlicht-insel", staff); err != nil {
+		t.Fatal(err)
+	}
+	if r, _ = s.Check(ctx, "schwarzlicht-insel", engine.Query{OfferID: "bowling", Guests: 8, Date: sat, Duration: 60}, 21*60); r.Fits || r.Past {
+		t.Fatalf("21:00 booked: %+v", r)
+	}
+}
