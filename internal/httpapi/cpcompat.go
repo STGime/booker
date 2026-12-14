@@ -31,9 +31,10 @@ import (
 //     accepted or auto_accepted for online bookings, cancelled = declined,
 //     no-show = no_show, past = completed)
 //
-// Ids are strings here (CentralPlanner's are numbers). Contacts and tags
-// can be made, changed and deleted (cpwrite.go); bookings can be read, made
-// (POST /api/reservations, validated like the widget) and cancelled (DELETE).
+// Ids are strings here (CentralPlanner's are numbers; numbers are accepted
+// in bodies). Everything CentralPlanner's API v1 offers works: areas and
+// tables (cpconfig.go), contacts and tags (cpwrite.go), bookings made by
+// staff tools (cpbookings.go) or like the webform (POST /api/reservations).
 
 type cpKey struct{}
 
@@ -148,13 +149,8 @@ func (a *API) cpRoutes(m interface {
 	m.HandleFunc("POST /api/tables", a.cpAuth("admin", a.cpCreateTable))
 	m.HandleFunc("PUT /api/tables/{id}", a.cpAuth("admin", a.cpUpdateTable))
 	m.HandleFunc("DELETE /api/tables/{id}", a.cpAuth("admin", a.cpDeleteTable))
-	// writes this API keeps in the admin (or /v1)
-	readOnly := func(w http.ResponseWriter, r *http.Request) {
-		cpErr(w, 405, "not-supported", "this is read-only here: change it in the admin or with the /v1 API (see /v1/docs)")
-	}
-	for _, p := range []string{"POST /api/bookings", "PUT /api/bookings/{id}"} {
-		m.HandleFunc(p, a.cpAuth("view", readOnly))
-	}
+	m.HandleFunc("POST /api/bookings", a.cpAuth("book", a.cpCreateBooking))
+	m.HandleFunc("PUT /api/bookings/{id}", a.cpAuth("book", a.cpUpdateBooking))
 }
 
 // ---- account ----

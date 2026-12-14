@@ -865,7 +865,7 @@
   "newsletterCsv": "Subscribers (CSV)",
   "newsletterCsvHint": "Guests who confirmed the newsletter, for your newsletter tool",
   "newsletterExported": "Subscriber list downloaded.",
-  "apiCpHint": "Coming from CentralPlanner? Your existing integrations can keep using its API shape: the same keys work at /api/… (availabilities, reservations, bookings, contacts, areas, tables, tags) with the header {header}.",
+  "apiCpHint": "Coming from CentralPlanner? Your existing integrations can keep using its API: every endpoint of its API v1 works at /api/… (areas, tables, availabilities, reservations, bookings, contacts, tags, custom field types: read, create, change, delete) with the header {header}. Use a key made here; ids are text, not numbers.",
   "hooksTitle": "Webhooks",
   "hooksIntro": "Send your bookings to another system (CRM, POS, automation tool) as they happen: we POST each event to your address, signed with the webhook's secret.",
   "hookSecretOnce": "The webhook's secret – shown only now. Your system uses it to check the signature.",

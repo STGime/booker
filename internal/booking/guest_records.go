@@ -653,3 +653,48 @@ func (s *Service) correctPhone(ctx context.Context, venueID, key, phone string) 
 	}
 	return nil
 }
+
+// BookingDetails: what SetBookingDetails changes (nil: unchanged).
+type BookingDetails struct {
+	Notes *string
+	// GuestKey moves the booking to another known guest: their name, email
+	// and phone go onto it.
+	GuestKey *string
+}
+
+// SetBookingDetails changes a booking's notes or its guest (staff, and the
+// CentralPlanner-compatible API).
+func (s *Service) SetBookingDetails(ctx context.Context, bookingID string, d BookingDetails) (store.Booking, error) {
+	b, err := s.Store.GetBooking(ctx, bookingID)
+	if err != nil {
+		return b, err
+	}
+	endWrite, err := s.beginWrite(ctx, b.VenueID)
+	if err != nil {
+		return b, err
+	}
+	defer endWrite()
+	var fields []string
+	if d.Notes != nil {
+		n := engine.CleanText(*d.Notes)
+		if len(n) > 2000 {
+			return b, fmt.Errorf("%w: text too long", ErrInvalid)
+		}
+		if n != b.Notes {
+			b.Notes, fields = n, append(fields, "notes")
+		}
+	}
+	if d.GuestKey != nil && *d.GuestKey != b.GuestKey {
+		g, _, err := s.GuestDetail(ctx, b.VenueID, *d.GuestKey)
+		if err != nil {
+			return b, err
+		}
+		b.Name, b.Email, b.Phone, b.GuestKey = g.Name, g.Email, g.Phone, g.Key
+		fields = append(fields, "name", "email", "phone", "guest_key")
+		defer s.guestsChanged(b.VenueID)
+	}
+	if len(fields) == 0 {
+		return b, nil
+	}
+	return b, s.Store.UpdateBooking(ctx, b, fields...)
+}
