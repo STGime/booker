@@ -130,13 +130,7 @@ func (e *Engine) validate(q Query) (Offer, time.Time, error) {
 	if q.Guests < o.MinGuests || q.Guests > o.MaxGuests {
 		return o, time.Time{}, fmt.Errorf("%w (%d–%d)", ErrGuests, o.MinGuests, o.MaxGuests)
 	}
-	okDur := false
-	for _, d := range o.Durations {
-		if d == q.Duration {
-			okDur = true
-		}
-	}
-	if !okDur {
+	if !e.DurationOK(o, q.Duration, q.Channel) {
 		return o, time.Time{}, ErrDuration
 	}
 	day, err := time.ParseInLocation("2006-01-02", q.Date, e.loc)
@@ -147,6 +141,30 @@ func (e *Engine) validate(q Query) (Offer, time.Time, error) {
 		return o, time.Time{}, ErrSeating
 	}
 	return o, day, nil
+}
+
+// DurationOK: whether a booking of the offer may last d. Guests choose
+// from the offer's durations; staff may also book any other length on the
+// slot grid (a multiple of every part's unit, up to a day) when every part
+// spans the whole booking (packages with timed parts keep their durations).
+func (e *Engine) DurationOK(o Offer, d Minutes, ch Channel) bool {
+	if slices.Contains(o.Durations, d) {
+		return true
+	}
+	if ch != Staff || d <= 0 || d > 24*60 {
+		return false
+	}
+	for _, rq := range o.Requirements {
+		if rq.Offset != 0 || rq.Duration != 0 {
+			return false
+		}
+		for _, id := range rq.typeIDs() {
+			if u := e.types[id].Rule.Unit; u > 0 && d%u != 0 {
+				return false
+			}
+		}
+	}
+	return len(o.Requirements) > 0
 }
 
 // SeatingChoices: the resource types a guest can choose between for the

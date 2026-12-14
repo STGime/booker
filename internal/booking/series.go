@@ -187,7 +187,7 @@ func (s *Service) BookSeries(ctx context.Context, venueID string, r SeriesReques
 	if err := checkResources(e, offer, r.Resources); err != nil {
 		return SeriesResult{}, err
 	}
-	if _, err := s.Quote(ctx, venueID, r.OfferID, r.Guests, r.Duration, r.Selection); err != nil {
+	if _, err := s.quoteFor(ctx, venueID, r.OfferID, r.Guests, r.Duration, r.Selection, engine.Staff); err != nil {
 		if errors.Is(err, engine.ErrSelection) {
 			return SeriesResult{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 		}
