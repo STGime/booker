@@ -176,6 +176,7 @@ export default {
         { img: 'dayplan', h: 'Toute la journée sur un seul écran', p: 'Chaque piste et chaque table sur une ligne, chaque réservation en barre. Une réservation téléphonique se saisit en quelques secondes, un déplacement d’un glisser-déposer. Du temps gagné à l’accueil, et les créneaux libres se voient tout de suite.', alt: 'Le planning d’un samedi chargé : les réservations en barres aux couleurs des pistes et des tables, les forfaits rayés aux couleurs des deux, et la semaine au-dessus colorée selon le taux de remplissage' },
         {"img": "quickcheck", "h": "« Vous avez de la place pour 8 samedi à 18 h ? » Réponse pendant que le client est encore au téléphone", "p": "Un client appelle pour jouer au bowling à 8 samedi à 18 h, pendant deux heures. Au lieu de parcourir le planning et de compter les pistes, votre équipe saisit la demande dans la vérification rapide, au-dessus du planning du jour. La réponse s’affiche aussitôt : c’est possible, sur quelles pistes, à quel prix, ou sinon les horaires libres les plus proches. Chaque appel prend quelques secondes au lieu de plusieurs minutes, et aucune demande ne se perd faute de réponse rapide.", "steps": ["Saisir : bowling, 8 personnes, samedi, 18:00, 2 heures.", "Lire la réponse : « Disponible : 18:00–20:00, pistes 3 + 4, 120 € ».", "Cliquer sur Réserver : nom et téléphone, c’est fait. Le client reçoit la confirmation par e-mail."], "alt": "Le planning d’un samedi chargé avec la vérification rapide au-dessus : 8 personnes au bowling à 18:00 pour 120 minutes tiennent sur les pistes 3 et 4 pour 120 €, avec un bouton Réserver"},
         { img: 'guests', h: 'Reconnaître vos habitués', p: 'Visites, dépenses et notes par client, issues automatiquement des réservations. Votre équipe sait qui vient et ce qu’il faut prévoir, et vous voyez qui sont vos meilleurs clients. Un client bien reçu revient.', alt: 'La liste des clients avec un habitué ouvert : visites, étiquettes, une note et les réservations à venir' },
+        { img: 'import', h: 'Changer sans repartir de zéro', p: 'Vous venez de CentralPlanner ? Importez vos contacts et réservations directement depuis ses exports Excel : clients avec étiquettes, remarques et consentement newsletter, réservations à venir sur les bonnes pistes et tables. Vous voyez ce qui va se passer avant tout enregistrement, vous pouvez relancer l’import sans doublons, et vos clients ne reçoivent aucun e-mail. Les intégrations basées sur l’API de CentralPlanner peuvent garder leurs appels.', alt: 'L’import des réservations : un export CentralPlanner chargé, ses zones associées aux formules, et la vérification avant l’import : 69 réservations à venir, 69 nouveaux clients' },
       ],
       ai: {
         "badge": "Pro",
@@ -302,6 +303,7 @@ export default {
             { h: 'Demandes RGPD', p: 'Exportez ou effacez en un clic tout ce qui concerne un client, doublons fusionnés compris. Une demande d’accès est traitée en quelques minutes.' },
             { h: 'E-mails', p: 'E-mails de confirmation, de rappel, de modification, d’annulation et de remerciement, avec vos propres textes en français, anglais et allemand. Les rappels réduisent les absences.' },
             { h: 'Sauvegardes', p: 'Une sauvegarde de chaque établissement chaque nuit, conservée 30 jours, et une à télécharger quand vous voulez. Une erreur se corrige vite.' },
+            { h: 'Import depuis CentralPlanner', p: 'Contacts et réservations depuis ses exports Excel, avec étiquettes, remarques et consentement newsletter. Une vérification montre d’abord ce qui va se passer, rien n’est ajouté deux fois, et les clients ne reçoivent aucun e-mail.' },
           ],
         },
         {
@@ -328,6 +330,7 @@ export default {
             { h: 'Les fêtes réservées en ligne', p: 'Pour une fête avec table et pistes, il fallait toujours appeler. Désormais, les clients la réservent en ligne, même le soir, et votre équipe économise les appels.' },
             { h: 'Vos données, dans l’UE', p: 'Stockées en France, opérées par une entreprise européenne. Plus simple à expliquer à vos clients et à votre délégué à la protection des données.' },
             { h: 'Aucune dépendance', p: 'Exportez vos clients, réservations et réglages à tout moment. Vous restez parce que ça fonctionne, pas parce que vous êtes coincé.' },
+            { h: 'Changement facile', p: 'Depuis CentralPlanner, contacts et réservations arrivent depuis ses exports Excel, vérifiés avant tout enregistrement. Rien à ressaisir, aucune fête perdue.' },
           ],
         },
         {
@@ -469,7 +472,7 @@ export default {
         'Opéré par une entreprise européenne, données stockées en France.',
       ],
       switchTitle: 'Changer de système',
-      switchText: 'Nous développons des imports depuis d’autres systèmes (réservations et contacts). En attendant, nous vous aidons à migrer à la main : dites-nous ce que vous utilisez aujourd’hui en rejoignant la liste d’attente.',
+      switchText: 'Depuis CentralPlanner, contacts et réservations arrivent depuis ses exports Excel : clients avec étiquettes, remarques et consentement newsletter, réservations à venir sur les bonnes pistes et tables, vérifiés avant tout enregistrement. Depuis d’autres systèmes, nous vous aidons à migrer à la main : dites-nous lequel vous utilisez en rejoignant la liste d’attente.',
     },
     'vs-b': {
       title: `Réservation sans frais par réservation : ${B} comparé`,

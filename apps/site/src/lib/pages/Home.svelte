@@ -18,6 +18,7 @@
     package: { en: [1600, 1252], de: [1600, 1252], fr: [1398, 1089] },
     dayplan: [1600, 1000],
     guests: [1600, 1000],
+    import: { en: [1445, 903], de: [1445, 903], fr: [1445, 903] },
     quickcheck: { en: [1600, 1000], de: [1600, 1000], fr: [1600, 956] },
   };
   // the widget looks carousel (static/shots/widget-<look>-<lang>.webp)
