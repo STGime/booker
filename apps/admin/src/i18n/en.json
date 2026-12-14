@@ -1368,5 +1368,9 @@
   "dpaBannerGo": "Read and accept",
   "err_dpa_required": "An admin of this venue must accept the data processing agreement first (Settings → Data protection).",
   "dialogOk": "Yes, continue",
-  "dialogCancel": "Cancel"
+  "dialogCancel": "Cancel",
+  "guestPages": "Pages of the guest list",
+  "pagePrev": "Previous",
+  "pageNext": "Next",
+  "pageRange": "{from}–{to} of {total}"
 }

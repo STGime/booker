@@ -1368,5 +1368,9 @@
   "dpaBannerGo": "Lire et accepter",
   "err_dpa_required": "Un administrateur de cet établissement doit d’abord accepter l’accord de traitement des données (Réglages → Protection des données).",
   "dialogOk": "Oui, continuer",
-  "dialogCancel": "Annuler"
+  "dialogCancel": "Annuler",
+  "guestPages": "Pages de la liste des clients",
+  "pagePrev": "Précédent",
+  "pageNext": "Suivant",
+  "pageRange": "{from}–{to} sur {total}"
 }

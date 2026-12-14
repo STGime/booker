@@ -1368,5 +1368,9 @@
   "dpaBannerGo": "Lesen und annehmen",
   "err_dpa_required": "Zuerst muss eine Person mit Admin-Rechten den Auftragsverarbeitungsvertrag annehmen (Einstellungen → Datenschutz).",
   "dialogOk": "Ja, weiter",
-  "dialogCancel": "Abbrechen"
+  "dialogCancel": "Abbrechen",
+  "guestPages": "Seiten der Gästeliste",
+  "pagePrev": "Zurück",
+  "pageNext": "Weiter",
+  "pageRange": "{from}–{to} von {total}"
 }
