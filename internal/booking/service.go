@@ -332,6 +332,9 @@ type Request struct {
 	// confirm by email before they are subscribed).
 	Newsletter bool           `json:"newsletter,omitempty"`
 	Channel    engine.Channel `json:"-"`
+	// ForGuest: book for this known guest (their key), not the guest the
+	// contact details make (the CentralPlanner-compatible API's contact_id).
+	ForGuest string `json:"-"`
 	// prefer: resources to try first (recurring bookings keep their lanes).
 	prefer   []string
 	seriesID string
@@ -473,6 +476,9 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 
 	// a guest merged into another one: the booking goes to that one
 	b.GuestKey = s.resolveGuest(ctx, venueID, GuestKey(b, CountryCode(e.Venue().TimeZone)))
+	if r.ForGuest != "" {
+		b.GuestKey = s.resolveGuest(ctx, venueID, r.ForGuest)
+	}
 	defer s.guestsChanged(venueID) // after the write
 	if err := s.Store.InsertBooking(ctx, b); err != nil {
 		return store.Booking{}, err

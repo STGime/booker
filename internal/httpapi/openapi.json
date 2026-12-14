@@ -25,7 +25,7 @@
   },
   {
    "name": "centralplanner",
-   "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Areas, tables, contacts and tags can be created, changed and deleted; POST/PUT /api/bookings are not supported yet (405). DELETE /api/bookings/{id}?notify=0 cancels without emailing the guest."
+   "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Every endpoint of CentralPlanner's API v1 is here: areas, tables, contacts, tags and bookings can be created, changed and deleted; ids are strings, and numbers are accepted in bodies. DELETE /api/bookings/{id}?notify=0 cancels without emailing the guest."
   }
  ],
  "paths": {
@@ -9567,6 +9567,28 @@
       "description": "error: {\"error\", \"description\"}"
      }
     }
+   },
+   "post": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Book for a contact as staff do in the admin (no online lead time; deposits are collected on site). Top-level body as in CentralPlanner: type (SingleBooking or RecurringBooking), contact_id, area_id, date, hour, minute, number_guests, duration (default: the area's), note, table_ids, send_confirmation (email the guest; default no), custom_fields; RecurringBooking also recurring_spacing (d-N, w-N, m-N, e-N, last) and recurring_last_date, and answers with the first date plus recurring_failed_dates (book)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
    }
   },
   "/api/bookings/count": {
@@ -9599,6 +9621,38 @@
      "centralplanner"
     ],
     "summary": "One booking (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Change a booking: only the fields given (date, hour, minute, duration, number_guests, table_ids, note, contact_id, custom_fields: upsert by custom_field_type_id, a blank name removes, [] or null removes all). send_confirmation emails the guest when the time, size or contact changed. The area can't change here (book the other area and cancel) (book)",
     "security": [
      {
       "cpKey": []
