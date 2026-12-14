@@ -231,6 +231,7 @@
   "copied": "Kopiert",
   "copyFailed": "Kopieren hat hier nicht geklappt. Markiere den Schlüssel und kopiere ihn von Hand.",
   "preview": "Vorschau",
+  "previewAskSave": "Speichert die Einstellungen, um die Freitextsuche in der Vorschau auszuprobieren.",
   "previewUnsaved": "noch nicht gespeichert",
   "cfg_theme_mode": "Der Widget-Modus muss hell oder dunkel sein.",
   "cfg_theme_color": "„{color}“ ist keine Farbe (bitte #rrggbb).",

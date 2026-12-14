@@ -231,6 +231,7 @@
   "copied": "Copié",
   "copyFailed": "La copie n'a pas fonctionné ici. Sélectionnez la clé et copiez-la à la main.",
   "preview": "Aperçu",
+  "previewAskSave": "Enregistrez les réglages pour essayer la recherche en texte libre dans l'aperçu.",
   "previewUnsaved": "pas encore enregistré",
   "cfg_theme_mode": "Le mode du widget doit être clair ou sombre.",
   "cfg_theme_color": "« {color} » n'est pas une couleur (utilisez #rrggbb).",

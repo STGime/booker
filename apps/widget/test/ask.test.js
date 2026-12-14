@@ -58,13 +58,18 @@ describe('free-text search', () => {
 
   it('is hidden in the admin preview once switched off there (before saving)', async () => {
     const target = document.body;
-    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: api(), lang: 'de', draft: { texts: {}, assistantOff: true } } });
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: api(), lang: 'de', draft: { texts: {}, assistantOn: false } } });
     await settle();
     expect(target.querySelector('.ask')).toBeNull();
   });
-  it('shows with a draft that keeps it on', async () => {
+  it('shows once switched on there, though saved off', async () => {
     const target = document.body;
-    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: api(), lang: 'de', draft: { texts: {}, assistantOff: false } } });
+    const f = api();
+    const off = vi.fn(async (url, init) => {
+      const r = await f(url, init);
+      return new URL(url).pathname === '/v1/venues/v' ? { ...r, json: async () => ({ ...venue, assistant: false }) } : r;
+    });
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: off, lang: 'de', draft: { texts: {}, assistantOn: true } } });
     await settle();
     expect(target.querySelector('.ask')).not.toBeNull();
   });
