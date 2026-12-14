@@ -1366,5 +1366,7 @@
   "dpaBanner": "La réservation en ligne est désactivée : avant que les clients puissent réserver et que vous puissiez enregistrer des réservations, acceptez l’accord de traitement des données (art. 28 RGPD).",
   "dpaBannerStaff": "Les réservations sont désactivées jusqu’à ce qu’un administrateur accepte l’accord de traitement des données (Réglages → Protection des données).",
   "dpaBannerGo": "Lire et accepter",
-  "err_dpa_required": "Un administrateur de cet établissement doit d’abord accepter l’accord de traitement des données (Réglages → Protection des données)."
+  "err_dpa_required": "Un administrateur de cet établissement doit d’abord accepter l’accord de traitement des données (Réglages → Protection des données).",
+  "dialogOk": "Oui, continuer",
+  "dialogCancel": "Annuler"
 }

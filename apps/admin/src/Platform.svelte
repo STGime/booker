@@ -1,4 +1,5 @@
 <script>
+  import { ask } from './lib/dialog.svelte.js';
   import { locale } from './lib/lang.js';
   // The platform area (superusers): venues and their plans, accounts
   // (suspend, message) and the platform's own emails.
@@ -95,7 +96,7 @@
     }
   }
   async function suspend(u, on) {
-    if (on && !confirm(t('suspendConfirm', { email: u.email }))) return;
+    if (on && !(await ask(t('suspendConfirm', { email: u.email })))) return;
     userMsg = '';
     try {
       await client.suspendUser(u.id, on);
@@ -172,7 +173,7 @@
     }
   }
   async function removeWaitlist(e) {
-    if (!confirm(t('waitlistRemoveConfirm', { email: e.email }))) return;
+    if (!(await ask(t('waitlistRemoveConfirm', { email: e.email })))) return;
     try {
       await client.removeWaitlist(e.id);
       waitlist = waitlist.filter((x) => x.id !== e.id);
@@ -205,7 +206,7 @@
     }
   }
   async function removeQuestion(q) {
-    if (!confirm(t('questionDeleteConfirm'))) return;
+    if (!(await ask(t('questionDeleteConfirm')))) return;
     try {
       await client.deleteQuestion(q.id);
       questions = questions.filter((x) => x.id !== q.id);

@@ -1366,5 +1366,7 @@
   "dpaBanner": "Online booking is off: before guests can book and before you can save bookings, accept the data processing agreement (GDPR Art. 28).",
   "dpaBannerStaff": "Bookings are off until an admin of this venue accepts the data processing agreement (Settings → Data protection).",
   "dpaBannerGo": "Read and accept",
-  "err_dpa_required": "An admin of this venue must accept the data processing agreement first (Settings → Data protection)."
+  "err_dpa_required": "An admin of this venue must accept the data processing agreement first (Settings → Data protection).",
+  "dialogOk": "Yes, continue",
+  "dialogCancel": "Cancel"
 }

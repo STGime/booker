@@ -1,4 +1,5 @@
 <script>
+  import { ask } from './lib/dialog.svelte.js';
   import ProNote from './ProNote.svelte';
   import { numDate } from './lib/lang.js';
   // Webhooks: the venue's own endpoints that get booking events (a CRM, a
@@ -71,8 +72,8 @@
     });
   }
   const setOn = (w, on) => run(() => client.updateWebhook(w.id, { disabled: !on }));
-  const remove = (w) => confirm(t('hookConfirmDelete', { url: w.url })) && run(() => client.deleteWebhook(w.id));
-  const rotate = (w) => confirm(t('hookConfirmRotate')) && run(async () => {
+  const remove = async (w) => (await ask(t('hookConfirmDelete', { url: w.url }))) && run(() => client.deleteWebhook(w.id));
+  const rotate = async (w) => (await ask(t('hookConfirmRotate'))) && run(async () => {
     secret = (await client.rotateWebhook(w.id)).secret;
     copied = false;
   });

@@ -1,4 +1,5 @@
 <script>
+  import { ask } from './lib/dialog.svelte.js';
   import ProNote from './ProNote.svelte';
   import { teamFull } from './lib/plan.js';
   import { locale } from './lib/lang.js';
@@ -91,7 +92,7 @@
               <td class="muted">{day(m.created_at)}</td>
               <td class="r">
                 <button class="ghost danger" disabled={busy || soleAdmin(m)} title={soleAdmin(m) ? t('err_last_owner') : undefined} aria-label={t('removeMemberNamed', { email: m.email })}
-                  onclick={() => confirm(t('confirmRemoveMember', { email: m.email })) && run(() => client.removeMember(m.user_id), t('memberRemoved'))}>{t('remove')}</button>
+                  onclick={async () => (await ask(t('confirmRemoveMember', { email: m.email }))) && run(() => client.removeMember(m.user_id), t('memberRemoved'))}>{t('remove')}</button>
               </td>
             </tr>
           {/each}

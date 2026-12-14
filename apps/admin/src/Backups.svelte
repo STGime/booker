@@ -1,4 +1,5 @@
 <script>
+  import { ask } from './lib/dialog.svelte.js';
   import { numDate } from './lib/lang.js';
   // Backups of the venue's data: daily ones (kept a few weeks), "back up
   // now", download, and restore (which first saves the current state).
@@ -65,7 +66,7 @@
     });
   }
 
-  const remove = (b) => confirm(t('confirmDeleteBackup', { when: when(b.created) })) && run(() => client.deleteBackup(b.name), t('backupDeleted'));
+  const remove = async (b) => (await ask(t('confirmDeleteBackup', { when: when(b.created) }))) && run(() => client.deleteBackup(b.name), t('backupDeleted'));
 
   async function restore() {
     const c = confirming;

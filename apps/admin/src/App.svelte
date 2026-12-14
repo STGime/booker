@@ -1,4 +1,5 @@
 <script>
+  import { ask } from './lib/dialog.svelte.js';
   import { locale, numDate, browserLang, sitePath } from './lib/lang.js';
   import { adminClient, ApiError } from './lib/api.js';
   import { t as translate, languages } from './lib/i18n.js';
@@ -21,6 +22,7 @@
   import { checkQuery, missKey, resourcesText, slotAt } from './lib/quickcheck.js';
   import GuestSearch from './GuestSearch.svelte';
   import AppMenu from './AppMenu.svelte';
+  import ConfirmDialog from './ConfirmDialog.svelte';
   import { openDate } from './lib/pwa.js';
   import { bookingColors, barBackground } from './lib/colors.js';
   import FieldInputs from './FieldInputs.svelte';
@@ -591,7 +593,7 @@
     }
   }
   async function removeFile(p, f) {
-    if (!confirm(t('confirmRemoveFile', { name: f.name }))) return;
+    if (!(await ask(t('confirmRemoveFile', { name: f.name })))) return;
     try {
       await c.removeAttachment(p.bar.booking.id, f.id);
     } catch (e) {
@@ -1312,10 +1314,10 @@
             {/if}
             {#if bk.status === 'requested'}
               <button class="primary" disabled={busy} onclick={() => act(() => c.confirm(bk.id, panel.notify))}>{t('confirmRequest')}</button>
-              <button class="danger" disabled={busy} onclick={() => confirm(t('confirmDecline')) && act(() => c.decline(bk.id, panel.notify))}>{t('declineRequest')}</button>
+              <button class="danger" disabled={busy} onclick={() => ask(t('confirmDecline')).then((ok) => ok && act(() => c.decline(bk.id, panel.notify)))}>{t('declineRequest')}</button>
             {/if}
-            <button class="danger" disabled={busy || bk.status === 'cancelled' || bk.status === 'requested'} onclick={() => confirm(t('confirmCancel')) && act(() => c.cancel(bk.id, false, panel.notify))}>{bk.series_id ? t('cancelThisDate') : t('cancelBooking')}</button>
-            {#if bk.series_id && bk.status !== 'cancelled'}<button class="danger" disabled={busy} onclick={() => confirm(t('confirmCancelFollowing')) && act(() => c.cancel(bk.id, true, panel.notify))}>{t('cancelFollowing')}</button>{/if}
+            <button class="danger" disabled={busy || bk.status === 'cancelled' || bk.status === 'requested'} onclick={() => ask(t('confirmCancel')).then((ok) => ok && act(() => c.cancel(bk.id, false, panel.notify)))}>{bk.series_id ? t('cancelThisDate') : t('cancelBooking')}</button>
+            {#if bk.series_id && bk.status !== 'cancelled'}<button class="danger" disabled={busy} onclick={() => ask(t('confirmCancelFollowing')).then((ok) => ok && act(() => c.cancel(bk.id, true, panel.notify)))}>{t('cancelFollowing')}</button>{/if}
             {/if}
           </div>
         {/if}
@@ -1327,6 +1329,8 @@
     {#if touring}<Tour {t} steps={tourSteps} onDone={endTour} />{/if}
   {/if}
 </div>
+
+<ConfirmDialog {t} />
 
 <style>
   .demobar .linkish { background: none; border: 0; padding: 0; min-height: 0; color: var(--primary-ink); text-decoration: underline; cursor: pointer; font: inherit; }
