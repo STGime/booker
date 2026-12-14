@@ -127,5 +127,8 @@ func (a *API) accessLog(w http.ResponseWriter, r *http.Request) {
 	if len(es) > 200 {
 		es = es[:200]
 	}
+	if es == nil {
+		es = []store.AccessLogEntry{} // "entries": [] (null read as still loading)
+	}
 	writeJSON(w, 200, AccessLogView{Entries: es})
 }

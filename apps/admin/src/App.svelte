@@ -48,6 +48,15 @@
   // the staff device's local date until the venue's time zone is known
   let date = $state(openDate() || todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone));
   let day = $state(null);
+  // the data processing agreement: until an admin accepts it the venue
+  // takes no bookings; the banner leads there
+  let settingsKey = $state(0);
+  function openDpa() {
+    showRoute({ tab: 'settings', sub: 'privacy' });
+    tab = 'settings';
+    settingsKey++;
+  }
+
   // venues without staff emails: offer to send them to me (once per venue)
   let staffAsked = $state((() => { try { return JSON.parse(localStorage.getItem('admin.staffAsked') || '{}'); } catch { return {}; } })());
   async function staffMailToMe() {
@@ -850,6 +859,10 @@
   {:else if me && myVenue && !closed && myVenue.plan !== 'paid'}
     <p class="trialbar" role="note">{trialText(myVenue)}</p>
   {/if}
+  {#if me && myVenue && !closed && !creating && !demo && myVenue.dpa === false}
+    <p class="trialbar dpabar" role="alert">{t(isAdmin ? 'dpaBanner' : 'dpaBannerStaff')}
+      {#if isAdmin && !(tab === 'settings' && location.hash.includes('privacy'))} <button class="linkish" onclick={openDpa}>{t('dpaBannerGo')}</button>{/if}</p>
+  {/if}
   {#if me && connected && !closed && !creating && tab === 'day' && freshNote}
     <p class="freshnote" role="status">{freshNote} <button class="linkish" onclick={() => { freshNote = ''; fresh = new Set(); }}>{t('freshSeen')}</button></p>
   {/if}
@@ -890,7 +903,7 @@
       <Guests client={c} {lang} {t} {tz} {tf} {errText} fields={venue?.fields || []} newsletter={!!venue?.newsletter?.on} canGdpr={isAdmin && !demo} query={guestQuery} onOpenDay={(d) => { date = d; tab = 'day'; load(); }} />
     {/key}
   {:else if tab === 'settings' && isAdmin}
-    <Settings client={c} {lang} {t} {demo} onGuests={() => { guestQuery = ''; tab = 'guests'; }} onSaved={() => { load(); start(); }} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} testing={!!me?.testing} features={myVenue?.features} />
+    {#key settingsKey}<Settings client={c} {lang} {t} {demo} onGuests={() => { guestQuery = ''; tab = 'guests'; }} onSaved={() => { load(); start(); }} onDpa={() => start()} api={apiUrl} {venueId} plan={myVenue?.plan} trialEnds={myVenue?.trialEnds} testing={!!me?.testing} features={myVenue?.features} />{/key}
   {:else if tab === 'platform' && me.super}
     <Platform client={c} {t} {lang} {errText} sub={platformSub} onOpenVenue={(id) => { pickVenue(id); tab = 'day'; }} />
   {:else if tab === 'messages' && isAdmin && !demo}
@@ -1393,6 +1406,7 @@
   .bar.fresh { outline: 3px solid var(--accent, #f5b301); outline-offset: 1px; animation: freshpulse 1.2s ease-in-out 3; }
   @keyframes freshpulse { 50% { outline-color: transparent; } }
   @media (prefers-reduced-motion: reduce) { .bar.fresh { animation: none; } }
+  .trialbar.dpabar { background: #fde8e4; border: 1px solid #f3b4a8; }
   .freshnote { margin: 8px 0 0; padding: 8px 14px; border-radius: 10px; background: #fff6d6; font-size: 0.9rem; display: flex; gap: 12px; align-items: center; }
   .bar { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; padding: 0 6px; font-size: 0.75rem; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 0; border: 0; color: #fff; background: var(--primary); cursor: pointer; }
   @media (pointer: fine) { .timeline.movable .bar.booking { touch-action: none; cursor: grab; } }

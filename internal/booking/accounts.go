@@ -59,6 +59,9 @@ type MyVenue struct {
 	Access Access `json:"access"`
 	// Features: what its plan includes (AI search, API, webhooks, team).
 	Features Features `json:"features"`
+	// DPA: the venue may take bookings as far as the data processing
+	// agreement goes (accepted, or not needed); false: the admin banner.
+	DPA bool `json:"dpa"`
 }
 
 // TrialDays: the test period of a new venue.
@@ -216,6 +219,11 @@ func (s *Service) myVenue(ctx context.Context, v engine.Venue, role string) MyVe
 		mv.Access = AccessOf(p, s.Now())
 	} else {
 		mv.Access = Access{State: AccessOK}
+	}
+	if ok, err := s.DPAOK(ctx, v.ID); err == nil {
+		mv.DPA = ok
+	} else {
+		mv.DPA = true // shown only; bookings check it themselves
 	}
 	if f, err := s.Features(ctx, v.ID); err == nil {
 		mv.Features = f
@@ -597,6 +605,33 @@ func (s *Service) VenueAs(ctx context.Context, venueID, role string) (MyVenue, e
 // accept; the site shows it (apps/site/src/lib/legal.js DPA_VERSION, kept
 // in step by a test).
 const DPAVersion = "2026-12-10"
+
+// ErrDPA: the venue's admins haven't accepted the current data processing
+// agreement yet, so it takes no bookings (no guest data is processed for
+// it before that); 403 dpa_required.
+var ErrDPA = errors.New("an admin of this venue must accept the data processing agreement first")
+
+// DPAOK: whether the venue may process guest data: its admins accepted the
+// current data processing agreement, or DPAExempt says it needs none (the
+// website's demo, demo sessions), or the check is off (DPAExempt nil).
+func (s *Service) DPAOK(ctx context.Context, venueID string) (bool, error) {
+	if s.DPAExempt == nil || s.DPAExempt(venueID) {
+		return true, nil
+	}
+	p, err := s.Plan(ctx, venueID)
+	if err != nil {
+		return false, err
+	}
+	return p.DPAVersion == DPAVersion, nil
+}
+
+func (s *Service) needDPA(ctx context.Context, venueID string) error {
+	ok, err := s.DPAOK(ctx, venueID)
+	if err == nil && !ok {
+		err = ErrDPA
+	}
+	return err
+}
 
 // AcceptDPA records that an admin (by: their email) accepted the data
 // processing agreement's version for the venue; only the current version.

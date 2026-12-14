@@ -1362,5 +1362,9 @@
   "staffMailOn": "Emails about new, changed and cancelled online bookings now go to {email} (Settings → Emails).",
   "notNow": "Not now",
   "soundTitle": "Sound for new bookings",
-  "soundHint": "A short chime when a new online booking appears in the open day plan on this device."
+  "soundHint": "A short chime when a new online booking appears in the open day plan on this device.",
+  "dpaBanner": "Online booking is off: before guests can book and before you can save bookings, accept the data processing agreement (GDPR Art. 28).",
+  "dpaBannerStaff": "Bookings are off until an admin of this venue accepts the data processing agreement (Settings → Data protection).",
+  "dpaBannerGo": "Read and accept",
+  "err_dpa_required": "An admin of this venue must accept the data processing agreement first (Settings → Data protection)."
 }

@@ -42,6 +42,10 @@ type Service struct {
 	// Background runs work that needn't hold up a request (e.g. a demo
 	// copy's sample bookings); nil runs it right away.
 	Background func(func())
+	// DPAExempt: venues that may take bookings without an accepted data
+	// processing agreement (the website's demo, demo sessions); nil: the
+	// check is off (tests, tools). See DPAOK.
+	DPAExempt func(venueID string) bool
 	// FullFeatures: venues that get every feature whatever their plan
 	// (the website's demo, demo sessions, the testing phase); nil: none.
 	FullFeatures func(venueID string) bool
@@ -388,6 +392,9 @@ func hasResources(opt engine.Option, ids []string) error {
 // Book creates one booking with all allocations of the offer, or nothing.
 func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Booking, error) {
 	if err := r.validate(); err != nil {
+		return store.Booking{}, err
+	}
+	if err := s.needDPA(ctx, venueID); err != nil {
 		return store.Booking{}, err
 	}
 	e, err := s.Engine(ctx, venueID)
