@@ -2,12 +2,14 @@
   // The bell in the header: push notifications for this venue on this
   // device, and installing the app.
   import { onMount } from 'svelte';
+  import { soundOn, setSound, chime } from './lib/alerts.js';
   import { pushSupported, pushOn, enablePush, disablePush, canInstall, install, onInstallChange, standalone, isIOS } from './lib/pwa.js';
 
   let { client, venue, lang, t } = $props();
 
   let open = $state(false);
   let on = $state(false);
+  let sound = $state(soundOn());
   let busy = $state(false);
   let msg = $state('');
   let installable = $state(canInstall());
@@ -67,6 +69,9 @@
         <button class:primary={!on} disabled={busy} onclick={toggle}>{on ? t('pushTurnOff') : t('pushTurnOn')}</button>
       {/if}
       {#if msg}<p class="msg" role="status">{msg}</p>{/if}
+      <hr />
+      <label class="check"><input type="checkbox" checked={sound} onchange={(e) => { sound = e.currentTarget.checked; setSound(sound); if (sound) chime(); }} /> {t('soundTitle')}</label>
+      <p class="hint">{t('soundHint')}</p>
       {#if installable}
         <hr />
         <h3>{t('installTitle')}</h3>
@@ -88,5 +93,7 @@
   h3 { margin: 0 0 6px; font-size: 0.95rem; }
   p { margin: 0 0 10px; color: var(--ink); }
   .msg { color: var(--muted); margin: 10px 0 0; }
+  .check { display: flex; gap: 8px; align-items: center; font-weight: 600; margin: 0 0 4px; }
+  .hint { color: var(--muted); font-size: 0.85rem; }
   hr { border: 0; border-top: 1px solid var(--line-soft); margin: 14px 0; }
 </style>

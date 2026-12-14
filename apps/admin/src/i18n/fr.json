@@ -1353,5 +1353,14 @@
   "proApi": "Les clés API sont incluses dans l’offre Pro. Avec votre offre, vous ne pouvez pas en créer et les clés existantes ne fonctionnent pas.",
   "proHooks": "Les webhooks sont inclus dans l’offre Pro. Avec votre offre, aucun événement n’est envoyé.",
   "teamLimit": "Votre offre permet {n} personnes dans l’équipe, invitations en attente comprises. Pro n’a pas de limite.",
-  "teamLimitTrial": "L’essai est pour une seule personne. Basic permet une équipe de 5, Pro n’a pas de limite."
+  "teamLimitTrial": "L’essai est pour une seule personne. Basic permet une équipe de 5, Pro n’a pas de limite.",
+  "freshOne": "Nouvelle réservation en ligne : {time} · {name}",
+  "freshMany": "{n} nouvelles réservations en ligne",
+  "freshSeen": "Vu",
+  "staffMailPrompt": "Vous ne recevez pas encore d’e-mails pour les nouvelles réservations en ligne.",
+  "staffMailToMe": "Les envoyer à {email}",
+  "staffMailOn": "Les e-mails pour les réservations en ligne nouvelles, modifiées et annulées vont maintenant à {email} (Réglages → E-mails).",
+  "notNow": "Pas maintenant",
+  "soundTitle": "Son pour les nouvelles réservations",
+  "soundHint": "Un court signal quand une nouvelle réservation en ligne apparaît dans le planning ouvert sur cet appareil."
 }

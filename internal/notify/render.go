@@ -83,6 +83,9 @@ type Extras struct {
 	ImageURL string
 	// NewsletterURL: the guest's link to confirm the newsletter.
 	NewsletterURL string
+	// StaffTo: for a staff email, these addresses instead of the venue's
+	// staff addresses (a trial sends only to the team, see SendWith).
+	StaffTo []string
 }
 
 // Rendered is a finished email.

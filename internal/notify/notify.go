@@ -347,7 +347,21 @@ func (n *Notifier) SendWith(ctx context.Context, b store.Booking, kind, id strin
 		return rec, err
 	}
 	if !paid {
-		return store.Email{}, ErrNotPaid
+		// a trial sends no guest emails, but the team hears about new,
+		// changed and cancelled bookings: only at addresses of people on
+		// the team, so a trial can't mail strangers
+		to, err := n.teamStaffTo(ctx, v, kind)
+		if err != nil || len(to) == 0 {
+			return store.Email{}, ErrNotPaid
+		}
+		var fx Extras
+		if x != nil {
+			fx = *x
+		} else if fx, err = n.extras(ctx, kind, b); err != nil {
+			return store.Email{}, err
+		}
+		fx.StaffTo = to
+		x = &fx
 	}
 	if err := n.withinLimits(ctx, b); err != nil {
 		return store.Email{}, err
@@ -401,12 +415,40 @@ func (n *Notifier) recipients(v engine.Venue, b store.Booking, kind string) (to 
 	return []string{b.Email}, v.Emails.ReplyTo, true
 }
 
+// teamStaffTo: the venue's staff addresses that belong to people on its
+// team, for the booking emails a trial sends (none for other kinds).
+func (n *Notifier) teamStaffTo(ctx context.Context, v engine.Venue, kind string) ([]string, error) {
+	switch kind {
+	case "staff_new", "staff_changed", "staff_cancelled":
+	default:
+		return nil, nil
+	}
+	ms, err := n.Svc.Store.VenueMembers(ctx, v.ID)
+	if err != nil {
+		return nil, err
+	}
+	team := map[string]bool{}
+	for _, m := range ms {
+		team[strings.ToLower(m.Email)] = true
+	}
+	var to []string
+	for _, a := range v.Emails.StaffTo {
+		if team[strings.ToLower(a)] {
+			to = append(to, a)
+		}
+	}
+	return to, nil
+}
+
 // Enabled reports whether the venue sends this kind of email.
 func Enabled(v engine.Venue, kind string) bool { return v.Emails.Enabled(kind) }
 
 func (n *Notifier) message(ctx context.Context, e *engine.Engine, b store.Booking, kind string, test bool, stamp time.Time, x Extras) (Message, bool) {
 	v := e.Venue()
 	to, replyTo, ok := n.recipients(v, b, kind)
+	if ok && len(x.StaffTo) > 0 && strings.HasPrefix(kind, "staff_") {
+		to = x.StaffTo
+	}
 	lang := Lang(b.Lang, v.DefaultLang)
 	if strings.HasPrefix(kind, "staff_") {
 		lang = Lang(v.DefaultLang, "")

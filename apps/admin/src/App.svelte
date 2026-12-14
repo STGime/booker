@@ -26,6 +26,7 @@
   import FieldInputs from './FieldInputs.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import { formatMinutes } from './lib/time.js';
+  import { freshOnline, soundOn, chime } from './lib/alerts.js';
   import { weekdayName, shownStatus, normRole, roleLevel } from './lib/config.js';
   import { parseRoute, showRoute, startRoute, landingURL } from './lib/route.js';
   // phones and tablets: bookings are moved by tapping, not dragging
@@ -47,6 +48,23 @@
   // the staff device's local date until the venue's time zone is known
   let date = $state(openDate() || todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone));
   let day = $state(null);
+  // venues without staff emails: offer to send them to me (once per venue)
+  let staffAsked = $state((() => { try { return JSON.parse(localStorage.getItem('admin.staffAsked') || '{}'); } catch { return {}; } })());
+  async function staffMailToMe() {
+    try {
+      const cfg = await c.config();
+      cfg.emails = { ...(cfg.emails || {}), staffTo: [me.user.email] };
+      await c.saveConfig(cfg);
+      status = t('staffMailOn', { email: me.user.email });
+      load(true);
+    } catch (e) {
+      status = errText(e);
+    }
+  }
+  // new online bookings since the last refresh: chime and highlight
+  let seen = null; // { key: venue|date, ids: Set }
+  let fresh = $state(new Set());
+  let freshNote = $state('');
   let status = $state('');
   let panel = $state(null); // {kind:'booking'|'block'|'detail', ...}
   let busy = $state(false);
@@ -259,6 +277,19 @@
 
   // quiet: the automatic refresh every 30 s shows no "Loading…" line (it
   // pushed the day plan down for a moment); only a failure is shown.
+  function alertNew(d) {
+    const key = `${venueId}|${date}`;
+    const news = freshOnline(seen?.key === key ? seen.ids : null, d.bookings);
+    seen = { key, ids: new Set((d.bookings || []).map((b) => b.id)) };
+    if (news.length) {
+      fresh = new Set([...fresh, ...news.map((b) => b.id)]);
+      freshNote = news.length === 1 ? t('freshOne', { time: tf(minuteOf(news[0].start_at, d.venue?.timeZone || tz, d.date || date)), name: news[0].name || '' }) : t('freshMany', { n: news.length });
+      if (soundOn()) chime();
+      const ids = news.map((b) => b.id);
+      setTimeout(() => { fresh = new Set([...fresh].filter((id) => !ids.includes(id))); }, 120000);
+    }
+  }
+
   async function load(quiet) {
     if (closed) { status = ''; return; }
     const seq = ++loadSeq;
@@ -266,6 +297,8 @@
     try {
       const d = await c.day(date);
       if (seq !== loadSeq) return; // a newer request (another date) wins
+      // alerts never stop the day plan from loading
+      try { alertNew(d); } catch {}
       day = d;
       needReason = '';
       loadVersion++;
@@ -817,6 +850,14 @@
   {:else if me && myVenue && !closed && myVenue.plan !== 'paid'}
     <p class="trialbar" role="note">{trialText(myVenue)}</p>
   {/if}
+  {#if me && connected && !closed && !creating && tab === 'day' && freshNote}
+    <p class="freshnote" role="status">{freshNote} <button class="linkish" onclick={() => { freshNote = ''; fresh = new Set(); }}>{t('freshSeen')}</button></p>
+  {/if}
+  {#if me && connected && !closed && !creating && !demo && tab === 'day' && isAdmin && venue && !(venue.emails?.staffTo?.length) && me.user?.email && !staffAsked[venueId]}
+    <p class="trialbar" role="note">{t('staffMailPrompt')}
+      <button class="linkish" onclick={staffMailToMe}>{t('staffMailToMe', { email: me.user.email })}</button>
+      · <button class="linkish" onclick={() => { staffAsked = { ...staffAsked, [venueId]: true }; save('admin.staffAsked', JSON.stringify(staffAsked)); }}>{t('notNow')}</button></p>
+  {/if}
 
   {#if !me}
     <Login {session} {t} {lang} bind:apiUrl onDone={() => { save('admin.api', apiUrl); status = ''; start(); }} />
@@ -890,7 +931,7 @@
           <div class="track" data-resource={r.id} onclick={(e) => clickRow(e, r)}>
             {#each labels as l}<span class="grid" style:left="{l.left}%"></span>{/each}
             {#each barList.filter((b) => b.resourceId === r.id) as b (b.id)}
-              <button class="bar {b.kind} {b.booking?.status} {b.booking?.stage || ''}" class:dragging={drag?.active && drag.bar.booking?.id === b.booking?.id && drag.bar.id === b.id}
+              <button class="bar {b.kind} {b.booking?.status} {b.booking?.stage || ''}" class:fresh={!!b.booking && fresh.has(b.booking.id)} class:dragging={drag?.active && drag.bar.booking?.id === b.booking?.id && drag.bar.id === b.id}
                 style:left="{b.left}%" style:width="{b.width}%" style:background={plainBooking(b) ? barColors[b.booking.id]?.bg : undefined} class:colored={plainBooking(b) && !!barColors[b.booking.id]} onclick={() => openBar(b)}
                 onpointerdown={(e) => dragStart(e, b)} onpointermove={dragMove} onpointerup={dragEnd} onpointercancel={cancelDrag} onlostpointercapture={() => drag && !drag.active && (drag = null)}
                 title={b.kind === 'block' ? b.block.reason : `${b.booking.name} · ${t('guestsCount', { n: b.booking.guests })}`}>
@@ -1349,6 +1390,10 @@
   .head .track .hour:first-child { transform: none; } /* the first hour starts at the line, not under the names */
   .track { position: relative; height: 34px; border-bottom: 1px solid var(--line-soft); cursor: copy; }
   .grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line-soft); pointer-events: none; }
+  .bar.fresh { outline: 3px solid var(--accent, #f5b301); outline-offset: 1px; animation: freshpulse 1.2s ease-in-out 3; }
+  @keyframes freshpulse { 50% { outline-color: transparent; } }
+  @media (prefers-reduced-motion: reduce) { .bar.fresh { animation: none; } }
+  .freshnote { margin: 8px 0 0; padding: 8px 14px; border-radius: 10px; background: #fff6d6; font-size: 0.9rem; display: flex; gap: 12px; align-items: center; }
   .bar { position: absolute; top: 3px; bottom: 3px; border-radius: 6px; padding: 0 6px; font-size: 0.75rem; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 0; border: 0; color: #fff; background: var(--primary); cursor: pointer; }
   @media (pointer: fine) { .timeline.movable .bar.booking { touch-action: none; cursor: grab; } }
   /* phones: tabs scroll sideways, the date bar wraps, narrower names */

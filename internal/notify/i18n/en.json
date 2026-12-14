@@ -184,7 +184,8 @@
     "push_new": "New booking",
     "push_request": "New request",
     "push_transfer": "New booking (transfer outstanding)",
-    "push_cancelled": "Cancelled by the guest"
+    "push_cancelled": "Cancelled by the guest",
+    "push_changed": "Changed by the guest"
   },
   "weekdays": [
     "Sun",
