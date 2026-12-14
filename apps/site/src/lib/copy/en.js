@@ -176,6 +176,7 @@ export default {
         { img: 'dayplan', h: 'The whole day on one screen', p: 'Every lane and table as a row, every booking as a bar. Phone bookings go in within seconds, moving one is a drag. That saves time at the counter, and you see free gaps at once.', alt: 'The day plan of a busy Saturday: bookings as bars in the colours of lanes and tables, packages striped in both, and the week above coloured by how full each day is' },
         {"img": "quickcheck", "h": "“Do you have room for 8 on Saturday at 6?” Answered while they’re still on the phone", "p": "A caller wants bowling for 8 people on Saturday at 18:00, for two hours. Instead of scrolling through the plan and counting lanes, your team types the request into the quick check above the day plan. The answer is there at once: it fits, on which lanes, at what price, or the nearest free times if not. Each call takes seconds instead of minutes, and no enquiry is lost because nobody could answer quickly.", "steps": ["Type it in: bowling, 8 guests, Saturday, 18:00, 2 hours.", "Read the answer: “Fits: 18:00–20:00, lanes 3 + 4, €120”.", "Click Book: name and phone, done. The guest gets the confirmation by email."], "alt": "The day plan of a busy Saturday with the quick check above it: 8 guests for bowling at 18:00 for 120 minutes fit on lanes 3 and 4 for €120, with a Book button"},
         { img: 'guests', h: 'Know your regulars', p: 'Visits, spending and notes per guest, built from their bookings. Your team knows who is coming and what they need, and you see who your best guests are. Guests who feel looked after come back.', alt: 'The guest list with a regular guest opened: visits, labels, a note and upcoming bookings' },
+        { img: 'import', h: 'Switch without starting over', p: 'Coming from CentralPlanner? Import your contacts and bookings straight from its Excel exports: guests with tags, notes and newsletter consent, upcoming bookings on the right lanes and tables. You see what will happen before anything is saved, you can run it again without duplicates, and your guests get no emails. Integrations built on CentralPlanner’s API can keep their calls.', alt: 'The bookings import: an uploaded CentralPlanner export, its areas matched to offers, and the check before importing: 69 upcoming bookings, 69 new guests' },
       ],
       ai: {
         "badge": "Pro",
@@ -302,6 +303,7 @@ export default {
             { h: 'GDPR requests', p: 'Export or erase everything about a guest in one click, including merged duplicates. Data requests are done in minutes.' },
             { h: 'Emails', p: 'Confirmation, reminder, change, cancellation and thank-you emails, with your own wording in English and German. Reminders cut no-shows.' },
             { h: 'Backups', p: 'A backup of each venue every night, kept for 30 days, and one to download whenever you want. A mistake is quickly undone.' },
+            { h: 'Import from CentralPlanner', p: 'Contacts and bookings from its Excel exports, with tags, notes and newsletter consent. A check shows what will happen first, nothing is added twice, and guests get no emails.' },
           ],
         },
         {
@@ -328,6 +330,7 @@ export default {
             { h: 'Parties booked online', p: 'Parties with a table and lanes always needed a phone call. Now guests book them online, also in the evening, and your team saves the calls.' },
             { h: 'Your data, in the EU', p: 'Stored in France, run by an EU company. Easier to explain to guests and to your data protection officer.' },
             { h: 'No lock-in', p: 'Export your guests, bookings and settings at any time. You stay because it works, not because you are stuck.' },
+            { h: 'Easy to switch', p: 'Coming from CentralPlanner, contacts and bookings come over from its Excel exports, checked before anything is saved. No typing in, no lost parties.' },
           ],
         },
         {
@@ -469,7 +472,7 @@ export default {
         'Run by an EU company, data stored in France.',
       ],
       switchTitle: 'Switching',
-      switchText: 'We are building imports from other systems (bookings and contacts). Until they are ready we help you move by hand: tell us what you use today when you join the waiting list.',
+      switchText: 'Coming from CentralPlanner, contacts and bookings come over from its Excel exports: guests with tags, notes and newsletter consent, upcoming bookings on the right lanes and tables, checked before anything is saved. From other systems we help you move by hand: tell us what you use when you join the waiting list.',
     },
     'vs-b': {
       title: `Booking system without booking fees: ${B} compared`,

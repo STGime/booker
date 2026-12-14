@@ -176,6 +176,7 @@ export default {
         { img: 'dayplan', h: 'Der ganze Tag auf einem Bildschirm', p: 'Jede Bahn und jeder Tisch als Zeile, jede Buchung als Balken. Telefonbuchungen sind in Sekunden eingetragen, Verschieben geht per Ziehen. Das spart Zeit an der Theke, und freie Lücken sehen Sie sofort.', alt: 'Der Tagesplan eines vollen Samstags: Buchungen als Balken in den Farben von Bahnen und Tischen, Pakete gestreift in beiden, darüber die Woche nach Auslastung gefärbt' },
         {"img": "quickcheck", "h": "„Habt ihr Samstag um 18 Uhr Platz für 8?“ Beantwortet, solange der Gast noch am Telefon ist", "p": "Ein Anrufer möchte Samstag um 18:00 zwei Stunden bowlen, mit 8 Personen. Statt im Plan zu scrollen und Bahnen zu zählen, tippt Ihr Team die Anfrage in den Schnellcheck über dem Tagesplan. Die Antwort steht sofort da: passt, auf welchen Bahnen, zu welchem Preis, oder sonst die nächsten freien Zeiten. Jeder Anruf dauert Sekunden statt Minuten, und keine Anfrage geht verloren, weil niemand schnell antworten konnte.", "steps": ["Eintippen: Bowling, 8 Personen, Samstag, 18:00, 2 Stunden.", "Antwort lesen: „Passt: 18:00–20:00, Bahn 3 + 4, 120 €“.", "Auf Buchen klicken: Name und Telefon, fertig. Der Gast bekommt die Bestätigung per E-Mail."], "alt": "Der Tagesplan eines vollen Samstags mit dem Schnellcheck darüber: 8 Personen Bowling um 18:00 für 120 Minuten passen auf Bahn 3 und 4 für 120 €, mit Buchen-Button"},
         { img: 'guests', h: 'Stammgäste erkennen', p: 'Besuche, Umsatz und Notizen je Gast, automatisch aus den Buchungen. Ihr Team weiß, wer kommt und was gebraucht wird, und Sie sehen, wer Ihre besten Gäste sind. Wer sich gut aufgehoben fühlt, kommt wieder.', alt: 'Die Gästeliste mit einem geöffneten Stammgast: Besuche, Merkmale, Notiz und kommende Buchungen' },
+        { img: 'import', h: 'Wechseln, ohne neu anzufangen', p: 'Sie kommen von CentralPlanner? Importieren Sie Kontakte und Buchungen direkt aus den Excel-Exporten: Gäste mit Schlagworten, Bemerkungen und Newsletter-Einwilligung, kommende Buchungen auf den richtigen Bahnen und Tischen. Sie sehen vorher, was passiert, können den Import ohne Dubletten wiederholen, und Ihre Gäste bekommen keine E-Mails. Anbindungen an die CentralPlanner-API können ihre Aufrufe behalten.', alt: 'Der Buchungsimport: ein hochgeladener CentralPlanner-Export, seine Räume den Angeboten zugeordnet, und die Prüfung vor dem Import: 69 kommende Buchungen, 69 neue Gäste' },
       ],
       ai: {
         "badge": "Pro",
@@ -302,6 +303,7 @@ export default {
             { h: 'DSGVO-Anfragen', p: 'Alles über einen Gast mit einem Klick exportieren oder löschen, auch zusammengeführte Doppelte. Auskunftsanfragen sind in Minuten erledigt.' },
             { h: 'E-Mails', p: 'Bestätigung, Erinnerung, Änderung, Stornierung und Dankeschön, mit Ihren eigenen Texten auf Deutsch und Englisch. Erinnerungen senken die No-Shows.' },
             { h: 'Datensicherungen', p: 'Jede Nacht eine Sicherung jedes Betriebs, 30 Tage aufbewahrt, dazu jederzeit eine zum Herunterladen. Ein Fehler ist schnell rückgängig gemacht.' },
+            { h: 'Import aus CentralPlanner', p: 'Kontakte und Buchungen aus den Excel-Exporten, mit Schlagworten, Bemerkungen und Newsletter-Einwilligung. Eine Prüfung zeigt vorher, was passiert, nichts wird doppelt angelegt, und Gäste bekommen keine E-Mails.' },
           ],
         },
         {
@@ -328,6 +330,7 @@ export default {
             { h: 'Feiern online gebucht', p: 'Für Feiern mit Tisch und Bahnen mussten Gäste bisher anrufen. Jetzt buchen sie online, auch abends, und Ihr Team spart die Telefonate.' },
             { h: 'Daten in der EU', p: 'Gespeichert in Frankreich, betrieben von einem EU-Unternehmen. Leicht zu erklären, Ihren Gästen wie Ihrem Datenschutzbeauftragten.' },
             { h: 'Keine Abhängigkeit', p: 'Gäste, Buchungen und Einstellungen jederzeit exportieren. Sie bleiben, weil es passt, nicht weil Sie festhängen.' },
+            { h: 'Einfacher Wechsel', p: 'Von CentralPlanner kommen Kontakte und Buchungen aus den Excel-Exporten herüber, geprüft, bevor etwas gespeichert wird. Kein Abtippen, keine verlorenen Feiern.' },
           ],
         },
         {
@@ -469,7 +472,7 @@ export default {
         'Betrieben von einem EU-Unternehmen, Daten in Frankreich.',
       ],
       switchTitle: 'Wechseln',
-      switchText: 'Wir bauen Importe aus anderen Systemen (Buchungen und Kontakte). Bis sie fertig sind, helfen wir beim Umzug von Hand: Sagen Sie uns bei der Anmeldung zur Warteliste, was Sie heute nutzen.',
+      switchText: 'Von CentralPlanner kommen Kontakte und Buchungen aus den Excel-Exporten herüber: Gäste mit Schlagworten, Bemerkungen und Newsletter-Einwilligung, kommende Buchungen auf den richtigen Bahnen und Tischen, geprüft, bevor etwas gespeichert wird. Von anderen Systemen helfen wir beim Umzug von Hand: Nennen Sie uns Ihr System, wenn Sie sich auf die Warteliste setzen.',
     },
     'vs-b': {
       title: `Buchungssystem ohne Buchungsgebühr: ${B} im Vergleich`,
