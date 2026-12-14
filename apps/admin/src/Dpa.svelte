@@ -4,7 +4,7 @@
   // accept the current version (admins); who accepted which version when.
   import brand from '../../../packages/brand/brand.json';
 
-  let { client, t, lang, tz = 'Europe/Berlin', errText = (e) => e.message } = $props();
+  let { client, t, lang, tz = 'Europe/Berlin', errText = (e) => e.message, onAccepted = () => {} } = $props();
 
   let info = $state(null);
   let busy = $state(false);
@@ -38,6 +38,7 @@
     err = '';
     try {
       info = await client.dpaAccept(info.version);
+      onAccepted();
     } catch (e) {
       err = errText(e);
     } finally {

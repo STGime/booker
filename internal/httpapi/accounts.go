@@ -411,7 +411,8 @@ func (a *API) createVenue(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	f, _ := a.svc.Features(r.Context(), v.ID)
-	writeJSON(w, 201, booking.MyVenue{ID: v.ID, Name: v.Name, Role: booking.RoleAdmin, Plan: store.PlanTrial, Features: f})
+	dpa, _ := a.svc.DPAOK(r.Context(), v.ID)
+	writeJSON(w, 201, booking.MyVenue{ID: v.ID, Name: v.Name, Role: booking.RoleAdmin, Plan: store.PlanTrial, Features: f, DPA: dpa})
 }
 
 func (a *API) members(w http.ResponseWriter, r *http.Request) {

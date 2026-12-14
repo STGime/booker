@@ -86,6 +86,8 @@ func ErrorCode(err error) string {
 		return "not_found"
 	case errors.Is(err, ErrPlan):
 		return "plan_required"
+	case errors.Is(err, ErrDPA):
+		return "dpa_required"
 	case errors.Is(err, ErrBlockOverlap):
 		return "block_overlap"
 	case errors.Is(err, ErrForbidden):
@@ -159,6 +161,9 @@ func failed(o Occurrence, err error) Occurrence {
 // returns the existing series instead of booking it twice.
 func (s *Service) BookSeries(ctx context.Context, venueID string, r SeriesRequest) (SeriesResult, error) {
 	r.Channel = engine.Staff
+	if err := s.needDPA(ctx, venueID); err != nil {
+		return SeriesResult{}, err
+	}
 	if r.Every == 0 && (r.Repeat == "" || r.Repeat == RepeatWeekly) {
 		r.Every = r.EveryWeeks
 	}

@@ -1362,5 +1362,9 @@
   "staffMailOn": "E-Mails zu neuen, geänderten und stornierten Onlinebuchungen gehen jetzt an {email} (Einstellungen → E-Mails).",
   "notNow": "Nicht jetzt",
   "soundTitle": "Ton bei neuen Buchungen",
-  "soundHint": "Ein kurzer Ton, wenn im offenen Tagesplan auf diesem Gerät eine neue Onlinebuchung erscheint."
+  "soundHint": "Ein kurzer Ton, wenn im offenen Tagesplan auf diesem Gerät eine neue Onlinebuchung erscheint.",
+  "dpaBanner": "Die Onlinebuchung ist aus: Bevor Gäste buchen und ihr Buchungen speichern könnt, nehmt bitte den Auftragsverarbeitungsvertrag (Art. 28 DSGVO) an.",
+  "dpaBannerStaff": "Buchungen sind aus, bis eine Person mit Admin-Rechten den Auftragsverarbeitungsvertrag annimmt (Einstellungen → Datenschutz).",
+  "dpaBannerGo": "Lesen und annehmen",
+  "err_dpa_required": "Zuerst muss eine Person mit Admin-Rechten den Auftragsverarbeitungsvertrag annehmen (Einstellungen → Datenschutz)."
 }

@@ -86,6 +86,10 @@ type Config struct {
 	// only superusers create venues, nothing is ever paywalled or billed;
 	// the public gets the demo and the waiting list.
 	TestingOnly bool
+	// RequireDPA: venues take bookings only once an admin accepted the
+	// data processing agreement (the website's demo and demo sessions
+	// excepted). On in every deployment; off in tests.
+	RequireDPA bool
 	// QuestionsTo: where "Ask us!" questions are emailed ("" = only kept
 	// for the platform area).
 	QuestionsTo string
@@ -159,6 +163,9 @@ func New(svc *booking.Service, cfg Config) *API {
 	}
 	if a.cfg.Robot.Claim == nil {
 		a.cfg.Robot.Claim = svc.Store.ClaimOnce // used answers, shared by all instances
+	}
+	if cfg.RequireDPA {
+		svc.DPAExempt = func(id string) bool { return id != "" && id == cfg.DemoVenue || store.IsSandbox(id) }
 	}
 	// plan features: the website's demo, demo sessions and the testing
 	// phase get everything (like the paywall, accessOf)
@@ -419,7 +426,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 // statusOf maps the service's error codes (booking.ErrorCode) to HTTP.
 var statusOf = map[string]int{
-	"rate_limited": 429, "plan_required": 403,
+	"rate_limited": 429, "plan_required": 403, "dpa_required": 403,
 	"not_found": 404, "unknown_offer": 404, "unavailable": 409, "in_past": 409, "block_overlap": 409,
 	"invalid_guests": 400, "invalid_duration": 400, "invalid_date": 400, "invalid_selection": 400, "invalid_seating": 400, "invalid_fields": 400,
 	"invalid_request": 400, "forbidden": 403, "future_bookings": 409, "transfers_outstanding": 409, "file_type": 415, "invalid_backup": 400, "wrong_state": 409, "busy": 409, "too_late": 409, "not_online": 409,
@@ -598,7 +605,12 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, 200, PublicVenue{Paused: !acc.Open(), FindBooking: v.Emails.ManageURL != "", ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: publicOffers(v.Offers), Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
+	dpa, err := a.svc.DPAOK(r.Context(), v.ID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 200, PublicVenue{Paused: !acc.Open() || !dpa, FindBooking: v.Emails.ManageURL != "", ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: publicOffers(v.Offers), Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
 		Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff && a.svc.NeedFeature(r.Context(), v.ID, booking.FeatureAI) == nil, Newsletter: a.newsletterOffer(v)})
 }
 

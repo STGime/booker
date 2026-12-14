@@ -10031,6 +10031,7 @@
       "type": "string",
       "enum": [
        "plan_required",
+       "dpa_required",
        "unconfirmed_account",
        "too_soon",
        "unauthorized",

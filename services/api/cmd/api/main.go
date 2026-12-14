@@ -26,6 +26,7 @@
 //	MAIL_FROM            sending address (default reservations@ the brand domain)
 //	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
 //	APP_URL              the admin app's address, for buttons in platform emails
+//	REQUIRE_DPA          1 = no bookings until an admin accepted the data processing agreement (default: on when ENVIRONMENT is set)
 //	TESTING_ONLY         1 = the public testing phase: only superusers create venues, no paywall, no billing, no plan limits
 //	                     (default: 1 on ENVIRONMENT=prod, else 0)
 //	MOLLIE_API_KEY       the venues' subscriptions (test_… or live_…; empty: the paywall asks to write to support)
@@ -144,8 +145,12 @@ func main() {
 	if testing {
 		log.Info("testing phase: only superusers create venues, no paywall, no billing")
 	}
+	// no bookings before the data processing agreement is accepted: on in
+	// every deployment (ENVIRONMENT set), off for a local run
+	requireDPA := env("REQUIRE_DPA", map[bool]string{true: "1", false: "0"}[os.Getenv("ENVIRONMENT") != ""]) == "1"
 	cfg := httpapi.Config{
 		TestingOnly:      testing,
+		RequireDPA:       requireDPA,
 		AdminToken:       os.Getenv("ADMIN_TOKEN"),
 		AllowedOrigins:   origins(env("ALLOWED_ORIGINS", "*")),
 		SimulatePayments: env("SIMULATE_PAYMENTS", "") == "1",

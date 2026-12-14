@@ -109,3 +109,23 @@ func TestTeamOnVenuesWithoutOwnerAndLeftovers(t *testing.T) {
 		t.Fatalf("team of the new venue: %+v", ms)
 	}
 }
+
+// UC: a venue takes no bookings (no guest data) before an admin accepted
+// the data processing agreement; exempt venues (the site's demo) do.
+func TestBookingsNeedTheDPA(t *testing.T) {
+	s, _, _ := setup(t)
+	s.DPAExempt = func(id string) bool { return id == "demo-venue" }
+	r := req("bowling", 4, 60, at(16, 0))
+	if _, err := s.Book(ctx, "schwarzlicht-insel", r); !errors.Is(err, booking.ErrDPA) || booking.ErrorCode(err) != "dpa_required" {
+		t.Fatalf("before: %v", err)
+	}
+	if _, err := s.BookSeries(ctx, "schwarzlicht-insel", booking.SeriesRequest{Request: r, EveryWeeks: 1, Count: 2}); !errors.Is(err, booking.ErrDPA) {
+		t.Fatalf("series before: %v", err)
+	}
+	if _, err := s.AcceptDPA(ctx, "schwarzlicht-insel", booking.DPAVersion, "o@x.test"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Book(ctx, "schwarzlicht-insel", r); err != nil {
+		t.Fatalf("after: %v", err)
+	}
+}

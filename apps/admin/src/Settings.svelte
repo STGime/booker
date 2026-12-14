@@ -29,7 +29,7 @@
     weekdayName, isDirty, fillOffer, setChangeable, CHANGE_PARTS, DURATION_CHOICES, STEP_CHOICES, WEEK,
   } from './lib/config.js';
 
-  let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null, demo = false, testing = false, onGuests = () => {}, features = null } = $props();
+  let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null, demo = false, testing = false, onGuests = () => {}, features = null, onDpa = () => {} } = $props();
 
   let cfg = $state(null);
   let original = $state(null);
@@ -997,7 +997,7 @@
     <Billing {client} {t} {lang} tz={cfg?.timeZone} />
     {/if}
     {#if sub === 'privacy'}
-    <Dpa {client} {t} {lang} tz={cfg?.timeZone} />
+    <Dpa {client} {t} {lang} tz={cfg?.timeZone} onAccepted={onDpa} />
     {/if}
     {#if sub === 'import'}
     <CPImport {client} {t} {lang} {onGuests} onTab={pick} onImported={onSaved} />

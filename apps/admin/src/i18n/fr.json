@@ -1362,5 +1362,9 @@
   "staffMailOn": "Les e-mails pour les réservations en ligne nouvelles, modifiées et annulées vont maintenant à {email} (Réglages → E-mails).",
   "notNow": "Pas maintenant",
   "soundTitle": "Son pour les nouvelles réservations",
-  "soundHint": "Un court signal quand une nouvelle réservation en ligne apparaît dans le planning ouvert sur cet appareil."
+  "soundHint": "Un court signal quand une nouvelle réservation en ligne apparaît dans le planning ouvert sur cet appareil.",
+  "dpaBanner": "La réservation en ligne est désactivée : avant que les clients puissent réserver et que vous puissiez enregistrer des réservations, acceptez l’accord de traitement des données (art. 28 RGPD).",
+  "dpaBannerStaff": "Les réservations sont désactivées jusqu’à ce qu’un administrateur accepte l’accord de traitement des données (Réglages → Protection des données).",
+  "dpaBannerGo": "Lire et accepter",
+  "err_dpa_required": "Un administrateur de cet établissement doit d’abord accepter l’accord de traitement des données (Réglages → Protection des données)."
 }
