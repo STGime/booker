@@ -25,7 +25,7 @@
   },
   {
    "name": "centralplanner",
-   "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Configuration and contacts are read-only (405). DELETE /api/bookings/{id}?notify=0 cancels without emailing the guest."
+   "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Contacts and tags can be created, changed and deleted; areas and tables are read-only (405). DELETE /api/bookings/{id}?notify=0 cancels without emailing the guest."
   }
  ],
  "paths": {
@@ -9797,6 +9797,28 @@
       "description": "error: {\"error\", \"description\"}"
      }
     }
+   },
+   "post": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Create a contact (book). Body {contact: {title, first, last, note, phone, phone2, mail, company, street, zip, city, newsletter, custom_fields}}; also tags (names) or tag_ids. 422 with contact_id when a contact with this mail or phone exists. newsletter subscribed records a consent the integration reports as confirmed (refused for an address that unsubscribed here); unsubscribed withdraws it",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
    }
   },
   "/api/contacts/search": {
@@ -9879,6 +9901,70 @@
       }
      }
     ]
+   },
+   "put": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Change a contact: only the fields given (book); same body as POST",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Erase a contact, as Forget in the admin; 422 while they have bookings that haven't ended (admin)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
    }
   },
   "/api/tags": {
@@ -9887,6 +9973,28 @@
      "centralplanner"
     ],
     "summary": "Guest tags (book)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Create a tag, kept even while no guest has it. Body {tag: {name}} (book)",
     "security": [
      {
       "cpKey": []
@@ -9934,7 +10042,71 @@
     "tags": [
      "centralplanner"
     ],
-    "summary": "One tag; id = its name (book)",
+    "summary": "One tag (book)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Rename a tag on every guest; the id changes with the name. Body {tag: {name}} (book)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Delete a tag from every guest (book)",
     "security": [
      {
       "cpKey": []

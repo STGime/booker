@@ -601,7 +601,13 @@ CP = [("get", "/api/check_connection", "Check the API key (view)"),
       ("get", "/api/contacts", "Guests as contacts; only_with_mail, only_with_newsletter (book)"),
       ("get", "/api/contacts/search", "Search by last, first, mail, phone, company (book)"),
       ("get", "/api/contacts/count", "Number of contacts (book)"), ("get", "/api/contacts/{id}", "One contact (book)"),
-      ("get", "/api/tags", "Guest tags (book)"), ("get", "/api/tags/search", "Tags by name (book)"), ("get", "/api/tags/{id}", "One tag; id = its name (book)"),
+      ("post", "/api/contacts", "Create a contact (book). Body {contact: {title, first, last, note, phone, phone2, mail, company, street, zip, city, newsletter, custom_fields}}; also tags (names) or tag_ids. 422 with contact_id when a contact with this mail or phone exists. newsletter subscribed records a consent the integration reports as confirmed (refused for an address that unsubscribed here); unsubscribed withdraws it"),
+      ("put", "/api/contacts/{id}", "Change a contact: only the fields given (book); same body as POST"),
+      ("delete", "/api/contacts/{id}", "Erase a contact, as Forget in the admin; 422 while they have bookings that haven't ended (admin)"),
+      ("get", "/api/tags", "Guest tags (book)"), ("get", "/api/tags/search", "Tags by name (book)"), ("get", "/api/tags/{id}", "One tag (book)"),
+      ("post", "/api/tags", "Create a tag, kept even while no guest has it. Body {tag: {name}} (book)"),
+      ("put", "/api/tags/{id}", "Rename a tag on every guest; the id changes with the name. Body {tag: {name}} (book)"),
+      ("delete", "/api/tags/{id}", "Delete a tag from every guest (book)"),
       ("get", "/api/custom_field_types", "The venue's own fields (view)"), ("get", "/api/custom_field_types/{id}", "One field (view)")]
 for m, pth, summ in CP:
     o = {"tags": ["centralplanner"], "summary": summ, "security": [{"cpKey": []}, {"cpKeyQuery": []}],
@@ -664,7 +670,7 @@ spec = {
     "info": {"title": "{{PRODUCT_NAME}} API", "version": "1",
              "description": DESCRIPTION},
     "servers": [{"url": "/"}],
-    "tags": [{"name": "widget"}, {"name": "guest"}, {"name": "admin"}, {"name": "system"}, {"name": "centralplanner", "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Configuration and contacts are read-only (405). DELETE /api/bookings/{id}?notify=0 cancels without emailing the guest."}],
+    "tags": [{"name": "widget"}, {"name": "guest"}, {"name": "admin"}, {"name": "system"}, {"name": "centralplanner", "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Contacts and tags can be created, changed and deleted; areas and tables are read-only (405). DELETE /api/bookings/{id}?notify=0 cancels without emailing the guest."}],
     "paths": paths,
     "components": {"schemas": schemas, "securitySchemes": {"cpKey": {"type": "apiKey", "in": "header", "name": "x-api-key", "description": "a venue API key (vk_…), CentralPlanner-compatible endpoints only"},
     "cpKeyQuery": {"type": "apiKey", "in": "query", "name": "apikey", "description": "the same in the query (as CentralPlanner allows; the header is better: URLs end up in logs)"}, "admin": {"type": "http", "scheme": "bearer", "description": "A team member's access token (Eurobase Auth), or a venue API key (vk_…) for integrations. "
