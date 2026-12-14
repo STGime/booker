@@ -44,6 +44,18 @@ func TestCentralPlannerAreaWrites(t *testing.T) {
 		t.Fatalf("table: %+v", tb)
 	}
 	tid := tb["id"].(string)
+	// the area takes as many guests as its tables seat, and grows with them
+	cp(t, "GET", api+"/areas/"+aid, admin, nil, &area)
+	if area["max_slots"] != 6.0 {
+		t.Fatalf("one table of 6: %v", area["max_slots"])
+	}
+	var tb2 map[string]any
+	cp(t, "POST", api+"/tables", admin, map[string]any{"table": map[string]any{"area_id": aid, "name": "W2", "people_count": 8}}, &tb2)
+	cp(t, "GET", api+"/areas/"+aid, admin, nil, &area)
+	if area["max_slots"] != 14.0 {
+		t.Fatalf("tables of 6 and 8: %v", area["max_slots"])
+	}
+	cp(t, "DELETE", api+"/tables/"+tb2["id"].(string), admin, nil, nil)
 	if code := cp(t, "POST", api+"/tables", admin, map[string]any{"table": map[string]any{"area_id": "minigolf", "name": "X", "people_count": 2}}, &fe); code != 422 || fe["area_id"] == nil {
 		t.Fatalf("pool area: %d %v", code, fe)
 	}
@@ -72,6 +84,18 @@ func TestCentralPlannerAreaWrites(t *testing.T) {
 	if code := cp(t, "PUT", api+"/areas/"+aid, admin, map[string]any{"area": map[string]any{"name": "Garten", "default_duration": 60, "online_status": false}}, &area); code != 200 ||
 		area["name"] != "Garten" || area["default_duration"] != 60.0 || area["online_status"] != false {
 		t.Fatalf("update: %d %v", code, area)
+	}
+	var cfg struct {
+		ResourceTypes []struct {
+			ID   string
+			Name map[string]string
+		}
+	}
+	call(t, "GET", adm+"/config", "secret", nil, &cfg)
+	for _, rt := range cfg.ResourceTypes {
+		if rt.ID == aid && rt.Name["de"] != "Garten" {
+			t.Fatalf("its kind of table keeps the old name: %v", rt.Name)
+		}
 	}
 	if code := cp(t, "PUT", api+"/areas/nope", admin, map[string]any{"area": map[string]any{"name": "x"}}, &e); code != 404 {
 		t.Fatalf("unknown: %d", code)

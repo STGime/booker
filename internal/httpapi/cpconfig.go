@@ -47,7 +47,7 @@ func (a *API) cpChangeVenue(w http.ResponseWriter, r *http.Request, change func(
 	if !change(&v) {
 		return v, false
 	}
-	cpFitSeats(&v)
+	cpFitSeats(cur, &v)
 	if _, err := a.svc.UpdateVenue(r.Context(), v, false); errors.Is(err, booking.ErrConfigConflict) {
 		cpErr(w, 422, "unprocessable-entity", "this would remove tables that still have future bookings: cancel or move them first")
 		return v, false
@@ -203,7 +203,14 @@ func (a *API) cpUpdateArea(w http.ResponseWriter, r *http.Request) {
 		found = true
 		o := &v.Offers[i]
 		if in.Name != nil {
+			before := o.Name.Get(v.DefaultLang)
 			o.Name = cpName(o.Name, v.DefaultLang, strings.TrimSpace(*in.Name))
+			// its own kind of table (named like the area) is renamed with it
+			for t := range v.ResourceTypes {
+				if len(o.Requirements) > 0 && v.ResourceTypes[t].ID == o.Requirements[0].TypeID && v.ResourceTypes[t].Name.Get(v.DefaultLang) == before {
+					v.ResourceTypes[t].Name = cpName(v.ResourceTypes[t].Name, v.DefaultLang, strings.TrimSpace(*in.Name))
+				}
+			}
 		}
 		if d := in.DefaultDuration; d != nil {
 			ds := []engine.Minutes{engine.Minutes(*d)}
@@ -509,31 +516,44 @@ func (a *API) cpDeleteTable(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// cpFitSeats: an offer booked by seats takes at most as many guests as its
-// tables seat together (kinds of table with combinations are left alone),
-// so adding, shrinking or removing tables here doesn't leave it invalid.
-func cpFitSeats(v *engine.Venue) {
+// cpFitSeats keeps offers booked by seats in step with their tables
+// (kinds of table with combinations are left alone): an offer takes at most
+// as many guests as its tables seat together, and one that took as many as
+// they seated before grows with them (an area made here starts with its
+// first table and grows as tables are added).
+func cpFitSeats(old engine.Venue, v *engine.Venue) {
+	total := func(v engine.Venue, typ string) int {
+		n := 0
+		for _, res := range v.Resources {
+			if res.TypeID == typ {
+				n += res.Seats
+			}
+		}
+		return n
+	}
 	for i := range v.Offers {
 		o := &v.Offers[i]
+		var was *engine.Offer
+		for j := range old.Offers {
+			if old.Offers[j].ID == o.ID {
+				was = &old.Offers[j]
+			}
+		}
 		for _, rq := range o.Requirements {
-			if !rq.Count.BySeats || len(rq.Alternatives) > 0 {
+			if !rq.Count.BySeats || len(rq.Alternatives) > 0 || slices.ContainsFunc(v.ResourceTypes, func(t engine.ResourceType) bool { return t.ID == rq.TypeID && len(t.Combos) > 0 }) {
 				continue
 			}
-			seats, combos := 0, false
-			for _, t := range v.ResourceTypes {
-				if t.ID == rq.TypeID && len(t.Combos) > 0 {
-					combos = true
-				}
+			before, after := total(old, rq.TypeID), total(*v, rq.TypeID)
+			if after == 0 {
+				continue
 			}
-			for _, res := range v.Resources {
-				if res.TypeID == rq.TypeID {
-					seats += res.Seats
-				}
+			if was != nil && before > 0 && was.MaxGuests == before && o.MaxGuests == was.MaxGuests {
+				o.MaxGuests = after // it followed the tables
 			}
-			if !combos && seats > 0 && o.MaxGuests > seats {
-				o.MaxGuests = seats
-				o.MinGuests = min(o.MinGuests, o.MaxGuests)
+			if o.MaxGuests > after {
+				o.MaxGuests = after
 			}
+			o.MinGuests = min(o.MinGuests, o.MaxGuests)
 		}
 	}
 }

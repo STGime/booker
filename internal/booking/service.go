@@ -245,6 +245,12 @@ func (s *Service) occupancy(ctx context.Context, venueID string, from, to time.T
 
 // Quote prices an offer for a party and selection without booking it.
 func (s *Service) Quote(ctx context.Context, venueID, offerID string, guests int, d engine.Minutes, sel engine.Selection) (engine.Quote, error) {
+	return s.quoteFor(ctx, venueID, offerID, guests, d, sel, engine.Online)
+}
+
+// quoteFor prices for a channel (staff may book other lengths, see
+// engine.DurationOK).
+func (s *Service) quoteFor(ctx context.Context, venueID, offerID string, guests int, d engine.Minutes, sel engine.Selection, ch engine.Channel) (engine.Quote, error) {
 	e, err := s.Engine(ctx, venueID)
 	if err != nil {
 		return engine.Quote{}, err
@@ -256,11 +262,7 @@ func (s *Service) Quote(ctx context.Context, venueID, offerID string, guests int
 	if guests < o.MinGuests || guests > o.MaxGuests {
 		return engine.Quote{}, fmt.Errorf("%w (%d–%d)", engine.ErrGuests, o.MinGuests, o.MaxGuests)
 	}
-	okDur := false
-	for _, x := range o.Durations {
-		okDur = okDur || x == d
-	}
-	if !okDur {
+	if !e.DurationOK(o, d, ch) {
 		return engine.Quote{}, engine.ErrDuration
 	}
 	return e.Quote(o, guests, d, sel, nil)
