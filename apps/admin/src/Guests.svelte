@@ -1,5 +1,6 @@
 <script>
   import { ask } from './lib/dialog.svelte.js';
+  import { pageInfo } from './lib/paging.js';
   import { locale } from './lib/lang.js';
   import FieldInputs from './FieldInputs.svelte';
   import GuestImport from './GuestImport.svelte';
@@ -48,16 +49,35 @@
   }
   loadOffers();
 
+  // the list in pages of PAGE guests; a new search starts on the first
+  const PAGE = 50;
+  let page = $state(0);
+  let total = $state(0);
+  const info = $derived(pageInfo(page, PAGE, total));
   async function search() {
     const s = ++seq;
     error = '';
     try {
-      const r = await client.guests(q, tagFilter);
-      if (s === seq) list = r;
+      let r = await client.guestPage(q, tagFilter, page * PAGE, PAGE);
+      // the page is gone (guests removed or merged): its last page
+      if (!r.guests.length && r.total && page > 0) {
+        page = Math.max(0, Math.ceil(r.total / PAGE) - 1);
+        r = await client.guestPage(q, tagFilter, page * PAGE, PAGE);
+      }
+      if (s === seq) {
+        list = r.guests;
+        total = r.total;
+      }
     } catch (e) {
       if (s === seq) error = errText(e);
     }
   }
+  function goPage(n) {
+    page = n;
+    search();
+    listTop?.scrollIntoView({ block: 'nearest' });
+  }
+  let listTop = $state();
   let timer;
   // the venue's tags: filter chips and suggestions
   let tagFilter = $state('');
@@ -88,7 +108,8 @@
     if (t && !(sel.guest.tags || []).some((x) => x.toLowerCase() === t.toLowerCase())) saveTags([...(sel.guest.tags || []), t]);
   }
   $effect(() => {
-    q; tagFilter; // re-search 250 ms after typing stops
+    q; tagFilter; // re-search 250 ms after typing stops, from the first page
+    page = 0;
     clearTimeout(timer);
     timer = setTimeout(search, 250);
     return () => clearTimeout(timer);
@@ -281,7 +302,7 @@
     {:else if !list.length}
       <p class="muted">{t('noGuests')}</p>
     {:else}
-      <table>
+      <table bind:this={listTop}>
         <thead>
           <tr><th>{t('guestName')}</th><th>{t('contact')}</th><th class="num">{t('visits')}</th><th>{t('lastNext')}</th><th class="num">{t('spent')}</th></tr>
         </thead>
@@ -297,6 +318,13 @@
           {/each}
         </tbody>
       </table>
+      {#if info.pages > 1}
+        <nav class="pager" aria-label={t('guestPages')}>
+          <button disabled={!info.hasPrev} onclick={() => goPage(info.page - 1)}>‹ {t('pagePrev')}</button>
+          <span class="muted" aria-live="polite">{t('pageRange', { from: info.from, to: info.to, total })}</span>
+          <button disabled={!info.hasNext} onclick={() => goPage(info.page + 1)}>{t('pageNext')} ›</button>
+        </nav>
+      {/if}
     {/if}
   </div>
 
@@ -405,6 +433,7 @@
 </div>
 
 <style>
+  .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
   .bar { display: flex; gap: 8px; margin-bottom: 10px; }
   .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 10px; }
   .filters button { padding: 3px 10px; min-height: 28px; font-size: 0.8rem; border-radius: 14px; }
