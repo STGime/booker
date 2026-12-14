@@ -142,7 +142,10 @@
   const previewFetch = (url, init = {}) => {
     const m = (init.method || 'GET').toUpperCase();
     // reading is allowed: prices and the free-text search
-    if (m === 'GET' || (m === 'POST' && /\/(quote|ask)$/.test(String(url).split('?')[0]))) return fetch(url, init);
+    const path = String(url).split('?')[0];
+    // the free-text search answers only once it is saved as on
+    if (m === 'POST' && /\/ask$/.test(path) && original?.assistantOff) return Promise.resolve(new Response(JSON.stringify({ error: 'preview', message: t('previewAskSave') }), { status: 409, headers: { 'Content-Type': 'application/json' } }));
+    if (m === 'GET' || (m === 'POST' && /\/(quote|ask)$/.test(path))) return fetch(url, init);
     return Promise.resolve(new Response(JSON.stringify({ error: 'preview', message: t('previewNoBooking') }), { status: 403, headers: { 'Content-Type': 'application/json' } }));
   };
   const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -630,10 +633,11 @@
         </div>
         <div class="look-preview" style={previewStyle} role="region" aria-label={t('preview')}>
           <span class="label">{t('preview')}{#if dirty} · {t('previewUnsaved')}{/if}</span>
+          {#if !cfg.assistantOff && original?.assistantOff && !locked(features, 'ai')}<small class="muted">{t('previewAskSave')}</small>{/if}
           <p class="hint">{t('previewNoBooking')}</p>
           {#key `${previewOffers.join(',')}|${lang}`}
             <Widget {api} venue={venueId} lang={ownLang} theme={cfg.theme.mode || 'light'} offers={previewOffers.join(',')} fetch={previewFetch}
-              draft={{ texts: cfg.theme.texts || {}, logo: cfg.theme.logo || '', pictures: Object.fromEntries(cfg.offers.map((o) => [o.id, o.picture || ''])), assistantOff: !!cfg.assistantOff, newsletterOff: !cfg.newsletter?.on }} />
+              draft={{ texts: cfg.theme.texts || {}, logo: cfg.theme.logo || '', pictures: Object.fromEntries(cfg.offers.map((o) => [o.id, o.picture || ''])), assistantOn: !cfg.assistantOff && !locked(features, 'ai'), newsletterOff: !cfg.newsletter?.on }} />
           {/key}
         </div>
       </div>

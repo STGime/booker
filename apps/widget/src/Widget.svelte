@@ -81,11 +81,13 @@
   const t = (key, vars) => translate(currentLang, key, vars);
   // the venue's own wording and pictures; the admin preview passes its
   // unsaved draft ({ texts, logo, pictures: { offerId: pictureId },
-  // assistantOff, newsletterOff }): switching a feature off shows at once
-  // (switching one on needs the saved settings: the server decides)
+  // assistantOn, newsletterOff }): the free-text search follows the
+  // draft's switch; the newsletter shows only once saved (its texts and
+  // links come from the server), but switching it off hides it at once
   const own = (key) => ownText(draft ? draft.texts : v?.theme?.texts, key, currentLang);
   const logo = $derived(draft ? draft.logo : v?.theme?.logo);
-  const askOn = $derived(!!v?.assistant && !draft?.assistantOff);
+  // the draft's switch wins (the admin only turns it on where the plan allows)
+  const askOn = $derived(draft && 'assistantOn' in draft ? !!draft.assistantOn : !!v?.assistant && !draft?.assistantOff);
   const newsletterOffer = $derived(draft?.newsletterOff ? null : v?.newsletter);
   const offerPicture = (o) => (draft?.pictures ? draft.pictures[o.id] : o.picture);
   const picUrl = (id) => pictureUrl(api, venue, id);

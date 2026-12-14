@@ -231,6 +231,7 @@
   "copied": "Copied",
   "copyFailed": "Copying did not work here. Select the key and copy it by hand.",
   "preview": "Preview",
+  "previewAskSave": "Save the settings to try the free-text search in the preview.",
   "previewUnsaved": "not saved yet",
   "cfg_theme_mode": "Widget mode must be light or dark.",
   "cfg_theme_color": "\"{color}\" is not a colour (use #rrggbb).",
