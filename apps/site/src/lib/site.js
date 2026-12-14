@@ -38,6 +38,8 @@ export const PAGES = [
   { key: 'for-minigolf', en: '/for/minigolf', de: '/de/fuer/minigolf', fr: '/fr/pour/minigolf', priority: 0.7 },
   { key: 'for-activities', en: '/for/laser-tag-escape-rooms', de: '/de/fuer/lasertag-escape-rooms', fr: '/fr/pour/laser-game-escape-game', priority: 0.7 },
   { key: 'for-party', en: '/for/party-venues', de: '/de/fuer/partyraeume', fr: '/fr/pour/salles-de-fete', priority: 0.7 },
+  { key: 'blog', en: '/blog', de: '/de/blog', fr: '/fr/blog', priority: 0.6 },
+  { key: 'blog-party', en: '/blog/kids-party-five-bookings', de: '/de/blog/kindergeburtstag-fuenf-buchungen', fr: '/fr/blog/anniversaire-cinq-reservations', priority: 0.6 },
   { key: 'contact', en: '/contact', de: '/de/kontakt', fr: '/fr/contact', priority: 0.4 },
   { key: 'legal-notice', en: '/legal-notice', de: '/de/impressum', fr: '/fr/mentions-legales', priority: 0.2 },
   { key: 'privacy', en: '/privacy', de: '/de/datenschutz', fr: '/fr/confidentialite', priority: 0.2 },
@@ -46,8 +48,11 @@ export const PAGES = [
   { key: 'confirm', en: '/waitlist/confirm', de: '/de/warteliste/bestaetigen', fr: '/fr/liste-attente/confirmer', noindex: true },
 ];
 
+/** Blog articles, newest first: page key and publication date. */
+export const POSTS = [{ key: 'blog-party', date: '2026-12-14' }];
+
 /** When the words of the site last changed (sitemap lastmod); set by hand. */
-export const SITE_UPDATED = '2026-12-10';
+export const SITE_UPDATED = '2026-12-14';
 
 export const byKey = Object.fromEntries(PAGES.map((p) => [p.key, p]));
 

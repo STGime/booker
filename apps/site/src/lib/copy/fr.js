@@ -27,6 +27,7 @@ export default {
     compare: 'Comparatif',
     company: 'Entreprise',
     operator: `${B} est un service d’Eurobase OÜ, Tallinn, Estonie.`,
+    blog: 'Blog',
     docs: 'Documentation de l’API',
   },
   common: {
@@ -157,6 +158,14 @@ export default {
           { id: 'elegant', name: 'Élégant, sombre', alt: 'Le widget dans un style sombre aux accents dorés, avec une police à empattements et son propre titre' },
           { id: 'button', name: 'En bouton sur votre site', alt: 'Le site d’un établissement avec un bouton flottant « Réserver » ; la réservation s’ouvre dans une fenêtre au-dessus de la page' },
         ],
+      },
+      pain: {
+        label: 'Pourquoi nous existons',
+        quote: 'Je voulais réserver deux pistes de bowling et une table de fête pour neuf enfants. Il a fallu cinq réservations séparées : quatre fois une heure de piste, et une fois la table de fête.',
+        who: `Stefan, fondateur de ${B}`,
+        problem: 'Beaucoup d’établissements utilisent un logiciel de réservation rigide qui ne connaît qu’une piste pour une heure. Tout ce qui est plus grand devient un casse-tête pour le client, et beaucoup abandonnent et font la fête ailleurs.',
+        fix: `${B} réserve toute la fête en une fois : pistes, table et suppléments en une seule réservation, avec une seule confirmation.`,
+        link: 'Lire l’histoire : un anniversaire, cinq réservations',
       },
       seeLabel: 'Comment ça marche',
       seeTitle: 'Moins d’appels, des pistes pleines, plus de chiffre d’affaires',
@@ -549,6 +558,69 @@ export default {
         { h: 'Enfants et adultes', p: 'Prix par enfant, prix par adulte, suppléments comme un gâteau.' },
         { h: 'Acomptes', p: 'Bientôt : un acompte à la réservation, versé directement sur votre propre compte Mollie.' },
         { h: 'Rappels', p: 'Un e-mail de rappel avant la fête, en français, en anglais ou en allemand.' },
+      ],
+    },
+    blog: {
+      title: `Blog | ${B}`,
+      description: 'Histoires et conseils pratiques sur la réservation en ligne pour le bowling, le minigolf et les salles de fête : ce que vivent les clients et que faire.',
+      h1: 'Blog',
+      lead: 'Ce que vivent les clients quand ils réservent, et ce que les établissements peuvent y faire.',
+      read: 'Lire l’article',
+      by: 'Par',
+    },
+    'blog-party': {
+      title: 'Un anniversaire, cinq réservations : ce que coûte un logiciel rigide',
+      description: 'Deux pistes et une table pour neuf enfants ont demandé cinq réservations. Ce que vivent les parents, ce que cela coûte, et comment une réservation règle tout.',
+      h1: 'Un anniversaire, cinq réservations',
+      lead: 'Comment une simple réservation d’anniversaire est devenue un casse-tête, pourquoi cela arrive dans tant d’établissements, et ce qu’il faut pour y remédier.',
+      author: `Stefan, fondateur de ${B}`,
+      back: 'Tous les articles',
+      sections: [
+        {
+          h: 'Le plan : deux pistes et une table',
+          p: [
+            'Cela devait être simple. Neuf enfants, un anniversaire, du bowling sur deux pistes et une table de fête pour le gâteau et les boissons. Le bowling proposait la réservation en ligne, j’ai donc réservé sur son site.',
+            'Le formulaire proposait une seule chose : une piste, pour une heure. Pas de table à ajouter, pas de forfait anniversaire, et aucun moyen de dire « nous sommes neuf, il nous faut deux pistes ».',
+          ],
+        },
+        {
+          h: 'Cinq réservations pour une fête',
+          p: [
+            'J’ai donc fait ce que le logiciel permettait : quatre réservations d’une heure de piste, deux pistes pendant deux heures, puis une réservation de plus pour la table de fête. Cinq réservations pour un après-midi.',
+            'Chacune de ces étapes peut mal tourner. Une heure peut être prise par quelqu’un d’autre pendant qu’on remplit le formulaire suivant. La table peut être réservée à un horaire qui ne correspond pas aux pistes. Et rien n’indique à l’établissement que les cinq réservations appartiennent à une même fête. L’équipe doit le deviner, ou le client rappelle pour être sûr.',
+          ],
+        },
+        {
+          h: 'Pas une question de patience',
+          p: [
+            'Je développe des logiciels, je suis donc allé jusqu’au bout. Beaucoup de parents ne le feront pas, et ils n’ont pas à le faire. Quand une réservation devient un casse-tête, ils ferment l’onglet et réservent là où toute la fête se réserve en une fois. L’établissement n’apprend jamais qu’il a perdu un anniversaire.',
+            'Personne au bowling n’a mal fait son travail. Le problème, c’est le logiciel : il a été conçu pour une piste et une heure. Chaque groupe qui a besoin de plus devient un appel, une pile de réservations éparses ou un client perdu.',
+          ],
+        },
+        {
+          h: 'Ce que cela coûte à l’établissement',
+          p: [
+            'Des appels au lieu de réservations : les groupes qui ont besoin de plus d’une piste ou d’une table téléphonent, souvent au moment où l’accueil est le plus chargé.',
+            'Des fêtes perdues : les clients qui abandonnent n’appellent pas, ils réservent ailleurs.',
+            'Du travail à l’accueil : l’équipe doit retrouver les réservations éparses, les rassembler et les corriger quand l’une d’elles change.',
+            'Des trous dans le planning : des pistes réservées heure par heure laissent des créneaux que personne ne peut utiliser.',
+          ],
+        },
+        {
+          h: `Comment ${B} réserve tout en une fois`,
+          p: [
+            `C’est pour cela que ${B} existe. Un établissement crée une fois l’anniversaire comme forfait, par exemple une table de fête pour trois heures et deux pistes pendant deux d’entre elles, avec un prix par enfant. Le client choisit le forfait, le nombre d’enfants et un jour.`,
+            'Le widget ne montre que les horaires où tout est libre en même temps : les deux pistes et la table. Il n’y a rien à assembler et rien ne peut échouer à mi-chemin, car tout est réservé ensemble ou rien ne l’est.',
+            'Le client reçoit une seule confirmation avec un seul rendez-vous d’agenda, verse un seul acompte si l’établissement le demande, et peut modifier ou annuler toute la fête avec un seul lien. L’équipe voit une seule réservation dans le planning, sur les pistes et la table, avec un nom et un numéro de téléphone.',
+          ],
+        },
+        {
+          h: 'Ce qui change pour l’établissement',
+          p: [
+            'Les parents réservent le soir, quand ils organisent, au lieu d’appeler pendant la journée. La fête arrive et tout est prêt. Les pistes et les tables se remplissent par blocs, sans trous.',
+            'Cinq réservations pour une fête, cela devrait appartenir au passé. C’est ce que nous construisons.',
+          ],
+        },
       ],
     },
     contact: {

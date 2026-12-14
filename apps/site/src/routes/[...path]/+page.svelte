@@ -1,7 +1,7 @@
 <script>
   import { copy } from '#lib/copy/index.js';
   import { legal, COMPANY } from '#lib/legal.js';
-  import { SITE_URL, BRAND, LANGS, pageURL, path } from '#lib/site.js';
+  import { SITE_URL, BRAND, LANGS, pageURL, path, POSTS } from '#lib/site.js';
   import Seo from '#lib/components/Seo.svelte';
   import Shell from '#lib/components/Shell.svelte';
   import Home from '#lib/pages/Home.svelte';
@@ -14,6 +14,8 @@
   import Contact from '#lib/pages/Contact.svelte';
   import Legal from '#lib/pages/Legal.svelte';
   import Confirm from '#lib/pages/Confirm.svelte';
+  import Blog from '#lib/pages/Blog.svelte';
+  import Post from '#lib/pages/Post.svelte';
 
   let { data } = $props();
   const key = $derived(data.key);
@@ -58,6 +60,16 @@
     if (key === 'features') return [org, app, crumbs(['home', 'features'])];
     if (key.startsWith('vs-')) return [org, crumbs(['home', 'compare', key])];
     if (key === 'confirm') return [];
+    if (key === 'blog') return [org, crumbs(['home', 'blog'])];
+    const post = POSTS.find((x) => x.key === key);
+    if (post) {
+      const a = c.pages[key];
+      return [org, {
+        '@type': 'BlogPosting', headline: a.h1, description: a.description, inLanguage: lang, datePublished: post.date,
+        author: { '@type': 'Person', name: a.author.split(',')[0] }, publisher: { '@id': org['@id'] },
+        mainEntityOfPage: pageURL(key, lang), url: pageURL(key, lang),
+      }, crumbs(['home', 'blog', key])];
+    }
     return [org, crumbs(['home', key])];
   });
 </script>
@@ -82,6 +94,10 @@
     <Contact {c} />
   {:else if key === 'confirm'}
     <Confirm {lang} {c} />
+  {:else if key === 'blog'}
+    <Blog {lang} {c} />
+  {:else if POSTS.some((x) => x.key === key)}
+    <Post {lang} {c} {key} />
   {:else}
     <Legal doc={legal[lang][key]} />
   {/if}
