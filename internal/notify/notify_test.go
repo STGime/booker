@@ -425,6 +425,22 @@ func TestTrialVenuesSendNoEmails(t *testing.T) {
 	if len(capt.Sent()) != 0 {
 		t.Fatalf("trial sent: %s", capt.Sent()[0].Subject)
 	}
+	// the team hears about it during the trial too, but only at the
+	// addresses of people on the team (not other staff addresses)
+	if _, err := s.SetMember(ctx, "schwarzlicht-insel", "u-owner", "Owner@Example.com", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	e, _ := s.Engine(ctx, "schwarzlicht-insel")
+	v := e.Venue()
+	v.Emails.StaffTo = []string{"owner@example.com", "stranger@example.com"}
+	if err := s.SetVenue(ctx, v); err != nil {
+		t.Fatal(err)
+	}
+	b2, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(18), "b@example.com", "en"))
+	n.Notify(ctx, notify.Booked, b2, engine.Online, "", true)
+	if got := capt.To("owner@example.com"); len(got) != 1 || len(capt.To("stranger@example.com")) != 0 || len(capt.To("b@example.com")) != 0 {
+		t.Fatalf("trial staff email: owner %d, stranger %d, guest %d", len(got), len(capt.To("stranger@example.com")), len(capt.To("b@example.com")))
+	}
 	// a test to yourself still works, to see what guests will get
 	if err := n.Test(ctx, "schwarzlicht-insel", "confirmation", "en", "me@example.com", nil, nil); err != nil {
 		t.Fatal(err)

@@ -387,6 +387,10 @@ func (s *Service) createVenue(ctx context.Context, id, userID, email, name, tz, 
 		return engine.Venue{}, err
 	}
 	v := fixture.Template(id, name, tz, lang, su)
+	// the owner hears about new bookings from the start (Settings → Emails)
+	if e := strings.ToLower(strings.TrimSpace(email)); e != "" {
+		v.Emails.StaffTo = []string{e}
+	}
 	if err := s.SetVenue(ctx, v); err != nil {
 		if derr := s.Store.DeleteMembership(context.WithoutCancel(ctx), id, userID); derr != nil {
 			slog.Error("signup: membership of a venue that wasn't created is left", "venue", id, "err", derr)

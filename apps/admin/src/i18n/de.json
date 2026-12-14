@@ -1353,5 +1353,14 @@
   "proApi": "API-Schlüssel sind im Pro-Tarif enthalten. In eurem Tarif könnt ihr keine anlegen, und bestehende funktionieren nicht.",
   "proHooks": "Webhooks sind im Pro-Tarif enthalten. In eurem Tarif werden keine Ereignisse gesendet.",
   "teamLimit": "Euer Tarif erlaubt {n} Personen im Team, offene Einladungen mitgezählt. Pro hat keine Grenze.",
-  "teamLimitTrial": "Der Test ist nur für eine Person. Basic erlaubt ein Team von 5, Pro hat keine Grenze."
+  "teamLimitTrial": "Der Test ist nur für eine Person. Basic erlaubt ein Team von 5, Pro hat keine Grenze.",
+  "freshOne": "Neue Onlinebuchung: {time} · {name}",
+  "freshMany": "{n} neue Onlinebuchungen",
+  "freshSeen": "Gesehen",
+  "staffMailPrompt": "Ihr bekommt noch keine E-Mails zu neuen Onlinebuchungen.",
+  "staffMailToMe": "An {email} schicken",
+  "staffMailOn": "E-Mails zu neuen, geänderten und stornierten Onlinebuchungen gehen jetzt an {email} (Einstellungen → E-Mails).",
+  "notNow": "Nicht jetzt",
+  "soundTitle": "Ton bei neuen Buchungen",
+  "soundHint": "Ein kurzer Ton, wenn im offenen Tagesplan auf diesem Gerät eine neue Onlinebuchung erscheint."
 }

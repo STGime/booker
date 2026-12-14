@@ -184,7 +184,8 @@
     "push_new": "Nouvelle réservation",
     "push_request": "Nouvelle demande",
     "push_transfer": "Nouvelle réservation (virement en attente)",
-    "push_cancelled": "Annulée par le client"
+    "push_cancelled": "Annulée par le client",
+    "push_changed": "Modifiée par le client"
   },
   "weekdays": [
     "dim.",

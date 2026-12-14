@@ -1353,5 +1353,14 @@
   "proApi": "API keys are included in Pro. On your plan, keys can’t be created and existing ones don’t work.",
   "proHooks": "Webhooks are included in Pro. On your plan, no events are sent.",
   "teamLimit": "Your plan allows {n} people on the team, open invites included. Pro has no limit.",
-  "teamLimitTrial": "The trial is for one person. Basic allows a team of 5, Pro has no limit."
+  "teamLimitTrial": "The trial is for one person. Basic allows a team of 5, Pro has no limit.",
+  "freshOne": "New online booking: {time} · {name}",
+  "freshMany": "{n} new online bookings",
+  "freshSeen": "Seen",
+  "staffMailPrompt": "You don’t get emails about new online bookings yet.",
+  "staffMailToMe": "Send them to {email}",
+  "staffMailOn": "Emails about new, changed and cancelled online bookings now go to {email} (Settings → Emails).",
+  "notNow": "Not now",
+  "soundTitle": "Sound for new bookings",
+  "soundHint": "A short chime when a new online booking appears in the open day plan on this device."
 }

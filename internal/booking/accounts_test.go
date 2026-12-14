@@ -18,6 +18,10 @@ func TestCreateVenueAndTeam(t *testing.T) {
 	if _, err := s.Engine(ctx, v.ID); err != nil {
 		t.Fatal(err)
 	}
+	// the owner hears about new bookings from the start
+	if got := v.Emails.StaffTo; len(got) != 1 || got[0] != "owner@example.com" {
+		t.Fatalf("staff emails go to the owner: %v", got)
+	}
 	// same name again: a free id
 	v2, err := s.CreateVenue(ctx, "u1", "owner@example.com", "Café Kugel & Co", "Europe/Berlin", "en")
 	if err != nil || v2.ID != "cafe-kugel-co-2" {

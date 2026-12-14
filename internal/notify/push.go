@@ -28,6 +28,8 @@ func PushKind(kinds []string, b store.Booking) string {
 			return "new"
 		case "staff_cancelled":
 			return "cancelled"
+		case "staff_changed":
+			return "changed"
 		}
 	}
 	return ""
