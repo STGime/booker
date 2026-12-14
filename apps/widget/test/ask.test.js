@@ -55,4 +55,17 @@ describe('free-text search', () => {
     expect(document.activeElement).toBe(target.querySelector('.ask input'));
     expect([...target.querySelectorAll('button')].some((b) => b.textContent.includes(de.askContinue))).toBe(false);
   });
+
+  it('is hidden in the admin preview once switched off there (before saving)', async () => {
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: api(), lang: 'de', draft: { texts: {}, assistantOff: true } } });
+    await settle();
+    expect(target.querySelector('.ask')).toBeNull();
+  });
+  it('shows with a draft that keeps it on', async () => {
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: api(), lang: 'de', draft: { texts: {}, assistantOff: false } } });
+    await settle();
+    expect(target.querySelector('.ask')).not.toBeNull();
+  });
 });

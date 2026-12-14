@@ -80,9 +80,13 @@
 
   const t = (key, vars) => translate(currentLang, key, vars);
   // the venue's own wording and pictures; the admin preview passes its
-  // unsaved draft ({ texts, logo, pictures: { offerId: pictureId } })
+  // unsaved draft ({ texts, logo, pictures: { offerId: pictureId },
+  // assistantOff, newsletterOff }): switching a feature off shows at once
+  // (switching one on needs the saved settings: the server decides)
   const own = (key) => ownText(draft ? draft.texts : v?.theme?.texts, key, currentLang);
   const logo = $derived(draft ? draft.logo : v?.theme?.logo);
+  const askOn = $derived(!!v?.assistant && !draft?.assistantOff);
+  const newsletterOffer = $derived(draft?.newsletterOff ? null : v?.newsletter);
   const offerPicture = (o) => (draft?.pictures ? draft.pictures[o.id] : o.picture);
   const picUrl = (id) => pictureUrl(api, venue, id);
   const dateLabels = $derived({ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), prevDay: t('prevDay'), nextDay: t('nextDay'), invalid: t('invalidDate') });
@@ -387,8 +391,8 @@
     submitting = true;
     try {
       const fields = Object.fromEntries(Object.entries(answers).filter(([, x]) => String(x).trim() !== ''));
-      result = await c.book({ ...params(), start: chosen.start, ...form, lang: currentLang, selection: selection(), ...(Object.keys(fields).length ? { fields } : {}), ...(newsletter && v.newsletter ? { newsletter: true } : {}) });
-      askedNewsletter = newsletter && !!v.newsletter;
+      result = await c.book({ ...params(), start: chosen.start, ...form, lang: currentLang, selection: selection(), ...(Object.keys(fields).length ? { fields } : {}), ...(newsletter && newsletterOffer ? { newsletter: true } : {}) });
+      askedNewsletter = newsletter && !!newsletterOffer;
       step = 'done';
     } catch (err) {
       if (err instanceof ApiError && err.code === 'unavailable') {
@@ -618,7 +622,7 @@
       <p class="note" role="status">{t('paused')}</p>
       {#if v.contact?.phone || v.contact?.email}<p class="muted">{t('pausedContact')} {[v.contact.phone, v.contact.email].filter(Boolean).join(' · ')}</p>{/if}
     {:else if step === 'pick'}
-      {#if v.assistant && robotReady}
+      {#if askOn && robotReady}
         <section class="ask">
           <form onsubmit={ask}>
             <label for="ask-{venue}">{t('askTitle')}</label>
@@ -854,8 +858,8 @@
             {/if}
           {/each}
           <label class="field"><span class="label">{t('notes')}</span><textarea rows="2" bind:value={form.notes}></textarea></label>
-          {#if v.newsletter}
-            <label class="field check newsletter"><input type="checkbox" bind:checked={newsletter} /> <span>{name(v.newsletter)}</span></label>
+          {#if newsletterOffer}
+            <label class="field check newsletter"><input type="checkbox" bind:checked={newsletter} /> <span>{name(newsletterOffer)}</span></label>
           {/if}
           {#if formError}<p class="error" role="alert">{formError}</p>{/if}
           {#if own('note')}<p class="ownnote">{own('note')}</p>{/if}
