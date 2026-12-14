@@ -31,10 +31,9 @@ import (
 //     accepted or auto_accepted for online bookings, cancelled = declined,
 //     no-show = no_show, past = completed)
 //
-// Ids are strings here (CentralPlanner's are numbers). Configuration
-// (areas, tables, tags, field types) and contacts are read-only; bookings
-// can be read, made (POST /api/reservations, validated like the widget)
-// and cancelled (DELETE).
+// Ids are strings here (CentralPlanner's are numbers). Contacts and tags
+// can be made, changed and deleted (cpwrite.go); bookings can be read, made
+// (POST /api/reservations, validated like the widget) and cancelled (DELETE).
 
 type cpKey struct{}
 
@@ -53,6 +52,10 @@ func cpFail(w http.ResponseWriter, err error) {
 		cpErr(w, 422, "unprocessable-entity", err.Error())
 	case code == "busy":
 		cpErr(w, 409, "busy", "try again in a moment")
+	case code == "future_bookings":
+		cpErr(w, 422, "unprocessable-entity", "this contact has bookings that haven't ended yet: cancel or finish them first")
+	case code == "guest_exists":
+		cpErr(w, 422, "unprocessable-entity", err.Error())
 	default:
 		fail(w, err)
 	}
@@ -133,13 +136,18 @@ func (a *API) cpRoutes(m interface {
 	m.HandleFunc("GET /api/tags/{id}", a.cpAuth("book", a.cpTag))
 	m.HandleFunc("GET /api/custom_field_types", a.cpAuth("view", a.cpFieldTypes))
 	m.HandleFunc("GET /api/custom_field_types/{id}", a.cpAuth("view", a.cpFieldTypes))
+	m.HandleFunc("POST /api/contacts", a.cpAuth("book", a.cpCreateContact))
+	m.HandleFunc("PUT /api/contacts/{id}", a.cpAuth("book", a.cpUpdateContact))
+	m.HandleFunc("DELETE /api/contacts/{id}", a.cpAuth("admin", a.cpDeleteContact))
+	m.HandleFunc("POST /api/tags", a.cpAuth("book", a.cpCreateTag))
+	m.HandleFunc("PUT /api/tags/{id}", a.cpAuth("book", a.cpUpdateTag))
+	m.HandleFunc("DELETE /api/tags/{id}", a.cpAuth("book", a.cpDeleteTag))
 	// writes this API keeps in the admin (or /v1)
 	readOnly := func(w http.ResponseWriter, r *http.Request) {
 		cpErr(w, 405, "not-supported", "this is read-only here: change it in the admin or with the /v1 API (see /v1/docs)")
 	}
 	for _, p := range []string{"POST /api/areas", "PUT /api/areas/{id}", "DELETE /api/areas/{id}", "POST /api/tables", "PUT /api/tables/{id}",
-		"DELETE /api/tables/{id}", "POST /api/contacts", "PUT /api/contacts/{id}", "DELETE /api/contacts/{id}", "POST /api/tags",
-		"PUT /api/tags/{id}", "DELETE /api/tags/{id}", "POST /api/bookings", "PUT /api/bookings/{id}"} {
+		"DELETE /api/tables/{id}", "POST /api/bookings", "PUT /api/bookings/{id}"} {
 		m.HandleFunc(p, a.cpAuth("view", readOnly))
 	}
 }

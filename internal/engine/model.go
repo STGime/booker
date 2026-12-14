@@ -390,6 +390,9 @@ type Venue struct {
 	// AssistantMax: how many offers the free-text search shows at most
 	// (1–6; 0 = all it found, at most 6), so the widget stays short.
 	AssistantMax int `json:"assistantMax,omitempty"`
+	// GuestTags: tags the venue keeps for its guests even while no guest
+	// has them (made in the API; tags in use are listed from the guests).
+	GuestTags []string `json:"guestTags,omitempty"`
 }
 
 // Contact details of a venue. All optional.
@@ -623,6 +626,9 @@ func (v *Venue) Validate() error {
 		}
 	}
 	if err := v.validateFields(); err != nil {
+		return err
+	}
+	if err := v.validateGuestTags(); err != nil {
 		return err
 	}
 	if err := v.Newsletter.validate(); err != nil {

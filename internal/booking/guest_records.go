@@ -572,6 +572,17 @@ func (s *Service) GuestTags(ctx context.Context, venueID string) ([]TagCount, er
 	for k, c := range count {
 		out = append(out, TagCount{Tag: spell[k], Guests: c})
 	}
+	// tags the venue keeps that no guest has (yet)
+	if e, err := s.Engine(ctx, venueID); err == nil {
+		for _, t := range e.Venue().GuestTags {
+			if _, ok := count[strings.ToLower(t)]; !ok {
+				count[strings.ToLower(t)] = 0
+				out = append(out, TagCount{Tag: t})
+			}
+		}
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return nil, err
+	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Guests != out[j].Guests {
 			return out[i].Guests > out[j].Guests

@@ -520,3 +520,68 @@ func (s *Service) NewsletterResendBooking(ctx context.Context, venueID, key stri
 	}
 	return b, err
 }
+
+// ErrOptedOut: the address unsubscribed from the venue's newsletter here;
+// only the guest can subscribe it again.
+var ErrOptedOut = fmt.Errorf("%w: this address unsubscribed from the newsletter here; only the guest can subscribe again", ErrInvalid)
+
+// SubscribeByAPI records a newsletter subscription that the venue's own
+// integration reports as confirmed (CentralPlanner's API sets
+// newsletter "subscribed" the same way). Source "api", the text names the
+// key; a guest with a consent here keeps theirs (given, asked or
+// withdrawn), and an address that unsubscribed here is refused.
+func (s *Service) SubscribeByAPI(ctx context.Context, venueID, key, keyName string) (Guest, error) {
+	endWrite, err := s.beginWrite(ctx, venueID)
+	if err != nil {
+		return Guest{}, err
+	}
+	defer endWrite()
+	unlock := s.lock(venueID)
+	defer unlock()
+	g, _, err := s.GuestDetail(ctx, venueID, key)
+	if err != nil {
+		return Guest{}, err
+	}
+	n, err := s.Store.GetGuestNote(ctx, venueID, key)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return Guest{}, err
+	}
+	if c := n.Profile.NewsletterConsent(); c != nil && c.Status == store.ConsentUnsubscribed {
+		return Guest{}, ErrOptedOut
+	} else if c != nil {
+		return g, nil // given or asked here: that stands
+	}
+	if g.Email == "" {
+		return Guest{}, fmt.Errorf("%w: a newsletter subscription needs an email address", ErrInvalid)
+	}
+	out, err := s.optOutCheck(ctx, venueID)
+	if err != nil {
+		return Guest{}, err
+	}
+	if gone, err := out(g.Email); err != nil {
+		return Guest{}, err
+	} else if gone {
+		return Guest{}, ErrOptedOut
+	}
+	nlKey, err := s.newsletterKey(ctx)
+	if err != nil {
+		return Guest{}, err
+	}
+	now := s.Now().UTC().Truncate(time.Microsecond)
+	c := &store.Consent{Status: store.ConsentConfirmed, Email: g.Email, Name: g.Name, Source: "api",
+		Text:  fmt.Sprintf("Newsletter subscription reported as confirmed by the venue's integration (API key %q).", keyName),
+		Nonce: newID(), AskedAt: now, ConfirmedAt: &now}
+	c.Proof = s.consentProof(ctx, nlKey, venueID, c)
+	p := store.GuestProfile{}
+	if n.Profile != nil {
+		p = n.Profile.Clone()
+	}
+	p.Newsletter = c
+	n.VenueID, n.Key, n.Profile, n.UpdatedAt = venueID, key, &p, s.Now()
+	if err := s.Store.PutGuestNote(ctx, n); err != nil {
+		return Guest{}, err
+	}
+	s.guestsChanged(venueID)
+	g, _, err = s.GuestDetail(ctx, venueID, key)
+	return g, err
+}
