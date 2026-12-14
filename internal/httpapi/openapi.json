@@ -25,7 +25,7 @@
   },
   {
    "name": "centralplanner",
-   "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Contacts and tags can be created, changed and deleted; areas and tables are read-only (405). DELETE /api/bookings/{id}?notify=0 cancels without emailing the guest."
+   "description": "Migration aid: endpoints shaped like CentralPlanner's API v1, so existing integrations keep working. Key in x-api-key (or apikey). Areas = offers, tables = resources, contacts = guests (id = guest key), tags = guest tags; ids are strings. Areas, tables, contacts and tags can be created, changed and deleted; POST/PUT /api/bookings are not supported yet (405). DELETE /api/bookings/{id}?notify=0 cancels without emailing the guest."
   }
  ],
  "paths": {
@@ -9681,6 +9681,28 @@
       "description": "error: {\"error\", \"description\"}"
      }
     }
+   },
+   "post": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Create an area: an offer booked by seats with its own kind of table (no price; set prices in the admin). Body {area: {name, position, default_duration (15-minute steps), max_slots (most guests), color, online_status}} (admin)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
    }
   },
   "/api/areas/{id}": {
@@ -9689,6 +9711,70 @@
      "centralplanner"
     ],
     "summary": "One area with its tables (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Change an area: only the fields given (admin)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Delete an area, and its kind of table with its tables when no other area books them; 422 while it has bookings that haven't ended (admin)",
     "security": [
      {
       "cpKey": []
@@ -9739,6 +9825,28 @@
       "description": "error: {\"error\", \"description\"}"
      }
     }
+   },
+   "post": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Add a table to an area (to the kind of resource it books). Body {table: {area_id, name, people_count, position, online_status}} (admin)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    }
    }
   },
   "/api/tables/{id}": {
@@ -9747,6 +9855,70 @@
      "centralplanner"
     ],
     "summary": "One table (view)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "put": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Change a table: only the fields given; moving it to an area with another kind of table only without future bookings (admin)",
+    "security": [
+     {
+      "cpKey": []
+     },
+     {
+      "cpKeyQuery": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "CentralPlanner-shaped JSON"
+     },
+     "default": {
+      "description": "error: {\"error\", \"description\"}"
+     }
+    },
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   },
+   "delete": {
+    "tags": [
+     "centralplanner"
+    ],
+    "summary": "Delete a table; 422 while it has future bookings (admin)",
     "security": [
      {
       "cpKey": []

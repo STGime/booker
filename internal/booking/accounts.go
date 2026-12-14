@@ -652,3 +652,20 @@ func (s *Service) AcceptDPA(ctx context.Context, venueID, version, by string) (s
 	p.DPAVersion, p.DPAAcceptedAt, p.DPAAcceptedBy, p.UpdatedAt = version, &now, by, now
 	return p, s.Store.PutPlan(ctx, p)
 }
+
+// Slug makes an id from a name ("Raum Süd" → "raum-sued"), of at most 40
+// characters; taken reports ids in use, and a number is added until free.
+func Slug(name, fallback string, taken func(string) bool) string {
+	base := slug(name)
+	if strings.HasPrefix(base, "venue-") { // too short, or a demo-copy name
+		base = fallback
+	}
+	id := base
+	for i := 2; taken(id); i++ {
+		id = fmt.Sprintf("%s-%d", base, i)
+	}
+	return id
+}
+
+// Active: a booking that holds its place (confirmed, requested, or a live hold).
+func Active(b store.Booking, now time.Time) bool { return active(b, now) }

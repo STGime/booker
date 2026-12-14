@@ -832,7 +832,9 @@ func (v *Venue) Validate() error {
 			if !ok {
 				return cfgErr("requirement_unknown_type", A{"offer": o.ID, "type": rq.TypeID})
 			}
-			if counts[rq.TypeID] == 0 {
+			// a kind of table with none yet (an area just made in the
+			// CentralPlanner-compatible API) is fine: nothing is free
+			if counts[rq.TypeID] == 0 && t.Pool {
 				return cfgErr("no_resources_of_type", A{"offer": o.ID, "type": rq.TypeID})
 			}
 			if rq.Offset < 0 || rq.Duration < 0 {
@@ -854,7 +856,7 @@ func (v *Venue) Validate() error {
 				if reach[rq.TypeID] < o.MaxGuests && len(t.Combos) > 0 {
 					return cfgErr("seats_too_few_combo", A{"offer": o.ID, "type": t.ID, "seats": reach[rq.TypeID], "max": o.MaxGuests})
 				}
-				if reach[rq.TypeID] < o.MaxGuests {
+				if reach[rq.TypeID] < o.MaxGuests && counts[rq.TypeID] > 0 {
 					return cfgErr("seats_too_few", A{"offer": o.ID, "type": t.ID, "seats": reach[rq.TypeID], "max": o.MaxGuests})
 				}
 			} else if !t.Pool && rq.Count.Resolve(o.MaxGuests) > counts[rq.TypeID] {

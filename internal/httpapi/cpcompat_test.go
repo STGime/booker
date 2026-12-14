@@ -200,8 +200,8 @@ func TestCentralPlannerAPI(t *testing.T) {
 		t.Fatalf("field types: %d", code)
 	}
 	// configuration is read-only here
-	if code := cp(t, "POST", api+"/areas", book, map[string]any{}, &e); code != 405 || e["error"] != "not-supported" {
-		t.Fatalf("write: %d %v", code, e)
+	if code := cp(t, "POST", api+"/areas", book, map[string]any{}, &e); code != 403 {
+		t.Fatalf("book key writes areas: %d %v", code, e)
 	}
 	// another venue's booking is not found
 	if code := cp(t, "GET", api+"/bookings/doesnotexist0000000000", view, nil, &e); code != 404 {
