@@ -633,7 +633,7 @@
           <p class="hint">{t('previewNoBooking')}</p>
           {#key `${previewOffers.join(',')}|${lang}`}
             <Widget {api} venue={venueId} lang={ownLang} theme={cfg.theme.mode || 'light'} offers={previewOffers.join(',')} fetch={previewFetch}
-              draft={{ texts: cfg.theme.texts || {}, logo: cfg.theme.logo || '', pictures: Object.fromEntries(cfg.offers.map((o) => [o.id, o.picture || ''])) }} />
+              draft={{ texts: cfg.theme.texts || {}, logo: cfg.theme.logo || '', pictures: Object.fromEntries(cfg.offers.map((o) => [o.id, o.picture || ''])), assistantOff: !!cfg.assistantOff, newsletterOff: !cfg.newsletter?.on }} />
           {/key}
         </div>
       </div>
