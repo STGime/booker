@@ -344,11 +344,7 @@ func (w *view) rows() []row {
 		rs = append(rs, row{w.l["where"], w.v.Name + ", " + a})
 	}
 	for _, ln := range b.Lines {
-		name := ln.Name.Get(w.lang)
-		if name == "" {
-			name = w.l["line_"+ln.Kind]
-		}
-		rs = append(rs, row{w.l["price"], fmt.Sprintf("%d × %s: %s", ln.Quantity, name, w.money(ln.Amount))})
+		rs = append(rs, row{w.l["price"], w.priceLine(ln)})
 	}
 	if b.Price > 0 {
 		rs = append(rs, row{w.l["total"], w.money(b.Price)})
@@ -363,6 +359,35 @@ func (w *view) rows() []row {
 		rs = append(rs, row{"", w.l["status_requested"]})
 	}
 	return rs
+}
+
+// priceLine: one line of the price, saying what is counted and what one
+// costs: "4 Personen × 7,50 € = 30,00 €"; "Schuhe: 2,00 €" for a single
+// named item; "Pro Buchung: 4,00 €"; without the unit price when the
+// amount isn't simply quantity × unit (e.g. priced per hour).
+func (w *view) priceLine(ln engine.Line) string {
+	colon := ": "
+	if w.lang == "fr" {
+		colon = "\u00a0: "
+	}
+	name := ln.Name.Get(w.lang)
+	if ln.Kind == "booking" || name != "" && ln.Quantity <= 1 {
+		if name == "" {
+			name = w.l["line_booking"]
+		}
+		return name + colon + w.money(ln.Amount)
+	}
+	if name == "" {
+		name = w.l["line_"+ln.Kind]
+		if ln.Quantity == 1 && w.l["line_"+ln.Kind+"_one"] != "" {
+			name = w.l["line_"+ln.Kind+"_one"]
+		}
+	}
+	what := fmt.Sprintf("%d %s", ln.Quantity, name)
+	if ln.Unit > 0 && int64(ln.Quantity)*ln.Unit == ln.Amount {
+		return what + " × " + w.money(ln.Unit) + " = " + w.money(ln.Amount)
+	}
+	return what + colon + w.money(ln.Amount)
 }
 
 func (w *view) detailsText() string {
