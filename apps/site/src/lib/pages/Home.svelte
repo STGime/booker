@@ -56,6 +56,21 @@
   </div>
 </section>
 
+<section class="block pain" aria-labelledby="pain-h">
+  <div class="wrap pgrid">
+    <figure>
+      <p class="label" id="pain-h">{h.pain.label}</p>
+      <blockquote><p>{h.pain.quote}</p></blockquote>
+      <figcaption>{h.pain.who}</figcaption>
+    </figure>
+    <div class="ptext">
+      <p class="lead">{h.pain.problem}</p>
+      <p class="fixline">{h.pain.fix}</p>
+      <p><a class="btn" href={p('blog-party')}>{h.pain.link}&nbsp;→</a></p>
+    </div>
+  </div>
+</section>
+
 <section class="block see">
   <div class="wrap">
     <p class="label">{h.seeLabel}</p>
@@ -170,6 +185,20 @@
 </section>
 
 <style>
+  .pain { background: var(--paper-2); }
+  .pgrid { display: grid; grid-template-columns: 7fr 5fr; gap: 48px; align-items: center; }
+  .pain figure { margin: 0; }
+  .pain blockquote { margin: 10px 0 18px; position: relative; }
+  .pain blockquote p { margin: 0; font-size: clamp(1.4rem, 2.4vw, 2rem); line-height: 1.35; font-weight: 600; color: var(--ink); text-wrap: pretty; }
+  .pain blockquote::before { content: '“'; position: absolute; left: -0.55em; top: -0.35em; font-size: 4.2rem; line-height: 1; color: var(--primary); font-weight: 700; }
+  .pain figcaption { font: 400 0.9rem/1.4 var(--mono); color: var(--muted); }
+  .pain figcaption::before { content: '— '; }
+  .ptext .lead { margin-top: 0; }
+  .fixline { font-weight: 600; font-size: 1.05rem; line-height: 1.55; }
+  @media (max-width: 900px) {
+    .pgrid { grid-template-columns: 1fr; gap: 20px; }
+    .pain blockquote::before { position: static; display: block; height: 0.5em; }
+  }
   .hero { padding: 64px 0 80px; }
   .grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 0 56px; align-items: start; }
   /* the widget spans both rows on the right; benefits fill the left below the buttons */

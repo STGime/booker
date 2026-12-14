@@ -71,6 +71,7 @@
       </ul>
       <p class="label">{c.footer.company}</p>
       <ul>
+        <li><a href={p('blog')}>{c.footer.blog}</a></li>
         <li><a href={p('contact')}>{c.pages.contact.h1}</a></li>
         <li><a href={p('legal-notice')}>{c.pages['legal-notice'].title.split(' | ')[0]}</a></li>
         <li><a href={p('privacy')}>{c.pages.privacy.title.split(' | ')[0]}</a></li>

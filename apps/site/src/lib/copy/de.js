@@ -27,6 +27,7 @@ export default {
     compare: 'Vergleich',
     company: 'Unternehmen',
     operator: `${B} ist ein Dienst der Eurobase OÜ, Tallinn, Estland.`,
+    blog: 'Blog',
     docs: 'API-Dokumentation',
   },
   common: {
@@ -157,6 +158,14 @@ export default {
           { id: 'elegant', name: 'Elegant, dunkel', alt: 'Das Widget in einem dunklen Look mit goldenen Akzenten, Serifenschrift und eigener Überschrift' },
           { id: 'button', name: 'Als Knopf auf Ihrer Website', alt: 'Die Website eines Betriebs mit schwebendem „Jetzt buchen“-Knopf; die Buchung öffnet sich in einem Fenster über der Seite' },
         ],
+      },
+      pain: {
+        label: 'Warum es uns gibt',
+        quote: 'Ich wollte zwei Bowlingbahnen und einen Partytisch für neun Kinder reservieren. Am Ende waren es fünf einzelne Reservierungen: viermal eine Stunde Bahn und einmal den Partytisch.',
+        who: `Stefan, Gründer von ${B}`,
+        problem: 'Viele Betriebe arbeiten mit starrer Reservierungssoftware, die nur eine Bahn für eine Stunde kennt. Alles Größere wird für Gäste zum Puzzle, und viele geben auf und feiern woanders.',
+        fix: `${B} bucht die ganze Feier in einem Schritt: Bahnen, Tisch und Extras in einer Buchung, mit einer Bestätigung.`,
+        link: 'Zur Geschichte: ein Kindergeburtstag, fünf Buchungen',
       },
       seeLabel: 'So funktioniert es',
       seeTitle: 'Weniger Telefon, volle Bahnen, mehr Umsatz',
@@ -549,6 +558,69 @@ export default {
         { h: 'Kinder und Erwachsene', p: 'Preis pro Kind, Preis pro Erwachsenem, Extras wie ein Kuchen.' },
         { h: 'Anzahlungen', p: 'Bald: eine Anzahlung bei der Buchung, direkt auf Ihr eigenes Mollie-Konto.' },
         { h: 'Erinnerungen', p: 'Eine Erinnerungs-E-Mail vor der Feier, auf Deutsch oder Englisch.' },
+      ],
+    },
+    blog: {
+      title: `Blog | ${B}`,
+      description: 'Geschichten und Praxiswissen zur Onlinebuchung für Bowling, Minigolf und Partyräume: was Gäste erleben und was Betriebe dagegen tun können.',
+      h1: 'Blog',
+      lead: 'Was Gäste beim Buchen erleben und was Betriebe dagegen tun können.',
+      read: 'Artikel lesen',
+      by: 'Von',
+    },
+    'blog-party': {
+      title: 'Ein Kindergeburtstag, fünf Buchungen: was starre Software kostet',
+      description: 'Zwei Bahnen und ein Tisch für neun Kinder brauchten fünf Reservierungen. Wie das für Eltern ist, was es Betriebe kostet und wie eine Buchung das löst.',
+      h1: 'Ein Kindergeburtstag, fünf Buchungen',
+      lead: 'Wie aus einer einfachen Geburtstagsbuchung ein Puzzle wurde, warum das in so vielen Betrieben passiert und was es braucht, um es zu lösen.',
+      author: `Stefan, Gründer von ${B}`,
+      back: 'Alle Artikel',
+      sections: [
+        {
+          h: 'Der Plan: zwei Bahnen und ein Tisch',
+          p: [
+            'Eigentlich sollte es einfach sein. Neun Kinder, ein Geburtstag, Bowling auf zwei Bahnen und ein Partytisch für Kuchen und Getränke. Die Bowlinghalle hatte eine Onlinebuchung, also habe ich auf ihrer Website gebucht.',
+            'Das Buchungsformular bot genau eine Sache an: eine Bahn für eine Stunde. Keinen Tisch dazu, kein Partypaket und keine Möglichkeit zu sagen: „Wir sind neun, wir brauchen zwei Bahnen.“',
+          ],
+        },
+        {
+          h: 'Fünf Reservierungen für eine Feier',
+          p: [
+            'Also habe ich gemacht, was die Software zuließ: vier Reservierungen über je eine Stunde Bahn, zwei Bahnen für zwei Stunden, und dann noch eine Reservierung für den Partytisch. Fünf Reservierungen für einen Nachmittag.',
+            'Jeder dieser Schritte kann schiefgehen. Eine Stunde kann weg sein, während man das nächste Formular ausfüllt. Der Tisch kann zu einer Zeit gebucht werden, die nicht zu den Bahnen passt. Und nichts sagt dem Betrieb, dass die fünf Reservierungen zu einer Feier gehören. Also muss das Personal es selbst herausfinden, oder der Gast ruft zur Sicherheit noch mal an.',
+          ],
+        },
+        {
+          h: 'Keine Frage der Geduld',
+          p: [
+            'Ich entwickle beruflich Software, ich habe es also durchgezogen. Viele Eltern tun das nicht, und das müssen sie auch nicht. Wenn eine Buchung zum Puzzle wird, schließen sie den Tab und buchen dort, wo die ganze Feier in einem Schritt geht. Der Betrieb erfährt nie, dass ihm ein Geburtstag entgangen ist.',
+            'In der Bowlinghalle hat niemand etwas falsch gemacht. Das Problem ist die Software: Sie wurde für eine Bahn und eine Stunde gebaut. Jede Gruppe, die mehr braucht, wird zum Anruf, zu einem Stapel loser Reservierungen oder zu einem verlorenen Gast.',
+          ],
+        },
+        {
+          h: 'Was es den Betrieb kostet',
+          p: [
+            'Anrufe statt Buchungen: Gruppen, die mehr als eine Bahn oder einen Tisch brauchen, rufen an, oft gerade dann, wenn an der Theke am meisten los ist.',
+            'Verlorene Feiern: Gäste, die aufgeben, rufen nicht an, sie buchen woanders.',
+            'Arbeit an der Theke: Das Personal muss lose Reservierungen finden, zusammenführen und anpassen, wenn sich eine davon ändert.',
+            'Lücken im Plan: Bahnen, die Stunde für Stunde gebucht werden, hinterlassen Lücken, die niemand mehr nutzen kann.',
+          ],
+        },
+        {
+          h: `Wie ${B} das in einem Schritt bucht`,
+          p: [
+            `Genau deshalb gibt es ${B}. Ein Betrieb legt einen Kindergeburtstag einmal als Paket an, zum Beispiel einen Partytisch für drei Stunden und zwei Bahnen für zwei davon, mit einem Preis pro Kind. Der Gast wählt das Paket, die Zahl der Kinder und einen Tag.`,
+            'Das Widget zeigt nur Startzeiten, zu denen alles gleichzeitig frei ist: beide Bahnen und der Tisch. Es gibt nichts zusammenzusetzen, und nichts kann auf halbem Weg scheitern, denn alles wird zusammen gebucht oder gar nicht.',
+            'Der Gast bekommt eine Bestätigung mit einem Kalendereintrag, zahlt eine Anzahlung, wenn der Betrieb das möchte, und kann die ganze Feier über einen Link ändern oder stornieren. Das Personal sieht im Tagesplan eine Buchung über Bahnen und Tisch, mit einem Namen und einer Telefonnummer.',
+          ],
+        },
+        {
+          h: 'Was sich für den Betrieb ändert',
+          p: [
+            'Eltern buchen abends, wenn sie planen, statt tagsüber anzurufen. Die Feier kommt, und alles ist vorbereitet. Bahnen und Tische füllen sich in Blöcken statt mit Lücken.',
+            'Fünf Reservierungen für eine Feier sollten der Vergangenheit angehören. Daran arbeiten wir.',
+          ],
+        },
       ],
     },
     contact: {

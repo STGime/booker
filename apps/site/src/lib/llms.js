@@ -34,6 +34,11 @@ export function llmsTxt() {
     '',
     ...['for-bowling', 'for-minigolf', 'for-activities', 'for-party'].map((k) => link(k, p[k].h1, p[k].description)),
     '',
+    '## Blog',
+    '',
+    link('blog', 'Blog', p.blog.description),
+    link('blog-party', p['blog-party'].h1, p['blog-party'].description),
+    '',
     '## Developers',
     '',
     `- [API documentation](${pageURL('home', 'en').replace(/\/$/, '')}/v1/docs): REST API, OpenAPI 3.1 at /v1/openapi.json`,
@@ -76,6 +81,9 @@ export function llmsFull() {
     if (p[k].example) out.push('', p[k].example);
   }
   for (const k of ['for-bowling', 'for-minigolf', 'for-activities', 'for-party']) out.push('', `## ${p[k].h1}`, '', p[k].lead, '', ...items(p[k].points));
+  const post = p['blog-party'];
+  out.push('', `## ${post.h1}`, '', `*${post.author}*`, '', post.lead);
+  for (const sec of post.sections) out.push('', `### ${sec.h}`, '', ...sec.p.flatMap((x) => [x, '']));
   out.push('', `## ${en.faqTitle}`, '', ...p.home.faq.map((q) => `**${q.q}** ${q.a}`), '');
   out.push(`## ${legal.en['legal-notice'].h1}`, '', `${COMPANY.name}, ${COMPANY.street}, ${COMPANY.city}, Estonia. Registry code ${COMPANY.registry}. ${COMPANY.email}`, '');
   out.push(`Pages: ${PAGES.filter((x) => !x.noindex).map((x) => pageURL(x.key, 'en')).join(' ')}`, '');

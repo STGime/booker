@@ -27,6 +27,7 @@ export default {
     compare: 'Compare',
     company: 'Company',
     operator: `${B} is a service of Eurobase OÜ, Tallinn, Estonia.`,
+    blog: 'Blog',
     docs: 'API documentation',
   },
   common: {
@@ -157,6 +158,14 @@ export default {
           { id: 'elegant', name: 'Elegant, dark', alt: 'The widget in a dark look with gold accents and a serif font, with its own heading' },
           { id: 'button', name: 'As a button on your website', alt: 'A venue website with a floating “Book now” button; the booking opens in a window above the page' },
         ],
+      },
+      pain: {
+        label: 'Why we built it',
+        quote: 'I wanted to book two bowling lanes and a party table for nine children. It took five separate reservations: four times one hour on a lane, and once the party table.',
+        who: `Stefan, founder of ${B}`,
+        problem: 'Many venues work with rigid reservation software that only knows one lane for one hour. Anything bigger becomes a puzzle for the guest, and many give up and celebrate somewhere else.',
+        fix: `${B} books the whole party in one go: lanes, table and extras in one booking, with one confirmation.`,
+        link: 'Read the story: one kids’ party, five bookings',
       },
       seeLabel: 'How it works',
       seeTitle: 'Fewer calls, full lanes, more revenue',
@@ -549,6 +558,69 @@ export default {
         { h: 'Children and adults', p: 'Price per child, price per adult, extras like a cake.' },
         { h: 'Deposits', p: 'Coming soon: a deposit at booking, paid straight into your own Mollie account.' },
         { h: 'Reminders', p: 'A reminder email before the party, in English or German.' },
+      ],
+    },
+    blog: {
+      title: `Blog | ${B}`,
+      description: 'Stories and practical notes on online booking for bowling, minigolf and party venues: what guests go through, and what venues can do about it.',
+      h1: 'Blog',
+      lead: 'What guests go through when they book, and what venues can do about it.',
+      read: 'Read the article',
+      by: 'By',
+    },
+    'blog-party': {
+      title: 'One kids’ party, five bookings: what rigid booking software costs',
+      description: 'Two lanes and a table for nine children took five separate reservations. What that is like for parents, what it costs venues, and how one booking fixes it.',
+      h1: 'One kids’ party, five bookings',
+      lead: 'How a simple birthday booking turned into a puzzle, why it happens at so many venues, and what it takes to fix it.',
+      author: `Stefan, founder of ${B}`,
+      back: 'All articles',
+      sections: [
+        {
+          h: 'The plan: two lanes and a table',
+          p: [
+            'It was supposed to be easy. Nine children, a birthday, bowling on two lanes and a party table for cake and drinks. The bowling centre had online booking, so I booked on its website.',
+            'The booking form offered exactly one thing: one lane, for one hour. There was no table to add, no party package, and no way to say “we are nine, we need two lanes”.',
+          ],
+        },
+        {
+          h: 'Five reservations for one party',
+          p: [
+            'So I did what the software allowed: four reservations of one hour on a lane, two lanes for two hours, and then one more reservation for the party table. Five reservations for one afternoon.',
+            'Every one of those steps can go wrong. An hour can be taken by someone else while you fill in the next form. The table can be booked at a time that doesn’t match the lanes. And nothing tells the venue that the five reservations belong to one party, so the staff have to work it out themselves, or the guest calls to make sure.',
+          ],
+        },
+        {
+          h: 'Not a question of patience',
+          p: [
+            'I build software for a living, so I got through it. Many parents won’t, and they don’t have to. When a booking turns into a puzzle, they close the tab and book somewhere that takes the whole party in one go. The venue never even learns that it lost a birthday.',
+            'Nobody at the bowling centre did anything wrong. The problem is the software: it was built for one lane and one hour. Every group that needs more becomes a phone call, a pile of loose reservations, or a lost guest.',
+          ],
+        },
+        {
+          h: 'What it costs the venue',
+          p: [
+            'Calls instead of bookings: groups that need more than one lane or a table phone in, often when the counter is busiest.',
+            'Lost parties: the guests who give up don’t call, they book elsewhere.',
+            'Work at the counter: staff have to find loose reservations, fit them together, and fix them when one of them changes.',
+            'Gaps in the plan: lanes booked hour by hour leave gaps that nobody can use.',
+          ],
+        },
+        {
+          h: `How ${B} books it in one go`,
+          p: [
+            `This is why ${B} exists. A venue sets up a kids’ party once as a package, for example a party table for three hours and two lanes for two of them, with a price per child. The guest picks the package, the number of children and a day.`,
+            'The widget only shows start times at which everything is free at the same time: both lanes and the table. There is nothing to piece together and nothing can fail halfway, because everything is booked together or not at all.',
+            'The guest gets one confirmation with one calendar entry, pays one deposit if the venue asks for one, and can change or cancel the whole party with one link. Staff see one booking in the day plan, across lanes and table, with one name and one phone number.',
+          ],
+        },
+        {
+          h: 'What changes for the venue',
+          p: [
+            'Parents book in the evening, when they plan, instead of calling during the day. The party arrives and everything is ready. Lanes and tables fill in blocks instead of leaving gaps.',
+            'Five reservations for one party should be a thing of the past. That’s what we are building.',
+          ],
+        },
       ],
     },
     contact: {
