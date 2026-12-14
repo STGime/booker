@@ -1372,5 +1372,6 @@
   "guestPages": "Pages of the guest list",
   "pagePrev": "Previous",
   "pageNext": "Next",
-  "pageRange": "{from}–{to} of {total}"
+  "pageRange": "{from}–{to} of {total}",
+  "qcNeedGuests": "How many people? Enter the number to see at once whether it fits."
 }

@@ -15,6 +15,12 @@ export function checkQuery(f, offers) {
   return q;
 }
 
+// needsGuests: everything is filled in but the number of people, the one
+// field the quick check can't guess (the answer asks for it).
+export function needsGuests(f, offers) {
+  return !checkQuery(f, offers) && !!checkQuery({ ...f, guests: '1' }, offers);
+}
+
 // "Lane 3 + 4 · Table 2": the resources of a possible booking, by type in
 // the venue's order. name(i18n) picks the language.
 export function resourcesText(ids, venue, name) {
