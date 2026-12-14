@@ -147,6 +147,8 @@ export default {
         prev: 'Style précédent',
         next: 'Style suivant',
         slide: 'Style {n} sur {total}',
+        pause: 'Arrêter le diaporama',
+        play: 'Lancer le diaporama',
         items: [
           { id: 'standard', name: 'Standard', alt: 'Le widget de réservation dans son style standard : offres en cartes, personnes, date et heures de début libres avec le prix total' },
           { id: 'blacklight', name: 'Lumière noire, avec logo et photos', alt: 'Le widget dans un style néon sombre avec le logo de l’établissement, son propre titre et une photo pour chaque offre' },
