@@ -1,4 +1,5 @@
 <script>
+  import { ask } from './lib/dialog.svelte.js';
   // Settings → Emails: sending options and the venue's own email texts.
   // Texts are stored per kind and language only where they differ from the
   // default; "Reset to default" removes the venue's text again. Everything
@@ -361,7 +362,7 @@
                   {#if venue && !emails.manageUrl && !k.startsWith('staff_') && k !== 'thank_you' && k !== 'newsletter_confirm'}<p class="hint">{t('emailNoManageUrl')}</p>{/if}
                   {#if venue && k === 'thank_you' && !emails.reviewUrl}<p class="hint">{t('emailNoReviewUrl')}</p>{/if}
                   <div class="actions">
-                    <button disabled={!custom(k, elang)} onclick={() => confirm(t('emailResetConfirm')) && reset(k, elang)}>{t('emailReset')}</button>
+                    <button disabled={!custom(k, elang)} onclick={async () => (await ask(t('emailResetConfirm'))) && reset(k, elang)}>{t('emailReset')}</button>
                     <button disabled={testing} onclick={sendTest}>{t('emailTest')}</button>
                   </div>
                   {#if testMsg}<p class="ok" role="status">{testMsg}</p>{/if}

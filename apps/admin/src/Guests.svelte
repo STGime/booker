@@ -1,4 +1,5 @@
 <script>
+  import { ask } from './lib/dialog.svelte.js';
   import { locale } from './lib/lang.js';
   import FieldInputs from './FieldInputs.svelte';
   import GuestImport from './GuestImport.svelte';
@@ -159,8 +160,8 @@
 
   // the guest's newsletter consent: only they give it, staff can withdraw it
   const consent = $derived(sel?.guest?.profile?.newsletter || null);
-  function withdrawNewsletter() {
-    if (!confirm(t('confirmNewsletterWithdraw'))) return;
+  async function withdrawNewsletter() {
+    if (!(await ask(t('confirmNewsletterWithdraw')))) return;
     act(async () => {
       const g = await client.withdrawNewsletter(sel.guest.key);
       sel = { ...sel, guest: g };
@@ -183,8 +184,8 @@
     }, t('exported'));
   }
 
-  function forget() {
-    if (!confirm(t('confirmForget', { name: sel.guest.name || t('guestUnnamed') }))) return;
+  async function forget() {
+    if (!(await ask(t('confirmForget', { name: sel.guest.name || t('guestUnnamed') })))) return;
     act(async () => {
       await client.forgetGuest(sel.guest.key);
       sel = null;
@@ -246,8 +247,8 @@
     }, 250);
     return () => clearTimeout(mergeTimer);
   });
-  function mergeFrom(g) {
-    if (!confirm(t('confirmMerge', { other: g.name || t('guestUnnamed'), name: sel.guest.name || t('guestUnnamed') }))) return;
+  async function mergeFrom(g) {
+    if (!(await ask(t('confirmMerge', { other: g.name || t('guestUnnamed'), name: sel.guest.name || t('guestUnnamed') })))) return;
     act(async () => {
       await client.mergeGuest(sel.guest.key, g.key);
       await open(sel.guest.key);

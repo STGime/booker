@@ -1,4 +1,5 @@
 <script>
+  import { ask } from './lib/dialog.svelte.js';
   import ProNote from './ProNote.svelte';
   import { numDate } from './lib/lang.js';
   // API keys for integrators (a POS, the venue's website, a script), each
@@ -58,7 +59,7 @@
     }
   }
   async function revoke(k) {
-    if (!confirm(t('confirmRevokeKey', { name: k.name }))) return;
+    if (!(await ask(t('confirmRevokeKey', { name: k.name })))) return;
     busy = true;
     err = '';
     try {
