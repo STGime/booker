@@ -147,6 +147,8 @@ export default {
         prev: 'Vorheriger Look',
         next: 'Nächster Look',
         slide: 'Look {n} von {total}',
+        pause: 'Diashow anhalten',
+        play: 'Diashow abspielen',
         items: [
           { id: 'standard', name: 'Standard', alt: 'Das Buchungs-Widget im Standard-Look: Angebote als Karten, Personen, Datum und die freien Startzeiten mit Gesamtpreis' },
           { id: 'blacklight', name: 'Schwarzlicht, mit Logo und Fotos', alt: 'Das Widget in einem dunklen Neon-Look mit dem Logo des Betriebs, eigener Überschrift und einem Foto zu jedem Angebot' },

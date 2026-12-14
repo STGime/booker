@@ -147,6 +147,8 @@ export default {
         prev: 'Previous look',
         next: 'Next look',
         slide: 'Look {n} of {total}',
+        pause: 'Stop the slideshow',
+        play: 'Play the slideshow',
         items: [
           { id: 'standard', name: 'Standard', alt: 'The booking widget in its standard look: offers as cards, guests, date and the free start times with the total price' },
           { id: 'blacklight', name: 'Blacklight, with logo and photos', alt: 'The widget in a dark neon look with the venue logo, its own heading and a photo on every offer' },

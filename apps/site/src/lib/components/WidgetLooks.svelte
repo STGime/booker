@@ -1,30 +1,56 @@
 <!-- A few looks of the booking widget, one after the other: swipe or use the
-     arrows (scroll snap, so it also works without JavaScript). -->
+     arrows (scroll snap, so it also works without JavaScript). It moves on
+     by itself every few seconds while it is on screen, stops for good once
+     someone steers it, pauses while hovered or focused, has a pause button,
+     and doesn't move at all for people who asked for reduced motion. -->
 <script>
-  let { looks, lang, sizes } = $props();
+  import { onMount } from 'svelte';
+  let { looks, lang, sizes, every = 5000 } = $props();
 
   let track = $state();
   let current = $state(0);
   const total = $derived(looks.items.length);
   const label = (n) => looks.slide.replace('{n}', n).replace('{total}', total);
 
+  const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // only the track scrolls, never the page
   function go(i) {
     const n = (i + total) % total;
-    track?.children[n]?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest', inline: 'start' });
+    track?.scrollTo({ left: n * track.clientWidth, behavior: reduced() ? 'auto' : 'smooth' });
   }
+
+  let playing = $state(false); // the slideshow runs (until someone steers it)
+  let held = $state(false); // hovered or focused: wait
+  let seen = $state(false); // on screen
+  onMount(() => {
+    playing = !reduced();
+    const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { threshold: 0.4 });
+    io.observe(track);
+    return () => io.disconnect();
+  });
+  $effect(() => {
+    if (!playing || held || !seen) return;
+    const id = setInterval(() => { if (!document.hidden) go(current + 1); }, every);
+    return () => clearInterval(id);
+  });
+  const steer = (f) => () => { playing = false; f(); };
+
   function onScroll() {
     if (!track) return;
     current = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
   }
   function onKey(e) {
-    if (e.key === 'ArrowRight') { e.preventDefault(); go(current + 1); }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); go(current - 1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); playing = false; go(current + 1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); playing = false; go(current - 1); }
   }
 </script>
 
-<div class="looks" role="region" aria-roledescription="carousel" aria-label={looks.label}>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="looks" role="region" aria-roledescription="carousel" aria-label={looks.label}
+  onmouseenter={() => (held = true)} onmouseleave={() => (held = false)} onfocusin={() => (held = true)} onfocusout={() => (held = false)}>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <ul class="track" bind:this={track} onscroll={onScroll} onkeydown={onKey} tabindex="0">
+  <ul class="track" bind:this={track} onscroll={onScroll} onkeydown={onKey} tabindex="0"
+    ontouchstart={() => (playing = false)} onwheel={(e) => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) playing = false; }}>
     {#each looks.items as it, i (it.id)}
       {@const sz = sizes(it.id)}
       <li class="slide {it.id}" role="group" aria-roledescription="slide" aria-label="{label(i + 1)}: {it.name}">
@@ -34,13 +60,17 @@
     {/each}
   </ul>
   <div class="nav">
-    <button type="button" class="arrow" aria-label={looks.prev} onclick={() => go(current - 1)}>‹</button>
+    <button type="button" class="arrow" aria-label={looks.prev} onclick={steer(() => go(current - 1))}>‹</button>
     <div class="dots">
       {#each looks.items as it, i (it.id)}
-        <button type="button" class="dot" class:on={i === current} aria-label="{label(i + 1)}: {it.name}" aria-current={i === current ? 'true' : undefined} onclick={() => go(i)}></button>
+        <button type="button" class="dot" class:on={i === current} aria-label="{label(i + 1)}: {it.name}" aria-current={i === current ? 'true' : undefined} onclick={steer(() => go(i))}></button>
       {/each}
     </div>
-    <button type="button" class="arrow" aria-label={looks.next} onclick={() => go(current + 1)}>›</button>
+    <button type="button" class="arrow" aria-label={looks.next} onclick={steer(() => go(current + 1))}>›</button>
+    <button type="button" class="arrow play" aria-label={playing ? looks.pause : looks.play} title={playing ? looks.pause : looks.play} onclick={() => { playing = !playing; if (playing) go(current + 1); }}>
+      {#if playing}<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="0.8" /><rect x="7" y="1.5" width="3" height="9" rx="0.8" /></svg>
+      {:else}<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" /></svg>{/if}
+    </button>
   </div>
 </div>
 
@@ -56,6 +86,7 @@
   .nav { display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 10px; }
   .arrow { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 1.4rem; line-height: 1; cursor: pointer; color: var(--ink); display: grid; place-items: center; padding: 0 0 3px; }
   .arrow:hover { border-color: var(--ink); }
+  .play { padding: 0; fill: var(--ink); }
   .dots { display: flex; gap: 8px; }
   .dot { width: 9px; height: 9px; border-radius: 50%; border: 0; padding: 0; background: rgb(28 27 34 / 0.25); cursor: pointer; }
   .dot.on { background: var(--ink); transform: scale(1.25); }
