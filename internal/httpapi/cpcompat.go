@@ -142,17 +142,25 @@ func (a *API) cpRoutes(m interface {
 	m.HandleFunc("POST /api/tags", a.cpAuth("book", a.cpCreateTag))
 	m.HandleFunc("PUT /api/tags/{id}", a.cpAuth("book", a.cpUpdateTag))
 	m.HandleFunc("DELETE /api/tags/{id}", a.cpAuth("book", a.cpDeleteTag))
+<<<<<<< HEAD
 	m.HandleFunc("POST /api/areas", a.cpAuth("admin", a.cpCreateArea))
 	m.HandleFunc("PUT /api/areas/{id}", a.cpAuth("admin", a.cpUpdateArea))
 	m.HandleFunc("DELETE /api/areas/{id}", a.cpAuth("admin", a.cpDeleteArea))
 	m.HandleFunc("POST /api/tables", a.cpAuth("admin", a.cpCreateTable))
 	m.HandleFunc("PUT /api/tables/{id}", a.cpAuth("admin", a.cpUpdateTable))
 	m.HandleFunc("DELETE /api/tables/{id}", a.cpAuth("admin", a.cpDeleteTable))
+=======
+>>>>>>> origin/main
 	// writes this API keeps in the admin (or /v1)
 	readOnly := func(w http.ResponseWriter, r *http.Request) {
 		cpErr(w, 405, "not-supported", "this is read-only here: change it in the admin or with the /v1 API (see /v1/docs)")
 	}
+<<<<<<< HEAD
 	for _, p := range []string{"POST /api/bookings", "PUT /api/bookings/{id}"} {
+=======
+	for _, p := range []string{"POST /api/areas", "PUT /api/areas/{id}", "DELETE /api/areas/{id}", "POST /api/tables", "PUT /api/tables/{id}",
+		"DELETE /api/tables/{id}", "POST /api/bookings", "PUT /api/bookings/{id}"} {
+>>>>>>> origin/main
 		m.HandleFunc(p, a.cpAuth("view", readOnly))
 	}
 }
