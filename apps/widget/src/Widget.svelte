@@ -531,6 +531,16 @@
     }
   }
 
+  // "Clear search": the text and its results go, ready for a new search
+  let askInput = $state(null);
+  function clearAsk() {
+    askText = '';
+    askResult = null;
+    picked = null;
+    expanded = {};
+    askInput?.focus();
+  }
+
   // a click selects a proposal (and fills in the form below), a second
   // click deselects it; "continue" takes it to the details step
   function toggleProposal(p) {
@@ -613,11 +623,14 @@
           <form onsubmit={ask}>
             <label for="ask-{venue}">{t('askTitle')}</label>
             <div class="askrow">
-              <input id="ask-{venue}" maxlength="500" placeholder={t('askPlaceholder')} bind:value={askText} onfocus={prepareProof} />
+              <input id="ask-{venue}" maxlength="500" placeholder={t('askPlaceholder')} bind:value={askText} bind:this={askInput} onfocus={prepareProof} />
               <button type="submit" class="primary" disabled={asking || !askText.trim()}>{asking ? t('askBusy') : t('askButton')}</button>
             </div>
             <p class="muted small">{t('askHint')}</p>
           </form>
+          {#if askResult}
+            <div class="askclear"><button type="button" class="link" onclick={clearAsk}><span aria-hidden="true">✕ </span>{t('askClear')}</button></div>
+          {/if}
           {#if askResult?.error}
             <p class="notice">{t('askError')}</p>
           {:else if askResult && !askResult.options.length}
@@ -1047,6 +1060,7 @@
   .field :global(.di-input:focus-visible), .field :global(.di-day:focus-visible), .field :global(.di-step:focus-visible), button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--_primary); outline-offset: 2px; }
   .ask label { font-weight: 600; display: block; margin-bottom: 6px; }
   .askrow { display: flex; gap: 6px; }
+  .askclear { display: flex; justify-content: flex-end; margin: 4px 0 6px; }
   .askrow input { flex: 1; min-width: 0; }
   .small { font-size: 0.8em; margin: 4px 0 0; }
   .proposals { display: grid; gap: 6px; margin-top: 8px; }

@@ -90,6 +90,7 @@
   "askContinue": "Weiter mit dieser Zeit",
   "askMore": "Weitere Zeiten anzeigen ({n})",
   "askFewer": "Weniger Zeiten anzeigen",
+  "askClear": "Suche löschen",
   "askIncludes": "Enthält:",
   "moreTimes": "Weitere Zeiten ({n})",
   "prevDay": "Vorheriger Tag",
