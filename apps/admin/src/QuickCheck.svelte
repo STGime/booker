@@ -4,7 +4,7 @@
   import { locale } from './lib/lang.js';
   import { formatMinutes } from './lib/time.js';
   import { minuteOf } from './lib/timeline.js';
-  import { checkQuery, missKey, resourcesText, slotAt } from './lib/quickcheck.js';
+  import { needsGuests, checkQuery, missKey, resourcesText, slotAt } from './lib/quickcheck.js';
 
   // Quick check for phone calls: "space for 8 for bowling on Wednesday at
   // 16:00 for an hour?" Answers as the fields change; Book opens the new
@@ -30,10 +30,14 @@
     f = { offer: o.id, guests: f.guests, date: f.date || today, start: f.start || nextHour(), duration: o.durations[0] };
   });
   const offer = $derived(offers.find((o) => o.id === f.offer));
+  let guestsInput = $state();
   function pickOffer() {
     if (offer && !offer.durations.includes(Number(f.duration))) f.duration = offer.durations[0];
     try { sessionStorage.setItem(KEY, f.offer); } catch {}
+    if (!f.guests) guestsInput?.focus(); // the next thing to fill in
   }
+  // everything but the number of people: say so and mark the field
+  const askGuests = $derived(needsGuests(f, offers));
 
   // { q, key, fits, open, option, sameDay, otherDays } or { q, key, error };
   // key tells which question it answers (the state proxies q)
@@ -74,7 +78,7 @@
           {#each offers as o (o.id)}<option value={o.id}>{name(o.name)}</option>{/each}
         </select>
       </label>
-      <label class="num">{t('guests')} <input type="number" min="1" inputmode="numeric" bind:value={f.guests} placeholder="8" /></label>
+      <label class="num">{t('guests')} <input type="number" min="1" inputmode="numeric" bind:value={f.guests} bind:this={guestsInput} class:need={askGuests} aria-describedby={askGuests ? 'qc-need' : undefined} /></label>
       <div class="date"><span class="dl" aria-hidden="true">{t('date')}</span><DateInput bind:value={f.date} label={t('date')} {lang} {today} labels={dateLabels} /></div>
       <label>{t('start')} <TimeInput bind:value={f.start} {fmt} label={t('start')} invalidText={t('invalidTime')} /></label>
       <label>{t('duration')}
@@ -84,7 +88,9 @@
       </label>
     </form>
     <div class="answer" role="status" aria-live="polite">
-      {#if !query}
+      {#if askGuests}
+        <p class="need" id="qc-need">{t('qcNeedGuests')}</p>
+      {:else if !query}
         <p class="muted">{t('qcHint')}</p>
       {:else if !res || res.key !== JSON.stringify(query)}
         <p class="muted">{t('qcChecking')}</p>
@@ -125,6 +131,8 @@
 </section>
 
 <style>
+  input.need { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
+  p.need { margin: 0; font-weight: 600; color: var(--primary-ink, var(--primary)); }
   .qc { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; }
   .toggle { display: none; }
   .fields { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }

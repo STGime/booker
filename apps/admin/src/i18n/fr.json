@@ -1372,5 +1372,6 @@
   "guestPages": "Pages de la liste des clients",
   "pagePrev": "Précédent",
   "pageNext": "Suivant",
-  "pageRange": "{from}–{to} sur {total}"
+  "pageRange": "{from}–{to} sur {total}",
+  "qcNeedGuests": "Combien de personnes ? Indiquez le nombre pour voir tout de suite si c’est possible."
 }

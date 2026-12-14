@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { checkQuery, missKey, resourcesText, slotAt } from '../src/lib/quickcheck.js';
+import { needsGuests, checkQuery, missKey, resourcesText, slotAt } from '../src/lib/quickcheck.js';
 
 const offers = [{ id: 'bowling', durations: [60, 120] }];
 const venue = {
@@ -37,5 +37,15 @@ describe('missKey', () => {
     expect(missKey({ open: false, past: false })).toBe('qcClosed');
     expect(missKey({ open: true, past: true })).toBe('qcPast');
     expect(missKey({ open: true, past: false })).toBe('qcNotAt');
+  });
+});
+
+describe('needsGuests', () => {
+  const offers = [{ id: 'bowling', durations: [60, 120] }];
+  const f = { offer: 'bowling', guests: '', date: '2026-12-14', start: 1020, duration: 120 };
+  it('asks for the number of people when only that is missing', () => {
+    expect(needsGuests(f, offers)).toBe(true);
+    expect(needsGuests({ ...f, guests: '8' }, offers)).toBe(false);
+    expect(needsGuests({ ...f, date: '' }, offers)).toBe(false);
   });
 });
