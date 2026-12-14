@@ -90,6 +90,7 @@
   "askContinue": "Continuer avec cet horaire",
   "askMore": "Afficher plus d'horaires ({n})",
   "askFewer": "Afficher moins d'horaires",
+  "askClear": "Effacer la recherche",
   "askIncludes": "Comprend :",
   "moreTimes": "Plus d'horaires ({n})",
   "prevDay": "Jour précédent",

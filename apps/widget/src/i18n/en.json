@@ -90,6 +90,7 @@
   "askContinue": "Continue with this time",
   "askMore": "Show more times ({n})",
   "askFewer": "Show fewer times",
+  "askClear": "Clear search",
   "askIncludes": "Includes:",
   "moreTimes": "More times ({n})",
   "prevDay": "Previous day",
