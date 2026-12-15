@@ -196,6 +196,21 @@ func (a *API) billingCancel(w http.ResponseWriter, r *http.Request) {
 	a.billingView(w, r)
 }
 
+func (a *API) billingTier(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Tier string `json:"tier"`
+	}
+	if err := decode(r, &in); err != nil {
+		bad(w, err.Error())
+		return
+	}
+	if _, err := a.cfg.Billing.ChangeTier(r.Context(), r.PathValue("venue"), in.Tier); err != nil {
+		billingFail(w, err)
+		return
+	}
+	a.billingView(w, r)
+}
+
 func (a *API) billingResume(w http.ResponseWriter, r *http.Request) {
 	if _, err := a.cfg.Billing.Resume(r.Context(), r.PathValue("venue")); err != nil {
 		billingFail(w, err)

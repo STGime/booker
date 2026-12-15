@@ -3,6 +3,7 @@ package billing_test
 import (
 	"context"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -354,5 +355,54 @@ func TestVAT(t *testing.T) {
 	}
 	if sub := r.mol.Subs[p.MollieSubscription]; sub.Amount.Value != "39.00" {
 		t.Fatalf("synced: %+v", sub)
+	}
+}
+
+func TestChangeTier(t *testing.T) {
+	r := setup(t)
+	if _, err := r.bill.ChangeTier(ctx, r.venue, "pro"); err != billing.ErrWrongState {
+		t.Fatalf("no subscription: %v", err)
+	}
+	r.bill.Checkout(ctx, r.venue, "basic", r.payer)
+	first := r.lastPayment()
+	r.mol.Set(first, "paid", "mdt_1")
+	if err := r.bill.Webhook(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.bill.ChangeTier(ctx, r.venue, "basic"); err != billing.ErrWrongState {
+		t.Fatalf("same tier: %v", err)
+	}
+	if _, err := r.bill.ChangeTier(ctx, r.venue, "gold"); err != billing.ErrUnknownTier {
+		t.Fatalf("unknown tier: %v", err)
+	}
+	// upgrade: Pro at once, the next charge at Pro's price
+	p, err := r.bill.ChangeTier(ctx, r.venue, "pro")
+	if err != nil || p.Tier != "pro" || r.plan(t).Tier != "pro" {
+		t.Fatalf("upgrade: %+v %v", p, err)
+	}
+	sub := r.mol.Subs[p.MollieSubscription]
+	if sub.Amount.Value != "59.00" || sub.Metadata["tier"] != "pro" || !strings.Contains(sub.Description, "Pro") {
+		t.Fatalf("subscription after upgrade: %+v", sub)
+	}
+	if f := booking.FeaturesOf(r.plan(t)); !f.AI {
+		t.Fatalf("pro features: %+v", f)
+	}
+	// the next charge is recorded as Pro
+	r.now = r.now.AddDate(0, 1, 0)
+	ch := r.mol.Charge(p.MollieSubscription, "paid")
+	if err := r.bill.Webhook(ctx, ch); err != nil {
+		t.Fatal(err)
+	}
+	if last := r.paid[len(r.paid)-1]; last.Tier != "pro" || last.Amount != 5900 {
+		t.Fatalf("charge after upgrade: %+v", last)
+	}
+	// downgrade
+	if p, err = r.bill.ChangeTier(ctx, r.venue, "basic"); err != nil || p.Tier != "basic" || r.mol.Subs[p.MollieSubscription].Amount.Value != "39.00" {
+		t.Fatalf("downgrade: %+v %v", p, err)
+	}
+	// cancelled: no tier changes
+	r.bill.Cancel(ctx, r.venue)
+	if _, err := r.bill.ChangeTier(ctx, r.venue, "pro"); err != billing.ErrWrongState {
+		t.Fatalf("after cancel: %v", err)
 	}
 }

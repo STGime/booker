@@ -344,6 +344,49 @@ func (s *Service) Cancel(ctx context.Context, venueID string) (store.Plan, error
 	return p, nil
 }
 
+// ChangeTier switches a running subscription to another tier (upgrade or
+// downgrade): the venue has the new tier's features at once, and the next
+// monthly charge is the new tier's price (no partial months).
+func (s *Service) ChangeTier(ctx context.Context, venueID, tierID string) (store.Plan, error) {
+	if !s.Online() {
+		return store.Plan{}, ErrOffline
+	}
+	t, ok := TierByID(tierID)
+	if !ok {
+		return store.Plan{}, ErrUnknownTier
+	}
+	unlock, err := s.lock(ctx, venueID)
+	if err != nil {
+		return store.Plan{}, err
+	}
+	defer unlock()
+	p, err := s.Svc.Plan(ctx, venueID)
+	if err != nil {
+		return p, err
+	}
+	if !live(p) || p.CanceledAt != nil || p.PastDueSince != nil || p.Tier == t.ID {
+		return p, ErrWrongState
+	}
+	name, err := s.venueName(ctx, venueID)
+	if err != nil {
+		return p, err
+	}
+	price := s.Price(p, t)
+	amt := mollie.AmountFromCents(price.Gross, t.Currency)
+	if _, err := s.Mollie.UpdateSubscription(ctx, p.MollieCustomer, p.MollieSubscription, mollie.SubscriptionUpdateRequest{
+		Amount: &amt, Metadata: subMeta(p, t, price), Description: fmt.Sprintf("%s %s – %s", brand.Get().Name, title(t.ID), name)}); err != nil {
+		return p, fmt.Errorf("billing: change tier: %w", err)
+	}
+	from := p.Tier
+	p.Tier, p.UpdatedAt = t.ID, s.Svc.Now().UTC()
+	if err := s.Svc.Store.PutPlan(ctx, p); err != nil {
+		return p, err
+	}
+	s.changed(venueID)
+	slog.Info("billing: tier changed", "venue", venueID, "from", from, "to", t.ID)
+	return p, nil
+}
+
 // Resume undoes a cancel before the paid period ends: a new subscription
 // on the same mandate, charged from the end of the period.
 func (s *Service) Resume(ctx context.Context, venueID string) (store.Plan, error) {
