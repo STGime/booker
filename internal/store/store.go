@@ -317,6 +317,13 @@ type Store interface {
 	// DeleteDeliveries removes a venue's deliveries created before a time.
 	DeleteDeliveries(ctx context.Context, venueID string, before time.Time) error
 
+	// Mollie Connect: a venue's connected Mollie account (tokens kept
+	// encrypted by the caller). GetMollieLink answers ErrNotFound when
+	// none is connected.
+	GetMollieLink(ctx context.Context, venueID string) (MollieLink, error)
+	PutMollieLink(ctx context.Context, l MollieLink) error
+	DeleteMollieLink(ctx context.Context, venueID string) error
+
 	// Plans: GetPlan answers ErrNotFound for a venue without one.
 	GetPlan(ctx context.Context, venueID string) (Plan, error)
 	PutPlan(ctx context.Context, p Plan) error
@@ -957,4 +964,20 @@ type AccessLogEntry struct {
 	Reason  string    `json:"reason"`
 	At      time.Time `json:"at"`
 	Until   time.Time `json:"until"`
+}
+
+// MollieLink: a venue's own Mollie account, connected through OAuth
+// (Mollie Connect). Guests' deposits are paid into it. The tokens are
+// stored encrypted (AccessToken, RefreshToken: ciphertext).
+type MollieLink struct {
+	ID           string     `json:"id"` // the venue
+	AccessToken  string     `json:"access_token"`
+	RefreshToken string     `json:"refresh_token"`
+	ExpiresAt    time.Time  `json:"expires_at"`
+	ProfileID    string     `json:"profile_id"`
+	OrgName      string     `json:"org_name"`
+	Testmode     bool       `json:"testmode"`
+	ConnectedAt  time.Time  `json:"connected_at"`
+	ConnectedBy  string     `json:"connected_by"`
+	FailedAt     *time.Time `json:"failed_at,omitempty"`
 }

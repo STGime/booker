@@ -25,6 +25,7 @@
 //	WEBHOOKS_ALLOW_PRIVATE  1 = webhooks may use http:// and local addresses (development only)
 //	MAIL_FROM            sending address (default reservations@ the brand domain)
 //	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
+//	MOLLIE_CLIENT_ID     with MOLLIE_CLIENT_SECRET: Mollie Connect (venues' own accounts for guests' deposits; test mode unless ENVIRONMENT=prod)
 //	APP_URL              the admin app's address, for buttons in platform emails
 //	REQUIRE_DPA          1 = no bookings until an admin accepted the data processing agreement (default: on when ENVIRONMENT is set)
 //	TESTING_ONLY         1 = the public testing phase: only superusers create venues, no paywall, no billing, no plan limits
@@ -48,6 +49,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"github.com/STGime/booker/internal/connect"
 	"log/slog"
 	"math"
 	"net/http"
@@ -267,6 +269,18 @@ func main() {
 			WebhookURL: strings.TrimRight(publicURL(), "/") + "/v1/billing/mollie", ReturnURL: os.Getenv("APP_URL"), Tax: tax}
 		log.Info("billing: Mollie", "mode", mode, "webhook", cfg.Billing.WebhookURL, "vat", tax.Enabled, "vat_rate_bp", tax.RateBP)
 	}
+	// Mollie Connect: venues connect their own Mollie account for guests'
+	// deposits (test mode outside production)
+	if id, sec := os.Getenv("MOLLIE_CLIENT_ID"), os.Getenv("MOLLIE_CLIENT_SECRET"); id != "" && sec != "" {
+		if publicURL() == "" || os.Getenv("APP_URL") == "" {
+			log.Error("Mollie Connect off: needs APP_URL (and PUBLIC_URL unless the API is on APP_URL's host)")
+		} else {
+			cfg.Connect = &connect.Service{Store: st, OAuth: &mollie.OAuth{ClientID: id, ClientSecret: sec},
+				RedirectURI: publicURL() + "/v1/mollie/connect/callback", Testmode: os.Getenv("ENVIRONMENT") != "prod"}
+			log.Info("Mollie Connect on", "callback", cfg.Connect.RedirectURI, "testmode", cfg.Connect.Testmode)
+		}
+	}
+	cfg.AppURL, cfg.PublicURL = os.Getenv("APP_URL"), publicURL()
 	api := httpapi.New(svc, cfg)
 	if b := cfg.Billing; b != nil {
 		// VAT switched on or off (or its rate changed): the running

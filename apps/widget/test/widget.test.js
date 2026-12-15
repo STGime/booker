@@ -50,6 +50,38 @@ const btn = (root, text) => [...root.querySelectorAll('button')].find((b) => b.t
 beforeEach(() => { document.body.innerHTML = ''; });
 
 describe('widget', () => {
+  it('pays the deposit with Mollie and picks the booking up on the way back', async () => {
+    const { f, calls } = api();
+    let paid = false;
+    const f2 = vi.fn(async (url, init) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith('/pay')) return { ok: true, status: 200, json: async () => ({ checkoutUrl: 'https://www.mollie.com/checkout/tr_1' }) };
+      if (path === '/v1/bookings/b1') {
+        const st = paid ? 'confirmed' : 'pending_payment';
+        paid = true; // the webhook arrives while the widget asks
+        return { ok: true, status: 200, json: async () => ({ id: 'b1', venueId: 'v', offerId: 'kids-party', status: st, email: 'g@example.com', guests: 9, start: slot(16).start, end: slot(16).end, deposit: 5000 }) };
+      }
+      return f(url, init);
+    });
+    // back from Mollie
+    sessionStorage.setItem('booking-widget.pay.b1', 'tok');
+    history.replaceState(null, '', '/buchen?x=1&paid_booking=b1');
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: f2 } });
+    await settle();
+    await vi.advanceTimersByTimeAsync(2100);
+    await settle();
+    vi.useRealTimers();
+    expect(target.textContent).toContain(en.confirmedTitle);
+    expect(location.search).toBe('?x=1'); // the marker is gone
+    expect(sessionStorage.getItem('booking-widget.pay.b1')).toBeNull();
+    // the guest view was asked with the manage token
+    const asked = f2.mock.calls.find(([u]) => new URL(u).pathname === '/v1/bookings/b1');
+    expect(asked[1].headers['X-Manage-Token']).toBe('tok');
+    expect(calls.length).toBeGreaterThan(0);
+  });
+
   it('without online payment it books without "pay now" and shows the bank details', async () => {
     const tr = { holder: 'Schwarzlicht GmbH', iban: 'DE89 3704 0044 0532 0130 00', amount: 5000, due: '2026-12-11T23:00:00Z', reference: 'B1', chosen: true };
     const { f } = api({ venue: { ...venue, payLater: true } });

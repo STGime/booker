@@ -44,6 +44,9 @@ jobs:
           FAL_AI_KEY: ${{ secrets.FAL_AI_KEY }}
           # Mollie test key for the venues' subscriptions (either secret name)
           MOLLIE_API_KEY: ${{ secrets.MOLLIE_API_KEY || secrets.MOLLIE_TEST_KEY }}
+          # Mollie Connect app (venues' own accounts for guests' deposits; test mode on staging)
+          MOLLIE_CLIENT_ID: ${{ secrets.MOLLIE_CLIENT_ID }}
+          MOLLIE_CLIENT_SECRET: ${{ secrets.MOLLIE_CLIENT_SECRET }}
         run: |
           test -n "$STAGING_ENV" || { echo "secret STAGING_ENV is missing"; exit 1; }
           umask 077
@@ -68,6 +71,15 @@ jobs:
           case "$MOLLIE_API_KEY" in ''|test_*) ;; *) echo "::error::the Mollie key for staging must be a test key (test_…)"; exit 1;; esac
           if [ -n "$MOLLIE_API_KEY" ] && ! grep -qE '^MOLLIE_API_KEY=.+' deploy/staging.env; then
             printf 'MOLLIE_API_KEY=%s\n' "$MOLLIE_API_KEY" >> deploy/staging.env
+          fi
+          if [ -n "$MOLLIE_CLIENT_ID" ] && [ -n "$MOLLIE_CLIENT_SECRET" ]; then
+            grep -qE '^MOLLIE_CLIENT_ID=.+' deploy/staging.env || printf 'MOLLIE_CLIENT_ID=%s\n' "$MOLLIE_CLIENT_ID" >> deploy/staging.env
+            grep -qE '^MOLLIE_CLIENT_SECRET=.+' deploy/staging.env || printf 'MOLLIE_CLIENT_SECRET=%s\n' "$MOLLIE_CLIENT_SECRET" >> deploy/staging.env
+            # real (test-mode) deposits through the venues' Mollie accounts instead of simulated ones
+            # (set to 0, not removed: Scaleway may keep a setting that is left out)
+            sed -i '/^[[:space:]]*SIMULATE_PAYMENTS=/d' deploy/staging.env
+            echo 'SIMULATE_PAYMENTS=0' >> deploy/staging.env
+            echo "Mollie Connect on (SIMULATE_PAYMENTS=0)"
           fi
           missing=""
           for v in SCW_ACCESS_KEY SCW_SECRET_KEY SCW_DEFAULT_PROJECT_ID EUROBASE_API_KEY EUROBASE_PUBLIC_KEY EUROBASE_PROJECT_ID SUPERUSERS; do

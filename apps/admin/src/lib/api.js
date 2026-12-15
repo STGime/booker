@@ -178,6 +178,9 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     billingMethod: (lang) => req('POST', `${v}/billing/payment-method?lang=${encodeURIComponent(lang || '')}`),
     billingCancel: () => req('POST', `${v}/billing/cancel`),
     billingTier: (tier) => req('POST', `${v}/billing/tier`, { tier }),
+    mollie: () => req('GET', `${v}/mollie`),
+    mollieConnect: (lang) => req('POST', `${v}/mollie/connect`, { lang }),
+    mollieDisconnect: () => req('DELETE', `${v}/mollie`),
     billingResume: () => req('POST', `${v}/billing/resume`),
     billingDetails: (d) => req('PUT', `${v}/billing/details`, d),
     // the data processing agreement (admins)

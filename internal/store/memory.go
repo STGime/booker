@@ -40,6 +40,7 @@ type Memory struct {
 	invites   map[string]Invite
 	hookLog   map[string]Delivery
 	plans     map[string]Plan
+	mollie    map[string]MollieLink
 	payments  map[string]BillingPayment
 	invoices  map[string]Invoice
 	settings  map[string][]byte
@@ -52,7 +53,7 @@ type Memory struct {
 
 // NewMemory returns an empty store.
 func NewMemory() *Memory {
-	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, audit: map[string]AuditEntry{}, push: map[string]PushSub{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, invites: map[string]Invite{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, payments: map[string]BillingPayment{}, invoices: map[string]Invoice{}, settings: map[string][]byte{}, members: map[string]Membership{},
+	return &Memory{venues: map[string][]byte{}, bookings: map[string]Booking{}, blocks: map[string]Block{}, locks: map[string]LockRow{}, notes: map[string]GuestNote{}, files: map[string]memFile{}, atts: map[string]Attachment{}, erasures: map[string]Erasure{}, audit: map[string]AuditEntry{}, push: map[string]PushSub{}, optOuts: map[string]OptOut{}, apiKeys: map[string]APIKey{}, waitlist: map[string]WaitlistEntry{}, claims: map[string]time.Time{}, questions: map[string]Question{}, emails: map[string]Email{}, hooks: map[string]Webhook{}, invites: map[string]Invite{}, hookLog: map[string]Delivery{}, plans: map[string]Plan{}, mollie: map[string]MollieLink{}, payments: map[string]BillingPayment{}, invoices: map[string]Invoice{}, settings: map[string][]byte{}, members: map[string]Membership{},
 		threads: map[string]Thread{}, accessLog: map[string]AccessLogEntry{}, tmsgs: map[string]ThreadMessage{}, treads: map[string]ThreadRead{}}
 }
 
@@ -1482,4 +1483,28 @@ func sortAccessLog(es []AccessLogEntry) {
 		}
 		return es[i].ID < es[j].ID
 	})
+}
+
+func (m *Memory) GetMollieLink(_ context.Context, venueID string) (MollieLink, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l, ok := m.mollie[venueID]
+	if !ok {
+		return MollieLink{}, ErrNotFound
+	}
+	return l, nil
+}
+
+func (m *Memory) PutMollieLink(_ context.Context, l MollieLink) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.mollie[l.ID] = l
+	return nil
+}
+
+func (m *Memory) DeleteMollieLink(_ context.Context, venueID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.mollie, venueID)
+	return nil
 }
