@@ -42,7 +42,8 @@ jobs:
           STAGING_ENV: ${{ secrets.STAGING_ENV }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           FAL_AI_KEY: ${{ secrets.FAL_AI_KEY }}
-          MOLLIE_API_KEY: ${{ secrets.MOLLIE_API_KEY }}
+          # Mollie test key for the venues' subscriptions (either secret name)
+          MOLLIE_API_KEY: ${{ secrets.MOLLIE_API_KEY || secrets.MOLLIE_TEST_KEY }}
         run: |
           test -n "$STAGING_ENV" || { echo "secret STAGING_ENV is missing"; exit 1; }
           umask 077
@@ -64,6 +65,7 @@ jobs:
           if [ -n "$FAL_AI_KEY" ] && ! grep -qE '^FAL_AI_KEY=.+' deploy/staging.env; then
             printf 'FAL_AI_KEY=%s\n' "$FAL_AI_KEY" >> deploy/staging.env
           fi
+          case "$MOLLIE_API_KEY" in ''|test_*) ;; *) echo "::error::the Mollie key for staging must be a test key (test_…)"; exit 1;; esac
           if [ -n "$MOLLIE_API_KEY" ] && ! grep -qE '^MOLLIE_API_KEY=.+' deploy/staging.env; then
             printf 'MOLLIE_API_KEY=%s\n' "$MOLLIE_API_KEY" >> deploy/staging.env
           fi
