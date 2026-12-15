@@ -666,6 +666,13 @@ type Plan struct {
 	VATID string `json:"vat_id,omitempty"`
 	// Country: where the venue's business is (ISO code; VAT).
 	Country string `json:"country,omitempty"`
+	// Who invoices are made out to: the company (optional), the person,
+	// and the address (asked before the first payment).
+	BillingCompany string `json:"billing_company,omitempty"`
+	BillingName    string `json:"billing_name,omitempty"`
+	BillingStreet  string `json:"billing_street,omitempty"`
+	BillingZip     string `json:"billing_zip,omitempty"`
+	BillingCity    string `json:"billing_city,omitempty"`
 	// The data processing agreement the venue accepted: its version, when
 	// and by whom (an admin's email).
 	DPAVersion    string     `json:"dpa_version,omitempty"`
@@ -713,11 +720,13 @@ type BillingPayment struct {
 // venue (accounting), and an invoice never changes but its status.
 type Invoice struct {
 	// ID: the number, zero-padded (the key keeps numbers unique).
-	ID           string    `json:"id"`
-	Number       int64     `json:"number"`
-	PaymentID    string    `json:"payment_id"`
-	VenueID      string    `json:"venue_id"`
-	BuyerName    string    `json:"buyer_name"`
+	ID        string `json:"id"`
+	Number    int64  `json:"number"`
+	PaymentID string `json:"payment_id"`
+	VenueID   string `json:"venue_id"`
+	BuyerName string `json:"buyer_name"`
+	// BuyerContact: the person, when the invoice is made out to a company.
+	BuyerContact string    `json:"buyer_contact,omitempty"`
 	BuyerEmail   string    `json:"buyer_email"`
 	BuyerStreet  string    `json:"buyer_street"`
 	BuyerCity    string    `json:"buyer_city"` // zip and city

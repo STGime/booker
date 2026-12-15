@@ -51,9 +51,12 @@ const (
 
 // Errors of the billing actions (mapped to API codes by the caller).
 var (
-	ErrOffline       = errors.New("online payment is not set up")
-	ErrWrongState    = errors.New("not possible in the plan's current state")
-	ErrBadDetails    = errors.New("billing: invalid country or VAT number")
+	ErrOffline    = errors.New("online payment is not set up")
+	ErrWrongState = errors.New("not possible in the plan's current state")
+	ErrBadDetails = errors.New("billing: invalid country or VAT number")
+	// ErrNoDetails: who the invoices go to (a name or company, the address
+	// and the country) is needed before the first payment.
+	ErrNoDetails     = errors.New("billing: the billing name and address are missing")
 	ErrUnknownTier   = errors.New("unknown tier")
 	ErrNoCheckoutURL = errors.New("mollie returned no checkout page")
 )
@@ -250,6 +253,9 @@ func (s *Service) Checkout(ctx context.Context, venueID, tierID string, payer Pa
 	// plan is still paid for (that's Resume: no month paid twice)
 	if p.PastDueSince != nil || live(p) && p.CanceledAt == nil || p.CanceledAt != nil && p.PaidUntil != nil && s.Svc.Now().Before(*p.PaidUntil) {
 		return "", ErrWrongState
+	}
+	if !DetailsOf(p).Complete() {
+		return "", ErrNoDetails
 	}
 	name, err := s.venueName(ctx, venueID)
 	if err != nil {
@@ -518,13 +524,44 @@ func (s *Service) SyncPrices(ctx context.Context) (errs []error) {
 type Details struct {
 	Country string `json:"country"`
 	VATID   string `json:"vatId"`
+	Company string `json:"company"`
+	Name    string `json:"name"`
+	Street  string `json:"street"`
+	Zip     string `json:"zip"`
+	City    string `json:"city"`
+}
+
+// DetailsOf: a plan's billing details.
+func DetailsOf(p store.Plan) Details {
+	return Details{Country: p.Country, VATID: p.VATID, Company: p.BillingCompany, Name: p.BillingName,
+		Street: p.BillingStreet, Zip: p.BillingZip, City: p.BillingCity}
+}
+
+// Complete: enough for an invoice (a person or company, street, postcode,
+// city and country).
+func (d Details) Complete() bool {
+	return (d.Name != "" || d.Company != "") && d.Street != "" && d.Zip != "" && d.City != "" && d.Country != ""
+}
+
+// clean trims the details and checks their lengths.
+func (d *Details) clean() bool {
+	for _, f := range []struct {
+		v   *string
+		max int
+	}{{&d.Company, 120}, {&d.Name, 120}, {&d.Street, 160}, {&d.Zip, 16}, {&d.City, 80}} {
+		*f.v = strings.Join(strings.Fields(*f.v), " ")
+		if len([]rune(*f.v)) > f.max {
+			return false
+		}
+	}
+	return true
 }
 
 // SetDetails sets the venue's billing country (ISO code, "" for none) and
 // VAT number ("" for none); the running subscription's amount follows.
 func (s *Service) SetDetails(ctx context.Context, venueID string, d Details) (store.Plan, error) {
 	d.Country, d.VATID = strings.ToUpper(strings.TrimSpace(d.Country)), NormVATID(d.VATID)
-	if d.Country != "" && !BillingCountries[d.Country] || d.VATID != "" && !ValidVATID(d.VATID) {
+	if d.Country != "" && !BillingCountries[d.Country] || d.VATID != "" && !ValidVATID(d.VATID) || !d.clean() {
 		return store.Plan{}, ErrBadDetails
 	}
 	unlock, err := s.lock(ctx, venueID)
@@ -537,6 +574,7 @@ func (s *Service) SetDetails(ctx context.Context, venueID string, d Details) (st
 		return p, err
 	}
 	p.Country, p.VATID, p.UpdatedAt = d.Country, d.VATID, s.Svc.Now().UTC()
+	p.BillingCompany, p.BillingName, p.BillingStreet, p.BillingZip, p.BillingCity = d.Company, d.Name, d.Street, d.Zip, d.City
 	if err := s.Svc.Store.PutPlan(ctx, p); err != nil {
 		return p, err
 	}

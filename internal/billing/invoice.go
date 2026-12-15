@@ -94,7 +94,18 @@ func (s *Service) Issue(ctx context.Context, p store.BillingPayment) (store.Invo
 	if p.PeriodStart != nil && p.PeriodEnd != nil {
 		inv.PeriodFrom, inv.PeriodTo = p.PeriodStart.UTC(), p.PeriodEnd.UTC()
 	}
-	if e, err := s.Svc.Engine(ctx, p.VenueID); err == nil {
+	// who it's made out to: the billing details, else the venue's address
+	if plan, err := s.Svc.Plan(ctx, p.VenueID); err == nil && DetailsOf(plan).Complete() {
+		d := DetailsOf(plan)
+		inv.BuyerName = d.Name
+		if d.Company != "" {
+			inv.BuyerName = d.Company
+			if d.Name != "" {
+				inv.BuyerContact = d.Name
+			}
+		}
+		inv.BuyerStreet, inv.BuyerCity, inv.BuyerCountry = d.Street, strings.TrimSpace(d.Zip+" "+d.City), CountryName(d.Country)
+	} else if e, err := s.Svc.Engine(ctx, p.VenueID); err == nil {
 		c := e.Venue().Contact
 		inv.BuyerStreet = c.Street
 		inv.BuyerCity = strings.TrimSpace(c.Zip + " " + c.City)
@@ -273,7 +284,7 @@ func RenderInvoice(inv store.Invoice) ([]byte, error) {
 	pdf.Ln(10)
 
 	label(20, "Buyer")
-	for _, s := range []string{inv.BuyerName, inv.BuyerStreet, inv.BuyerCity, inv.BuyerCountry, inv.BuyerEmail} {
+	for _, s := range []string{inv.BuyerName, inv.BuyerContact, inv.BuyerStreet, inv.BuyerCity, inv.BuyerCountry, inv.BuyerEmail} {
 		line(20, s)
 	}
 	if inv.BuyerVATID != "" {

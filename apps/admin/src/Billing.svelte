@@ -16,6 +16,23 @@
   let offerLower = $state(false);
   // a tier switch waiting for "yes" (its id)
   let switchTo = $state('');
+  // a plan chosen before the billing details were complete: paid for
+  // once they are saved
+  let pendingTier = $state('');
+  let details = $state(null);
+  function checkout(tier) {
+    if (!info.detailsComplete) {
+      pendingTier = tier;
+      details?.focus();
+      return;
+    }
+    pendingTier = '';
+    go(() => client.billingCheckout(tier, lang));
+  }
+  function detailsSaved(r) {
+    info = r;
+    if (pendingTier && r.detailsComplete) checkout(pendingTier);
+  }
 
   async function load() {
     try {
@@ -57,7 +74,7 @@
       if (r?.url) { location.href = r.url; return; }
       if (r) info = r;
     } catch (e) {
-      err = e?.code === 'billing_offline' ? t('paywallOffline', { email: brand.supportEmail }) : errText(e);
+      err = e?.code === 'billing_offline' ? t('paywallOffline', { email: brand.supportEmail }) : e?.code === 'billing_details_missing' ? t('billingDetailsNeeded') : errText(e);
     } finally {
       busy = false;
       confirmCancel = offerLower = false;
@@ -116,7 +133,7 @@
             <p class="price">{money(pr ? pr.gross : x.amount, x.currency)} <span class="muted">{t('perMonth')}</span></p>
             {#if pr}<p class="muted small">{vatLine(pr, x.currency)}</p>{/if}
             <p class="muted">{t(`tierLead_${x.tier}`)}</p>
-            <button class="primary" disabled={busy} onclick={() => go(() => client.billingCheckout(x.tier, lang))}>{granted && info.tier && rank(x.tier) > rank(info.tier) ? t('billingUpgrade', { tier: tierName(x.tier) }) : t('paywallChoose', { tier: tierName(x.tier) })}</button>
+            <button class="primary" disabled={busy} onclick={() => checkout(x.tier)}>{granted && info.tier && rank(x.tier) > rank(info.tier) ? t('billingUpgrade', { tier: tierName(x.tier) }) : t('paywallChoose', { tier: tierName(x.tier) })}</button>
           </div>
         {/each}
       </div>
@@ -164,7 +181,7 @@
     {#if err}<p class="error" role="alert">{err}</p>{/if}
     {#if msg}<p class="msg" role="status">{msg}</p>{/if}
 
-    <BillingDetails {client} {t} {lang} {info} {errText} onSaved={(r) => (info = r)} />
+    <BillingDetails bind:this={details} {client} {t} {lang} {info} ask={!!pendingTier} {errText} onSaved={detailsSaved} />
 
     {#if info.payments.length}
       <h4>{t('billingPayments')}</h4>

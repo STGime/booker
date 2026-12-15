@@ -64,6 +64,15 @@ func TestBillingEndToEnd(t *testing.T) {
 		t.Fatalf("staff: %d", code)
 	}
 	var out map[string]string
+	// the billing address first
+	if code := call(t, "POST", base+"/checkout", "tok-owner", map[string]string{"tier": "basic", "lang": "de"}, &out); code != 409 || out["error"] != "billing_details_missing" {
+		t.Fatalf("checkout without an address: %d %v", code, out)
+	}
+	var view map[string]any
+	if code := call(t, "PUT", base+"/details", "tok-owner", map[string]string{"company": "Schwarzlicht GmbH", "name": "Ada Lovelace",
+		"street": "Hauptstr. 1", "zip": "10115", "city": "Berlin", "country": "DE"}, &view); code != 200 || view["detailsComplete"] != true {
+		t.Fatalf("details: %d %v", code, view)
+	}
 	if code := call(t, "POST", base+"/checkout", "tok-owner", map[string]string{"tier": "basic", "lang": "de"}, &out); code != 200 || out["url"] == "" {
 		t.Fatalf("checkout: %d %v", code, out)
 	}
