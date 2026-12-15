@@ -20,7 +20,7 @@ type OAuth struct {
 	HTTPClient             *http.Client
 }
 
-// Scopes Tobelo asks for: deposits, their refunds, and the account's name
+// Scopes the app asks for: deposits, their refunds, and the account's name
 // and website profiles.
 const Scopes = "payments.read payments.write refunds.read refunds.write profiles.read organizations.read"
 
