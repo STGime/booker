@@ -20,6 +20,7 @@
   "notes": "Notes (optional)",
   "back": "Back",
   "book": "Book",
+  "depositLater": "Deposit",
   "bookAndPay": "Book and pay deposit",
   "taken": "Sorry, that time was just taken. Here are the closest free times:",
   "confirmedTitle": "You're booked!",

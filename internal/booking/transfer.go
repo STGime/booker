@@ -100,19 +100,8 @@ func (s *Service) ChooseTransfer(ctx context.Context, bookingID string) (store.B
 	if info == nil {
 		return b, fmt.Errorf("%w: bank transfer is not available for this booking", ErrInvalid)
 	}
-	// unpaid reservations hold lanes for days: a guest has only a few open
-	open, err := s.openTransfers(ctx, b.VenueID)
-	if err != nil {
+	if err := s.transferRoom(ctx, b.VenueID, b.Email, b.GuestKey); err != nil {
 		return b, err
-	}
-	n := 0
-	for _, o := range open {
-		if o.GuestKey == b.GuestKey || b.Email != "" && strings.EqualFold(o.Email, b.Email) {
-			n++
-		}
-	}
-	if n >= MaxOpenTransfers {
-		return b, fmt.Errorf("%w: at most %d bookings awaiting a transfer per guest", ErrRateLimited, MaxOpenTransfers)
 	}
 	if err := s.Store.ClearExpiry(ctx, b.ID); err != nil {
 		return b, err
@@ -232,4 +221,23 @@ func (s *Service) CancelMissedTransfer(ctx context.Context, bookingID string) (s
 		return nil
 	})
 	return b, before, err
+}
+
+// transferRoom: unpaid reservations hold lanes for days, so a guest has
+// only a few open at once.
+func (s *Service) transferRoom(ctx context.Context, venueID, email, guestKey string) error {
+	open, err := s.openTransfers(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	n := 0
+	for _, o := range open {
+		if o.GuestKey == guestKey || email != "" && strings.EqualFold(o.Email, email) {
+			n++
+		}
+	}
+	if n >= MaxOpenTransfers {
+		return fmt.Errorf("%w: at most %d bookings awaiting a transfer per guest", ErrRateLimited, MaxOpenTransfers)
+	}
+	return nil
 }

@@ -49,6 +49,10 @@ type Service struct {
 	// FullFeatures: venues that get every feature whatever their plan
 	// (the website's demo, demo sessions, the testing phase); nil: none.
 	FullFeatures func(venueID string) bool
+	// OnlinePayments: whether guests of the venue can pay deposits online
+	// (nil: yes). Without, a deposit is paid by bank transfer where the
+	// offer allows it (the booking is reserved until then), else on site.
+	OnlinePayments func(venueID string) bool
 
 	mu      sync.Mutex
 	locks   map[string]*sync.Mutex
@@ -468,6 +472,21 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	switch {
 	case r.Channel == engine.Staff:
 		b.Deposit = 0 // staff collect on site
+	case quote.Deposit > 0 && s.OnlinePayments != nil && !s.OnlinePayments(venueID):
+		// no online payment: by bank transfer (reserved until it is due), else on site
+		v := e.Venue()
+		if v.TransferOffered(offer, now, opt.Start) {
+			if err := s.transferRoom(ctx, venueID, r.Email, GuestKey(store.Booking{Name: r.Name, Email: r.Email, Phone: r.Phone, ID: b.ID}, CountryCode(v.TimeZone))); err != nil {
+				return store.Booking{}, err
+			}
+			due := v.TransferDue(now)
+			b.Status, b.PayMethod, b.TransferDue = store.PendingPayment, store.PayTransfer, &due
+		} else {
+			b.Deposit = 0 // collected on site
+			if offer.RequestOnly {
+				b.Status = store.Requested
+			}
+		}
 	case quote.Deposit > 0:
 		b.Status = store.PendingPayment
 		t := now.Add(s.HoldTTL)

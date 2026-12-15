@@ -18,7 +18,7 @@ function api(over = {}) {
     calls.push([url, init]);
     const path = new URL(url).pathname;
     let body;
-    if (path === '/v1/venues/v') body = venue;
+    if (path === '/v1/venues/v') body = over.venue ?? venue;
     else if (path.endsWith('/availability')) body = { slots: over.slots ?? [slot(15), slot(16)] };
     else if (path.endsWith('/suggest')) body = { slots: [slot(18)] };
     else if (path.endsWith('/quote') && over.quoteFails) return { ok: false, status: 500, json: async () => ({ error: 'internal' }) };
@@ -50,6 +50,37 @@ const btn = (root, text) => [...root.querySelectorAll('button')].find((b) => b.t
 beforeEach(() => { document.body.innerHTML = ''; });
 
 describe('widget', () => {
+  it('without online payment it books without "pay now" and shows the bank details', async () => {
+    const tr = { holder: 'Schwarzlicht GmbH', iban: 'DE89 3704 0044 0532 0130 00', amount: 5000, due: '2026-12-11T23:00:00Z', reference: 'B1', chosen: true };
+    const { f } = api({ venue: { ...venue, payLater: true } });
+    const f2 = vi.fn(async (url, init) => {
+      const r = await f(url, init);
+      if (new URL(url).pathname.endsWith('/bookings')) {
+        const b = await r.json();
+        return { ...r, json: async () => ({ ...b, holdExpires: null, transfer: tr }) };
+      }
+      return r;
+    });
+    const target = document.body;
+    mount(Widget, { target, props: { api: 'https://api.example', venue: 'v', fetch: f2 } });
+    await settle();
+    btn(target, '16:00').click();
+    await settle();
+    expect(target.textContent).not.toContain(en.deposit);
+    expect(target.textContent).toContain(en.depositLater);
+    expect(btn(target, en.book)).toBeTruthy();
+    expect(btn(target, en.bookAndPay)).toBeFalsy();
+    target.querySelector('input[autocomplete="name"]').value = 'Stefan';
+    target.querySelector('input[autocomplete="name"]').dispatchEvent(new Event('input'));
+    target.querySelector('input[type="email"]').value = 'g@example.com';
+    target.querySelector('input[type="email"]').dispatchEvent(new Event('input'));
+    target.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+    expect(target.textContent).toContain(en.transferChosenTitle);
+    expect(target.textContent).toContain('DE89 3704 0044 0532 0130 00');
+    expect(btn(target, en.payNow)).toBeFalsy();
+  });
+
   it('books the birthday in one go and pays the deposit', async () => {
     const { f, calls } = api();
     const target = document.body;

@@ -183,3 +183,37 @@ func TestSeriesEmailsThroughTheAPI(t *testing.T) {
 		t.Fatalf("series emails: %s", s)
 	}
 }
+
+// UC: no online payment: a party with a deposit is reserved for a bank
+// transfer at once; the guest gets the bank details, the team the booking.
+func TestBookedOntoTransferWithoutOnlinePayment(t *testing.T) {
+	ts, api, capt, svc := mailServer(t)
+	svc.OnlinePayments = func(string) bool { return false }
+	ctx := context.Background()
+	e, _ := svc.Engine(ctx, "schwarzlicht-insel")
+	ven := e.Venue()
+	ven.Transfer = &engine.BankTransfer{Holder: "Schwarzlicht-Insel GmbH", IBAN: "DE89370400440532013000", PayWithinDays: 7, RemindAfterDays: 4, OnMissed: engine.MissedCancel}
+	for i := range ven.Offers {
+		if ven.Offers[i].ID == "kids-party" {
+			ven.Offers[i].Price.Transfer = true
+		}
+	}
+	if err := svc.SetVenue(ctx, ven); err != nil {
+		t.Fatal(err)
+	}
+	body := map[string]any{"offer": "kids-party", "guests": 9, "date": "2026-12-19", "duration": 120,
+		"start": time.Date(2026, 12, 19, 16, 0, 0, 0, berlin), "name": "Anna", "email": "anna@example.com", "lang": "de",
+		"selection": map[string]any{"categories": map[string]int{"kids": 9}}}
+	var b httpapi.GuestBooking
+	if code := call(t, "POST", ts.URL+v+"/bookings", "", body, &b); code != 201 {
+		t.Fatalf("book: %d", code)
+	}
+	if b.Status != "pending_payment" || b.Transfer == nil || !b.Transfer.Chosen || b.Transfer.IBAN != "DE89 3704 0044 0532 0130 00" {
+		t.Fatalf("booking: %+v", b)
+	}
+	api.WaitEmails()
+	g, s := capt.To("anna@example.com"), capt.To("team@venue.example")
+	if len(g) != 1 || !strings.Contains(g[0].Text, "DE89 3704 0044 0532 0130 00") || len(s) != 1 {
+		t.Fatalf("emails: %s", subjects(capt.Sent()))
+	}
+}

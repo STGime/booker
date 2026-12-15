@@ -164,6 +164,12 @@ func New(svc *booking.Service, cfg Config) *API {
 	if a.cfg.Robot.Claim == nil {
 		a.cfg.Robot.Claim = svc.Store.ClaimOnce // used answers, shared by all instances
 	}
+	// online payment of deposits: only simulated so far (guests' deposits
+	// go to the venue's own Mollie account once that is connected); without
+	// it they are paid by bank transfer or on site
+	if !cfg.SimulatePayments && svc.OnlinePayments == nil {
+		svc.OnlinePayments = func(string) bool { return false }
+	}
 	if cfg.RequireDPA {
 		svc.DPAExempt = func(id string) bool { return id != "" && id == cfg.DemoVenue || store.IsSandbox(id) }
 	}
@@ -592,6 +598,9 @@ type PublicVenue struct {
 	// FindBooking: guests can have their manage links emailed again (the
 	// venue's emails have a manage page).
 	FindBooking bool `json:"findBooking,omitempty"`
+	// PayLater: deposits can't be paid online here: they are paid by bank
+	// transfer (or on site), so the widget doesn't say "pay now".
+	PayLater bool `json:"payLater,omitempty"`
 }
 
 func (a *API) venue(w http.ResponseWriter, r *http.Request) {
@@ -612,7 +621,7 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, PublicVenue{Paused: !acc.Open() || !dpa, FindBooking: v.Emails.ManageURL != "", ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: publicOffers(v.Offers), Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
-		Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff && a.svc.NeedFeature(r.Context(), v.ID, booking.FeatureAI) == nil, Newsletter: a.newsletterOffer(v)})
+		PayLater: a.svc.OnlinePayments != nil && !a.svc.OnlinePayments(v.ID), Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff && a.svc.NeedFeature(r.Context(), v.ID, booking.FeatureAI) == nil, Newsletter: a.newsletterOffer(v)})
 }
 
 // newsletterOffer: the consent texts if the widget offers the newsletter
