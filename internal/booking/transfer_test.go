@@ -233,3 +233,45 @@ func TestTransferLimits(t *testing.T) {
 		t.Fatalf("account removed: %v", err)
 	}
 }
+
+// UC: a venue without online payment (as CentralPlanner venues ask for a
+// transfer in the confirmation): a booking with a deposit is reserved
+// straight away for a bank transfer; too soon for one, or where the offer
+// takes none, the deposit is paid on site.
+func TestTransferWithoutOnlinePayment(t *testing.T) {
+	s, mem, c := setup(t, withTransfer(engine.MissedNothing))
+	s.OnlinePayments = func(string) bool { return false }
+	b, err := s.Book(ctx, "schwarzlicht-insel", laterParty())
+	if err != nil || b.Status != store.PendingPayment || b.PayMethod != store.PayTransfer || b.HoldExpires != nil || b.TransferDue == nil || b.Deposit == 0 {
+		t.Fatalf("book: %v %+v", err, b)
+	}
+	if info := s.Transfer(ctx, b); info == nil || !info.Chosen || info.Amount != b.Deposit {
+		t.Fatalf("transfer: %+v", info)
+	}
+	c.add(3 * time.Hour) // the lanes stay taken (no hold that runs out)
+	as, _ := mem.Allocations(ctx, "schwarzlicht-insel", b.Start.Add(-time.Hour), b.End.Add(time.Hour))
+	held := false
+	for _, a := range as {
+		held = held || a.BookingID == b.ID && a.Active(c.now())
+	}
+	if !held {
+		t.Fatal("reservation released")
+	}
+	// too soon for a transfer: booked, the deposit is paid on site
+	soon := req("kids-party", 9, 120, at(16, 0).AddDate(0, 0, 2))
+	soon.Date = at(16, 0).AddDate(0, 0, 2).Format("2006-01-02")
+	if b2, err := s.Book(ctx, "schwarzlicht-insel", soon); err != nil || b2.Status != store.Confirmed || b2.Deposit != 0 || b2.PayMethod != "" {
+		t.Fatalf("soon: %v %+v", err, b2)
+	}
+	// a guest has only a few transfers open
+	r := laterParty()
+	r.Start = r.Start.Add(2 * time.Hour)
+	if _, err := s.Book(ctx, "schwarzlicht-insel", r); err != nil {
+		t.Fatalf("second: %v", err)
+	}
+	r.Start = r.Start.AddDate(0, 0, 1)
+	r.Date = "2026-12-20"
+	if _, err := s.Book(ctx, "schwarzlicht-insel", r); !errors.Is(err, booking.ErrRateLimited) {
+		t.Fatalf("third open transfer: %v", err)
+	}
+}

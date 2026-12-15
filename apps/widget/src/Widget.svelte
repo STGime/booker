@@ -662,7 +662,7 @@
                       </button>
                     {/each}
                   </div>
-                  <span class="muted small">{money((inOp ? picked : first).price, currentLang) + ((inOp ? picked : first).deposit ? ` · ${t('deposit')} ${money((inOp ? picked : first).deposit, currentLang)}` : '')}</span>
+                  <span class="muted small">{money((inOp ? picked : first).price, currentLang) + ((inOp ? picked : first).deposit ? ` · ${t(v.payLater ? 'depositLater' : 'deposit')} ${money((inOp ? picked : first).deposit, currentLang)}` : '')}</span>
                   {#if op.times.length > 1}
                     <button type="button" class="link" aria-expanded={!!expanded[op.offer]} onclick={() => (expanded = { ...expanded, [op.offer]: !expanded[op.offer] })}>
                       {expanded[op.offer] ? t('askFewer') : t('askMore', { n: op.times.length - 1 })}
@@ -788,7 +788,7 @@
             <p class="error" role="alert">{t('priceUnavailable')}</p>
           {:else}
             <p class="total">{t('total')}{t('colon')} <strong>{priceReady ? money(quote.total, currentLang) : '…'}</strong>
-              {#if priceReady && quote.deposit}· {t('deposit')}{t('colon')} {money(quote.deposit, currentLang)}{/if}</p>
+              {#if priceReady && quote.deposit}· {t(v.payLater ? 'depositLater' : 'deposit')}{t('colon')} {money(quote.deposit, currentLang)}{/if}</p>
           {/if}
         {:else}
           <p class="muted">{t('noSlots')}</p>
@@ -833,7 +833,7 @@
           </table>
         {/if}
         <p class="total">{t('total')}{t('colon')} <strong>{priceReady ? money(quote.total, currentLang) : '…'}</strong>
-          {#if priceReady && quote.deposit}· {t('deposit')}{t('colon')} {money(quote.deposit, currentLang)}{/if}</p>
+          {#if priceReady && quote.deposit}· {t(v.payLater ? 'depositLater' : 'deposit')}{t('colon')} {money(quote.deposit, currentLang)}{/if}</p>
         <h3>{t('yourDetails')}</h3>
         <form onsubmit={submit} novalidate>
           <label class="field"><span class="label">{t('name')}</span><input autocomplete="name" bind:value={form.name} required /></label>
@@ -867,7 +867,7 @@
           {#if own('note')}<p class="ownnote">{own('note')}</p>{/if}
           <div class="actions">
             <button type="button" class="ghost" onclick={() => (step = 'pick')}>{t('back')}</button>
-            <button type="submit" class="primary" disabled={submitting || !priceReady}>{own('book') || (chosen.deposit ? t('bookAndPay') : t('book'))}</button>
+            <button type="submit" class="primary" disabled={submitting || !priceReady}>{own('book') || (chosen.deposit && !v.payLater ? t('bookAndPay') : t('book'))}</button>
           </div>
         </form>
       </section>
