@@ -117,8 +117,8 @@
       "body": "Hallo,\n\ndie Abbuchung für {venue} hat nicht geklappt (oder wurde von deiner Bank zurückgeholt). Bitte bezahle den offenen Betrag oder hinterlege eine neue Zahlungsart bis {lock_date}, sonst wird {venue} danach gesperrt.\n\n{button}\n\nDein {brand}-Team"
     },
     "platform_invoice": {
-      "subject": "Deine Rechnung {invoice_no} für {venue}",
-      "body": "Hallo,\n\nvielen Dank für deine Zahlung von {amount} für {venue}. Deine Rechnung {invoice_no} liegt in der App unter Einstellungen → Tarif & Abrechnung zum Herunterladen bereit.\n\n{button}\n\nDein {brand}-Team"
+      "subject": "Ihre Rechnung {invoice_no} für {venue}",
+      "body": "Hallo,\n\nvielen Dank für Ihre Zahlung von {amount} für {venue}. Ihre Rechnung {invoice_no} hängt dieser E-Mail als PDF an. Sie finden sie außerdem jederzeit in der App unter Einstellungen → Tarif & Abrechnung.\n\n{button}\n\nIhr {brand}-Team"
     },
     "platform_inbox_message": {
       "subject": "{subject}",

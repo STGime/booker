@@ -118,7 +118,7 @@
     },
     "platform_invoice": {
       "subject": "Votre facture {invoice_no} pour {venue}",
-      "body": "Bonjour,\n\nmerci pour votre paiement de {amount} pour {venue}. Votre facture {invoice_no} peut être téléchargée dans l'application, sous Réglages → Abonnement et facturation.\n\n{button}\n\nL'équipe {brand}"
+      "body": "Bonjour,\n\nmerci pour votre paiement de {amount} pour {venue}. Votre facture {invoice_no} est jointe à cet e-mail au format PDF. Vous pouvez aussi la télécharger à tout moment dans l'application, sous Réglages → Abonnement et facturation.\n\n{button}\n\nL'équipe {brand}"
     },
     "platform_inbox_message": {
       "subject": "{subject}",

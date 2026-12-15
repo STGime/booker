@@ -3,7 +3,9 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/STGime/booker/internal/store"
+	"github.com/STGime/booker/packages/brand"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -299,16 +301,24 @@ func (a *API) invoicePaid(ctx context.Context, p store.BillingPayment) {
 	if e, err := a.svc.Engine(ctx, p.VenueID); err == nil {
 		lang = e.Venue().DefaultLang
 	}
-	d := notify.PlatformData{Venue: inv.BuyerName, InvoiceNo: billing.InvoiceNo(inv), Amount: billing.FormatMoney(inv.Amount, inv.Currency), Path: "#settings/billing"}
-	// the accounting copy carries the PDF (the books); the buyer downloads
-	// it in the app
+	// one email to who paid, with the PDF (also in the app); a plain copy
+	// for the books, in English and marked as a copy
 	pdf, err := billing.RenderInvoice(inv)
 	if err != nil {
 		slog.Error("billing: invoice pdf", "invoice", inv.ID, "err", err)
 		return // housekeeping retries
 	}
-	withPDF := d
-	withPDF.Attachments = []notify.Attachment{{Filename: billing.InvoiceNo(inv) + ".pdf", ContentType: "application/pdf", Content: pdf}}
+	files := []notify.Attachment{{Filename: billing.InvoiceNo(inv) + ".pdf", ContentType: "application/pdf", Content: pdf}}
+	venueName := p.VenueName
+	if venueName == "" {
+		venueName = inv.BuyerName
+	}
+	d := notify.PlatformData{Venue: venueName, InvoiceNo: billing.InvoiceNo(inv), Amount: billing.FormatMoney(inv.Amount, inv.Currency), Path: "#settings/billing",
+		Attachments: files}
+	cp := notify.PlatformData{Venue: venueName, Path: "#settings/billing", Attachments: files,
+		Subject: fmt.Sprintf("[copy] %s invoice %s", brand.Get().Name, billing.InvoiceNo(inv)),
+		Message: fmt.Sprintf("Copy of invoice %s for %s (%s, venue %s), %s, sent to %s.", billing.InvoiceNo(inv), billing.FormatMoney(inv.Amount, inv.Currency),
+			inv.BuyerName, p.VenueID, inv.IssuedAt.Format("2006-01-02"), or(inv.BuyerEmail, "nobody (no address)"))}
 	// one send per email and attempt window (a failed one is retried by
 	// housekeeping in a later window; within one, a second attempt is a
 	// no-op, ErrConflict, and the first one records it)
@@ -317,16 +327,16 @@ func (a *API) invoicePaid(ctx context.Context, p store.BillingPayment) {
 	go func() {
 		defer a.mails.Done()
 		ctx := context.WithoutCancel(ctx)
-		send := func(to, id string, d notify.PlatformData) bool {
-			err := n.SendPlatform(ctx, "platform_invoice", lang, to, p.VenueID, id+"-"+window, d)
+		send := func(kind, lang, to, id string, d notify.PlatformData) bool {
+			err := n.SendPlatform(ctx, kind, lang, to, p.VenueID, id+"-"+window, d)
 			if err != nil && !errors.Is(err, store.ErrConflict) {
 				slog.Warn("billing: invoice email", "invoice", inv.ID, "to", id, "err", err)
 			}
 			return err == nil
 		}
 		now := a.svc.Now().UTC()
-		mailed := inv.MailedAt == nil && (inv.BuyerEmail == "" || send(inv.BuyerEmail, "invoice-"+inv.ID, d))
-		copied := inv.CopiedAt == nil && send(billing.AccountingCopy, "invoice-"+inv.ID+"-copy", withPDF)
+		mailed := inv.MailedAt == nil && (inv.BuyerEmail == "" || send("platform_invoice", lang, inv.BuyerEmail, "invoice-"+inv.ID, d))
+		copied := inv.CopiedAt == nil && send("platform_message", "en", billing.AccountingCopy, "invoice-"+inv.ID+"-copy", cp)
 		var m, c *time.Time
 		if mailed {
 			m = &now
@@ -406,4 +416,12 @@ func (a *API) missingInvoices(ctx context.Context) (errs []error) {
 		}
 	}
 	return errs
+}
+
+// or: a, else b.
+func or(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }

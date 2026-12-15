@@ -116,10 +116,16 @@ func TestBillingEndToEnd(t *testing.T) {
 	if len(mine) != 1 || len(copy) != 1 || !strings.Contains(mine[0].Subject, "TB-2026-000001") || !strings.Contains(mine[0].Text, "€39.00") {
 		t.Fatalf("invoice emails: %v", subjects(capt.Sent()))
 	}
-	// the copy carries the PDF, the buyer's doesn't
-	if len(mine[0].Attachments) != 0 || len(copy[0].Attachments) != 1 || copy[0].Attachments[0].Filename != "TB-2026-000001.pdf" ||
-		copy[0].Attachments[0].ContentType != "application/pdf" || !strings.HasPrefix(string(copy[0].Attachments[0].Content), "%PDF-") {
-		t.Fatalf("attachments: %+v", copy[0].Attachments)
+	// one email to the buyer with the PDF, saying so; the accounting copy
+	// is marked as one (English) and carries it too
+	if len(mine[0].Attachments) != 1 || mine[0].Attachments[0].Filename != "TB-2026-000001.pdf" ||
+		mine[0].Attachments[0].ContentType != "application/pdf" || !strings.HasPrefix(string(mine[0].Attachments[0].Content), "%PDF-") ||
+		!strings.Contains(mine[0].Text, "PDF") {
+		t.Fatalf("buyer's email: %+v %q", len(mine[0].Attachments), mine[0].Text)
+	}
+	if len(copy[0].Attachments) != 1 || !strings.HasPrefix(copy[0].Subject, "[copy] ") || !strings.Contains(copy[0].Subject, "TB-2026-000001") ||
+		!strings.Contains(copy[0].Text, "owner@x.test") {
+		t.Fatalf("copy: %q %q", copy[0].Subject, copy[0].Text)
 	}
 	if inv, _ := svc.Store.InvoiceByPayment(ctx, pay); inv.MailedAt == nil || inv.CopiedAt == nil {
 		t.Fatalf("not recorded: %+v", inv)
