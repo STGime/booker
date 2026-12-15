@@ -12,6 +12,10 @@
   let err = $state('');
   let msg = $state('');
   let confirmCancel = $state(false);
+  // cancelling from a higher tier: first the offer of a cheaper one
+  let offerLower = $state(false);
+  // a tier switch waiting for "yes" (its id)
+  let switchTo = $state('');
 
   async function load() {
     try {
@@ -56,8 +60,30 @@
       err = e?.code === 'billing_offline' ? t('paywallOffline', { email: brand.supportEmail }) : errText(e);
     } finally {
       busy = false;
-      confirmCancel = false;
+      confirmCancel = offerLower = false;
+      switchTo = '';
     }
+  }
+
+  // tiers are listed cheapest first
+  const rank = (id) => info.tiers.findIndex((x) => x.tier === id);
+  const tierOf = (id) => info.tiers.find((x) => x.tier === id);
+  const priceOf = (id) => {
+    const x = tierOf(id);
+    return money(info.vat && info.prices?.[id] ? info.prices[id].gross : x.amount, x.currency);
+  };
+  // a cheaper tier to offer instead of cancelling
+  const lower = $derived(info?.subscribed && info.tier ? info.tiers.filter((x) => rank(x.tier) < rank(info.tier)).at(-1)?.tier || '' : '');
+  // a plan we set up (paid, nothing subscribed): no payments
+  const granted = $derived(info?.plan === 'paid' && !info.subscribed);
+
+  function startCancel() {
+    if (lower && !offerLower) offerLower = true;
+    else { offerLower = false; confirmCancel = true; }
+  }
+  async function switchTier(id) {
+    await go(() => client.billingTier(id));
+    if (!err) msg = t('billingTierChanged', { tier: tierName(id) });
   }
 </script>
 
@@ -82,15 +108,16 @@
       <button class="primary" disabled={busy} onclick={() => go(() => client.billingPayNow(lang))}>{t('paywallPayNow')}</button>
       <p class="hint">{t('paywallPayNowHint')}</p>
     {:else if !info.subscribed || info.canceledAt && info.access.state === 'frozen'}
+      {#if granted && !info.canceledAt}<p class="note">{t('billingGranted')}</p>{/if}
       <div class="tiers">
-        {#each info.tiers as x}
+        {#each info.tiers.filter((x) => !(granted && x.tier === info.tier)) as x}
           {@const pr = info.vat ? info.prices?.[x.tier] : null}
           <div class="tier">
             <h4>{tierName(x.tier)}</h4>
             <p class="price">{money(pr ? pr.gross : x.amount, x.currency)} <span class="muted">{t('perMonth')}</span></p>
             {#if pr}<p class="muted small">{vatLine(pr, x.currency)}</p>{/if}
             <p class="muted">{t(`tierLead_${x.tier}`)}</p>
-            <button class="primary" disabled={busy} onclick={() => go(() => client.billingCheckout(x.tier, lang))}>{t('paywallChoose', { tier: tierName(x.tier) })}</button>
+            <button class="primary" disabled={busy} onclick={() => go(() => client.billingCheckout(x.tier, lang))}>{granted && info.tier && rank(x.tier) > rank(info.tier) ? t('billingUpgrade', { tier: tierName(x.tier) }) : t('paywallChoose', { tier: tierName(x.tier) })}</button>
           </div>
         {/each}
       </div>
@@ -100,15 +127,40 @@
       <button class="primary" disabled={busy} onclick={() => go(() => client.billingResume())}>{t('billingResume')}</button>
     {:else}
       <div class="buttons">
+        {#each info.tiers.filter((x) => x.tier !== info.tier) as x}
+          <button class={rank(x.tier) > rank(info.tier) ? 'primary' : ''} disabled={busy} onclick={() => { switchTo = x.tier; confirmCancel = offerLower = false; }}>
+            {rank(x.tier) > rank(info.tier) ? t('billingUpgrade', { tier: tierName(x.tier) }) : t('billingDowngrade', { tier: tierName(x.tier) })}
+          </button>
+        {/each}
         <button disabled={busy} onclick={() => go(() => client.billingMethod(lang))}>{t('billingMethod')}</button>
-        {#if !confirmCancel}
-          <button class="danger ghost" disabled={busy} onclick={() => (confirmCancel = true)}>{t('billingCancel')}</button>
-        {:else}
-          <span>{t('billingCancelConfirm', { date: day(info.paidUntil) })}</span>
-          <button class="danger" disabled={busy} onclick={() => go(() => client.billingCancel())}>{t('billingCancelYes')}</button>
-          <button disabled={busy} onclick={() => (confirmCancel = false)}>{t('cancel')}</button>
-        {/if}
+        <button class="danger ghost" disabled={busy} onclick={() => { switchTo = ''; startCancel(); }}>{t('billingCancel')}</button>
       </div>
+      {#if switchTo}
+        <div class="confirm" role="group">
+          <p>{t(rank(switchTo) > rank(info.tier) ? 'billingUpgradeConfirm' : 'billingDowngradeConfirm', { tier: tierName(switchTo), date: day(info.paidUntil), price: priceOf(switchTo) })}</p>
+          <div class="buttons">
+            <button class="primary" disabled={busy} onclick={() => switchTier(switchTo)}>{t('billingSwitchYes')}</button>
+            <button disabled={busy} onclick={() => (switchTo = '')}>{t('cancel')}</button>
+          </div>
+        </div>
+      {:else if offerLower}
+        <div class="confirm" role="group">
+          <p>{t('billingKeepOffer', { tier: tierName(lower), price: priceOf(lower) })}</p>
+          <div class="buttons">
+            <button class="primary" disabled={busy} onclick={() => switchTier(lower)}>{t('billingDowngrade', { tier: tierName(lower) })}</button>
+            <button class="danger ghost" disabled={busy} onclick={startCancel}>{t('billingCancelAnyway')}</button>
+            <button disabled={busy} onclick={() => (offerLower = false)}>{t('billingKeep', { tier: tierName(info.tier) })}</button>
+          </div>
+        </div>
+      {:else if confirmCancel}
+        <div class="confirm" role="group">
+          <p>{t('billingCancelConfirm', { date: day(info.paidUntil) })}</p>
+          <div class="buttons">
+            <button class="danger" disabled={busy} onclick={() => go(() => client.billingCancel())}>{t('billingCancelYes')}</button>
+            <button disabled={busy} onclick={() => (confirmCancel = false)}>{t('cancel')}</button>
+          </div>
+        </div>
+      {/if}
     {/if}
     {#if err}<p class="error" role="alert">{err}</p>{/if}
     {#if msg}<p class="msg" role="status">{msg}</p>{/if}
@@ -147,6 +199,8 @@
   .small { font-size: 0.85rem; margin: 0; }
   .price { font-size: 1.3rem; font-weight: 600; margin: 0; }
   .tier button { margin-top: auto; }
+  .confirm { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; max-width: 620px; }
+  .confirm p { margin: 0 0 10px; }
   .buttons { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .pays { border-collapse: collapse; margin-top: 6px; min-width: 420px; font-size: 0.92rem; }
   .pays th { text-align: left; font-size: 0.75rem; text-transform: uppercase; color: var(--muted); padding: 6px 14px 6px 0; }

@@ -86,6 +86,9 @@ func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if req.Metadata != nil {
 				sub.Metadata = req.Metadata
 			}
+			if req.Description != "" {
+				sub.Description = req.Description
+			}
 		}
 		out(sub)
 	default:

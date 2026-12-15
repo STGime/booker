@@ -4173,6 +4173,62 @@
     "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
+  "/v1/admin/venues/{venue}/billing/tier": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Switch a running subscription to another tier ({tier}): the new tier's features at once, the next monthly charge at its price. Answers the billing view.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "type": "object",
+     "properties": {
+      "tier": {
+       "type": "string"
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
   "/v1/admin/venues/{venue}/billing/cancel": {
    "post": {
     "tags": [

@@ -222,6 +222,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("POST /v1/admin/venues/{venue}/dpa", a.person(a.dpaAccept))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/payment-method", a.person(a.billingMethod))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/cancel", a.person(a.billingCancel))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/tier", a.person(a.billingTier))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/billing/resume", a.person(a.billingResume))
 	m.HandleFunc("POST /v1/billing/mollie", a.mollieWebhook)
 	m.HandleFunc("GET /v1/admin/venues/{venue}/billing/invoices/{number}", a.person(a.invoicePDF))
