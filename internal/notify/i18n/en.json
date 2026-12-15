@@ -118,7 +118,7 @@
     },
     "platform_invoice": {
       "subject": "Your invoice {invoice_no} for {venue}",
-      "body": "Hello,\n\nthank you for your payment of {amount} for {venue}. Your invoice {invoice_no} is ready to download in the app under Settings → Plan & billing.\n\n{button}\n\nThe {brand} team"
+      "body": "Hello,\n\nthank you for your payment of {amount} for {venue}. Your invoice {invoice_no} is attached to this email as a PDF. You can also download it any time in the app under Settings → Plan & billing.\n\n{button}\n\nThe {brand} team"
     },
     "platform_inbox_message": {
       "subject": "{subject}",
