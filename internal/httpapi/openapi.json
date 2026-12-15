@@ -2128,14 +2128,19 @@
     "tags": [
      "guest"
     ],
-    "summary": "Pay the deposit (test mode only)",
+    "summary": "Pay the deposit online",
     "responses": {
      "200": {
       "description": "OK",
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/GuestBooking"
+         "type": "object",
+         "properties": {
+          "checkoutUrl": {
+           "type": "string"
+          }
+         }
         }
        }
       }
@@ -2170,7 +2175,16 @@
       "description": "the booking's manage token"
      }
     ],
-    "description": "Only when the server runs with SIMULATE_PAYMENTS; real payments will go through Mollie."
+    "requestBody": {
+     "type": "object",
+     "properties": {
+      "returnUrl": {
+       "type": "string",
+       "description": "the https page the guest booked on; Mollie sends the guest back there with ?paid_booking=<id>"
+      }
+     }
+    },
+    "description": "With the venue's Mollie account connected (Mollie Connect): answers checkoutUrl, Mollie's payment page; the deposit goes into the venue's account and the booking is confirmed when Mollie reports it paid. With SIMULATE_PAYMENTS (development) it is confirmed at once and answers the booking. 404 when the venue takes no online payments, 409 when there is nothing to pay online."
    }
   },
   "/v1/bookings/{id}/transfer": {
@@ -5495,6 +5509,207 @@
       }
      }
     }
+   }
+  },
+  "/v1/mollie/deposits": {
+   "post": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Mollie's webhook for guests' deposits (?venue=…, form field id). The status is read from the venue's own Mollie account: paid confirms the booking; a payment for a booking that was cancelled or whose slot is gone is refunded.",
+    "responses": {
+     "200": {
+      "description": "taken"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/mollie/connect/callback": {
+   "get": {
+    "tags": [
+     "billing"
+    ],
+    "summary": "Back from Mollie after connecting a venue's account (code, state); redirects to the admin's settings with ?mollie=connected|declined|no_profile|error.",
+    "responses": {
+     "303": {
+      "description": "to the admin"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/admin/venues/{venue}/mollie": {
+   "get": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "The venue's Mollie connection: available, connected, failed (reconnect), the account's name, profile, test mode, when and by whom.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   },
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Disconnect the venue's Mollie account (guests then pay deposits by bank transfer or on site).",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
+   }
+  },
+  "/v1/admin/venues/{venue}/mollie/connect": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Start connecting the venue's own Mollie account: answers url, Mollie's approval page ({lang}).",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "type": "object",
+     "properties": {
+      "lang": {
+       "type": "string"
+      }
+     }
+    },
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "x-person-only": true,
+    "description": "Access: admin, signed-in person only (API keys cannot)."
    }
   },
   "/v1/billing/mollie": {

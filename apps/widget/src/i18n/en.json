@@ -27,6 +27,7 @@
   "confirmedText": "We sent a confirmation to {email}.",
   "pendingTitle": "Almost done",
   "pendingText": "Your booking is held for {minutes} minutes. Pay the deposit of {deposit} to confirm it.",
+  "payChecking": "Checking your payment…",
   "payNow": "Pay deposit",
   "requestedTitle": "Request sent",
   "requestedText": "The venue will confirm your request shortly.",

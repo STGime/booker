@@ -271,6 +271,10 @@ type PaymentCreateRequest struct {
 	SequenceType SequenceType      `json:"sequenceType,omitempty"`
 	Metadata     map[string]string `json:"metadata,omitempty"`
 	Locale       string            `json:"locale,omitempty"`
+	// ProfileID and Testmode: only with OAuth access tokens (a venue's
+	// connected account), where both are required to choose.
+	ProfileID string `json:"profileId,omitempty"`
+	Testmode  bool   `json:"testmode,omitempty"`
 }
 
 // PaymentMethods restricts which methods Mollie's checkout offers. Mollie
@@ -301,6 +305,22 @@ type RefundCreateRequest struct {
 	Amount      Amount            `json:"amount"`
 	Description string            `json:"description,omitempty"`
 	Metadata    map[string]string `json:"metadata,omitempty"`
+	Testmode    bool              `json:"testmode,omitempty"`
+}
+
+// Profile is a website profile of an organization (/v2/profiles).
+type Profile struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Website string `json:"website"`
+	Mode    string `json:"mode"`
+	Status  string `json:"status"`
+}
+
+// Organization is the account behind an OAuth token (/v2/organizations/me).
+type Organization struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // Refund is the /v2/payments/:id/refunds resource.

@@ -27,6 +27,7 @@
   "confirmedText": "Wir haben eine Bestätigung an {email} geschickt.",
   "pendingTitle": "Fast geschafft",
   "pendingText": "Deine Buchung ist {minutes} Minuten für dich reserviert. Zahle die Anzahlung von {deposit}, um sie zu bestätigen.",
+  "payChecking": "Wir prüfen deine Zahlung …",
   "payNow": "Anzahlung zahlen",
   "requestedTitle": "Anfrage gesendet",
   "requestedText": "Die Location bestätigt deine Anfrage in Kürze.",

@@ -27,6 +27,7 @@
   "confirmedText": "Nous avons envoyé une confirmation à {email}.",
   "pendingTitle": "Presque terminé",
   "pendingText": "Votre réservation est bloquée pendant {minutes} minutes. Payez l'acompte de {deposit} pour la confirmer.",
+  "payChecking": "Nous vérifions votre paiement…",
   "payNow": "Payer l'acompte",
   "requestedTitle": "Demande envoyée",
   "requestedText": "L'établissement confirmera votre demande sous peu.",

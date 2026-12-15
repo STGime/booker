@@ -23,6 +23,9 @@ type Env string
 const (
 	EnvTest Env = "test"
 	EnvLive Env = "live"
+	// EnvOAuth: an OAuth access token (Mollie Connect), test or live
+	// per request (testmode).
+	EnvOAuth Env = "oauth"
 )
 
 // Config carries the settings NewClient needs. APIKey must match the
@@ -84,7 +87,7 @@ func NewClient(cfg Config) *Client {
 	if c.baseURL == "" {
 		c.baseURL = defaultBaseURL
 	}
-	if cfg.Env != EnvTest && cfg.Env != EnvLive {
+	if cfg.Env != EnvTest && cfg.Env != EnvLive && cfg.Env != EnvOAuth {
 		// Loud warning symmetric with the API-key prefix mismatch
 		// warning below. Silent fall-through here would let a
 		// ConfigMap typo (e.g. MOLLIE_ENV=production) route a
@@ -256,6 +259,45 @@ func (c *Client) CreatePayment(ctx context.Context, req PaymentCreateRequest, op
 func (c *Client) GetPayment(ctx context.Context, id string) (*Payment, error) {
 	var out Payment
 	if err := c.do(ctx, http.MethodGet, "/payments/"+id, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetPaymentTest fetches a payment with an OAuth token in test mode
+// (testmode=true as a query parameter).
+func (c *Client) GetPaymentTest(ctx context.Context, id string, testmode bool) (*Payment, error) {
+	if !testmode {
+		return c.GetPayment(ctx, id)
+	}
+	var out Payment
+	if err := c.do(ctx, http.MethodGet, "/payments/"+id+"?testmode=true", nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// Profiles lists the organization's website profiles (OAuth tokens).
+func (c *Client) Profiles(ctx context.Context, testmode bool) ([]Profile, error) {
+	var out struct {
+		Embedded struct {
+			Profiles []Profile `json:"profiles"`
+		} `json:"_embedded"`
+	}
+	path := "/profiles?limit=50"
+	if testmode {
+		path += "&testmode=true"
+	}
+	if err := c.do(ctx, http.MethodGet, path, nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Embedded.Profiles, nil
+}
+
+// Organization: the account behind the token.
+func (c *Client) Organization(ctx context.Context) (*Organization, error) {
+	var out Organization
+	if err := c.do(ctx, http.MethodGet, "/organizations/me", nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

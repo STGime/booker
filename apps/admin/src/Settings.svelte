@@ -18,6 +18,7 @@
   import CPImport from './CPImport.svelte';
   import Dpa from './Dpa.svelte';
   import Billing from './Billing.svelte';
+  import MollieConnect from './MollieConnect.svelte';
   import { PALETTE } from './lib/colors.js';
   import ApiKeys from './ApiKeys.svelte';
   import Webhooks from './Webhooks.svelte';
@@ -506,6 +507,7 @@
         <label>{t('website')} <input type="url" placeholder="https://…" bind:value={cfg.contact.website} /></label>
       </div>
     </section>
+    {#if !demo}<MollieConnect {client} {t} {lang} tz={cfg.timeZone} />{/if}
     <section aria-labelledby="transfer-h">
       <h3 id="transfer-h">{t('transferTitle')}</h3>
       <p class="hint">{t('transferIntro')}</p>

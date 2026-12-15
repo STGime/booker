@@ -126,7 +126,9 @@
       currentLang = pickLang(lang, v.defaultLang);
       date = today(v.timeZone);
       const m = manageParams();
-      if (m) await openManage(m.id, m.token);
+      const back = returnedBooking();
+      if (back) await openReturned(back).catch(() => startBooking());
+      else if (m) await openManage(m.id, m.token);
       else if (v.paused) step = 'paused';
       else startBooking();
     } catch (e) {
@@ -416,14 +418,71 @@
   const holdMinutes = (b) =>
     b.holdExpires ? Math.max(1, Math.round((new Date(b.holdExpires) - Date.now()) / 60000)) : 15;
 
+  // Paying online: off to Mollie's payment page; Mollie brings the guest
+  // back to this page (?paid_booking=…), where the booking is picked up
+  // again (its manage token waits in sessionStorage). Without a payment
+  // provider (development) the answer is the booking itself.
+  const PAY_KEY = 'booking-widget.pay.';
   async function pay() {
+    formError = '';
+    paying = true;
     try {
       const token = result.manageToken;
-      result = { ...(await c.pay(result.id, token)), manageToken: token }; // keep the manage link
+      const here = new URL(location.href);
+      here.searchParams.delete('paid_booking');
+      here.hash = '';
+      const r = await c.pay(result.id, token, { returnUrl: here.toString() });
+      if (r?.checkoutUrl) {
+        try {
+          sessionStorage.setItem(PAY_KEY + result.id, token);
+        } catch {}
+        location.href = r.checkoutUrl;
+        return;
+      }
+      result = { ...r, manageToken: token }; // keep the manage link
     } catch {
       formError = t('error');
     }
+    paying = false;
   }
+  let paying = $state(false);
+
+  // back from Mollie: the booking as it is now (the payment is confirmed
+  // by Mollie's webhook, often a moment later: asked again a few times)
+  function returnedBooking() {
+    try {
+      const id = new URL(location.href).searchParams.get('paid_booking');
+      const token = id && sessionStorage.getItem(PAY_KEY + id);
+      return token ? { id, token } : null;
+    } catch {
+      return null;
+    }
+  }
+  async function openReturned({ id, token }) {
+    try {
+      const here = new URL(location.href);
+      here.searchParams.delete('paid_booking');
+      history.replaceState(history.state, '', here.toString());
+    } catch {}
+    let b = await c.booking(id, token);
+    if (b.venueId !== v.id) throw new Error('other venue');
+    offerId = b.offerId;
+    result = { ...b, manageToken: token };
+    step = 'done';
+    for (let i = 0; i < 10 && b.status === 'pending_payment' && !b.transfer?.chosen; i++) {
+      checkingPay = true;
+      await new Promise((r) => setTimeout(r, 2000));
+      b = await c.booking(id, token);
+      result = { ...b, manageToken: token };
+    }
+    checkingPay = false;
+    if (b.status !== 'pending_payment') {
+      try {
+        sessionStorage.removeItem(PAY_KEY + id);
+      } catch {}
+    }
+  }
+  let checkingPay = $state(false);
 
   // the deposit by bank transfer instead (the booking stays reserved)
   let transferBusy = $state(false);
@@ -880,8 +939,12 @@
           <p class="muted">{t('transferEmailed')}</p>
         {:else if result.status === 'pending_payment'}
           <h3>{t('pendingTitle')}</h3>
-          <p>{t('pendingText', { minutes: holdMinutes(result), deposit: money(result.deposit, currentLang) })}</p>
-          <button type="button" class="primary" onclick={pay}>{t('payNow')}</button>
+          {#if checkingPay}
+            <p role="status">{t('payChecking')}</p>
+          {:else}
+            <p>{t('pendingText', { minutes: holdMinutes(result), deposit: money(result.deposit, currentLang) })}</p>
+          {/if}
+          <button type="button" class="primary" disabled={paying || checkingPay} onclick={pay}>{t('payNow')}</button>
           {#if result.transfer}
             <div class="or" aria-hidden="true"><span>{t('or')}</span></div>
             <p>{t('transferOffer', { deposit: money(result.transfer.amount, currentLang), date: day(result.transfer.due, v.timeZone, currentLang) })}</p>

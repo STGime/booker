@@ -143,6 +143,8 @@ func (s *Eurobase) schema() map[string][]col {
 		s.t("push_subs"):   {id, txt("venue_id"), txt("member_id"), txt("endpoint"), txt("p256dh"), txt("auth"), txt("lang"), ts("created_at"), owner},
 		s.t("invites"):     {id, txt("venue_id"), txt("email"), txt("email_key"), txt("role"), txt("invited_by"), ts("created_at"), ts("expires_at"), owner},
 		s.t("optouts"):     {id, txt("venue_id"), txt("email_hash"), ts("created_at"), owner},
+		s.t("mollie_links"): {id, txt("access_token"), txt("refresh_token"), ts("expires_at"), txt("profile_id"), txt("org_name"),
+			{Name: "testmode", Type: "boolean"}, ts("connected_at"), txt("connected_by"), tsN("failed_at"), owner},
 		s.t("plans"): {id, txt("plan"), tsN("trial_ends"), ts("updated_at"),
 			{Name: "tier", Type: "text", Nullable: true, Added: true},
 			{Name: "paid_until", Type: "timestamptz", Nullable: true, Added: true},
@@ -1560,4 +1562,29 @@ func (s *Eurobase) VenueAccessLog(ctx context.Context, venueID string) ([]Access
 	es, err := list[AccessLogEntry](ctx, s, s.t("access_log"), url.Values{"venue_id": eq(venueID)})
 	sortAccessLog(es)
 	return es, err
+}
+
+func (s *Eurobase) GetMollieLink(ctx context.Context, venueID string) (MollieLink, error) {
+	rows, err := list[MollieLink](ctx, s, s.t("mollie_links"), url.Values{"id": eq(venueID)})
+	if err != nil {
+		return MollieLink{}, err
+	}
+	if len(rows) == 0 {
+		return MollieLink{}, ErrNotFound
+	}
+	return rows[0], nil
+}
+
+func (s *Eurobase) PutMollieLink(ctx context.Context, l MollieLink) error {
+	return s.upsert(ctx, s.t("mollie_links"), l.ID, l, map[string]any{"access_token": l.AccessToken, "refresh_token": l.RefreshToken,
+		"expires_at": l.ExpiresAt, "profile_id": l.ProfileID, "org_name": l.OrgName, "testmode": l.Testmode, "connected_at": l.ConnectedAt,
+		"connected_by": l.ConnectedBy, "failed_at": l.FailedAt})
+}
+
+func (s *Eurobase) DeleteMollieLink(ctx context.Context, venueID string) error {
+	err := s.do(ctx, http.MethodDelete, "/v1/db/"+s.t("mollie_links")+"/"+url.PathEscape(venueID), nil, nil, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
 }

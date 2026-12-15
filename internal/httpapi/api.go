@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/STGime/booker/internal/billing"
+	"github.com/STGime/booker/internal/connect"
 	"io"
 	"log/slog"
 	"mime"
@@ -46,6 +47,11 @@ type Config struct {
 	Billing        *billing.Service
 	AdminToken     string
 	AllowedOrigins []string // "*" allows any origin (widget on any site)
+	// Connect: venues' own Mollie accounts for guests' deposits (nil: off).
+	Connect *connect.Service
+	// AppURL: the admin app (where Mollie Connect returns to); PublicURL:
+	// where the API is reached from outside (Mollie's webhooks).
+	AppURL, PublicURL string
 	// SimulatePayments enables POST /v1/bookings/{id}/pay for development
 	// until the Mollie integration lands.
 	SimulatePayments bool
@@ -168,7 +174,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	// go to the venue's own Mollie account once that is connected); without
 	// it they are paid by bank transfer or on site
 	if !cfg.SimulatePayments && svc.OnlinePayments == nil {
-		svc.OnlinePayments = func(string) bool { return false }
+		svc.OnlinePayments = func(id string) bool { return cfg.Connect.Connected(context.Background(), id) }
 	}
 	if cfg.RequireDPA {
 		svc.DPAExempt = func(id string) bool { return id != "" && id == cfg.DemoVenue || store.IsSandbox(id) }
@@ -241,7 +247,12 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/bookings/{id}", a.getBooking)
 	m.HandleFunc("POST /v1/bookings/{id}/cancel", a.cancelBooking)
 	m.HandleFunc("PATCH /v1/bookings/{id}", a.limited(a.open(a.changeBooking)))
-	m.HandleFunc("POST /v1/bookings/{id}/pay", a.simulatePay)
+	m.HandleFunc("POST /v1/bookings/{id}/pay", a.payDeposit)
+	m.HandleFunc("POST /v1/mollie/deposits", a.mollieDeposit)
+	m.HandleFunc("GET /v1/mollie/connect/callback", a.mollieCallback)
+	m.HandleFunc("GET /v1/admin/venues/{venue}/mollie", a.person(a.mollieStatus))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/mollie/connect", a.person(a.mollieConnect))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/mollie", a.person(a.mollieDisconnect))
 	m.HandleFunc("POST /v1/bookings/{id}/transfer", a.limitedBy(a.transferIP, a.chooseTransfer))
 	m.HandleFunc("GET /v1/newsletter/{id}", a.limited(a.newsletterPage))
 	m.HandleFunc("POST /v1/newsletter/{id}", a.limited(a.newsletterPage))

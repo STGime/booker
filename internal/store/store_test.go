@@ -1418,3 +1418,37 @@ func TestStoreAccessLog(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreMollieLinks(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			now := time.Now().UTC().Truncate(time.Second)
+			if _, err := s.GetMollieLink(ctx, "mv"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("none: %v", err)
+			}
+			l := store.MollieLink{ID: "mv", AccessToken: "enc-a", RefreshToken: "enc-r", ExpiresAt: now.Add(time.Hour), ProfileID: "pfl_1",
+				OrgName: "Kegelwelt GmbH", Testmode: true, ConnectedAt: now, ConnectedBy: "o@example.com"}
+			if err := s.PutMollieLink(ctx, l); err != nil {
+				t.Fatal(err)
+			}
+			l.AccessToken, l.ExpiresAt = "enc-b", now.Add(2*time.Hour)
+			if err := s.PutMollieLink(ctx, l); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.GetMollieLink(ctx, "mv")
+			if err != nil || got.AccessToken != "enc-b" || got.ProfileID != "pfl_1" || !got.Testmode || !got.ExpiresAt.Equal(now.Add(2*time.Hour)) || got.FailedAt != nil {
+				t.Fatalf("get: %+v %v", got, err)
+			}
+			if err := s.DeleteMollieLink(ctx, "mv"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.GetMollieLink(ctx, "mv"); !errors.Is(err, store.ErrNotFound) {
+				t.Fatalf("after delete: %v", err)
+			}
+			if err := s.DeleteMollieLink(ctx, "mv"); err != nil {
+				t.Fatalf("again: %v", err)
+			}
+		})
+	}
+}

@@ -27,6 +27,14 @@ func (a *API) notify(ctx context.Context, ev notify.Event, b store.Booking, by e
 		ev = notify.TransferChosen
 	}
 	a.pushTeam(ctx, notify.PushKind(notify.Kinds(ev, b, by, before, true), b), b)
+	// a cancelled paid deposit goes back through the venue's Mollie account
+	if ev == notify.Cancelled && before != store.Cancelled && b.RefundDue > 0 && a.cfg.Connect != nil {
+		a.mails.Add(1)
+		go func() {
+			defer a.mails.Done()
+			a.refundDeposit(context.WithoutCancel(ctx), b)
+		}()
+	}
 	n := a.cfg.Notifier
 	if n == nil {
 		return
