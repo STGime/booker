@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/STGime/booker/internal/billing"
@@ -38,6 +39,12 @@ type BillingView struct {
 	Prices  map[string]billing.TaxLine `json:"prices"`
 	Country string                     `json:"country"`
 	VATID   string                     `json:"vatId"`
+	// Details: who invoices are made out to; DetailsComplete: enough to
+	// pay (asked before the first payment). Suggest: to fill the form
+	// with (the venue's name and address) while nothing is saved.
+	Details         billing.Details `json:"details"`
+	DetailsComplete bool            `json:"detailsComplete"`
+	Suggest         billing.Details `json:"suggest"`
 }
 
 // InvoiceView: an invoice as the venue sees it (the PDF from
@@ -81,7 +88,14 @@ func (a *API) billingView(w http.ResponseWriter, r *http.Request) {
 	}
 	out := BillingView{Access: booking.AccessOf(p, a.svc.Now()), Plan: p.Plan, Tier: p.Tier, TrialEnds: p.TrialEnds, PaidUntil: p.PaidUntil,
 		CanceledAt: p.CanceledAt, Subscribed: p.MollieSubscription != "", Tiers: billing.Tiers, Online: a.cfg.Billing.Online(), Payments: []BillingPaymentView{},
-		Prices: map[string]billing.TaxLine{}, Country: p.Country, VATID: p.VATID}
+		Prices: map[string]billing.TaxLine{}, Country: p.Country, VATID: p.VATID, Details: billing.DetailsOf(p), DetailsComplete: billing.DetailsOf(p).Complete()}
+	if e, err := a.svc.Engine(r.Context(), venueID); err == nil {
+		v := e.Venue()
+		out.Suggest = billing.Details{Company: v.Name, Street: v.Contact.Street, Zip: v.Contact.Zip, City: v.Contact.City}
+		if c := strings.ToUpper(strings.TrimSpace(v.Contact.Country)); billing.BillingCountries[c] {
+			out.Suggest.Country = c
+		}
+	}
 	var tax billing.TaxConfig
 	if a.cfg.Billing != nil {
 		tax = a.cfg.Billing.Tax
@@ -125,6 +139,8 @@ func billingFail(w http.ResponseWriter, err error) {
 		writeJSON(w, 409, apiError{Code: "wrong_state", Message: err.Error()})
 	case errors.Is(err, billing.ErrUnknownTier):
 		bad(w, err.Error())
+	case errors.Is(err, billing.ErrNoDetails):
+		writeJSON(w, 409, apiError{Code: "billing_details_missing", Message: err.Error()})
 	case errors.Is(err, billing.ErrBadDetails):
 		writeJSON(w, 400, apiError{Code: "invalid_vat_id", Message: err.Error()})
 	default:

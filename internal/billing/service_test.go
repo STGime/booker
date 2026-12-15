@@ -39,7 +39,8 @@ func setup(t *testing.T) *rig {
 		t.Fatal(err)
 	}
 	end := r.now.Add(-time.Hour) // trial over: frozen
-	if err := r.svc.Store.PutPlan(ctx, store.Plan{ID: r.venue, Plan: store.PlanTrial, TrialEnds: &end}); err != nil {
+	if err := r.svc.Store.PutPlan(ctx, store.Plan{ID: r.venue, Plan: store.PlanTrial, TrialEnds: &end,
+		BillingName: "Ada Lovelace", BillingStreet: "Hauptstr. 1", BillingZip: "10115", BillingCity: "Berlin", Country: "DE"}); err != nil {
 		t.Fatal(err)
 	}
 	ts := httptest.NewServer(r.mol)
@@ -404,5 +405,37 @@ func TestChangeTier(t *testing.T) {
 	r.bill.Cancel(ctx, r.venue)
 	if _, err := r.bill.ChangeTier(ctx, r.venue, "pro"); err != billing.ErrWrongState {
 		t.Fatalf("after cancel: %v", err)
+	}
+}
+
+func TestBillingDetailsBeforePaying(t *testing.T) {
+	r := setup(t)
+	p := r.plan(t)
+	p.BillingName, p.BillingStreet = "", ""
+	r.svc.Store.PutPlan(ctx, p)
+	if _, err := r.bill.Checkout(ctx, r.venue, "basic", r.payer); err != billing.ErrNoDetails {
+		t.Fatalf("no details: %v", err)
+	}
+	d := billing.Details{Company: "  Kegelwelt   GmbH ", Name: "Ada Lovelace", Street: "Hauptstr. 1", Zip: "10115", City: "Berlin", Country: "de"}
+	got, err := r.bill.SetDetails(ctx, r.venue, d)
+	if err != nil || got.BillingCompany != "Kegelwelt GmbH" || got.Country != "DE" || !billing.DetailsOf(got).Complete() {
+		t.Fatalf("details: %+v %v", got, err)
+	}
+	if _, err := r.bill.SetDetails(ctx, r.venue, billing.Details{City: strings.Repeat("x", 81)}); err != billing.ErrBadDetails {
+		t.Fatalf("too long: %v", err)
+	}
+	if _, err := r.bill.Checkout(ctx, r.venue, "basic", r.payer); err != nil {
+		t.Fatalf("with details: %v", err)
+	}
+	first := r.lastPayment()
+	r.mol.Set(first, "paid", "mdt_1")
+	if err := r.bill.Webhook(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	inv, err := r.bill.Issue(ctx, r.paid[len(r.paid)-1])
+	invs := []store.Invoice{inv}
+	if err != nil || invs[0].BuyerName != "Kegelwelt GmbH" || invs[0].BuyerContact != "Ada Lovelace" || invs[0].BuyerStreet != "Hauptstr. 1" ||
+		invs[0].BuyerCity != "10115 Berlin" || invs[0].BuyerCountry != "Germany" {
+		t.Fatalf("invoice buyer: %+v", invs)
 	}
 }

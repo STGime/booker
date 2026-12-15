@@ -155,7 +155,10 @@ func (s *Eurobase) schema() map[string][]col {
 			{Name: "country", Type: "text", Nullable: true, Added: true},
 			{Name: "dpa_version", Type: "text", Nullable: true, Added: true},
 			{Name: "dpa_accepted_at", Type: "timestamptz", Nullable: true, Added: true},
-			{Name: "dpa_accepted_by", Type: "text", Nullable: true, Added: true}, owner},
+			{Name: "dpa_accepted_by", Type: "text", Nullable: true, Added: true},
+			{Name: "billing_company", Type: "text", Nullable: true, Added: true}, {Name: "billing_name", Type: "text", Nullable: true, Added: true},
+			{Name: "billing_street", Type: "text", Nullable: true, Added: true}, {Name: "billing_zip", Type: "text", Nullable: true, Added: true},
+			{Name: "billing_city", Type: "text", Nullable: true, Added: true}, owner},
 		s.t("billing_payments"): {id, txt("venue_id"), txt("purpose"), txt("tier"), num("amount"), txt("currency"), txt("status"),
 			ts("created_at"), tsN("paid_at"), tsN("period_start"), tsN("period_end"), txt("venue_name"), txt("payer_email"),
 			{Name: "net", Type: "bigint", Nullable: true, Added: true}, {Name: "vat", Type: "bigint", Nullable: true, Added: true},
@@ -168,7 +171,8 @@ func (s *Eurobase) schema() map[string][]col {
 			{Name: "copied_at", Type: "timestamptz", Nullable: true, Added: true},
 			{Name: "net", Type: "bigint", Nullable: true, Added: true}, {Name: "vat", Type: "bigint", Nullable: true, Added: true},
 			{Name: "vat_rate", Type: "bigint", Nullable: true, Added: true}, {Name: "reverse_charge", Type: "boolean", Nullable: true, Added: true},
-			{Name: "buyer_vat_id", Type: "text", Nullable: true, Added: true}, {Name: "seller_vat_id", Type: "text", Nullable: true, Added: true}, owner},
+			{Name: "buyer_vat_id", Type: "text", Nullable: true, Added: true}, {Name: "seller_vat_id", Type: "text", Nullable: true, Added: true},
+			{Name: "buyer_contact", Type: "text", Nullable: true, Added: true}, owner},
 		s.t("api_keys"): {id, txt("venue_id"), txt("name"), txt("prefix"), txt("scope"), txt("created_by"), ts("created_at"),
 			tsN("last_used_at"), tsN("revoked_at"), owner},
 		s.t("waitlist"): {id, txt("email"), txt("lang"), txt("kind"), txt("source"), txt("consent"), txt("token_hash"),
@@ -1025,7 +1029,8 @@ func (s *Eurobase) PutPlan(ctx context.Context, p Plan) error {
 	return s.upsert(ctx, s.t("plans"), p.ID, p, map[string]any{"plan": p.Plan, "trial_ends": p.TrialEnds, "updated_at": p.UpdatedAt, "tier": p.Tier, "paid_until": p.PaidUntil,
 		"past_due_since": p.PastDueSince, "canceled_at": p.CanceledAt, "mollie_customer": p.MollieCustomer,
 		"mollie_subscription": p.MollieSubscription, "mollie_mandate": p.MollieMandate, "vat_id": p.VATID, "country": p.Country,
-		"dpa_version": p.DPAVersion, "dpa_accepted_at": p.DPAAcceptedAt, "dpa_accepted_by": p.DPAAcceptedBy})
+		"dpa_version": p.DPAVersion, "dpa_accepted_at": p.DPAAcceptedAt, "dpa_accepted_by": p.DPAAcceptedBy,
+		"billing_company": p.BillingCompany, "billing_name": p.BillingName, "billing_street": p.BillingStreet, "billing_zip": p.BillingZip, "billing_city": p.BillingCity})
 }
 
 func (s *Eurobase) PutBillingPayment(ctx context.Context, p BillingPayment) error {

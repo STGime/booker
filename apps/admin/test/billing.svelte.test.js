@@ -7,7 +7,8 @@ import { t as tr } from '../src/lib/i18n.js';
 const t = (k, v) => tr('en', k, v);
 const tiers = [{ tier: 'basic', amount: 3900, currency: 'EUR' }, { tier: 'pro', amount: 5900, currency: 'EUR' }];
 const view = (over) => ({ access: { state: 'open' }, plan: 'paid', tier: 'pro', subscribed: true, paidUntil: '2027-01-10T00:00:00Z', online: true,
-  tiers, prices: {}, payments: [], vat: false, ...over });
+  tiers, prices: {}, payments: [], vat: false, detailsComplete: true,
+  details: { name: 'Ada', street: 'Hauptstr. 1', zip: '10115', city: 'Berlin', country: 'DE', company: '', vatId: '' }, suggest: {}, ...over });
 
 async function settle() {
   for (let i = 0; i < 5; i++) { await tick(); await new Promise((r) => setTimeout(r, 0)); }
@@ -63,5 +64,27 @@ describe('plan and billing', () => {
     expect(document.body.textContent).toContain('nothing to pay');
     expect(buttons()).toContain('Upgrade to Pro');
     expect(buttons()).not.toContain('Choose Basic');
+  });
+
+  it('asks who the invoices go to before paying, then goes on to pay', async () => {
+    const empty = { company: '', name: '', street: '', zip: '', city: '', country: '', vatId: '' };
+    const trial = view({ plan: 'trial', tier: '', subscribed: false, paidUntil: null, detailsComplete: false, details: empty,
+      suggest: { company: 'Kegelwelt', street: 'Hauptstr. 1', zip: '10115', city: 'Berlin', country: 'DE' } });
+    const client = {
+      billing: vi.fn(async () => trial),
+      billingDetails: vi.fn(async (d) => ({ ...trial, details: d, detailsComplete: true })),
+      billingCheckout: vi.fn(async () => null),
+    };
+    mount(Billing, { target: document.body, props: { client, t, lang: 'en' } });
+    await settle();
+    // the form starts from the venue's name and address
+    expect(document.body.querySelector('input[autocomplete="organization"]').value).toBe('Kegelwelt');
+    await click('Choose Basic');
+    expect(client.billingCheckout).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('Before you pay');
+    document.body.querySelector('form.details').dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle();
+    expect(client.billingDetails).toHaveBeenCalledWith(expect.objectContaining({ company: 'Kegelwelt', city: 'Berlin', country: 'DE' }));
+    expect(client.billingCheckout).toHaveBeenCalledWith('basic', 'en');
   });
 });
