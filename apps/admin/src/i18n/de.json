@@ -1148,6 +1148,7 @@
   "billingKeep": "{tier} behalten",
   "billingGranted": "Diesen Tarif haben wir für euch eingerichtet, es fällt nichts an. Wenn ihr selbst zahlen möchtet, wählt unten einen Tarif.",
   "billingTierChanged": "Erledigt: Ihr seid jetzt bei {tier}.",
+  "billingCurrentPlan": "Euer aktueller Tarif:",
   "billingCancel": "Tarif kündigen",
   "billingCancelConfirm": "Kündigen? Bis {date} läuft alles weiter, danach wird die Location pausiert. Es wird nichts erstattet.",
   "billingCancelYes": "Ja, kündigen",

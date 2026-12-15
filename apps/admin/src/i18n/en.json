@@ -1148,6 +1148,7 @@
   "billingKeep": "Keep {tier}",
   "billingGranted": "We set up this plan for you, so there is nothing to pay. If you want to pay for it yourself, choose a plan below.",
   "billingTierChanged": "Done: you are now on {tier}.",
+  "billingCurrentPlan": "Your current plan:",
   "billingCancel": "Cancel plan",
   "billingCancelConfirm": "Cancel? Everything keeps working until {date}, then the venue is paused. Nothing is refunded.",
   "billingCancelYes": "Yes, cancel",

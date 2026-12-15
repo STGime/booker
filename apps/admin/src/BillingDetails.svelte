@@ -63,5 +63,7 @@
   .details h4 { margin: 0 0 4px; }
   .row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
   .row label { display: flex; flex-direction: column; gap: 4px; }
-  .row input { width: 16ch; text-transform: uppercase; }
+  .row input { width: 19ch; text-transform: uppercase; }
+  /* select, field and button the same height, on one line */
+  .row select, .row input, .row button { height: 42px; min-height: 42px; box-sizing: border-box; margin: 0; }
 </style>
