@@ -1148,6 +1148,7 @@
   "billingKeep": "Garder {tier}",
   "billingGranted": "Nous avons mis en place cette formule pour vous, il n'y a rien à payer. Si vous voulez la payer vous-même, choisissez une formule ci-dessous.",
   "billingTierChanged": "C'est fait : vous êtes maintenant sur {tier}.",
+  "billingCurrentPlan": "Votre formule actuelle :",
   "billingCancel": "Résilier l'abonnement",
   "billingCancelConfirm": "Résilier ? Tout continue de fonctionner jusqu'au {date}, puis l'établissement est mis en pause. Rien n'est remboursé.",
   "billingCancelYes": "Oui, résilier",

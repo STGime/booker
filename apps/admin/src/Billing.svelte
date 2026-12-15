@@ -92,9 +92,8 @@
   {#if !info}
     {#if err}<p class="error" role="alert">{err}</p>{:else}<p class="muted">{t('loading')}</p>{/if}
   {:else}
+    <p class="current">{t('billingCurrentPlan')} <strong class="pill">{info.plan === 'paid' ? (info.tier ? tierName(info.tier) : t('plan_paid')) : t('plan_trial')}</strong></p>
     <dl class="facts">
-      <dt>{t('plan')}</dt>
-      <dd>{info.plan === 'paid' ? (info.tier ? tierName(info.tier) : t('plan_paid')) : t('plan_trial')}</dd>
       {#if info.plan !== 'paid' && info.trialEnds}<dt>{t('trialEndsCol')}</dt><dd>{day(info.trialEnds)}</dd>{/if}
       {#if info.subscribed && info.paidUntil}
         <dt>{info.canceledAt ? t('billingEndsOn') : t('billingNextCharge')}</dt><dd>{day(info.paidUntil)}</dd>
@@ -188,6 +187,8 @@
 </section>
 
 <style>
+  .current { margin: 12px 0 4px; display: flex; align-items: center; gap: 10px; }
+  .pill { background: var(--primary); color: #fff; border-radius: 999px; padding: 3px 12px; font-size: 0.95rem; }
   .facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 12px 0 16px; }
   .facts dt { color: var(--muted); }
   .facts dd { margin: 0; }
