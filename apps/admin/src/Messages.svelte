@@ -67,7 +67,7 @@
     }
   }
   const when = (iso) => fmtWhen(iso, lang, tz);
-  const state = (th) => (th.announcement ? t('msgAnnouncement') : th.status === 'closed' ? t('msgClosed') : th.last_from === 'platform' ? t('msgAnswered') : t('msgSent'));
+  const threadState = (th) => (th.announcement ? t('msgAnnouncement') : th.status === 'closed' ? t('msgClosed') : th.last_from === 'platform' ? t('msgAnswered') : t('msgSent'));
 </script>
 
 <section class="msgs" class:compact aria-labelledby="msgs-h">
@@ -116,7 +116,7 @@
         <li class:unread={th.unread}>
           <button class="item" onclick={() => show(th.id)}>
             <span class="subj">{#if th.unread}<span class="dot" aria-label={t('msgUnread')}></span>{/if}{th.subject}</span>
-            <span class="muted">{state(th)} · {when(th.updated_at)}</span>
+            <span class="muted">{threadState(th)} · {when(th.updated_at)}</span>
           </button>
         </li>
       {/each}
