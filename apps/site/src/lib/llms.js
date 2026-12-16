@@ -2,7 +2,11 @@
 // and agents, built from the same words as the pages.
 import en from './copy/en.js';
 import { legal, COMPANY } from './legal.js';
-import { BRAND, pageURL, PAGES } from './site.js';
+import { BRAND, pageURL, PAGES, HELP_GUIDES } from './site.js';
+import { help, parts } from './help.js';
+
+// a help text without its [[label]] markers: labels in quotes
+const plain = (s) => parts(s, 'en').map((x) => (x.label ? `“${x.label}”` : x.text)).join('');
 
 const link = (key, name, about) => `- [${name}](${pageURL(key, 'en')})${about ? `: ${about}` : ''}`;
 
@@ -38,6 +42,11 @@ export function llmsTxt() {
     '',
     link('blog', 'Blog', p.blog.description),
     link('blog-party', p['blog-party'].h1, p['blog-party'].description),
+    '',
+    '## Help (step-by-step guides)',
+    '',
+    link('help', 'Help', help.en.index.description),
+    ...HELP_GUIDES.map((g) => link(`help-${g.id}`, help.en.guides[g.id].h1, help.en.guides[g.id].description)),
     '',
     '## Developers',
     '',
@@ -84,6 +93,12 @@ export function llmsFull() {
   const post = p['blog-party'];
   out.push('', `## ${post.h1}`, '', `*${post.author}*`, '', post.lead);
   for (const sec of post.sections) out.push('', `### ${sec.h}`, '', ...sec.p.flatMap((x) => [x, '']));
+  out.push('', `## ${help.en.index.h1}`);
+  for (const gd of HELP_GUIDES) {
+    const g = help.en.guides[gd.id];
+    out.push('', `### ${g.h1}`, '', plain(g.intro), '', `${help.en.index.where}: ${plain(g.where)}`, '', ...g.steps.map((x, i) => `${i + 1}. **${plain(x.h)}**: ${plain(x.p)}`));
+    if (g.tips.length) out.push('', ...g.tips.map((t) => `- ${plain(t)}`));
+  }
   out.push('', `## ${en.faqTitle}`, '', ...p.home.faq.map((q) => `**${q.q}** ${q.a}`), '');
   out.push(`## ${legal.en['legal-notice'].h1}`, '', `${COMPANY.name}, ${COMPANY.street}, ${COMPANY.city}, Estonia. Registry code ${COMPANY.registry}. ${COMPANY.email}`, '');
   out.push(`Pages: ${PAGES.filter((x) => !x.noindex).map((x) => pageURL(x.key, 'en')).join(' ')}`, '');

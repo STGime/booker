@@ -16,6 +16,9 @@
   import Confirm from '#lib/pages/Confirm.svelte';
   import Blog from '#lib/pages/Blog.svelte';
   import Post from '#lib/pages/Post.svelte';
+  import Help from '#lib/pages/Help.svelte';
+  import { parts } from '#lib/help.js';
+  import Guide from '#lib/pages/Guide.svelte';
 
   let { data } = $props();
   const key = $derived(data.key);
@@ -61,6 +64,12 @@
     if (key.startsWith('vs-')) return [org, crumbs(['home', 'compare', key])];
     if (key === 'confirm') return [];
     if (key === 'blog') return [org, crumbs(['home', 'blog'])];
+    if (key === 'help') return [org, crumbs(['home', 'help'])];
+    if (key.startsWith('help-')) {
+      const g = c.pages[key];
+      return [org, { '@type': 'HowTo', name: g.h1, description: g.description, inLanguage: lang,
+        step: g.steps.map((st, i) => ({ '@type': 'HowToStep', position: i + 1, name: st.h, text: parts(st.p, lang).map((x) => x.label ?? x.text).join('') })) }, crumbs(['home', 'help', key])];
+    }
     const post = POSTS.find((x) => x.key === key);
     if (post) {
       const a = c.pages[key];
@@ -96,6 +105,10 @@
     <Confirm {lang} {c} />
   {:else if key === 'blog'}
     <Blog {lang} {c} />
+  {:else if key === 'help'}
+    <Help {lang} {c} />
+  {:else if key.startsWith('help-')}
+    <Guide {lang} {c} id={key.slice(5)} />
   {:else if POSTS.some((x) => x.key === key)}
     <Post {lang} {c} {key} />
   {:else}

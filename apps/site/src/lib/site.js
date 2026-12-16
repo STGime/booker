@@ -46,13 +46,38 @@ export const PAGES = [
   { key: 'terms', en: '/terms', de: '/de/agb', fr: '/fr/conditions', priority: 0.2 },
   { key: 'dpa', en: '/dpa', de: '/de/avv', fr: '/fr/accord-traitement-donnees', priority: 0.2 },
   { key: 'confirm', en: '/waitlist/confirm', de: '/de/warteliste/bestaetigen', fr: '/fr/liste-attente/confirmer', noindex: true },
+  { key: 'help', en: '/help', de: '/de/hilfe', fr: '/fr/aide', priority: 0.7 },
 ];
+
+/** The help guides (texts: help.js), in order, with their slugs. */
+export const HELP_GUIDES = [
+  { id: 'first-steps', en: 'first-steps', de: 'erste-schritte', fr: 'premiers-pas' },
+  { id: 'general', en: 'opening-hours', de: 'oeffnungszeiten', fr: 'horaires' },
+  { id: 'resources', en: 'lanes-and-tables', de: 'bahnen-und-tische', fr: 'pistes-et-tables' },
+  { id: 'offers', en: 'offers', de: 'angebote', fr: 'offres' },
+  { id: 'packages', en: 'packages', de: 'pakete', fr: 'forfaits' },
+  { id: 'prices', en: 'prices-and-extras', de: 'preise-und-extras', fr: 'prix-et-supplements' },
+  { id: 'widget', en: 'booking-widget', de: 'buchungs-widget', fr: 'widget-de-reservation' },
+  { id: 'widget-look', en: 'widget-design', de: 'widget-gestalten', fr: 'personnaliser-le-widget' },
+  { id: 'booking-page', en: 'booking-page', de: 'buchungsseite', fr: 'page-de-reservation' },
+  { id: 'deposits', en: 'deposits', de: 'anzahlungen', fr: 'acomptes' },
+  { id: 'free-text', en: 'ai-search', de: 'ki-suche', fr: 'recherche-ia' },
+  { id: 'day-plan', en: 'day-plan', de: 'tagesplan', fr: 'planning' },
+  { id: 'phone', en: 'phone-calls', de: 'anrufe', fr: 'appels' },
+  { id: 'guests', en: 'guests', de: 'gaeste', fr: 'clients' },
+  { id: 'emails', en: 'emails', de: 'e-mails', fr: 'e-mails' },
+  { id: 'team', en: 'team', de: 'team', fr: 'equipe' },
+  { id: 'import', en: 'switch-from-centralplanner', de: 'umstieg-von-centralplanner', fr: 'passer-de-centralplanner' },
+];
+for (const g of HELP_GUIDES) {
+  PAGES.push({ key: `help-${g.id}`, en: `/help/${g.en}`, de: `/de/hilfe/${g.de}`, fr: `/fr/aide/${g.fr}`, priority: 0.6 });
+}
 
 /** Blog articles, newest first: page key and publication date. */
 export const POSTS = [{ key: 'blog-party', date: '2026-12-14' }];
 
 /** When the words of the site last changed (sitemap lastmod); set by hand. */
-export const SITE_UPDATED = '2026-12-14';
+export const SITE_UPDATED = '2026-12-16';
 
 export const byKey = Object.fromEntries(PAGES.map((p) => [p.key, p]));
 
