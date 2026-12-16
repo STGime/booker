@@ -868,3 +868,20 @@ func TestBillingNotices(t *testing.T) {
 		t.Fatalf("trial ended: %v", subjects())
 	}
 }
+
+// Without a page of its own, the venue's booking page on the platform is
+// where guests change or cancel (emails and calendar invitations).
+func TestManageLinkGoesToBookingPage(t *testing.T) {
+	n, capt, s, _ := setup(t, func(v *engine.Venue) {
+		v.Emails.ManageURL = ""
+		v.BookingPage = &engine.BookingPage{On: true}
+	})
+	n.PublicURL = "https://platform.example"
+	b, _ := s.Book(ctx, "schwarzlicht-insel", bowl(sat(16), "en@example.com", "en"))
+	n.Notify(ctx, notify.Booked, b, engine.Online, "", true)
+	m := capt.To("en@example.com")[0]
+	want := "https://platform.example/book/schwarzlicht-insel#booking=" + b.ID
+	if !strings.Contains(m.Text, want) || !strings.Contains(m.HTML, want) {
+		t.Errorf("no link to the booking page:\n%s", m.Text)
+	}
+}

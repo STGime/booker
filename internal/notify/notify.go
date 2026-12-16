@@ -88,8 +88,9 @@ func (n *Notifier) inlineImage(ctx context.Context, v engine.Venue) (Attachment,
 }
 
 // withImage adds the address of the venue's email image, if there is one
-// and images can be served.
+// and images can be served, and the page guests manage their bookings on.
 func (n *Notifier) withImage(v engine.Venue, x Extras) Extras {
+	x.ManagePage = v.ManagePage(n.PublicURL)
 	if n.PublicURL != "" && v.Emails.Look.Image != "" && (v.Emails.Look.Header == "logo" || v.Emails.Look.Header == "banner") {
 		x.ImageURL = strings.TrimSuffix(n.PublicURL, "/") + "/v1/venues/" + url.PathEscape(v.ID) + "/email-image/" + v.Emails.Look.Image
 	}
@@ -470,7 +471,7 @@ func (n *Notifier) message(ctx context.Context, e *engine.Engine, b store.Bookin
 	if organizer == "" {
 		organizer = n.From
 	}
-	manage := func(bk store.Booking) string { return manageLink(v, bk) }
+	manage := func(bk store.Booking) string { return manageLink(v, bk, x.ManagePage) }
 	ics := func(bs []store.Booking, cancel bool) {
 		if len(bs) > 0 {
 			m.Attachments = Invite{Venue: v, Bookings: bs, Lang: lang, Stamp: stamp, Cancel: cancel, Organizer: organizer, Manage: manage}.Attachments()

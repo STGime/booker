@@ -25,6 +25,7 @@
 //	WEBHOOKS_ALLOW_PRIVATE  1 = webhooks may use http:// and local addresses (development only)
 //	MAIL_FROM            sending address (default reservations@ the brand domain)
 //	MAIL_DAILY_LIMIT     emails per venue and 24 hours (default 500)
+//	WIDGET_SCRIPT        where venues' booking pages (/book/<venue>) load the widget (default /widget.js)
 //	MOLLIE_CLIENT_ID     with MOLLIE_CLIENT_SECRET: Mollie Connect (venues' own accounts for guests' deposits; test mode unless ENVIRONMENT=prod)
 //	APP_URL              the admin app's address, for buttons in platform emails
 //	REQUIRE_DPA          1 = no bookings until an admin accepted the data processing agreement (default: on when ENVIRONMENT is set)
@@ -281,6 +282,7 @@ func main() {
 		}
 	}
 	cfg.AppURL, cfg.PublicURL = os.Getenv("APP_URL"), publicURL()
+	cfg.IndexPages, cfg.WidgetScript = os.Getenv("ENVIRONMENT") == "prod", os.Getenv("WIDGET_SCRIPT")
 	api := httpapi.New(svc, cfg)
 	if b := cfg.Billing; b != nil {
 		// VAT switched on or off (or its rate changed): the running

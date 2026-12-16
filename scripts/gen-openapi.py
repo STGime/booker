@@ -304,6 +304,9 @@ paths = {
         desc="With the venue's Mollie account connected (Mollie Connect): answers checkoutUrl, Mollie's payment page; the deposit goes into the venue's account and the booking is confirmed when Mollie reports it paid. With SIMULATE_PAYMENTS (development) it is confirmed at once and answers the booking. 404 when the venue takes no online payments, 409 when there is nothing to pay online.")},
     "/v1/bookings/{id}/transfer": {"post": op("guest", "Pay the deposit by bank transfer instead", [P_ID, TOKEN], resp=ok(ref("GuestBooking")),
         desc="Only while the online hold runs and when the booking's transfer is offered (see transfer in the booking). The booking stays reserved until the transfer is due; the bank details go out by email. 400 when not offered, 409 too_late after the hold.")},
+    "/book/{venue}": {"get": op("guest", "The venue's booking page (HTML)", [P_VENUE, q("lang", {**S, "enum": ["en", "de", "fr"]}, desc="else the browser's language, else the venue's")],
+        resp={"200": {"description": "HTML page with the booking widget in the venue's look, contact details, opening hours, legal and privacy notice", "content": {"text/html": {"schema": S}}}},
+        desc="For venues without a website (bookingPage.on in the venue config). 404 page when it is off or the venue is unknown. Emails link here for changes when the venue set no page of its own.")},
     "/v1/newsletter/{id}": {
         "get": op("guest", "The guest's newsletter page (the link in the confirmation email); changes nothing", [P_ID,
             q("t", S, True, "the link's secret"), q("a", {**S, "enum": ["unsubscribe"]}, desc="ask to unsubscribe instead"), q("lang", {**S, "enum": ["en", "de"]})],

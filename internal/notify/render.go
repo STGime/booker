@@ -86,6 +86,9 @@ type Extras struct {
 	// StaffTo: for a staff email, these addresses instead of the venue's
 	// staff addresses (a trial sends only to the team, see SendWith).
 	StaffTo []string
+	// ManagePage: the page guests manage their bookings on (see
+	// engine.Venue.ManagePage); "" falls back to the venue's own page.
+	ManagePage string
 }
 
 // Rendered is a finished email.
@@ -137,7 +140,7 @@ func newView(v engine.Venue, loc *time.Location, b store.Booking, kind, lang str
 		w.review = v.Emails.ReviewURL
 	}
 	if !strings.HasPrefix(kind, "staff_") {
-		w.manage = manageLink(v, b)
+		w.manage = manageLink(v, b, x.ManagePage)
 	}
 	dash := func(s string) string {
 		if strings.TrimSpace(s) == "" {
@@ -228,12 +231,16 @@ func (w *view) dayLines() []string {
 }
 
 // manageLink: the guest's change/cancel link on the venue's booking page
-// ("" without a page, a token, or for a cancelled booking).
-func manageLink(v engine.Venue, b store.Booking) string {
-	if v.Emails.ManageURL == "" || b.ManageToken == "" || b.Status == store.Cancelled {
+// (page, else the venue's own page; "" without a page, a token, or for a
+// cancelled booking).
+func manageLink(v engine.Venue, b store.Booking, page string) string {
+	if page == "" {
+		page = v.Emails.ManageURL
+	}
+	if page == "" || b.ManageToken == "" || b.Status == store.Cancelled {
 		return ""
 	}
-	u, err := url.Parse(v.Emails.ManageURL)
+	u, err := url.Parse(page)
 	if err != nil {
 		return ""
 	}

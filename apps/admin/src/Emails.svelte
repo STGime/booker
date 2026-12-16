@@ -9,7 +9,7 @@
 
   // mode "platform": the superusers' platform emails (no sending options;
   // texts saved by the platform area).
-  let { emails, client, t, defaultLang = 'en', timeFormat = '24h', plan = 'paid', trialEnds = null, mode = 'venue', theme = {} } = $props();
+  let { emails, client, t, defaultLang = 'en', timeFormat = '24h', plan = 'paid', trialEnds = null, mode = 'venue', theme = {}, bookingPageOn = false } = $props();
   const venue = mode === 'venue';
   const PLATFORM = ['platform_welcome', 'platform_trial_ending', 'platform_trial_ended', 'platform_payment_failed', 'platform_payment_overdue', 'platform_invoice', 'platform_locked', 'platform_plan_ended', 'platform_member_added', 'platform_invite', 'platform_message', 'platform_inbox_message', 'platform_inbox_venue'];
   const groups = venue ? null : [['platformEmails', PLATFORM]];
@@ -359,7 +359,7 @@
                     {/each}
                   </div>
                   <p class="hint">{t(venue ? 'emailPlaceholdersHint' : 'platformPlaceholdersHint')}</p>
-                  {#if venue && !emails.manageUrl && !k.startsWith('staff_') && k !== 'thank_you' && k !== 'newsletter_confirm'}<p class="hint">{t('emailNoManageUrl')}</p>{/if}
+                  {#if venue && !emails.manageUrl && !bookingPageOn && !k.startsWith('staff_') && k !== 'thank_you' && k !== 'newsletter_confirm'}<p class="hint">{t('emailNoManageUrl')}</p>{/if}
                   {#if venue && k === 'thank_you' && !emails.reviewUrl}<p class="hint">{t('emailNoReviewUrl')}</p>{/if}
                   <div class="actions">
                     <button disabled={!custom(k, elang)} onclick={async () => (await ask(t('emailResetConfirm'))) && reset(k, elang)}>{t('emailReset')}</button>

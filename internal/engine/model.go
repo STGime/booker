@@ -393,6 +393,58 @@ type Venue struct {
 	// GuestTags: tags the venue keeps for its guests even while no guest
 	// has them (made in the API; tags in use are listed from the guests).
 	GuestTags []string `json:"guestTags,omitempty"`
+	// BookingPage: the venue's own booking page on the platform, for
+	// venues without a website of their own.
+	BookingPage *BookingPage `json:"bookingPage,omitempty"`
+}
+
+// BookingPage: a page at <platform>/book/<venue> with the booking widget in
+// the venue's look, its contact details and, since the page is the venue's
+// own web presence, its legal notice and privacy notice (plain text).
+type BookingPage struct {
+	On      bool   `json:"on,omitempty"`
+	Imprint string `json:"imprint,omitempty"`
+	Privacy string `json:"privacy,omitempty"`
+}
+
+// Lengths of the booking page's texts.
+const (
+	MaxImprint = 3000
+	MaxPrivacy = 20000
+)
+
+// BookingPagePath: where a venue's booking page is, below the platform's
+// address.
+func BookingPagePath(venueID string) string { return "/book/" + url.PathEscape(venueID) }
+
+// BookingPageOn: the venue's booking page is switched on.
+func (v Venue) BookingPageOn() bool { return v.BookingPage != nil && v.BookingPage.On }
+
+// ManagePage: the page where guests change or cancel their bookings (the
+// links in emails): the venue's own page with the widget if it set one,
+// else its booking page on the platform (base: the platform's address)
+// while that is on, else "".
+func (v Venue) ManagePage(base string) string {
+	if v.Emails.ManageURL != "" {
+		return v.Emails.ManageURL
+	}
+	if v.BookingPageOn() && base != "" {
+		return strings.TrimSuffix(base, "/") + BookingPagePath(v.ID)
+	}
+	return ""
+}
+
+func (p *BookingPage) validate() error {
+	if p == nil {
+		return nil
+	}
+	if len([]rune(p.Imprint)) > MaxImprint {
+		return cfgErr("booking_page_imprint", A{"max": MaxImprint})
+	}
+	if len([]rune(p.Privacy)) > MaxPrivacy {
+		return cfgErr("booking_page_privacy", A{"max": MaxPrivacy})
+	}
+	return nil
 }
 
 // Contact details of a venue. All optional.
@@ -592,7 +644,7 @@ var ConfigErrorCodes = []string{"time_zone", "assistant_max", "time_format", "in
 	"theme_mode", "theme_color", "theme_radius", "theme_font", "widget_text", "widget_text_long", "picture",
 	"email_address", "email_look", "manage_url", "reminder_hours", "email_kind", "email_template",
 	"thank_you_hours", "summary_hour", "review_url", "contact", "website",
-	"seats_missing", "seats_too_few", "max_guests_at_once", "seats_range", "seats_pool", "count_mixed", "combo_invalid", "combo_table", "seats_too_few_combo", "industry", "description", "newsletter_text"}
+	"seats_missing", "seats_too_few", "max_guests_at_once", "seats_range", "seats_pool", "count_mixed", "combo_invalid", "combo_table", "seats_too_few_combo", "industry", "description", "newsletter_text", "booking_page_imprint", "booking_page_privacy"}
 
 func cfgErr(code string, args A) error { return &ConfigError{Code: code, Args: args} }
 
@@ -612,6 +664,9 @@ func (v *Venue) Validate() error {
 		return err
 	}
 	if err := v.Contact.validate(); err != nil {
+		return err
+	}
+	if err := v.BookingPage.validate(); err != nil {
 		return err
 	}
 	if v.MaxGuestsAtOnce < 0 || v.MaxGuestsAtOnce > 100000 {
