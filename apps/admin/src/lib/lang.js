@@ -25,3 +25,6 @@ export const langName = (l) => ({ en: 'English', de: 'Deutsch', fr: 'Français' 
 
 // sitePath: the website's start page in a language.
 export const sitePath = (lang) => (lang !== 'en' && LANGS.includes(lang) ? `/${lang}` : '/');
+
+// pricingPath: the website's pricing page in a language (apps/site site.js).
+export const pricingPath = (lang) => ({ de: '/de/preise', fr: '/fr/tarifs' })[LANGS.includes(lang) ? lang : 'en'] || '/pricing';

@@ -5626,7 +5626,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "The venue's Mollie connection: available, connected, failed (reconnect), the account's name, profile, test mode, when and by whom.",
+    "summary": "The venue's Mollie connection: available, locked (deposits online need the Pro plan; the website's demo never), connected, failed (reconnect), the account's name, profile, test mode, when and by whom.",
     "responses": {
      "200": {
       "description": "OK",
@@ -5720,7 +5720,7 @@
     "tags": [
      "admin"
     ],
-    "summary": "Start connecting the venue's own Mollie account: answers url, Mollie's approval page ({lang}).",
+    "summary": "Start connecting the venue's own Mollie account: answers url, Mollie's approval page ({lang}). 403 plan_required below Pro; 409 mollie_unavailable in the demo.",
     "responses": {
      "200": {
       "description": "OK",

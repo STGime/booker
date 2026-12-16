@@ -360,7 +360,7 @@ export default {
       plans: [
         { name: 'Démo', price: '0 €', per: 'gratuit', lead: 'Essayez avec votre propre établissement, sans e-mails aux clients.', cta: 'Rejoindre la liste d’attente' },
         { name: 'Basic', price: '39 €', per: 'par mois, HT', lead: 'Pour un établissement avec réservation en ligne.', cta: 'Rejoindre la liste d’attente', featured: true },
-        { name: 'Pro', price: '59 €', per: 'par mois, HT', lead: 'Avec recherche IA en texte libre pour vos clients, API, webhooks et une équipe illimitée.', cta: 'Rejoindre la liste d’attente' },
+        { name: 'Pro', price: '59 €', per: 'par mois, HT', lead: 'Avec recherche IA en texte libre pour vos clients, acomptes payés en ligne, API, webhooks et une équipe illimitée.', cta: 'Rejoindre la liste d’attente' },
       ],
       rows: [
         { group: 'Limites de l’offre' },
@@ -382,7 +382,8 @@ export default {
         { label: 'Les clients modifient et annulent via leur lien', values: [true, true, true] },
         { label: 'Collecte d’abonnés à la newsletter (double opt-in), export CSV pour votre outil d’e-mailing', values: [false, true, true] },
         { label: 'Recherche IA en texte libre (Mistral, UE) : le client écrit son souhait et reçoit des offres réservables', values: [false, false, true] },
-        { label: 'Acomptes via Mollie (sur votre propre compte)', values: [false, 'bientôt disponible', 'bientôt disponible'] },
+        { label: 'Acomptes par virement (votre IBAN dans la confirmation)', values: [true, true, true] },
+        { label: 'Acomptes payés en ligne via Mollie (carte, Apple Pay, Google Pay…, sur votre propre compte)', values: [false, false, true] },
         { group: 'À l’accueil et au téléphone' },
         { label: 'Planning du jour : réserver d’un clic, déplacer en glissant', values: [true, true, true] },
         { label: 'Vérification rapide pour les appels (« Y a-t-il de la place pour 8 samedi à 18 h ? »)', values: [true, true, true] },
@@ -410,7 +411,7 @@ export default {
       ],
       faq: [
         { q: 'Y a-t-il une durée minimale ?', a: 'Basic et Pro sont sans engagement, au mois. Un paiement annuel sera proposé avec deux mois offerts.' },
-        { q: 'Que deviennent les acomptes ?', a: 'Dès que les paiements seront en service, les acomptes iront directement sur votre propre compte Mollie. Nous ne détenons jamais votre argent et ne prélevons aucune commission.' },
+        { q: 'Que deviennent les acomptes ?', a: 'Avec toutes les offres, les clients peuvent payer l’acompte par virement sur votre compte. Avec Pro, ils paient en ligne et l’argent va directement sur votre propre compte Mollie. Nous ne détenons jamais votre argent et ne prélevons aucune commission.' },
         { q: 'Plusieurs établissements ?', a: 'Chaque établissement a sa propre offre. Plusieurs établissements peuvent partager un même compte d’équipe.' },
       ],
     },
@@ -424,7 +425,7 @@ export default {
         ['Base de données, fichiers, connexion, sauvegardes', 'Eurobase (notre propre plateforme)', 'Scaleway, Paris, France'],
         ['Serveurs de l’application, du widget et de l’API', 'Scaleway Serverless Containers', 'Paris, France'],
         ['Recherche IA en texte libre', 'Modèle de Mistral AI, exécuté par Scaleway', 'France'],
-        ['Acomptes (bientôt disponible)', 'Mollie, sur votre propre compte', 'Pays-Bas'],
+        ['Acomptes payés en ligne (Pro)', 'Mollie, sur votre propre compte', 'Pays-Bas'],
         ['E-mails aux clients et aux équipes', 'Resend, pour l’instant', 'États-Unis ; passage à un prestataire européen avant le lancement'],
       ],
       points: [
@@ -490,7 +491,7 @@ export default {
         'Conçu pour les établissements avec pistes, parcours, tables et salles : grilles de départs par ressource, forfaits sur plusieurs ressources.',
         'Un planning du jour pour les clients sans réservation et les réservations téléphoniques à l’accueil.',
         'API ouverte avec niveaux d’accès dans l’offre Pro, pas seulement sur demande.',
-        'Les acomptes, une fois en service, vont directement sur votre propre compte Mollie, ou par virement sur votre compte.',
+        'Les acomptes arrivent par virement sur votre compte ou, avec Pro, en ligne directement sur votre propre compte Mollie.',
       ],
       switchTitle: 'Changer de système',
       switchText: 'Dites-nous quel système vous utilisez aujourd’hui en rejoignant la liste d’attente. Nous vous aidons à configurer vos formules et à transférer vos réservations à venir.',
@@ -553,13 +554,13 @@ export default {
     },
     'for-party': {
       title: `Réservation pour salles de fête et anniversaires d’enfants | ${B}`,
-      description: `Réservation en ligne de salles de fête et de forfaits anniversaire : salles à l’heure, forfaits avec activités, acomptes sur votre compte (bientôt).`,
+      description: `Réservation en ligne de salles de fête et de forfaits anniversaire : salles à l’heure, forfaits avec activités, acomptes sur votre compte.`,
       h1: 'Logiciel de réservation pour salles de fête et anniversaires d’enfants',
       lead: 'Des salles à l’heure, des forfaits anniversaire avec activités et repas, des parents qui veulent réserver le soir : en ligne, avec le prix affiché avant de réserver.',
       points: [
         { h: 'Salles et forfaits', p: 'Une salle pour trois heures avec une activité au milieu : une seule réservation.' },
         { h: 'Enfants et adultes', p: 'Prix par enfant, prix par adulte, suppléments comme un gâteau.' },
-        { h: 'Acomptes', p: 'Bientôt : un acompte à la réservation, versé directement sur votre propre compte Mollie.' },
+        { h: 'Acomptes', p: 'Un acompte à la réservation : par virement sur votre compte, ou avec Pro payé en ligne directement sur votre propre compte Mollie.' },
         { h: 'Rappels', p: 'Un e-mail de rappel avant la fête, en français, en anglais ou en allemand.' },
       ],
     },

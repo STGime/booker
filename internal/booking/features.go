@@ -11,13 +11,16 @@ import (
 // Features: what a venue's plan includes (the website's plan table). The
 // trial is a demo: no AI search, API or webhooks, one person. Basic adds
 // a team of up to 5; Pro adds the AI free-text search, the API and
-// webhooks, and an unlimited team. A venue set to paid by hand without a
+// webhooks, deposits paid online (Mollie Connect) and an unlimited team. A venue set to paid by hand without a
 // tier gets Pro.
 type Features struct {
 	Tier     string `json:"tier"` // trial | basic | pro
 	AI       bool   `json:"ai"`
 	API      bool   `json:"api"`
 	Webhooks bool   `json:"webhooks"`
+	// Payments: guests pay deposits online into the venue's Mollie
+	// account (without: by bank transfer or on site).
+	Payments bool `json:"payments"`
 	// Members: people on the team at most, invites counted (0: no limit).
 	Members int `json:"members"`
 }
@@ -28,6 +31,7 @@ const (
 	FeatureAPI      = "api"
 	FeatureWebhooks = "webhooks"
 	FeatureMembers  = "members"
+	FeaturePayments = "payments"
 )
 
 // TierBasic, TierPro: the paid tiers (billing.Tiers).
@@ -39,7 +43,7 @@ const (
 var (
 	trialFeatures = Features{Tier: "trial", Members: 1}
 	basicFeatures = Features{Tier: TierBasic, Members: 5}
-	proFeatures   = Features{Tier: TierPro, AI: true, API: true, Webhooks: true}
+	proFeatures   = Features{Tier: TierPro, AI: true, API: true, Webhooks: true, Payments: true}
 )
 
 // FeaturesOf: what a plan includes. Whether the venue is open at all
@@ -67,6 +71,8 @@ func (f Features) Has(feature string) bool {
 		return f.API
 	case FeatureWebhooks:
 		return f.Webhooks
+	case FeaturePayments:
+		return f.Payments
 	}
 	return false
 }

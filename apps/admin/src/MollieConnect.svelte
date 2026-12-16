@@ -1,10 +1,18 @@
 <script>
-  import { numDate } from './lib/lang.js';
+  import { numDate, pricingPath } from './lib/lang.js';
   import { ask } from './lib/dialog.svelte.js';
+  import ProNote from './ProNote.svelte';
   // The venue's own Mollie account for guests' deposits (Mollie Connect):
   // connect (off to Mollie and back), see who and since when, disconnect.
   // Coming back from Mollie, ?mollie=… in the address says how it went.
-  let { client, t, lang, tz } = $props();
+  // Deposits online are a Pro feature (st.locked): below Pro, and in the
+  // demo, the section stays with a note, and its button leads to the plan
+  // (onUpgrade: Settings → Billing; without one, the website's prices).
+  let { client, t, lang, tz, onUpgrade = null } = $props();
+  function toPlans() {
+    if (onUpgrade) onUpgrade();
+    else window.open(pricingPath(lang), '_blank', 'noopener');
+  }
 
   let st = $state(null);
   let busy = $state(false);
@@ -71,7 +79,12 @@
   <section aria-labelledby="mollie-h">
     <h3 id="mollie-h">{t('mollieTitle')}</h3>
     {#if msg}<p class={msgOk ? 'msg' : 'error'} role="status">{msg}</p>{/if}
-    {#if st.connected}
+    {#if st.locked && !st.connected}
+      <ProNote {t} text={t('proMollie')} />
+      <p class="hint">{t('mollieIntro')}</p>
+      <button class="primary" onclick={toPlans}>{t('mollieConnect')}</button>
+    {:else if st.connected}
+      {#if st.locked}<ProNote {t} text={t('proMollieConnected')} onUpgrade={onUpgrade || toPlans} />{/if}
       <p class="on">
         <strong>{t('mollieConnected', { org: st.orgName })}</strong>
         {#if st.testmode}<span class="pill">{t('mollieTest')}</span>{/if}
