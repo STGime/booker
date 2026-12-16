@@ -1,4 +1,5 @@
 <script>
+  import ResendList from './ResendList.svelte';
   import { tick } from 'svelte';
   import { ask } from './lib/dialog.svelte.js';
   import { reference } from './lib/reference.js';
@@ -1317,13 +1318,7 @@
                       </li>
                     {/each}
                   </ul>
-                  {#if canBook && panel.mails.resendable.length}
-                    <p class="hint-text">{t('emailSendAgain')}
-                      {#each panel.mails.resendable as k}
-                        <button class="linkish" onclick={() => resendEmail(panel, k)}>{t(`email_kind_${k}`)}</button>{' '}
-                      {/each}
-                    </p>
-                  {/if}
+                  {#if canBook}<ResendList kinds={panel.mails.resendable} {t} onsend={(k) => resendEmail(panel, k)} />{/if}
                 {/if}
                 {#if panel.mailMsg}<p class="hint-text" role="status">{panel.mailMsg}</p>{/if}
               </section>
