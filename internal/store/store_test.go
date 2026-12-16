@@ -1452,3 +1452,32 @@ func TestStoreMollieLinks(t *testing.T) {
 		})
 	}
 }
+
+// Booking references are the start of the booking id: found by prefix,
+// per venue, whatever the status.
+func TestStoreBookingsByIDPrefix(t *testing.T) {
+	for name, s := range stores(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			ids := map[string]string{"e6eae1e4aa01": "rv", "e6eae1e4bb02": "rv", "e6eae1e5cc03": "rv", "e6eae1e4dd04": "rv-other", "cp0011aabb": "rv"}
+			for id, venue := range ids {
+				b := store.Booking{ID: id, VenueID: venue, Status: store.Cancelled, Guests: 2, Date: "2026-12-05", Start: at(12), End: at(13), CreatedAt: at(10)}
+				if err := s.InsertBooking(ctx, b); err != nil {
+					t.Fatal(err)
+				}
+			}
+			bs, err := s.BookingsByIDPrefix(ctx, "rv", "e6eae1e4")
+			if err != nil || len(bs) != 2 || bs[0].ID != "e6eae1e4aa01" || bs[1].ID != "e6eae1e4bb02" {
+				t.Fatalf("%+v %v", bs, err)
+			}
+			if bs, _ := s.BookingsByIDPrefix(ctx, "rv", "cp0011aa"); len(bs) != 1 {
+				t.Fatalf("imported ids: %d", len(bs))
+			}
+			for _, bad := range []string{"", "e6", "e6eae1e4*", "e6eae1e4,id"} {
+				if bs, err := s.BookingsByIDPrefix(ctx, "rv", bad); err != nil || len(bs) != 0 {
+					t.Errorf("%q: %d %v", bad, len(bs), err)
+				}
+			}
+		})
+	}
+}

@@ -5,11 +5,12 @@
   import { formatMinutes } from './lib/time.js';
   import { minuteOf } from './lib/timeline.js';
   import { needsGuests, checkQuery, missKey, resourcesText, slotAt } from './lib/quickcheck.js';
+  import { refQuery } from './lib/reference.js';
 
   // Quick check for phone calls: "space for 8 for bowling on Wednesday at
   // 16:00 for an hour?" Answers as the fields change; Book opens the new
   // booking with everything filled in.
-  let { client, venue, t, lang = 'en', tz, fmt = '24h', today, dateLabels, canBook = false, errText, onbook, onresult } = $props();
+  let { client, venue, t, lang = 'en', tz, fmt = '24h', today, dateLabels, canBook = false, errText, onbook, onopen, onresult } = $props();
 
   const name = (i18n) => i18n?.[lang] || i18n?.en || Object.values(i18n || {})[0] || '';
   const tf = (m) => formatMinutes(m, fmt);
@@ -60,6 +61,30 @@
     return () => clearTimeout(timer);
   });
 
+  // "I have a question about E6EAE1E4": the booking by the reference in
+  // the guest's emails. One match opens it; several are listed.
+  let ref = $state('');
+  let refRes = $state(null); // { msg } or { many: [bookings] }
+  let refBusy = $state(false);
+  async function findRef(e) {
+    e.preventDefault();
+    const q = refQuery(ref);
+    if (!q) { refRes = { msg: t('qcRefInvalid') }; return; }
+    refBusy = true;
+    try {
+      const bs = await client.byReference(q);
+      if (!bs.length) refRes = { msg: t('qcRefNone', { ref: q }) };
+      else if (bs.length === 1) { refRes = null; ref = ''; onopen?.(bs[0]); }
+      else refRes = { many: bs, ref: q };
+    } catch (err) {
+      refRes = { msg: errText(err) };
+    } finally {
+      refBusy = false;
+    }
+  }
+  function pickRef(b) { refRes = null; ref = ''; onopen?.(b); }
+  const refDay = (b) => new Intl.DateTimeFormat(locale(lang), { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${b.date}T12:00:00Z`));
+
   const qMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
   const slot = (s) => slotAt(s, tz);
   function book(s) {
@@ -74,7 +99,7 @@
     <form class="fields" onsubmit={(e) => e.preventDefault()}>
       <strong class="title">{t('qcTitle')}</strong>
       <label>{t('offer')}
-        <select bind:value={f.offer} onchange={pickOffer}>
+        <select class="offer" bind:value={f.offer} onchange={pickOffer}>
           {#each offers as o (o.id)}<option value={o.id}>{name(o.name)}</option>{/each}
         </select>
       </label>
@@ -87,6 +112,20 @@
         </select>
       </label>
     </form>
+    <form class="ref" onsubmit={findRef} role="search">
+      <label>{t('qcRefLabel')}
+        <span class="refrow"><input bind:value={ref} placeholder="E6EAE1E4" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" oninput={() => (refRes = null)} />
+        <button type="submit" disabled={refBusy || !ref.trim()}>{t('qcRefOpen')}</button></span>
+      </label>
+    </form>
+    {#if refRes}
+      <div class="refres" role="status">
+        {#if refRes.many}
+          <span class="lbl">{t('qcRefMany', { ref: refRes.ref })}</span>
+          {#each refRes.many as b (b.id)}<button type="button" class="chip" onclick={() => pickRef(b)}>{b.name} · {refDay(b)}{#if b.status === 'cancelled'} · {t('status_cancelled')}{/if}</button>{/each}
+        {:else}<p class="no">{refRes.msg}</p>{/if}
+      </div>
+    {/if}
     <div class="answer" role="status" aria-live="polite">
       {#if askGuests}
         <p class="need" id="qc-need">{t('qcNeedGuests')}</p>
@@ -143,7 +182,18 @@
   .dl { font-size: 0.8rem; color: var(--muted); }
   .fields :global(:is(input, select)) { height: 40px; box-sizing: border-box; padding-top: 4px; padding-bottom: 4px; font-size: 0.95rem; }
   .fields :global(.date button) { height: 40px; }
-  .answer { margin-top: 8px; font-size: 0.95rem; }
+  .body { display: flex; flex-wrap: wrap; align-items: end; column-gap: 12px; }
+  .fields { flex: 0 1 auto; }
+  .fields select.offer { max-width: 18em; }
+  .ref { margin-left: auto; padding-left: 12px; border-left: 1px solid var(--line); }
+  .ref label { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--muted); }
+  .refrow { display: flex; gap: 6px; }
+  .ref input { width: 9.5em; height: 40px; box-sizing: border-box; font-family: var(--mono); font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  .ref input::placeholder { text-transform: none; letter-spacing: 0.04em; opacity: 0.5; }
+  .ref button { height: 40px; }
+  .refres { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 0.95rem; }
+  .refres p { margin: 0; }
+  .answer { flex-basis: 100%; margin-top: 8px; font-size: 0.95rem; }
   .answer p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .yes .mark { color: var(--ok); font-weight: 700; }
   .no .mark { color: var(--bad); font-weight: 700; }
@@ -161,5 +211,7 @@
     .qc.open .toggle::after { content: ' ▴'; }
     .qc:not(.open) .body { display: none; }
     .title { display: none; }
+    .ref { margin-left: 0; padding-left: 0; border-left: 0; margin-top: 8px; flex-basis: 100%; }
+    .ref input { flex: 1; width: auto; }
   }
 </style>

@@ -263,6 +263,22 @@ func (m *Memory) GuestBookings(_ context.Context, venueID, guestKey string) ([]B
 	return out, nil
 }
 
+func (m *Memory) BookingsByIDPrefix(_ context.Context, venueID, prefix string) ([]Booking, error) {
+	if !IDPrefixOK(prefix) {
+		return nil, nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []Booking
+	for _, b := range m.bookings {
+		if b.VenueID == venueID && strings.HasPrefix(b.ID, prefix) {
+			out = append(out, b)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
 func (m *Memory) SeriesBookings(_ context.Context, venueID, seriesID string) ([]Booking, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

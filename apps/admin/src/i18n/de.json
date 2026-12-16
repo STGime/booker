@@ -1427,5 +1427,11 @@
   "bookingPagePrivacy": "Datenschutzerklärung",
   "bookingPagePrivacyHint": "Wie ihr mit den Daten der Gäste aus Buchungen umgeht (DSGVO). Sie steht unten auf der Seite. Fügt eure bestehende Erklärung ein oder fragt eure Beratung.",
   "cfg_booking_page_imprint": "Das Impressum darf höchstens {max} Zeichen haben.",
-  "cfg_booking_page_privacy": "Die Datenschutzerklärung darf höchstens {max} Zeichen haben."
+  "cfg_booking_page_privacy": "Die Datenschutzerklärung darf höchstens {max} Zeichen haben.",
+  "bookingRef": "Buchungsnr.",
+  "qcRefLabel": "Buchungsnr.",
+  "qcRefOpen": "Öffnen",
+  "qcRefNone": "Keine Buchung mit der Nummer {ref}.",
+  "qcRefInvalid": "Eine Buchungsnummer hat Buchstaben und Ziffern, z. B. E6EAE1E4.",
+  "qcRefMany": "Mehrere Buchungen beginnen mit {ref}:"
 }

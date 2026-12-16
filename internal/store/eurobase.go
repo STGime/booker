@@ -489,6 +489,27 @@ func (s *Eurobase) GuestBookings(ctx context.Context, venueID, guestKey string) 
 	return list[Booking](ctx, s, s.t("bookings"), q)
 }
 
+// BookingsByIDPrefix: like.<prefix>% (the prefix is only letters and
+// digits, so it holds no pattern characters; a range on id doesn't work
+// with the database's collation).
+func (s *Eurobase) BookingsByIDPrefix(ctx context.Context, venueID, prefix string) ([]Booking, error) {
+	if !IDPrefixOK(prefix) {
+		return nil, nil
+	}
+	q := url.Values{"venue_id": eq(venueID), "id": {"like." + prefix + "%"}}
+	bs, err := list[Booking](ctx, s, s.t("bookings"), q)
+	if err != nil {
+		return nil, err
+	}
+	out := bs[:0]
+	for _, b := range bs { // whatever the database's collation says
+		if strings.HasPrefix(b.ID, prefix) {
+			out = append(out, b)
+		}
+	}
+	return out, nil
+}
+
 func (s *Eurobase) SeriesBookings(ctx context.Context, venueID, seriesID string) ([]Booking, error) {
 	if seriesID == "" {
 		return nil, nil

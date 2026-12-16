@@ -241,3 +241,37 @@ func (s *Service) transferRoom(ctx context.Context, venueID, email, guestKey str
 	}
 	return nil
 }
+
+// RefPrefix: the id prefix a reference a guest reads out or types stands
+// for ("E6EAE1E4", "#e6ea e1e4", "E6EA-E1E4" → "e6eae1e4"); "" if it
+// can't be one.
+func RefPrefix(ref string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(strings.TrimSpace(ref)) {
+		switch {
+		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r == ' ' || r == '-' || r == '#' || r == '.':
+		default:
+			return ""
+		}
+	}
+	if !store.IDPrefixOK(b.String()) {
+		return ""
+	}
+	return b.String()
+}
+
+// FindByReference: the venue's bookings with this reference (any status,
+// at most 20; usually one).
+func (s *Service) FindByReference(ctx context.Context, venueID, ref string) ([]store.Booking, error) {
+	p := RefPrefix(ref)
+	if p == "" {
+		return nil, fmt.Errorf("%w: a booking reference has 4 to 24 letters and digits", ErrInvalid)
+	}
+	bs, err := s.Store.BookingsByIDPrefix(ctx, venueID, p)
+	if len(bs) > 20 {
+		bs = bs[:20]
+	}
+	return bs, err
+}

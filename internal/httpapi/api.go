@@ -743,6 +743,21 @@ func (a *API) listBookings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	qs := r.URL.Query()
+	// a booking reference (from an email or the guest on the phone): its
+	// bookings, any date and status
+	if ref := qs.Get("ref"); ref != "" {
+		bs, err := a.svc.FindByReference(r.Context(), r.PathValue("venue"), ref)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		page := booking.BookingPage{Bookings: []store.Booking{}}
+		for _, b := range bs {
+			page.Bookings = append(page.Bookings, staffView(b))
+		}
+		writeJSON(w, 200, page)
+		return
+	}
 	parse := func(s string, end bool) (time.Time, bool) {
 		if d, err := time.ParseInLocation("2006-01-02", s, e.Location()); err == nil {
 			if end {

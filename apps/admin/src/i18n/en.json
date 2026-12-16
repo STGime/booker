@@ -1427,5 +1427,11 @@
   "bookingPagePrivacy": "Privacy notice",
   "bookingPagePrivacyHint": "How you handle the guests' data from bookings (GDPR). Shown at the bottom of the page. Paste your existing notice or ask your adviser.",
   "cfg_booking_page_imprint": "The legal notice can have at most {max} characters.",
-  "cfg_booking_page_privacy": "The privacy notice can have at most {max} characters."
+  "cfg_booking_page_privacy": "The privacy notice can have at most {max} characters.",
+  "bookingRef": "Booking no.",
+  "qcRefLabel": "Booking no.",
+  "qcRefOpen": "Open",
+  "qcRefNone": "No booking with the number {ref}.",
+  "qcRefInvalid": "A booking number has letters and digits, like E6EAE1E4.",
+  "qcRefMany": "Several bookings start with {ref}:"
 }
