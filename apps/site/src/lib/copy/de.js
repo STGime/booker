@@ -358,9 +358,9 @@ export default {
       lead: 'Ein fester Monatspreis pro Betrieb. Keine Provision, keine Gebühr pro Buchung, keine Gebühr pro Gast.',
       note: 'Das sind die geplanten Preise zum Start des Early Access. Betriebe auf der Warteliste bekommen sie bestätigt, bevor sie etwas bezahlen.',
       plans: [
-        { name: 'Demo', price: '0 €', per: 'kostenlos', lead: 'Mit Ihrem eigenen Betrieb ausprobieren, ohne E-Mails an Gäste.', cta: 'Auf die Warteliste' },
-        { name: 'Basic', price: '39 €', per: 'pro Monat, zzgl. MwSt.', lead: 'Für einen Betrieb mit Onlinebuchung.', cta: 'Auf die Warteliste', featured: true },
-        { name: 'Pro', price: '59 €', per: 'pro Monat, zzgl. MwSt.', lead: 'Mit KI-Freitextsuche für Gäste, Online-Anzahlungen, API, Webhooks und unbegrenztem Team.', cta: 'Auf die Warteliste' },
+        { name: 'Demo', price: '0 €', per: 'kostenlos', lead: 'Mit Ihrem eigenen Betrieb ausprobieren, ohne E-Mails an Gäste.', points: ['Ihr eigener Betrieb: Angebote, Pakete, Öffnungszeiten', 'Buchungs-Widget und Tagesplan zum Ausprobieren', 'Kontakte und Buchungen aus CentralPlanner übernehmen', 'Bis zu 30 Onlinebuchungen im Monat und 4 Ressourcen'], cta: 'Auf die Warteliste' },
+        { name: 'Basic', price: '39 €', per: 'pro Monat, zzgl. MwSt.', lead: 'Für einen Betrieb mit Onlinebuchung.', points: ['Unbegrenzt Buchungen, Bahnen und Tische', 'Pakete über Bahnen und Tische, in einem Schritt gebucht', 'Ihre eigene Buchungsseite, auch ohne Website', 'Anzahlungen per Überweisung auf Ihr Konto', 'Wechsel von CentralPlanner: Kontakte und Buchungen übernommen, vorher geprüft', 'Bestätigungen, Erinnerungen und ein Team mit bis zu 5 Personen'], cta: 'Auf die Warteliste', featured: true },
+        { name: 'Pro', price: '59 €', per: 'pro Monat, zzgl. MwSt.', lead: 'Für Betriebe, die Anzahlungen online nehmen und andere Tools anbinden.', points: ['Anzahlungen online über Mollie, direkt auf Ihr eigenes Konto', 'KI-Freitextsuche: Gäste schreiben ihren Wunsch und bekommen buchbare Angebote', 'API im Format von CentralPlanner und Webhooks', 'Unbegrenztes Team'], pointsHead: 'Alles aus Basic, dazu:', cta: 'Auf die Warteliste' },
       ],
       rows: [
         { group: 'Umfang' },
