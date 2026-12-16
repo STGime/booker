@@ -2237,6 +2237,61 @@
     "description": "Only while the online hold runs and when the booking's transfer is offered (see transfer in the booking). The booking stays reserved until the transfer is due; the bank details go out by email. 400 when not offered, 409 too_late after the hold."
    }
   },
+  "/book/{venue}": {
+   "get": {
+    "tags": [
+     "guest"
+    ],
+    "summary": "The venue's booking page (HTML)",
+    "responses": {
+     "200": {
+      "description": "HTML page with the booking widget in the venue's look, contact details, opening hours, legal and privacy notice",
+      "content": {
+       "text/html": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "lang",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "en",
+        "de",
+        "fr"
+       ]
+      },
+      "description": "else the browser's language, else the venue's"
+     }
+    ],
+    "description": "For venues without a website (bookingPage.on in the venue config). 404 page when it is off or the venue is unknown. Emails link here for changes when the venue set no page of its own."
+   }
+  },
   "/v1/newsletter/{id}": {
    "get": {
     "tags": [

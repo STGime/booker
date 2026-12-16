@@ -71,7 +71,7 @@ func (a *API) findBooking(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// without a manage page there is no link to send
-	if n := a.cfg.Notifier; n != nil && len(found) > 0 && e.Venue().Emails.ManageURL != "" {
+	if n := a.cfg.Notifier; n != nil && len(found) > 0 && e.Venue().ManagePage(a.cfg.PublicURL) != "" {
 		a.mails.Add(1)
 		go func() {
 			defer a.mails.Done()

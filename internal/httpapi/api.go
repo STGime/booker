@@ -47,6 +47,12 @@ type Config struct {
 	Billing        *billing.Service
 	AdminToken     string
 	AllowedOrigins []string // "*" allows any origin (widget on any site)
+	// IndexPages: search engines may list the venues' booking pages
+	// (production only).
+	IndexPages bool
+	// WidgetScript: where booking pages load the widget from (default
+	// "/widget.js", served next to the API by the web container).
+	WidgetScript string
 	// Connect: venues' own Mollie accounts for guests' deposits (nil: off).
 	Connect *connect.Service
 	// AppURL: the admin app (where Mollie Connect returns to); PublicURL:
@@ -213,6 +219,7 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("GET /v1/openapi.json", a.openapi)
 	a.cpRoutes(m) // CentralPlanner-shaped /api/… (cpcompat.go)
 	m.HandleFunc("GET /v1/venues/{venue}", a.venue)
+	m.HandleFunc("GET /book/{venue}", a.bookingPage)
 	m.HandleFunc("GET /v1/venues/{venue}/pictures/{pic}", a.picture)
 	m.HandleFunc("GET /v1/venues/{venue}/availability", a.open(a.availability))
 	m.HandleFunc("GET /v1/venues/{venue}/availability/range", a.open(a.availabilityRange))
@@ -631,7 +638,7 @@ func (a *API) venue(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, 200, PublicVenue{Paused: !acc.Open() || !dpa, FindBooking: v.Emails.ManageURL != "", ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: publicOffers(v.Offers), Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
+	writeJSON(w, 200, PublicVenue{Paused: !acc.Open() || !dpa, FindBooking: v.ManagePage(a.cfg.PublicURL) != "", ID: v.ID, Name: v.Name, TimeZone: v.TimeZone, DefaultLang: v.DefaultLang, TimeFormat: timeFormat(v.TimeFormat), Offers: publicOffers(v.Offers), Types: publicTypes(v.ResourceTypes), Fields: onlineFields(v.Fields), Theme: v.Theme, Contact: v.Contact,
 		PayLater: a.svc.OnlinePayments != nil && !a.svc.OnlinePayments(v.ID), Description: v.Description, Assistant: a.cfg.Assistant != nil && !v.AssistantOff && a.svc.NeedFeature(r.Context(), v.ID, booking.FeatureAI) == nil, Newsletter: a.newsletterOffer(v)})
 }
 

@@ -11,6 +11,7 @@
   import { ApiError } from './lib/api.js';
   import TimeInput from './TimeInput.svelte';
   import EmbedGuide from './EmbedGuide.svelte';
+  import BookingPage from './BookingPage.svelte';
   import DateInput from '../../../packages/dateinput/DateInput.svelte';
   import Widget from '../../widget/src/Widget.svelte';
   import Backups from './Backups.svelte';
@@ -539,6 +540,7 @@
     {/if}
     {#if sub === 'widget'}
     <header class="panelhead"><h2>{t('widgetTab')}</h2><p>{t('widgetIntro')}</p></header>
+    <BookingPage {t} {api} {venueId} bind:page={cfg.bookingPage} savedOn={!!original?.bookingPage?.on} contact={cfg.contact} logo={cfg.theme?.logo} manageUrl={cfg.emails?.manageUrl} onGeneral={() => (sub = 'general')} />
     <EmbedGuide {t} {lang} {embed} {api} offers={cfg.offers} bind:selected={previewOffers} bind:shownAs manageUrl={cfg.emails?.manageUrl} onEmails={() => (sub = 'emails')} />
     <section>
       <h3>{t('assistantTitle')}</h3>
@@ -993,7 +995,7 @@
 
     {/if}
     {#if sub === 'emails'}
-      {#key cfg}<Emails emails={cfg.emails} {client} {t} defaultLang={cfg.defaultLang} timeFormat={cfg.timeFormat} {plan} {trialEnds} theme={cfg.theme} />{/key}
+      {#key cfg}<Emails emails={cfg.emails} {client} {t} defaultLang={cfg.defaultLang} timeFormat={cfg.timeFormat} {plan} {trialEnds} theme={cfg.theme} bookingPageOn={!!original?.bookingPage?.on} />{/key}
     {/if}
     {#if sub === 'backups'}
     <Backups {client} {lang} {t} tz={cfg.timeZone} {fmt} venueName={original?.name || cfg.name} onRestored={() => { load(); onSaved(); }} />
