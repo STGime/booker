@@ -1433,5 +1433,12 @@
   "qcRefOpen": "Open",
   "qcRefNone": "No booking with the number {ref}.",
   "qcRefInvalid": "A booking number has letters and digits, like E6EAE1E4.",
-  "qcRefMany": "Several bookings start with {ref}:"
+  "qcRefMany": "Several bookings start with {ref}:",
+  "depPaid": "Deposit paid",
+  "depPaidTransfer": "Deposit paid (transfer)",
+  "depOpen": "Deposit open",
+  "depLate": "Deposit overdue since {date}",
+  "depRefund": "Refund open: {amount}",
+  "depOpenUntilDate": "Deposit open until {when}",
+  "depOpenUntilTime": "Deposit open until {when}"
 }

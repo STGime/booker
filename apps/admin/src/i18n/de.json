@@ -1433,5 +1433,12 @@
   "qcRefOpen": "Öffnen",
   "qcRefNone": "Keine Buchung mit der Nummer {ref}.",
   "qcRefInvalid": "Eine Buchungsnummer hat Buchstaben und Ziffern, z. B. E6EAE1E4.",
-  "qcRefMany": "Mehrere Buchungen beginnen mit {ref}:"
+  "qcRefMany": "Mehrere Buchungen beginnen mit {ref}:",
+  "depPaid": "Anzahlung bezahlt",
+  "depPaidTransfer": "Anzahlung bezahlt (Überweisung)",
+  "depOpen": "Anzahlung offen",
+  "depLate": "Anzahlung überfällig seit {date}",
+  "depRefund": "Erstattung offen: {amount}",
+  "depOpenUntilDate": "Anzahlung offen bis {when}",
+  "depOpenUntilTime": "Anzahlung offen bis {when}"
 }

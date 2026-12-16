@@ -1433,5 +1433,12 @@
   "qcRefOpen": "Ouvrir",
   "qcRefNone": "Aucune réservation portant le numéro {ref}.",
   "qcRefInvalid": "Un numéro de réservation se compose de lettres et de chiffres, par exemple E6EAE1E4.",
-  "qcRefMany": "Plusieurs réservations commencent par {ref} :"
+  "qcRefMany": "Plusieurs réservations commencent par {ref} :",
+  "depPaid": "Acompte payé",
+  "depPaidTransfer": "Acompte payé (virement)",
+  "depOpen": "Acompte en attente",
+  "depLate": "Acompte en retard depuis le {date}",
+  "depRefund": "Remboursement en attente : {amount}",
+  "depOpenUntilDate": "Acompte en attente jusqu’au {when}",
+  "depOpenUntilTime": "Acompte en attente jusqu’à {when}"
 }

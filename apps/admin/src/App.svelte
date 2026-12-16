@@ -2,6 +2,7 @@
   import { tick } from 'svelte';
   import { ask } from './lib/dialog.svelte.js';
   import { reference } from './lib/reference.js';
+  import { depositState } from './lib/deposit.js';
   import { locale, numDate, browserLang, sitePath } from './lib/lang.js';
   import { adminClient, ApiError } from './lib/api.js';
   import { t as translate, languages } from './lib/i18n.js';
@@ -204,6 +205,15 @@
     return days > 0 ? t('trialBanner', { days }) : t('trialEndedBanner');
   };
   // a day as the venue writes it (dd.mm.yyyy / dd/mm/yyyy)
+  // the deposit pill next to the status (lib/deposit.js)
+  function depositText(d) {
+    if (d.state === 'paid') return t(d.how === 'transfer' ? 'depPaidTransfer' : 'depPaid');
+    if (d.state === 'refund') return t('depRefund', { amount: money(d.amount) });
+    // a transfer is due on a day, an online payment within minutes
+    const when = !d.due ? '' : d.how === 'transfer' ? fmtDay(d.due) : tf(minuteOf(d.due, tz, todayIn(tz, new Date(d.due))));
+    if (d.state === 'late') return t('depLate', { date: when });
+    return when ? t(d.how === 'transfer' ? 'depOpenUntilDate' : 'depOpenUntilTime', { when }) : t('depOpen');
+  }
   const fmtDay = (iso) => {
     if (!iso) return '';
     const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso)).split('-');
@@ -1202,7 +1212,8 @@
           {@const bk = b.booking}
           {@const offer = venue.offers.find((o) => o.id === bk.offer_id)}
           <h2>{bk.name}</h2>
-          <p class="pill {bk.status} {bk.stage || ''}">{t(`status_${shownStatus(bk)}`)}</p>{#if bk.series_id} <p class="pill">{t('partOfSeries')}</p>{/if}
+          {@const dep = depositState(bk)}
+          <p class="pill {bk.status} {bk.stage || ''}">{t(`status_${shownStatus(bk)}`)}</p>{#if dep} <p class="pill dep {dep.state}">{depositText(dep)}</p>{/if}{#if bk.series_id} <p class="pill">{t('partOfSeries')}</p>{/if}
           <dl>
             <dt>{t('bookingRef')}</dt><dd class="ref">{reference(bk.id)}</dd>
             <dt>{t('offer')}</dt><dd>{name(offer?.name)}</dd>
@@ -1492,6 +1503,10 @@
   .line { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
   .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #eeebfe; color: var(--primary-ink); font-size: 0.8rem; }
   .pill.pending_payment { background: #fff0d6; color: #8a5a00; }
+  .pill.dep::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+  .pill.dep.paid { background: #e3f4e8; color: #1d6b35; }
+  .pill.dep.open, .pill.dep.refund { background: #fff0d6; color: #8a5a00; }
+  .pill.dep.late { background: #fde4e1; color: #a3261b; }
   .occ { margin: 0; padding-left: 18px; font-size: 0.85rem; max-height: 240px; overflow-y: auto; font-variant-numeric: tabular-nums; }
   .occ li.bad { color: var(--bad); }
   .lbl { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
