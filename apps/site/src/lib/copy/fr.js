@@ -358,9 +358,9 @@ export default {
       lead: 'Un prix mensuel fixe par établissement. Pas de commission, pas de frais par réservation, pas de frais par personne.',
       note: 'Ce sont les prix prévus pour le début de l’accès anticipé. Les établissements de la liste d’attente les voient confirmés avant de payer quoi que ce soit.',
       plans: [
-        { name: 'Démo', price: '0 €', per: 'gratuit', lead: 'Essayez avec votre propre établissement, sans e-mails aux clients.', cta: 'Rejoindre la liste d’attente' },
-        { name: 'Basic', price: '39 €', per: 'par mois, HT', lead: 'Pour un établissement avec réservation en ligne.', cta: 'Rejoindre la liste d’attente', featured: true },
-        { name: 'Pro', price: '59 €', per: 'par mois, HT', lead: 'Avec recherche IA en texte libre pour vos clients, acomptes payés en ligne, API, webhooks et une équipe illimitée.', cta: 'Rejoindre la liste d’attente' },
+        { name: 'Démo', price: '0 €', per: 'gratuit', lead: 'Essayez avec votre propre établissement, sans e-mails aux clients.', points: ['Votre propre établissement : offres, forfaits, horaires', 'Widget de réservation et planning du jour à essayer', 'Reprise de vos contacts et réservations depuis CentralPlanner', 'Jusqu’à 30 réservations en ligne par mois et 4 ressources'], cta: 'Rejoindre la liste d’attente' },
+        { name: 'Basic', price: '39 €', per: 'par mois, HT', lead: 'Pour un établissement avec réservation en ligne.', points: ['Réservations, pistes et tables illimitées', 'Forfaits sur pistes et tables, réservés en une fois', 'Votre propre page de réservation, même sans site web', 'Acomptes par virement sur votre compte', 'Passage depuis CentralPlanner : contacts et réservations repris, vérifiés avant', 'Confirmations, rappels et une équipe jusqu’à 5 personnes'], cta: 'Rejoindre la liste d’attente', featured: true },
+        { name: 'Pro', price: '59 €', per: 'par mois, HT', lead: 'Pour les établissements qui encaissent les acomptes en ligne et connectent leurs autres outils.', points: ['Acomptes payés en ligne via Mollie, directement sur votre propre compte', 'Recherche IA en texte libre : vos clients écrivent leur souhait et reçoivent des offres réservables', 'API au format de CentralPlanner et webhooks', 'Équipe illimitée'], pointsHead: 'Tout ce qui est dans Basic, plus :', cta: 'Rejoindre la liste d’attente' },
       ],
       rows: [
         { group: 'Limites de l’offre' },

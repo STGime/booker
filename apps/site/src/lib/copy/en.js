@@ -358,9 +358,9 @@ export default {
       lead: 'A fixed monthly price per venue. No commission, no fee per booking, no fee per guest.',
       note: 'These are the planned prices for the start of early access. Venues on the waiting list get them confirmed before they pay anything.',
       plans: [
-        { name: 'Demo', price: '0 €', per: 'free', lead: 'Try it with your own venue, without emails to guests.', cta: 'Join the waiting list' },
-        { name: 'Basic', price: '39 €', per: 'per month, excl. VAT', lead: 'For one venue with online booking.', cta: 'Join the waiting list', featured: true },
-        { name: 'Pro', price: '59 €', per: 'per month, excl. VAT', lead: 'With AI free-text search for guests, deposits paid online, API, webhooks and an unlimited team.', cta: 'Join the waiting list' },
+        { name: 'Demo', price: '0 €', per: 'free', lead: 'Try it with your own venue, without emails to guests.', points: ['Your own venue: offers, packages, opening hours', 'Booking widget and day plan to try out', 'Import your contacts and bookings from CentralPlanner', 'Up to 30 online bookings a month and 4 resources'], cta: 'Join the waiting list' },
+        { name: 'Basic', price: '39 €', per: 'per month, excl. VAT', lead: 'For one venue with online booking.', points: ['Unlimited bookings, lanes and tables', 'Packages over lanes and tables, booked in one go', 'Your own booking page, also without a website', 'Deposits by bank transfer to your account', 'Switch from CentralPlanner: contacts and bookings imported, checked first', 'Confirmations, reminders and a team of up to 5'], cta: 'Join the waiting list', featured: true },
+        { name: 'Pro', price: '59 €', per: 'per month, excl. VAT', lead: 'For venues that take deposits online and connect their other tools.', points: ['Deposits paid online via Mollie, straight to your own account', 'AI free-text search: guests type their wish, get bookable offers', 'API in CentralPlanner’s format, and webhooks', 'Unlimited team'], pointsHead: 'Everything in Basic, plus:', cta: 'Join the waiting list' },
       ],
       rows: [
         { group: 'Plan limits' },

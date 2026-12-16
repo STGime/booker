@@ -23,6 +23,10 @@
           <h2>{plan.name}</h2>
           <p class="price"><strong>{plan.price}</strong> <span class="muted">{plan.per}</span></p>
           <p class="muted">{plan.lead}</p>
+          {#if plan.points?.length}
+            {#if plan.pointsHead}<p class="phead">{plan.pointsHead}</p>{/if}
+            <ul class="points">{#each plan.points as pt (pt)}<li>{pt}</li>{/each}</ul>
+          {/if}
           <a class="btn" class:primary={plan.featured} href={`${path('home', lang)}#waitlist`}>{plan.cta}</a>
         </div>
       {/each}
@@ -62,6 +66,10 @@
   .plan h2 { font-size: 1.3rem; }
   .price strong { font-size: 2.2rem; font-weight: 600; letter-spacing: -0.02em; }
   .plan .btn { margin-top: auto; align-self: flex-start; }
+  .phead { margin: 4px 0 8px; font-weight: 600; font-size: 0.95rem; }
+  .points { list-style: none; margin: 4px 0 28px; padding: 0; display: grid; gap: 10px; font-size: 0.95rem; line-height: 1.45; }
+  .points li { position: relative; padding-left: 26px; }
+  .points li::before { content: '✓'; position: absolute; left: 0; top: 0; color: var(--ok); font-weight: 700; }
   .compare th[scope='row'] { font-weight: 500; }
   .compare td { white-space: nowrap; text-align: center; }
   .compare th[scope='row'] { white-space: normal; }
