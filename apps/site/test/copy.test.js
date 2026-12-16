@@ -65,6 +65,19 @@ describe('help', () => {
     expect(parts('Click [[saveSettings]] now.', 'de')).toEqual([{ text: 'Click ' }, { label: 'Einstellungen speichern' }, { text: ' now.' }]);
     expect(parts('[[addResource|type=Bahn]]', 'de')).toEqual([{ label: 'Bahn hinzufügen' }]);
   });
+  it('every listed screenshot exists', async () => {
+    const { existsSync } = await import('node:fs');
+    const shots = (await import('../src/lib/help-shots.json')).default;
+    for (const [lang, guides] of Object.entries(shots)) {
+      for (const [id, steps] of Object.entries(guides)) {
+        expect(help.en.guides[id], id).toBeTruthy();
+        for (const n of steps) {
+          expect(n).toBeLessThanOrEqual(help.en.guides[id].steps.length);
+          expect(existsSync(new URL(`../static/help/${lang}/${id}-${n}.webp`, import.meta.url)), `${lang}/${id}-${n}`).toBe(true);
+        }
+      }
+    }
+  });
   it('has no leftover placeholders', () => {
     expect(JSON.stringify(help)).not.toMatch(/\$\{|\{N\}/);
   });

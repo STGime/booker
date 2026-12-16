@@ -2,6 +2,7 @@
 <script>
   import { path, HELP_GUIDES } from '#lib/site.js';
   import HelpText from '../components/HelpText.svelte';
+  import shots from '../help-shots.json';
 
   let { lang, c, id } = $props();
   const h = $derived(c.pages.help);
@@ -9,6 +10,10 @@
   // the next guide in the index's order
   const order = $derived(h.groups.flatMap((x) => x.ids));
   const next = $derived(order[order.indexOf(id) + 1]);
+  // the step's screenshot (scripts/help-shots.mjs), in this language or
+  // else English
+  const shotLang = $derived(shots[lang] ? lang : 'en');
+  const shot = (n) => (shots[shotLang]?.[id]?.includes(n) ? `/help/${shotLang}/${id}-${n}.webp` : '');
 </script>
 
 <article>
@@ -28,6 +33,7 @@
           <div>
             <h2>{st.h}</h2>
             <p><HelpText s={st.p} {lang} /></p>
+            {#if shot(i + 1)}<img class="shot" src={shot(i + 1)} alt={st.h} loading="lazy" decoding="async" />{/if}
           </div>
         </li>
       {/each}
@@ -59,6 +65,7 @@
   .n { width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 1.05rem; }
   .steps h2 { font-size: 1.2rem; margin: 5px 0 8px; }
   .steps p { margin: 0; font-size: 1.08rem; line-height: 1.75; }
+  .shot { display: block; max-width: 100%; height: auto; margin: 14px 0 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
   .tips { margin: 32px 0 0; padding: 20px 22px; background: var(--paper-2); border-radius: 8px; }
   .tips h2 { font-size: 1.05rem; margin: 0 0 10px; }
   .tips ul { margin: 0; padding-left: 20px; display: grid; gap: 10px; line-height: 1.7; }
