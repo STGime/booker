@@ -104,12 +104,12 @@ const en = {
       title: `Create an offer | ${B} help`,
       description: 'Create what guests book online: an offer with its durations, number of people, price and rules for changes.',
       h1: 'Create an offer',
-      intro: 'An offer is what guests choose in the widget, e.g. “Bowling” or “Minigolf”. Each offer uses one or more kinds of resources.',
+      intro: 'An offer is what guests choose in the widget, e.g. “Bowling” or “Minigolf”. Each offer includes one or more kinds of resources.',
       where: '[[tabSettings]] → [[offers]]',
       steps: [
         { h: 'Open the offers', p: 'Click [[tabSettings]] → [[offers]], then [[addOffer]].' },
         { h: 'Name it', p: 'Enter the name guests see, in each language, e.g. “Bowling”.' },
-        { h: 'Choose what it uses', p: 'Under [[parts]], pick the kind of resource, e.g. Bowling lane. A simple offer needs only one part.' },
+        { h: 'Choose what it includes', p: 'Under [[parts]], pick the kind of resource, e.g. Bowling lane. A simple offer needs only one part.' },
         { h: 'Set durations and people', p: '[[durations]]: which lengths guests can choose, e.g. 1, 2 and 3 hours. [[minGuests]] and [[maxGuests]]: e.g. 1 to 8 per lane.' },
         { h: 'Set the price', p: 'Either [[pricePerPerson]] or [[pricePerBooking]]. Prices by age and extras: see the guide “Prices, deposits and extras”.' },
         { h: 'Rules for changes', p: 'Under [[policy]]: until how many hours before guests may change ([[changeUntil]]) or cancel ([[cancelUntil]]) themselves.' },
@@ -120,7 +120,7 @@ const en = {
     packages: {
       title: `Packages: table and lanes in one booking | ${B} help`,
       description: 'Build a package like a kids’ party: a table and bowling lanes, booked by the guest in one go, with one confirmation.',
-      h1: 'Packages: several things in one booking',
+      h1: 'Packages: everything in one booking',
       intro: 'A kids’ party needs a table and two lanes. As a package, the guest books it in one go and gets one confirmation: no more five separate bookings.',
       where: '[[tabSettings]] → [[offers]] → [[parts]]',
       steps: [
@@ -385,12 +385,12 @@ const de = {
       title: `Ein Angebot anlegen | ${B} Hilfe`,
       description: 'Legen Sie an, was Gäste online buchen: ein Angebot mit Dauer, Personenzahl, Preis und Regeln für Änderungen.',
       h1: 'Ein Angebot anlegen',
-      intro: 'Ein Angebot ist das, was Gäste im Widget wählen, z. B. „Bowling“ oder „Minigolf“. Jedes Angebot nutzt eine oder mehrere Arten von Ressourcen.',
+      intro: 'Ein Angebot ist das, was Gäste im Widget wählen, z. B. „Bowling“ oder „Minigolf“. Jedes Angebot enthält eine oder mehrere Arten von Ressourcen.',
       where: '[[tabSettings]] → [[offers]]',
       steps: [
         { h: 'Angebote öffnen', p: 'Klicken Sie auf [[tabSettings]] → [[offers]], dann auf [[addOffer]].' },
         { h: 'Namen geben', p: 'Tragen Sie den Namen ein, den Gäste sehen, in jeder Sprache, z. B. „Bowling“.' },
-        { h: 'Wählen, was es nutzt', p: 'Unter [[parts]] wählen Sie die Art der Ressource, z. B. Bowlingbahn. Ein einfaches Angebot braucht nur einen Teil.' },
+        { h: 'Wählen, was es enthält', p: 'Unter [[parts]] wählen Sie die Art der Ressource, z. B. Bowlingbahn. Ein einfaches Angebot braucht nur einen Teil.' },
         { h: 'Dauer und Personen', p: '[[durations]]: welche Längen Gäste wählen können, z. B. 1, 2 und 3 Stunden. [[minGuests]] und [[maxGuests]]: z. B. 1 bis 8 pro Bahn.' },
         { h: 'Preis festlegen', p: 'Entweder [[pricePerPerson]] oder [[pricePerBooking]]. Preise nach Alter und Extras: siehe Anleitung „Preise, Anzahlungen und Extras“.' },
         { h: 'Regeln für Änderungen', p: 'Unter [[policy]]: bis wie viele Stunden vorher Gäste selbst ändern ([[changeUntil]]) oder stornieren ([[cancelUntil]]) dürfen.' },
@@ -401,7 +401,7 @@ const de = {
     packages: {
       title: `Pakete: Tisch und Bahnen in einer Buchung | ${B} Hilfe`,
       description: 'Ein Paket wie den Kindergeburtstag anlegen: Tisch und Bowlingbahnen, vom Gast in einem Schritt gebucht, mit einer Bestätigung.',
-      h1: 'Pakete: mehreres in einer Buchung',
+      h1: 'Pakete: alles in einer Buchung',
       intro: 'Ein Kindergeburtstag braucht einen Tisch und zwei Bahnen. Als Paket bucht der Gast alles in einem Schritt und bekommt eine Bestätigung: keine fünf Einzelbuchungen mehr.',
       where: '[[tabSettings]] → [[offers]] → [[parts]]',
       steps: [
@@ -667,12 +667,12 @@ const fr = {
       title: `Créer une offre | Aide ${B}`,
       description: `Créez ce que les clients réservent en ligne${N}: une offre avec durées, nombre de personnes, prix et règles de modification.`,
       h1: 'Créer une offre',
-      intro: `Une offre est ce que les clients choisissent dans le widget, par exemple «${N}Bowling${N}» ou «${N}Minigolf${N}». Chaque offre utilise un ou plusieurs genres de ressources.`,
+      intro: `Une offre est ce que les clients choisissent dans le widget, par exemple «${N}Bowling${N}» ou «${N}Minigolf${N}». Chaque offre comprend un ou plusieurs genres de ressources.`,
       where: '[[tabSettings]] → [[offers]]',
       steps: [
         { h: 'Ouvrir les offres', p: 'Cliquez sur [[tabSettings]] → [[offers]], puis sur [[addOffer]].' },
         { h: 'Lui donner un nom', p: `Saisissez le nom que voient les clients, dans chaque langue, par exemple «${N}Bowling${N}».` },
-        { h: 'Choisir ce qu’elle utilise', p: 'Sous [[parts]], choisissez le genre de ressource, par exemple Piste de bowling. Une offre simple n’a besoin que d’une partie.' },
+        { h: 'Choisir ce qu’elle comprend', p: 'Sous [[parts]], choisissez le genre de ressource, par exemple Piste de bowling. Une offre simple n’a besoin que d’une partie.' },
         { h: 'Durées et personnes', p: `[[durations]]${N}: les durées proposées, par exemple 1, 2 et 3 heures. [[minGuests]] et [[maxGuests]]${N}: par exemple 1 à 8 par piste.` },
         { h: 'Fixer le prix', p: `Soit [[pricePerPerson]], soit [[pricePerBooking]]. Prix selon l’âge et suppléments${N}: voir le guide «${N}Prix, acomptes et suppléments${N}».` },
         { h: 'Règles de modification', p: `Sous [[policy]]${N}: jusqu’à combien d’heures avant les clients peuvent modifier ([[changeUntil]]) ou annuler ([[cancelUntil]]) eux-mêmes.` },
@@ -683,7 +683,7 @@ const fr = {
     packages: {
       title: `Forfaits${N}: table et pistes en une réservation | Aide ${B}`,
       description: `Créez un forfait comme l’anniversaire d’enfant${N}: une table et des pistes, réservées en une fois avec une seule confirmation.`,
-      h1: `Forfaits${N}: plusieurs choses en une réservation`,
+      h1: `Forfaits${N}: tout en une réservation`,
       intro: `Un anniversaire d’enfant a besoin d’une table et de deux pistes. En forfait, le client réserve tout en une fois et reçoit une seule confirmation${N}: fini les cinq réservations séparées.`,
       where: '[[tabSettings]] → [[offers]] → [[parts]]',
       steps: [

@@ -106,12 +106,12 @@ async function main() {
     const up = (loc, sel) => loc.locator(`xpath=ancestor-or-self::${sel}[1]`);
 
     // shot: outline `hl`, picture the box around `area` (default: around hl)
-    async function shot(guide, step, { hl = [], area, pad = 24, maxH = 760 }) {
+    async function shot(guide, step, { hl = [], area, pad = 24, maxH = 760, top }) {
       if (process.env.ONLY && !process.env.ONLY.split(',').includes(guide)) return;
       const hls = [hl].flat().filter(Boolean);
       const areas = [area ?? hls].flat().filter(Boolean);
       try {
-        await (hls[0] || areas[0]).scrollIntoViewIfNeeded();
+        await (top || hls[0] || areas[0]).scrollIntoViewIfNeeded();
         await p.evaluate(() => window.scrollBy(0, -120));
         for (const h of hls) await h.evaluate((e) => e.classList.add('__hl'));
         // the save bar only where the step is about saving
@@ -119,11 +119,12 @@ async function main() {
         await p.evaluate((show) => document.querySelectorAll('.savebar').forEach((e) => (e.style.visibility = show ? '' : 'hidden')), aboutSave);
         await p.waitForTimeout(250);
         const boxes = [];
-        for (const a of areas) { const b = await a.boundingBox(); if (b) boxes.push(b); }
+        for (const a of areas) { if (!(await a.count())) continue; const b = await a.boundingBox(); if (b) boxes.push(b); }
         for (const h of hls) { const b = await h.boundingBox(); if (b) boxes.push({ x: b.x - 8, y: b.y - 8, width: b.width + 16, height: b.height + 16 }); }
         const vp = p.viewportSize();
         let x = Math.max(0, Math.min(...boxes.map((b) => b.x)) - pad);
         let y = Math.max(0, Math.min(...boxes.map((b) => b.y)) - pad);
+        if (top) { const t = await top.boundingBox(); if (t) y = Math.max(0, t.y - pad); }
         let x2 = Math.min(vp.width, Math.max(...boxes.map((b) => b.x + b.width)) + pad);
         let y2 = Math.min(vp.height, Math.max(...boxes.map((b) => b.y + b.height)) + pad);
         if (y2 - y > maxH) y2 = y + maxH;
@@ -259,7 +260,15 @@ async function main() {
     await shot('day-plan', 2, { hl: btn(T('newBooking')), area: [btn(T('newBooking')), p.locator('.timeline').first()], maxH: 560 });
     await btn(T('newBooking')).click();
     await p.waitForTimeout(700);
-    await shot('day-plan', 7, { hl: lbl(T('repeat'), p.locator('aside.panel')), area: p.locator('aside.panel'), maxH: 900 });
+    const rep = lbl(T('repeat'), p.locator('aside.panel'));
+    await rep.locator('select').selectOption({ index: 2 }).catch(() => {});
+    await p.waitForTimeout(500);
+    // the repeat settings: from "Repeat" down, whatever is above is cut
+    const repBox = rep.locator('xpath=..');
+    const endsBox = repBox.locator('xpath=following-sibling::div[1]');
+    await btn(T('checkDates'), p.locator('aside.panel')).click().catch(() => {});
+    await p.waitForTimeout(800);
+    await shot('day-plan', 7, { hl: [repBox, endsBox], area: [repBox, endsBox, p.locator('aside.panel ul.occ')], top: rep, pad: 30, maxH: 560 });
     await app('day');
     await bar('Wagner').click();
     await p.waitForTimeout(800);
@@ -293,17 +302,19 @@ async function main() {
     await shot('phone', 5, { hl: [qc.locator('form.ref'), p.locator('aside.panel dd.ref')], area: [qc, p.locator('aside.panel dl')], maxH: 900 });
 
     // guests
+    await p.setViewportSize({ width: 1280, height: 1000 });
     await app('day');
     await p.locator('[data-tour="guests"]').click();
     await p.waitForTimeout(1200);
     const search = p.getByPlaceholder(T('searchGuests')).first();
-    await shot('guests', 1, { hl: search, area: p.locator('main, .guests').first(), maxH: 520 });
+    await shot('guests', 1, { hl: search, area: [search, p.locator('table').first()], maxH: 520 });
     await search.fill('Wagner');
     await p.waitForTimeout(800);
     await p.getByText('Lena Wagner').first().click().catch(() => {});
     await p.waitForTimeout(800);
     await shot('guests', 2, { area: p.locator('.guest, .detail, aside').last(), maxH: 800 });
     await shot('guests', 3, { hl: lbl(T('guestNote')).or(text(T('guestNote'))).first(), pad: 60 });
+    await p.setViewportSize({ width: 960, height: 1000 });
     await settings('widget');
     await shot('guests', 4, { hl: lbl(T('newsletterOn'), nl), area: nl });
 
@@ -334,7 +345,16 @@ async function main() {
   }
   await browser.close();
   for (const l of LANGS) for (const g of Object.keys(manifest[l])) manifest[l][g].sort((a, b) => a - b);
-  writeFileSync(join(repo, 'apps/site/src/lib/help-shots.json'), JSON.stringify(manifest, null, 1) + '\n');
+  // ONLY=a,b redoes some guides: keep the others' pictures in the list
+  const mf = join(repo, 'apps/site/src/lib/help-shots.json');
+  if (process.env.ONLY) {
+    const old = JSON.parse(readFileSync(mf, 'utf8'));
+    const only = process.env.ONLY.split(',');
+    for (const l of Object.keys(old)) {
+      for (const g of Object.keys(old[l])) if (!only.includes(g)) (manifest[l] ||= {})[g] = old[l][g];
+    }
+  }
+  writeFileSync(mf, JSON.stringify(manifest, null, 1) + '\n');
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
