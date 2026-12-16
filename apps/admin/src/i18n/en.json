@@ -442,7 +442,7 @@
   "emailStatus_sent": "sent",
   "emailStatus_failed": "failed",
   "emailStatus_pending": "sending",
-  "emailSendAgain": "Send again:",
+  "emailResendTitle": "Send again",
   "emailResent": "Sent.",
   "err_email_off": "This email is switched off in the settings.",
   "err_email_failed": "The email could not be sent.",
