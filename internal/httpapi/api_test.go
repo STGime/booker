@@ -10,6 +10,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -1166,5 +1167,35 @@ func TestQuickCheckSaysPast(t *testing.T) {
 	}
 	if _, ok := raw["past"]; !ok {
 		t.Fatalf("no past field: %v", raw)
+	}
+}
+
+// "I have a question about E6EAE1E4": staff find the booking by the
+// reference in the guest's email, cancelled ones too.
+func TestFindBookingByReference(t *testing.T) {
+	ts, svc := server(t)
+	body := map[string]any{"offer": "bowling", "guests": 4, "date": "2026-12-05", "duration": 60,
+		"start": time.Date(2026, 12, 5, 16, 0, 0, 0, berlin), "name": "Stefan", "email": "stefan@example.com"}
+	var b httpapi.GuestBooking
+	if code := call(t, "POST", ts.URL+v+"/bookings", "", body, &b); code != 201 {
+		t.Fatalf("book: %d", code)
+	}
+	if _, err := svc.Cancel(context.Background(), b.ID); err != nil {
+		t.Fatal(err)
+	}
+	ref := booking.Reference(b.ID)
+	var page booking.BookingPage
+	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/bookings?ref="+url.QueryEscape(" #"+strings.ToLower(ref)), "secret", nil, &page); code != 200 ||
+		len(page.Bookings) != 1 || page.Bookings[0].ID != b.ID || page.Bookings[0].Status != store.Cancelled || page.Bookings[0].ManageToken != "" {
+		t.Fatalf("%d %+v", code, page)
+	}
+	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/bookings?ref=ZZZZ0000", "secret", nil, &page); code != 200 || len(page.Bookings) != 0 {
+		t.Fatalf("unknown: %d %+v", code, page)
+	}
+	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/bookings?ref=x*", "secret", nil, nil); code != 400 {
+		t.Fatalf("invalid: %d", code)
+	}
+	if code := call(t, "GET", ts.URL+"/v1/admin/venues/schwarzlicht-insel/bookings?ref="+ref, "", nil, nil); code != 401 {
+		t.Fatalf("anonymous: %d", code)
 	}
 }

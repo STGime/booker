@@ -1427,5 +1427,11 @@
   "bookingPagePrivacy": "Politique de confidentialité",
   "bookingPagePrivacyHint": "Comment vous traitez les données des clients issues des réservations (RGPD). Elle figure en bas de la page. Collez votre politique existante ou demandez à votre conseiller.",
   "cfg_booking_page_imprint": "Les mentions légales peuvent comporter au plus {max} caractères.",
-  "cfg_booking_page_privacy": "La politique de confidentialité peut comporter au plus {max} caractères."
+  "cfg_booking_page_privacy": "La politique de confidentialité peut comporter au plus {max} caractères.",
+  "bookingRef": "N° de réservation",
+  "qcRefLabel": "N° de réservation",
+  "qcRefOpen": "Ouvrir",
+  "qcRefNone": "Aucune réservation portant le numéro {ref}.",
+  "qcRefInvalid": "Un numéro de réservation se compose de lettres et de chiffres, par exemple E6EAE1E4.",
+  "qcRefMany": "Plusieurs réservations commencent par {ref} :"
 }

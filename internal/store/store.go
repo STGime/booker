@@ -178,6 +178,10 @@ type Store interface {
 	BookingsCreated(ctx context.Context, from, to time.Time) ([]Booking, error)
 	// GuestBookings lists every booking of a guest (any date, any status).
 	GuestBookings(ctx context.Context, venueID, guestKey string) ([]Booking, error)
+	// BookingsByIDPrefix: a venue's bookings whose id starts with prefix
+	// (4–24 lowercase letters and digits; anything else matches nothing),
+	// any status, by id. Booking references are the start of the id.
+	BookingsByIDPrefix(ctx context.Context, venueID, prefix string) ([]Booking, error)
 	// SeriesBookings lists all occurrences of a recurring booking.
 	SeriesBookings(ctx context.Context, venueID, seriesID string) ([]Booking, error)
 
@@ -980,4 +984,17 @@ type MollieLink struct {
 	ConnectedAt  time.Time  `json:"connected_at"`
 	ConnectedBy  string     `json:"connected_by"`
 	FailedAt     *time.Time `json:"failed_at,omitempty"`
+}
+
+// IDPrefixOK: a prefix to search ids by: 4–24 lowercase letters and digits.
+func IDPrefixOK(p string) bool {
+	if len(p) < 4 || len(p) > 24 {
+		return false
+	}
+	for _, r := range p {
+		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return true
 }

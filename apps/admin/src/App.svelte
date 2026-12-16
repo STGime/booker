@@ -1,5 +1,7 @@
 <script>
+  import { tick } from 'svelte';
   import { ask } from './lib/dialog.svelte.js';
+  import { reference } from './lib/reference.js';
   import { locale, numDate, browserLang, sitePath } from './lib/lang.js';
   import { adminClient, ApiError } from './lib/api.js';
   import { t as translate, languages } from './lib/i18n.js';
@@ -378,6 +380,18 @@
     }, 300);
     return () => clearTimeout(timer);
   });
+
+  // A booking found by its reference (quick check): its day, then its
+  // details. Cancelled bookings aren't in the day plan: their details open
+  // on their own.
+  async function openBooking(bk) {
+    tab = 'day';
+    date = bk.date;
+    await load();
+    await tick();
+    const bar = barList.find((x) => x.kind === 'booking' && x.booking.id === bk.id);
+    openBar(bar || { kind: 'booking', id: bk.id, resourceId: '', booking: bk });
+  }
 
   // Book from the quick check: open that day and the new booking with the
   // offer, party, time and resources filled in.
@@ -846,7 +860,7 @@
     {/if}
   </div>{/if}
   {#if me && connected && !creating && !closed && venue && ['day', 'guests'].includes(tab)}
-    {#key venueId}<QuickCheck client={c} {venue} {t} {lang} {tz} {fmt} today={todayIn(tz)} {dateLabels} {canBook} {errText} onbook={bookFromCheck} onresult={(r) => (qc = r)} />{/key}
+    {#key venueId}<QuickCheck client={c} {venue} {t} {lang} {tz} {fmt} today={todayIn(tz)} {dateLabels} {canBook} {errText} onbook={bookFromCheck} onopen={openBooking} onresult={(r) => (qc = r)} />{/key}
   {/if}
   {#if me && connected && !creating && !closed && tab === 'day'}
     <WeekStrip client={c} {date} {lang} today={todayIn(tz)} {t} version={loadVersion} onpick={(d) => { date = d; load(); }} />
@@ -1190,6 +1204,7 @@
           <h2>{bk.name}</h2>
           <p class="pill {bk.status} {bk.stage || ''}">{t(`status_${shownStatus(bk)}`)}</p>{#if bk.series_id} <p class="pill">{t('partOfSeries')}</p>{/if}
           <dl>
+            <dt>{t('bookingRef')}</dt><dd class="ref">{reference(bk.id)}</dd>
             <dt>{t('offer')}</dt><dd>{name(offer?.name)}</dd>
             <dt>{t('guests')}</dt><dd>{bk.guests}</dd>
             <dt>{t('start')}</dt><dd>{tf(minuteOf(bk.start_at, tz, date))}–{tf(minuteOf(bk.end_at, tz, date))}</dd>
@@ -1198,7 +1213,7 @@
             {#if bk.email}<dt>{t('email')}</dt><dd><a href="mailto:{bk.email}">{bk.email}</a></dd>{/if}
             {#if bk.notes}<dt>{t('notes')}</dt><dd>{bk.notes}</dd>{/if}
             {#each bookingFields.filter((f) => bk.fields?.[f.id]) as f (f.id)}<dt>{name(f.name)}</dt><dd>{fieldText(f, bk.fields[f.id])}</dd>{/each}
-            <dt>{t('price')}</dt><dd>{money(bk.price)}{#if bk.deposit} · {t('deposit')} {money(bk.deposit)}{/if}</dd>
+            <dt>{t('price')}</dt><dd>{money(bk.price)}{#if bk.deposit}{' · '}{t('deposit')} {money(bk.deposit)}{/if}</dd>
             {#if bk.refund_due}<dt>{t('refundDue')}</dt><dd>{money(bk.refund_due)}</dd>{/if}
             {#if bk.lines?.length}
               <dt>{t('lines')}</dt>
@@ -1495,4 +1510,5 @@
   .paywall-msgs { max-width: 760px; margin: 24px auto; }
   .testing { max-width: 560px; margin: 48px auto; display: flex; flex-direction: column; gap: 12px; }
   .testing .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  dd.ref { font-family: var(--mono); letter-spacing: 0.04em; user-select: all; }
 </style>

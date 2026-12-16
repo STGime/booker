@@ -63,6 +63,8 @@ export function adminClient(base, venue, token, fetchImpl = globalThis.fetch.bin
     validate: (cfg) => req('POST', `${v}/config/validate`, cfg),
     saveConfig: (cfg, force = false) => req('PUT', `${v}/config${force ? '?force=1' : ''}`, cfg),
     day: (date) => req('GET', `${v}/day?date=${encodeURIComponent(date)}`),
+    // bookings with a reference from the emails ("E6EAE1E4"), any date and status
+    byReference: (ref) => req('GET', `${v}/bookings?ref=${encodeURIComponent(ref)}`).then((p) => p.bookings),
     check: (q) => req('GET', `${v}/check?${new URLSearchParams(q)}`),
     load: (from, to) => req('GET', `${v}/load?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
     book: (body, notify) => req('POST', `${v}/bookings${qs({ notify: mail(notify) })}`, body),

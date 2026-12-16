@@ -3328,6 +3328,15 @@
        "type": "string"
       },
       "description": "nextCursor of the previous page"
+     },
+     {
+      "name": "ref",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string"
+      },
+      "description": "a booking reference from the emails (e.g. E6EAE1E4; spaces, '-' and '#' ignored): the bookings with it, any date and status; the other parameters are ignored. 400 when it can't be a reference"
      }
     ],
     "security": [
