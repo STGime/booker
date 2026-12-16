@@ -50,6 +50,7 @@
         <li><a href={p('why')}>{c.nav.why}</a></li>
         <li><a href={p('pricing')}>{c.nav.pricing}</a></li>
         <li><a href={p('eu')}>{c.nav.eu}</a></li>
+        <li><a href={p('help')}>{c.pages.help.h1}</a></li>
         <li><a href="/v1/docs">{c.footer.docs}</a></li>
       </ul>
     </div>

@@ -3,7 +3,7 @@
   import { ask } from './lib/dialog.svelte.js';
   import { reference } from './lib/reference.js';
   import { depositState } from './lib/deposit.js';
-  import { locale, numDate, browserLang, sitePath } from './lib/lang.js';
+  import { locale, numDate, browserLang, sitePath, helpPath } from './lib/lang.js';
   import { adminClient, ApiError } from './lib/api.js';
   import { t as translate, languages } from './lib/i18n.js';
   import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget, todayIn, earliestStart, freeByHour } from './lib/timeline.js';
@@ -853,6 +853,7 @@
     </label>
     {#if me}
       {#if connected && !me.dev && !me.demo}<AppMenu client={c} venue={venueId} {lang} {t} />{/if}
+      <a class="helplink" href={helpPath(lang)} target="_blank" rel="noopener">{t('helpLink')}</a>
       <span class="who" title={me.user.email || t('developer')}>{me.user.email || t('developer')}</span>
       <button class="signout" onclick={signOut}>{t('signOut')}</button>
     {/if}
@@ -1407,6 +1408,8 @@
   :global(h1), :global(h2), :global(h3) { letter-spacing: -0.01em; font-weight: 600; }
   .who { font-size: 0.8rem; color: var(--muted); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .signout { font-size: 0.8rem; }
+  .helplink { font-size: 0.85rem; font-weight: 600; color: var(--primary-ink); text-decoration: none; padding: 6px 4px; }
+  .helplink:hover { text-decoration: underline; }
   .ico { display: none; }
   .connect { max-width: 400px; margin: 64px auto 0; display: flex; flex-direction: column; gap: 10px; background: var(--card); border: 1px solid var(--line); padding: 26px 28px; border-radius: 14px; }
   .connect label, .panel label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
@@ -1471,7 +1474,7 @@
     .nav button { padding: 7px 9px; }
     .nav :global(.di-input) { width: 100%; min-width: 0; }
     .actions { order: 3; margin-left: 0; }
-    .lang, .who, .signout { order: 4; }
+    .lang, .who, .signout, .helplink { order: 4; }
     .who { display: none; }
     .lang { margin-left: auto; }
     .head, .row { grid-template-columns: 64px 1fr; min-width: 720px; }

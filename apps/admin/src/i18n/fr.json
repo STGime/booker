@@ -1442,5 +1442,6 @@
   "depOpenUntilDate": "Acompte en attente jusqu’au {when}",
   "depOpenUntilTime": "Acompte en attente jusqu’à {when}",
   "proMollie": "Les acomptes payés en ligne via Mollie sont inclus dans l’offre Pro. Avec votre offre, les clients paient les acomptes par virement ou sur place.",
-  "proMollieConnected": "Votre compte Mollie est connecté, mais les acomptes payés en ligne sont inclus dans l’offre Pro. D’ici là, les clients paient par virement ou sur place."
+  "proMollieConnected": "Votre compte Mollie est connecté, mais les acomptes payés en ligne sont inclus dans l’offre Pro. D’ici là, les clients paient par virement ou sur place.",
+  "helpLink": "Aide"
 }

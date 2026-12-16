@@ -1442,5 +1442,6 @@
   "depOpenUntilDate": "Deposit open until {when}",
   "depOpenUntilTime": "Deposit open until {when}",
   "proMollie": "Deposits paid online via Mollie are part of Pro. On your plan, guests pay deposits by bank transfer or on site.",
-  "proMollieConnected": "Your Mollie account is connected, but deposits paid online are part of Pro. Until then, guests pay by bank transfer or on site."
+  "proMollieConnected": "Your Mollie account is connected, but deposits paid online are part of Pro. Until then, guests pay by bank transfer or on site.",
+  "helpLink": "Help"
 }

@@ -1442,5 +1442,6 @@
   "depOpenUntilDate": "Anzahlung offen bis {when}",
   "depOpenUntilTime": "Anzahlung offen bis {when}",
   "proMollie": "Anzahlungen online über Mollie sind im Pro-Tarif enthalten. In eurem Tarif zahlen Gäste Anzahlungen per Überweisung oder vor Ort.",
-  "proMollieConnected": "Euer Mollie-Konto ist verbunden, aber Anzahlungen online sind im Pro-Tarif enthalten. Bis dahin zahlen Gäste per Überweisung oder vor Ort."
+  "proMollieConnected": "Euer Mollie-Konto ist verbunden, aber Anzahlungen online sind im Pro-Tarif enthalten. Bis dahin zahlen Gäste per Überweisung oder vor Ort.",
+  "helpLink": "Hilfe"
 }

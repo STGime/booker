@@ -3,6 +3,9 @@ import en from '../src/lib/copy/en.js';
 import de from '../src/lib/copy/de.js';
 import fr from '../src/lib/copy/fr.js';
 import { legal } from '../src/lib/legal.js';
+import { copy } from '../src/lib/copy/index.js';
+import { help, labelKeys, ADMIN_LABELS, parts } from '../src/lib/help.js';
+import { HELP_GUIDES } from '../src/lib/site.js';
 import { PAGES, LANGS, pageOf, sitemap, robots, path } from '../src/lib/site.js';
 import { llmsTxt, llmsFull } from '../src/lib/llms.js';
 
@@ -31,7 +34,7 @@ describe('copy', () => {
   });
   it('every page has words, a title of at most 72 and a description of 70 to 160 characters', () => {
     for (const lang of LANGS) {
-      const c = { en, de, fr }[lang];
+      const c = copy[lang];
       for (const p of PAGES) {
         const m = p.key === 'confirm' ? c.confirm : c.pages[p.key];
         expect(m, `${lang} ${p.key}`).toBeTruthy();
@@ -41,6 +44,29 @@ describe('copy', () => {
         expect(m.description.length, `${lang} ${p.key} description`).toBeGreaterThan(70);
       }
     }
+  });
+});
+
+describe('help', () => {
+  it('German and French have the English shape, and every guide is listed once', () => {
+    expect(shape(help.de)).toEqual(shape(help.en));
+    expect(shape(help.fr)).toEqual(shape(help.en));
+    const ids = HELP_GUIDES.map((g) => g.id);
+    expect(Object.keys(help.en.guides).sort()).toEqual([...ids].sort());
+    expect(help.en.index.groups.flatMap((g) => g.ids).sort()).toEqual([...ids].sort());
+  });
+  it('names only buttons and tabs the app has, in every language', () => {
+    const texts = (h) => JSON.stringify(h).match(/\[\[[^\]]*\]\]/g) || [];
+    for (const lang of ['en', 'de', 'fr']) {
+      for (const m of texts(help[lang])) {
+        for (const k of labelKeys(m)) expect(ADMIN_LABELS[lang][k], `${lang}: ${k}`).toBeTruthy();
+      }
+    }
+    expect(parts('Click [[saveSettings]] now.', 'de')).toEqual([{ text: 'Click ' }, { label: 'Einstellungen speichern' }, { text: ' now.' }]);
+    expect(parts('[[addResource|type=Bahn]]', 'de')).toEqual([{ label: 'Bahn hinzufügen' }]);
+  });
+  it('has no leftover placeholders', () => {
+    expect(JSON.stringify(help)).not.toMatch(/\$\{|\{N\}/);
   });
 });
 

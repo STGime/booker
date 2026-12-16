@@ -28,3 +28,6 @@ export const sitePath = (lang) => (lang !== 'en' && LANGS.includes(lang) ? `/${l
 
 // pricingPath: the website's pricing page in a language (apps/site site.js).
 export const pricingPath = (lang) => ({ de: '/de/preise', fr: '/fr/tarifs' })[LANGS.includes(lang) ? lang : 'en'] || '/pricing';
+
+// helpPath: the website's help guides in a language (apps/site site.js).
+export const helpPath = (lang) => ({ de: '/de/hilfe', fr: '/fr/aide' })[LANGS.includes(lang) ? lang : 'en'] || '/help';
