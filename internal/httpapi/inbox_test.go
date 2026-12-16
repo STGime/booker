@@ -89,7 +89,7 @@ func TestInboxAPI(t *testing.T) {
 		t.Fatalf("answer: %d %+v", code, d)
 	}
 	api.WaitEmails()
-	if m := capt.To("owner@x.test"); len(m) != 1 || m[0].Subject != "Widget" || !strings.Contains(m[0].Text, "Einstellungen → Widget") ||
+	if m := capt.To("owner@x.test"); len(m) != 1 || m[0].Subject != "Re: Widget" || !strings.Contains(m[0].Text, "Einstellungen → Widget") ||
 		!strings.Contains(m[0].Text, "?venue="+v+"#messages") || strings.Contains(m[0].Text, "intern") {
 		t.Fatalf("to the venue: %v", subjects(capt.Sent()))
 	}

@@ -154,7 +154,7 @@ func (a *API) platformStartThread(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !t.Announcement || in.Email {
-		a.tellVenues(ctx, t, strings.TrimSpace(in.Body))
+		a.tellVenues(ctx, t, strings.TrimSpace(in.Body), false)
 	}
 	a.platformThread(w, r, t.ID)
 }
@@ -189,7 +189,7 @@ func (a *API) platformReply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !in.Internal {
-		a.tellVenues(r.Context(), t, strings.TrimSpace(in.Body))
+		a.tellVenues(r.Context(), t, strings.TrimSpace(in.Body), true)
 	}
 	a.platformReadThread(w, r)
 }
@@ -273,8 +273,9 @@ func (a *API) tellPlatform(ctx context.Context, t store.Thread, body string) {
 }
 
 // tellVenues: the platform wrote; the venue's admins (an announcement:
-// every venue's) get an email with a link to the thread.
-func (a *API) tellVenues(ctx context.Context, t store.Thread, body string) {
+// every venue's) get an email with a link to the thread. An answer to the
+// venue's own message says so in the subject ("Re: …"), so it isn't missed.
+func (a *API) tellVenues(ctx context.Context, t store.Thread, body string, answer bool) {
 	ids := []string{t.VenueID}
 	if t.Announcement {
 		all, err := a.svc.Store.VenueIDs(ctx)
@@ -296,7 +297,11 @@ func (a *API) tellVenues(ctx context.Context, t store.Thread, body string) {
 			continue
 		}
 		v := e.Venue()
-		d := notify.PlatformData{Venue: v.Name, Subject: t.Subject, Message: body, Loc: e.Location(), Path: "?venue=" + id + "#messages"}
+		subject := t.Subject
+		if answer {
+			subject = "Re: " + subject
+		}
+		d := notify.PlatformData{Venue: v.Name, Subject: subject, Message: body, Loc: e.Location(), Path: "?venue=" + id + "#messages"}
 		for _, m := range ms {
 			if m.Role == booking.RoleAdmin {
 				a.sendPlatform(ctx, "platform_inbox_message", v.DefaultLang, m.Email, id, d)

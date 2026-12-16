@@ -208,14 +208,14 @@ func (n *Notifier) RenderPlatform(ts map[string]engine.EmailTemplate, kind, lang
 				link += sep + strings.TrimPrefix(d.Path, "?")
 			}
 			txt = append(txt, button+": "+link)
-			htm = append(htm, fmt.Sprintf(`<p style="margin:0 0 18px"><a href="%s" style="display:inline-block;background:%s;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">%s</a></p>`,
+			htm = append(htm, fmt.Sprintf(`<p style="margin:0 0 18px"><a href="%s" style="display:inline-block;background:%s;color:#ffffff;padding:11px 20px;border-radius:8px;text-decoration:none;font-weight:600">%s</a></p>`,
 				html.EscapeString(link), primary, html.EscapeString(button)))
 			continue
 		case "{message}":
 			// the message keeps its own paragraphs
 			for _, mp := range paragraphs(d.Message) {
 				txt = append(txt, mp)
-				htm = append(htm, `<p style="margin:0 0 18px">`+strings.ReplaceAll(html.EscapeString(mp), "\n", "<br>")+`</p>`)
+				htm = append(htm, `<p style="margin:0 0 18px;padding:2px 0 2px 14px;border-left:3px solid #dedad1">`+strings.ReplaceAll(html.EscapeString(mp), "\n", "<br>")+`</p>`)
 			}
 			continue
 		}
@@ -228,14 +228,22 @@ func (n *Notifier) RenderPlatform(ts map[string]engine.EmailTemplate, kind, lang
 	}
 	footer := strings.ReplaceAll(l["platform_footer"], "{brand}", br.Name)
 	txt = append(txt, "--\n"+footer)
+	// the website's look: warm paper, a white card with a fine line, the
+	// logo mark (violet square, yellow offset) and the name in ink, dark
+	// text; violet only for the button
+	accent := br.Colors["accent"]
+	if accent == "" {
+		accent = "#ffd23f"
+	}
 	page := fmt.Sprintf(`<!doctype html><html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title></head>`+
-		`<body style="margin:0;padding:0;background:#f4f3f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">`+
-		`<table role="presentation" width="100%%" style="border-collapse:collapse"><tr><td align="center" style="padding:24px 12px">`+
-		`<table role="presentation" width="100%%" style="max-width:560px;border-collapse:separate;background:#ffffff;border-radius:12px;overflow:hidden">`+
-		`<tr><td style="background:%s;color:#ffffff;padding:20px 28px;font-size:20px;font-weight:700">%s</td></tr>`+
-		`<tr><td style="padding:28px;color:#16151a;font-size:15px;line-height:1.55">%s</td></tr></table>`+
-		`<p style="color:#8a8794;font-size:12px;margin:16px 0 0">%s</p></td></tr></table></body></html>`,
-		lang, html.EscapeString(subject), primary, html.EscapeString(br.Name), strings.Join(htm, ""), html.EscapeString(footer))
+		`<body style="margin:0;padding:0;background:#faf9f6;font-family:'IBM Plex Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">`+
+		`<table role="presentation" width="100%%" style="border-collapse:collapse"><tr><td align="center" style="padding:32px 12px">`+
+		`<table role="presentation" width="100%%" style="max-width:560px;border-collapse:separate;background:#ffffff;border:1px solid #dedad1;border-radius:8px">`+
+		`<tr><td style="padding:22px 28px 18px;border-bottom:1px solid #dedad1;color:#1c1b22;font-size:19px;font-weight:700;letter-spacing:-0.01em">`+
+		`<span style="display:inline-block;width:13px;height:13px;background:%s;border-radius:3px;box-shadow:4px 4px 0 %s;margin:0 14px 0 0;vertical-align:-1px"></span>%s</td></tr>`+
+		`<tr><td style="padding:26px 28px 10px;color:#1c1b22;font-size:15px;line-height:1.6">%s</td></tr></table>`+
+		`<p style="color:#5c5a66;font-size:12px;margin:16px 0 0">%s</p></td></tr></table></body></html>`,
+		lang, html.EscapeString(subject), primary, accent, html.EscapeString(br.Name), strings.Join(htm, ""), html.EscapeString(footer))
 	return Rendered{Subject: subject, HTML: page, Text: strings.Join(txt, "\n\n") + "\n"}
 }
 
