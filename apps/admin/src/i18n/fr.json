@@ -1138,7 +1138,7 @@
   "paywallVat": "Mensuel, résiliable à tout moment. Facturé par Eurobase OÜ (Estonie), non immatriculée à la TVA : aucune TVA n'est ajoutée.",
   "perMonth": "par mois",
   "tierLead_basic": "Réservation en ligne, planning et clients, pour une équipe de 5 personnes maximum.",
-  "tierLead_pro": "Avec recherche IA, API et davantage de membres d'équipe.",
+  "tierLead_pro": "Avec recherche IA, acomptes payés en ligne, API et davantage de membres d'équipe.",
   "paywallData": "Récupérer vos données",
   "paywallDataHint": "Téléchargez vos réservations ici. Les demandes des clients concernant leurs données (export ou effacement) et les sauvegardes fonctionnent toujours via l'API ; écrivez-nous si vous avez besoin d'aide.",
   "email_kind_platform_payment_failed": "Échec du paiement",
@@ -1440,5 +1440,7 @@
   "depLate": "Acompte en retard depuis le {date}",
   "depRefund": "Remboursement en attente : {amount}",
   "depOpenUntilDate": "Acompte en attente jusqu’au {when}",
-  "depOpenUntilTime": "Acompte en attente jusqu’à {when}"
+  "depOpenUntilTime": "Acompte en attente jusqu’à {when}",
+  "proMollie": "Les acomptes payés en ligne via Mollie sont inclus dans l’offre Pro. Avec votre offre, les clients paient les acomptes par virement ou sur place.",
+  "proMollieConnected": "Votre compte Mollie est connecté, mais les acomptes payés en ligne sont inclus dans l’offre Pro. D’ici là, les clients paient par virement ou sur place."
 }

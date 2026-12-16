@@ -360,7 +360,7 @@ export default {
       plans: [
         { name: 'Demo', price: '0 €', per: 'kostenlos', lead: 'Mit Ihrem eigenen Betrieb ausprobieren, ohne E-Mails an Gäste.', cta: 'Auf die Warteliste' },
         { name: 'Basic', price: '39 €', per: 'pro Monat, zzgl. MwSt.', lead: 'Für einen Betrieb mit Onlinebuchung.', cta: 'Auf die Warteliste', featured: true },
-        { name: 'Pro', price: '59 €', per: 'pro Monat, zzgl. MwSt.', lead: 'Mit KI-Freitextsuche für Gäste, API, Webhooks und unbegrenztem Team.', cta: 'Auf die Warteliste' },
+        { name: 'Pro', price: '59 €', per: 'pro Monat, zzgl. MwSt.', lead: 'Mit KI-Freitextsuche für Gäste, Online-Anzahlungen, API, Webhooks und unbegrenztem Team.', cta: 'Auf die Warteliste' },
       ],
       rows: [
         { group: 'Umfang' },
@@ -382,7 +382,8 @@ export default {
         { label: 'Gäste ändern und stornieren über ihren Link', values: [true, true, true] },
         { label: 'Newsletter-Abonnenten sammeln (Double-Opt-in), als CSV für Ihr Newsletter-Tool exportieren', values: [false, true, true] },
         { label: 'KI-Freitextsuche (Mistral, EU): Gäste schreiben ihren Wunsch und bekommen buchbare Angebote', values: [false, false, true] },
-        { label: 'Anzahlungen über Mollie (auf Ihr eigenes Konto)', values: [false, 'bald', 'bald'] },
+        { label: 'Anzahlungen per Überweisung (Ihre IBAN in der Bestätigung)', values: [true, true, true] },
+        { label: 'Anzahlungen online über Mollie (Karte, Apple Pay, Google Pay …, auf Ihr eigenes Konto)', values: [false, false, true] },
         { group: 'An der Theke und am Telefon' },
         { label: 'Tagesplan: buchen per Klick, verschieben per Ziehen', values: [true, true, true] },
         { label: 'Schnellcheck für Anrufe („Passen 8 am Samstag um 18:00?“)', values: [true, true, true] },
@@ -410,7 +411,7 @@ export default {
       ],
       faq: [
         { q: 'Gibt es eine Mindestlaufzeit?', a: 'Basic und Pro laufen monatlich. Jährliche Zahlung wird es mit zwei Monaten gratis geben.' },
-        { q: 'Was passiert mit Anzahlungen?', a: 'Sobald Zahlungen live sind, gehen Anzahlungen direkt auf Ihr eigenes Mollie-Konto. Wir halten nie Ihr Geld und nehmen keinen Anteil.' },
+        { q: 'Was passiert mit Anzahlungen?', a: 'In jedem Tarif können Gäste Anzahlungen per Überweisung auf Ihr Konto zahlen. Mit Pro zahlen sie online, und das Geld geht direkt auf Ihr eigenes Mollie-Konto. Wir halten nie Ihr Geld und nehmen keinen Anteil.' },
         { q: 'Mehr als ein Betrieb?', a: 'Jeder Betrieb hat seinen eigenen Tarif. Mehrere Betriebe können ein Team-Konto teilen.' },
       ],
     },
@@ -424,7 +425,7 @@ export default {
         ['Datenbank, Dateien, Anmeldung, Sicherungen', 'Eurobase (unsere eigene Plattform)', 'Scaleway, Paris, Frankreich'],
         ['Server für App, Widget und API', 'Scaleway Serverless Containers', 'Paris, Frankreich'],
         ['KI-Freitextsuche', 'Modell von Mistral AI, betrieben von Scaleway', 'Frankreich'],
-        ['Anzahlungen (bald)', 'Mollie, auf Ihr eigenes Konto', 'Niederlande'],
+        ['Anzahlungen online (Pro)', 'Mollie, auf Ihr eigenes Konto', 'Niederlande'],
         ['E-Mails an Gäste und Teams', 'vorerst Resend', 'USA; Umzug zu einem EU-Anbieter vor dem Start'],
       ],
       points: [
@@ -490,7 +491,7 @@ export default {
         'Gebaut für Betriebe mit Bahnen, Parcours, Tischen und Räumen: Startraster pro Ressource, Pakete über mehrere Ressourcen.',
         'Ein Tagesplan für Laufkundschaft und Telefonbuchungen an der Theke.',
         'Offene API mit Zugriffsstufen im Pro-Tarif, nicht erst auf Anfrage.',
-        'Anzahlungen gehen, sobald live, direkt auf Ihr eigenes Mollie-Konto, oder per Überweisung auf Ihr Konto.',
+        'Anzahlungen gehen per Überweisung auf Ihr Konto oder, mit Pro, online direkt auf Ihr eigenes Mollie-Konto.',
       ],
       switchTitle: 'Wechseln',
       switchText: 'Sagen Sie uns bei der Anmeldung zur Warteliste, welches System Sie heute nutzen. Wir helfen beim Einrichten Ihrer Angebote und beim Umzug Ihrer kommenden Buchungen.',
@@ -553,13 +554,13 @@ export default {
     },
     'for-party': {
       title: `Buchungssystem für Partylocations und Kindergeburtstage | ${B}`,
-      description: `Onlinebuchung für Partyräume und Kindergeburtstags-Pakete: Räume stundenweise, Pakete mit Aktivitäten, Anzahlungen auf Ihr eigenes Konto (bald).`,
+      description: `Onlinebuchung für Partyräume und Kindergeburtstags-Pakete: Räume stundenweise, Pakete mit Aktivitäten, Anzahlungen auf Ihr eigenes Konto.`,
       h1: 'Buchungssoftware für Partylocations und Kindergeburtstage',
       lead: 'Räume stundenweise, Geburtstagspakete mit Aktivität und Essen, Eltern, die abends buchen wollen: online, mit dem Preis vor der Buchung.',
       points: [
         { h: 'Räume und Pakete', p: 'Ein Raum für drei Stunden mit einer Aktivität in der Mitte: eine Buchung.' },
         { h: 'Kinder und Erwachsene', p: 'Preis pro Kind, Preis pro Erwachsenem, Extras wie ein Kuchen.' },
-        { h: 'Anzahlungen', p: 'Bald: eine Anzahlung bei der Buchung, direkt auf Ihr eigenes Mollie-Konto.' },
+        { h: 'Anzahlungen', p: 'Eine Anzahlung bei der Buchung: per Überweisung auf Ihr Konto oder mit Pro online direkt auf Ihr eigenes Mollie-Konto.' },
         { h: 'Erinnerungen', p: 'Eine Erinnerungs-E-Mail vor der Feier, auf Deutsch oder Englisch.' },
       ],
     },

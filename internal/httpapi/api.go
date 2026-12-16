@@ -180,7 +180,12 @@ func New(svc *booking.Service, cfg Config) *API {
 	// go to the venue's own Mollie account once that is connected); without
 	// it they are paid by bank transfer or on site
 	if !cfg.SimulatePayments && svc.OnlinePayments == nil {
-		svc.OnlinePayments = func(id string) bool { return cfg.Connect.Connected(context.Background(), id) }
+		// connected, and in the plan (Pro): a venue that moves to Basic
+		// takes deposits by transfer or on site again
+		svc.OnlinePayments = func(id string) bool {
+			ctx := context.Background()
+			return cfg.Connect.Connected(ctx, id) && svc.NeedFeature(ctx, id, booking.FeaturePayments) == nil
+		}
 	}
 	if cfg.RequireDPA {
 		svc.DPAExempt = func(id string) bool { return id != "" && id == cfg.DemoVenue || store.IsSandbox(id) }

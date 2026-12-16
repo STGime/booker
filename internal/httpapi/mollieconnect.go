@@ -22,7 +22,10 @@ import (
 // MollieStatus: the venue's connection, for the admin.
 type MollieStatus struct {
 	// Available: Mollie Connect is set up on this server.
-	Available   bool       `json:"available"`
+	Available bool `json:"available"`
+	// Locked: this venue can't take deposits online: not in its plan
+	// (Pro), or the website's demo. The admin shows what it would do.
+	Locked      bool       `json:"locked,omitempty"`
 	Connected   bool       `json:"connected"`
 	Failed      bool       `json:"failed,omitempty"` // Mollie refused the token: reconnect
 	OrgName     string     `json:"orgName,omitempty"`
@@ -34,8 +37,9 @@ type MollieStatus struct {
 
 func (a *API) mollieStatus(w http.ResponseWriter, r *http.Request) {
 	c := a.cfg.Connect
-	out := MollieStatus{Available: c.On() && !a.noConnect(r.PathValue("venue"))}
-	if out.Available {
+	venueID := r.PathValue("venue")
+	out := MollieStatus{Available: c.On(), Locked: a.paymentsLocked(r.Context(), venueID)}
+	if out.Available && !a.noConnect(venueID) {
 		l, err := c.Link(r.Context(), r.PathValue("venue"))
 		if err != nil && !errors.Is(err, connect.ErrNotConnected) {
 			fail(w, err)
@@ -49,6 +53,12 @@ func (a *API) mollieStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
+// paymentsLocked: the venue can't take deposits online: the website's
+// demo, or a plan without them.
+func (a *API) paymentsLocked(ctx context.Context, venueID string) bool {
+	return a.noConnect(venueID) || a.svc.NeedFeature(ctx, venueID, booking.FeaturePayments) != nil
+}
+
 // noConnect: the website's demo and demo sessions don't take money.
 func (a *API) noConnect(venueID string) bool {
 	return venueID == "" || venueID == a.cfg.DemoVenue || store.IsSandbox(venueID)
@@ -58,6 +68,10 @@ func (a *API) mollieConnect(w http.ResponseWriter, r *http.Request) {
 	venueID := r.PathValue("venue")
 	if !a.cfg.Connect.On() || a.noConnect(venueID) {
 		writeJSON(w, 409, apiError{Code: "mollie_unavailable", Message: "Mollie Connect is not available here"})
+		return
+	}
+	if err := a.svc.NeedFeature(r.Context(), venueID, booking.FeaturePayments); err != nil {
+		fail(w, err)
 		return
 	}
 	var in struct {
@@ -134,7 +148,7 @@ func (a *API) payDeposit(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 409, apiError{Code: "wrong_state", Message: "nothing to pay online for this booking"})
 		return
 	}
-	if !a.cfg.Connect.Connected(r.Context(), b.VenueID) {
+	if !a.cfg.Connect.Connected(r.Context(), b.VenueID) || a.svc.NeedFeature(r.Context(), b.VenueID, booking.FeaturePayments) != nil {
 		writeJSON(w, 404, apiError{Code: "not_found", Message: "this venue takes no online payments"})
 		return
 	}

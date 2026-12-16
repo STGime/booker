@@ -1138,7 +1138,7 @@
   "paywallVat": "Monthly, cancel any time. Billed by Eurobase OÜ (Estonia), not VAT registered: no VAT is added.",
   "perMonth": "per month",
   "tierLead_basic": "Online booking, day plan and guests, for a team of up to 5.",
-  "tierLead_pro": "With AI search, API and more people.",
+  "tierLead_pro": "With AI search, deposits paid online, API and more people.",
   "paywallData": "Get your data",
   "paywallDataHint": "Download your bookings here. Guests' data requests (export or erasure) and backups still work through the API; write to us if you need help.",
   "email_kind_platform_payment_failed": "Payment failed",
@@ -1440,5 +1440,7 @@
   "depLate": "Deposit overdue since {date}",
   "depRefund": "Refund open: {amount}",
   "depOpenUntilDate": "Deposit open until {when}",
-  "depOpenUntilTime": "Deposit open until {when}"
+  "depOpenUntilTime": "Deposit open until {when}",
+  "proMollie": "Deposits paid online via Mollie are part of Pro. On your plan, guests pay deposits by bank transfer or on site.",
+  "proMollieConnected": "Your Mollie account is connected, but deposits paid online are part of Pro. Until then, guests pay by bank transfer or on site."
 }

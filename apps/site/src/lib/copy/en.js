@@ -360,7 +360,7 @@ export default {
       plans: [
         { name: 'Demo', price: '0 €', per: 'free', lead: 'Try it with your own venue, without emails to guests.', cta: 'Join the waiting list' },
         { name: 'Basic', price: '39 €', per: 'per month, excl. VAT', lead: 'For one venue with online booking.', cta: 'Join the waiting list', featured: true },
-        { name: 'Pro', price: '59 €', per: 'per month, excl. VAT', lead: 'With AI free-text search for guests, API, webhooks and an unlimited team.', cta: 'Join the waiting list' },
+        { name: 'Pro', price: '59 €', per: 'per month, excl. VAT', lead: 'With AI free-text search for guests, deposits paid online, API, webhooks and an unlimited team.', cta: 'Join the waiting list' },
       ],
       rows: [
         { group: 'Plan limits' },
@@ -382,7 +382,8 @@ export default {
         { label: 'Guests change and cancel via their link', values: [true, true, true] },
         { label: 'Collect newsletter subscribers (double opt-in), export as CSV for your newsletter tool', values: [false, true, true] },
         { label: 'AI free-text search (Mistral, EU): guests type their wish, get bookable offers', values: [false, false, true] },
-        { label: 'Deposits via Mollie (to your own account)', values: [false, 'coming soon', 'coming soon'] },
+        { label: 'Deposits by bank transfer (your IBAN in the confirmation)', values: [true, true, true] },
+        { label: 'Deposits paid online via Mollie (card, Apple Pay, Google Pay…, to your own account)', values: [false, false, true] },
         { group: 'At the counter and on the phone' },
         { label: 'Day plan: book by click, move by drag', values: [true, true, true] },
         { label: 'Quick check for phone enquiries (“Do 8 fit on Saturday at 18:00?”)', values: [true, true, true] },
@@ -410,7 +411,7 @@ export default {
       ],
       faq: [
         { q: 'Is there a minimum term?', a: 'Basic and Pro run month by month. Yearly payment will be offered with two months free.' },
-        { q: 'What happens to deposits?', a: 'Once payments are live, deposits go straight to your own Mollie account. We never hold your money and take no cut.' },
+        { q: 'What happens to deposits?', a: 'On every plan, guests can pay deposits by bank transfer to your account. With Pro, they pay online and the money goes straight to your own Mollie account. We never hold your money and take no cut.' },
         { q: 'More than one venue?', a: 'Each venue has its own plan. Several venues can share one team account.' },
       ],
     },
@@ -424,7 +425,7 @@ export default {
         ['Database, files, sign-in, backups', 'Eurobase (our own platform)', 'Scaleway, Paris, France'],
         ['App, widget and API servers', 'Scaleway Serverless Containers', 'Paris, France'],
         ['AI free-text search', 'Mistral AI model, run by Scaleway', 'France'],
-        ['Deposits (coming soon)', 'Mollie, to your own account', 'Netherlands'],
+        ['Deposits paid online (Pro)', 'Mollie, to your own account', 'Netherlands'],
         ['Emails to guests and teams', 'Resend, for now', 'USA; moving to an EU provider before launch'],
       ],
       points: [
@@ -490,7 +491,7 @@ export default {
         'Built for venues with lanes, courses, tables and rooms: start grids per resource, packages over several resources.',
         'A day plan for walk-ins and phone bookings at the counter.',
         'Open API with access levels in the Pro plan, not only on request.',
-        'Deposits, once live, go straight to your own Mollie account, or by bank transfer to your account.',
+        'Deposits go by bank transfer to your account or, with Pro, online straight to your own Mollie account.',
       ],
       switchTitle: 'Switching',
       switchText: 'Tell us which system you use today when you join the waiting list. We help you set up your offers and move your future bookings.',
@@ -553,13 +554,13 @@ export default {
     },
     'for-party': {
       title: `Booking system for party venues and children’s birthdays | ${B}`,
-      description: `Online booking for party rooms and children’s birthday packages: rooms by the hour, packages with activities, deposits to your own account (coming soon).`,
+      description: `Online booking for party rooms and children’s birthday packages: rooms by the hour, packages with activities, deposits to your own account.`,
       h1: 'Booking software for party venues and children’s birthdays',
       lead: 'Rooms by the hour, birthday packages with activities and food, parents who want to book in the evening: online, with the price shown before they book.',
       points: [
         { h: 'Rooms and packages', p: 'A room for three hours with an activity in the middle: one booking.' },
         { h: 'Children and adults', p: 'Price per child, price per adult, extras like a cake.' },
-        { h: 'Deposits', p: 'Coming soon: a deposit at booking, paid straight into your own Mollie account.' },
+        { h: 'Deposits', p: 'A deposit at booking: by bank transfer to your account, or with Pro paid online straight into your own Mollie account.' },
         { h: 'Reminders', p: 'A reminder email before the party, in English or German.' },
       ],
     },

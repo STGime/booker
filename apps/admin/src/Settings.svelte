@@ -508,7 +508,7 @@
         <label>{t('website')} <input type="url" placeholder="https://…" bind:value={cfg.contact.website} /></label>
       </div>
     </section>
-    {#if !demo}<MollieConnect {client} {t} {lang} tz={cfg.timeZone} />{/if}
+    <MollieConnect {client} {t} {lang} tz={cfg.timeZone} onUpgrade={upgrade} />
     <section aria-labelledby="transfer-h">
       <h3 id="transfer-h">{t('transferTitle')}</h3>
       <p class="hint">{t('transferIntro')}</p>
