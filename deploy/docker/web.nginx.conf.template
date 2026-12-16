@@ -32,8 +32,15 @@ map "$cookie_site_lang:$first_lang" $start_lang {
     default "";
 }
 
+# The access log without query strings or referrers: sign-in links
+# (?token=), the waiting-list confirmation (?t=), Mollie's sign-in code
+# (?code=) and CentralPlanner-style API keys (?apikey=) travel in the query,
+# and none of them may end up in logs.
+log_format noquery '$remote_addr [$time_local] "$request_method $uri $server_protocol" $status $body_bytes_sent $request_time "$http_user_agent"';
+
 server {
     listen 8080;
+    access_log /dev/stdout noquery;
     root /usr/share/nginx/html;
     # redirects keep the visitor's https (TLS ends before this container)
     absolute_redirect off;

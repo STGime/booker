@@ -713,12 +713,17 @@ func (s *Eurobase) Locked(ctx context.Context, key string) (bool, error) {
 }
 
 func (s *Eurobase) Unlock(ctx context.Context, key, token string) error {
-	rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"key": eq(key), "token": eq(token)})
+	// by key, the token compared here: secrets stay out of URLs (and the
+	// database's request logs)
+	rows, err := list[LockRow](ctx, s, s.t("locks"), url.Values{"key": eq(key)})
 	if err != nil {
 		return err
 	}
 	past := time.Now().Add(-time.Hour).UTC()
 	for _, r := range rows { // our own generation(s) only
+		if r.Token != token {
+			continue
+		}
 		if err := s.do(ctx, http.MethodPatch, "/v1/db/"+s.t("locks")+"/"+url.PathEscape(r.ID), nil,
 			map[string]any{"expires_at": past}, nil); err != nil {
 			return err
