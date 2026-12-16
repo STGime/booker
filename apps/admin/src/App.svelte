@@ -92,6 +92,9 @@
   const session = $derived(createSession({ apiUrl }));
   const c = $derived(adminClient(apiUrl, venueId, (force) => session.token(force)));
   let me = $state(null); // { user, super, venues }
+  // a stored session is being checked: show nothing yet (not the sign-in
+  // form, which would flash before the app on every reload)
+  let checking = $state(!!session.current());
   let creating = $state(false);
   const myVenue = $derived(me?.venues?.find((v) => v.id === venueId));
   // a closed venue (trial over, plan ended, payment overdue): the paywall
@@ -159,10 +162,11 @@
 
   // after sign-in (or on start with a kept session): who am I, which venues
   async function start() {
-    if (!session.current()) { me = null; connected = false; return; }
+    if (!session.current()) { me = null; connected = false; checking = false; return; }
     try {
       me = await c.me();
     } catch (e) {
+      checking = false;
       me = null;
       connected = false;
       if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
@@ -172,6 +176,7 @@
       } else status = t('error');
       return;
     }
+    checking = false;
     if (!me.venues.some((v) => v.id === venueId)) venueId = me.venues[0]?.id || '';
     save('admin.venue', venueId);
     if (!started) {
@@ -316,7 +321,8 @@
   async function load(quiet) {
     if (closed) { status = ''; return; }
     const seq = ++loadSeq;
-    if (quiet !== true) status = t('loading');
+    // "Loading…" only when it takes a moment (no flash on every reload)
+    const slow = quiet === true ? null : setTimeout(() => { if (seq === loadSeq) status = t('loading'); }, 400);
     try {
       const d = await c.day(date);
       if (seq !== loadSeq) return; // a newer request (another date) wins
@@ -335,6 +341,8 @@
       if (e instanceof ApiError && e.code === 'access_reason_required') { needReason = venueId; connected = true; status = ''; return; }
       status = e instanceof ApiError && e.status === 401 ? t('unauthorized') : t('error');
       if (e instanceof ApiError && e.status === 401) { connected = false; start(); }
+    } finally {
+      clearTimeout(slow);
     }
   }
 
@@ -898,7 +906,9 @@
       · <button class="linkish" onclick={() => { staffAsked = { ...staffAsked, [venueId]: true }; save('admin.staffAsked', JSON.stringify(staffAsked)); }}>{t('notNow')}</button></p>
   {/if}
 
-  {#if !me}
+  {#if !me && checking}
+    <!-- checking the stored session: nothing to show yet -->
+  {:else if !me}
     <Login {session} {t} {lang} bind:apiUrl onDone={() => { save('admin.api', apiUrl); status = ''; start(); }} />
     {#if status}<p class="status">{status}</p>{/if}
   {:else if closed && !creating}
