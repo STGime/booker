@@ -16,10 +16,13 @@
   // Monday of the date's week
   const monday = (s) => add(s, -((new Date(`${s}T12:00:00Z`).getUTCDay() + 6) % 7));
   let start = $state(monday(date));
+  // follow the day plan's date when it changes (only then: the arrows page
+  // through weeks without changing the date, and must not be undone here)
+  let shownFor = date;
   $effect(() => {
-    // follow the day plan's date when it leaves the shown week
-    const m = monday(date);
-    if (m !== start) start = m;
+    if (date === shownFor) return;
+    shownFor = date;
+    start = monday(date);
   });
 
   const loc = $derived(locale(lang));
