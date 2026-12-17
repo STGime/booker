@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseRoute, routeHash, showRoute, onRouteBack, startRoute, landingURL } from '../src/lib/route.js';
+import { parseRoute, routeHash, showRoute, onRouteBack, rememberOpen, takeOpen, startRoute, landingURL } from '../src/lib/route.js';
 
 describe('start page', () => {
   it('sends superusers to the platform overview on a fresh start only', () => {
@@ -60,6 +60,18 @@ describe('route', () => {
     stop();
     win.dispatchEvent(new Event('popstate'));
     expect(seen).toEqual([{ tab: 'settings', sub: 'offers' }, { tab: 'day', sub: '' }]);
+  });
+});
+
+describe('open booking on a history entry', () => {
+  it('is kept on the current entry and taken (once) when coming back to it', () => {
+    const hist = { state: { other: 1 }, replaceState(st) { this.state = st; } };
+    const loc = { pathname: '/app/', search: '', hash: '#day' };
+    rememberOpen({ id: 'b1', date: '2026-12-17' }, loc, hist);
+    expect(hist.state).toEqual({ other: 1, open: { id: 'b1', date: '2026-12-17' } });
+    expect(takeOpen(loc, hist)).toEqual({ id: 'b1', date: '2026-12-17' });
+    expect(hist.state).toEqual({ other: 1 });
+    expect(takeOpen(loc, hist)).toBe(null);
   });
 });
 
