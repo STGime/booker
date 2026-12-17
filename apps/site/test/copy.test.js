@@ -104,7 +104,14 @@ describe('site', () => {
   it('closes staging to crawlers', () => {
     expect(robots(false)).toBe('User-agent: *\nDisallow: /\n');
     expect(robots(true)).toContain('Sitemap: https://site.invalid/sitemap.xml');
-    expect(robots(true)).toContain('Disallow: /app/');
+    expect(robots(true)).toContain('Disallow: /v1/');
+  });
+  it('lets crawlers reach noindex pages so Google sees the noindex', () => {
+    // A Disallow hides the noindex header/meta: Google then reports "Blocked by robots.txt"
+    // and may still index the bare URL. The app and the waitlist pages carry noindex.
+    const txt = robots(true);
+    for (const p of ['/app/', '/waitlist/', '/de/warteliste/', '/fr/liste-attente/']) expect(txt).not.toContain(`Disallow: ${p}`);
+    for (const p of PAGES.filter((x) => x.noindex)) for (const l of LANGS) expect(txt).not.toContain(`Disallow: ${path(p.key, l)}`);
   });
   it('tells agents about every indexable page', () => {
     const txt = llmsTxt();
