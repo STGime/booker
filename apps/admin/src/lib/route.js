@@ -29,12 +29,27 @@ export function startRoute(route, me) {
   return { tab: route.tab, sub: route.sub };
 }
 
-// showRoute puts the view into the address without a new history entry and
-// without touching the query (sign-in links use ?token=…).
+// showRoute puts the view into the address without touching the query
+// (sign-in links use ?token=…). Moving from one view to another adds a history
+// entry, so the browser's back button returns to the previous view instead of
+// leaving the app; the first write (empty address) replaces the entry.
 export function showRoute(route, loc = globalThis.location, hist = globalThis.history) {
   const h = routeHash(route);
-  if ((loc.hash || '') === h) return;
-  try { hist.replaceState(hist.state, '', loc.pathname + loc.search + h); } catch {}
+  const now = loc.hash || '';
+  if (now === h) return;
+  const url = loc.pathname + loc.search + h;
+  try {
+    if (now && now !== '#') hist.pushState(hist.state, '', url);
+    else hist.replaceState(hist.state, '', url);
+  } catch {}
+}
+
+// onRouteBack calls fn with the route in the address whenever the browser
+// goes back or forward. Returns a function that stops listening.
+export function onRouteBack(fn, win = globalThis, loc = globalThis.location) {
+  const h = () => fn(parseRoute(loc.hash));
+  win.addEventListener('popstate', h);
+  return () => win.removeEventListener('popstate', h);
 }
 
 // landingURL: where signing out leads. The admin app lives under the

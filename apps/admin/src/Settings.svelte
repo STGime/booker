@@ -24,7 +24,7 @@
   import ApiKeys from './ApiKeys.svelte';
   import Webhooks from './Webhooks.svelte';
   import Emails from './Emails.svelte';
-  import { parseRoute, showRoute, SETTINGS_TABS } from './lib/route.js';
+  import { parseRoute, showRoute, onRouteBack, SETTINGS_TABS } from './lib/route.js';
   import brand from '../../../packages/brand/brand.json';
   import {
     windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError,
@@ -264,6 +264,7 @@
   }
   $effect(() => { if (!TABS.includes(sub)) sub = 'general'; });
   $effect(() => showRoute({ tab: 'settings', sub }));
+  $effect(() => onRouteBack((r) => { if (r.tab === 'settings' && r.sub) sub = r.sub; }));
   const tabLabel = (x) => t({ general: 'general', resources: 'resources', offers: 'offers', fields: 'fieldsTab', widget: 'widgetTab', emails: 'emailsTab', backups: 'backups', import: 'importTab', billing: 'billingTab', privacy: 'dpaTab', api: 'apiTab' }[x]);
   const count = (x) => (x === 'resources' ? cfg?.resourceTypes?.length : x === 'offers' ? cfg?.offers?.length : x === 'fields' ? cfg?.fields?.length || null : null);
 

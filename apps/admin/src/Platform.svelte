@@ -7,7 +7,7 @@
   import Emails from './Emails.svelte';
   import PlatformInbox from './PlatformInbox.svelte';
   import { normRole, toCSV } from './lib/config.js';
-  import { showRoute, PLATFORM_TABS } from './lib/route.js';
+  import { showRoute, onRouteBack, PLATFORM_TABS } from './lib/route.js';
 
   let { client, t, lang, errText, sub: initial = '', onOpenVenue } = $props();
 
@@ -15,6 +15,7 @@
   const TAB_LABEL = { overview: 'platformOverview', inbox: 'inboxTab', users: 'platformUsers', emails: 'platformEmailsTab', waitlist: 'waitlistTab', questions: 'questionsTab' };
   let sub = $state(PLATFORM_TABS.includes(initial) ? initial : 'overview');
   $effect(() => showRoute({ tab: 'platform', sub }));
+  $effect(() => onRouteBack((r) => { if (r.tab === 'platform' && r.sub) sub = r.sub; }));
 
   // ---- key figures and what needs attention ----
   let ov = $state(null);
