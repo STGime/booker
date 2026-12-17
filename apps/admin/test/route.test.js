@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseRoute, routeHash, showRoute, startRoute, landingURL } from '../src/lib/route.js';
+import { parseRoute, routeHash, showRoute, onRouteBack, startRoute, landingURL } from '../src/lib/route.js';
 
 describe('start page', () => {
   it('sends superusers to the platform overview on a fresh start only', () => {
@@ -32,15 +32,34 @@ describe('route', () => {
     expect(routeHash({ tab: 'day' })).toBe('#day');
     expect(routeHash({ tab: 'guests', sub: 'offers' })).toBe('#guests');
   });
-  it('keeps the query and adds no history entry', () => {
+  it('keeps the query and replaces the entry on the first write', () => {
     const calls = [];
     const loc = { pathname: '/', search: '?token=abc', hash: '' };
-    const hist = { state: null, replaceState: (...a) => calls.push(a) };
+    const hist = { state: null, replaceState: (...a) => calls.push(['replace', ...a]), pushState: (...a) => calls.push(['push', ...a]) };
     showRoute({ tab: 'settings', sub: 'api' }, loc, hist);
-    expect(calls).toEqual([[null, '', '/?token=abc#settings/api']]);
+    expect(calls).toEqual([['replace', null, '', '/?token=abc#settings/api']]);
     loc.hash = '#settings/api';
     showRoute({ tab: 'settings', sub: 'api' }, loc, hist);
     expect(calls).toHaveLength(1);
+  });
+  it('adds a history entry when moving to another view, so the browser back button returns to it', () => {
+    const calls = [];
+    const loc = { pathname: '/app/', search: '', hash: '#day' };
+    const hist = { state: null, replaceState: (...a) => calls.push(['replace', ...a]), pushState: (...a) => calls.push(['push', ...a]) };
+    showRoute({ tab: 'guests' }, loc, hist);
+    expect(calls).toEqual([['push', null, '', '/app/#guests']]);
+  });
+  it('follows the back button', () => {
+    const win = new EventTarget();
+    const loc = { hash: '#settings/offers' };
+    const seen = [];
+    const stop = onRouteBack((r) => seen.push(r), win, loc);
+    win.dispatchEvent(new Event('popstate'));
+    loc.hash = '#day';
+    win.dispatchEvent(new Event('popstate'));
+    stop();
+    win.dispatchEvent(new Event('popstate'));
+    expect(seen).toEqual([{ tab: 'settings', sub: 'offers' }, { tab: 'day', sub: '' }]);
   });
 });
 

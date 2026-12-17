@@ -34,7 +34,7 @@
   import { formatMinutes } from './lib/time.js';
   import { freshOnline, soundOn, chime } from './lib/alerts.js';
   import { weekdayName, shownStatus, normRole, roleLevel } from './lib/config.js';
-  import { parseRoute, showRoute, startRoute, landingURL } from './lib/route.js';
+  import { parseRoute, showRoute, onRouteBack, startRoute, landingURL } from './lib/route.js';
   // phones and tablets: bookings are moved by tapping, not dragging
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
@@ -243,6 +243,13 @@
   $effect(() => {
     if (me && tab !== 'settings' && tab !== 'platform') showRoute({ tab });
   });
+  // browser back/forward: show the view in the address (an open booking closes)
+  $effect(() => onRouteBack((r) => {
+    if (!me) return;
+    panel = null;
+    if (r.tab === 'platform') platformSub = r.sub;
+    tab = r.tab;
+  }));
   const venue = $derived(day?.venue);
   // the shown day is over: no new bookings or blocks (checked when it is shown)
   const pastDay = $derived(!!(day && rng) && earliestStart(date, tz, 1) >= rng.to);

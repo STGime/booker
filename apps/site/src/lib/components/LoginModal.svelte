@@ -20,6 +20,16 @@
     } else if (!open && dialog.open) dialog.close();
   });
 
+  // Coming back with the browser's back button (page restored from the cache):
+  // don't show the sign-in again with the filled-in form.
+  function restored(e) {
+    if (!e.persisted) return;
+    open = false;
+    password = '';
+    error = '';
+    busy = false;
+  }
+
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
@@ -37,6 +47,8 @@
     }
   }
 </script>
+
+<svelte:window onpageshow={restored} />
 
 <dialog bind:this={dialog} onclose={() => (open = false)} aria-labelledby="login-title">
   <form onsubmit={submit}>
