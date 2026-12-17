@@ -44,6 +44,9 @@ export default {
     no: 'Non',
     perMonth: 'par mois',
     exVat: 'HT',
+    source: "Source",
+    factsTitle: "En chiffres",
+    factsNote: "Chiffres publiés, chacun avec sa source.",
   },
   widget: {
     label: 'Voici ce que voient vos clients',
@@ -258,6 +261,8 @@ export default {
       pricingLink: 'Voir les offres',
       compareTitle: 'Vous venez d’un autre système ?',
       compareText: 'Ce que vous obtenez chez nous et pas avec les systèmes de réservation habituels.',
+      venuesTitle: "Pour votre type de lieu",
+      venuesText: "Pistes, parcours, salles et tables de fête se réservent chacun différemment. Voici comment cela fonctionne chez vous.",
       faq: [
         { q: `Qu’est-ce que ${B} ?`, a: `${B} est un système de réservation pour les établissements de loisirs : un widget de réservation en ligne pour votre site et un planning du jour pour votre équipe. Il est conçu pour les bowlings, les minigolfs (y compris fluo), le laser game, les escape games et les salles de fête, et gère aussi les tables de restaurant.` },
         { q: 'Les clients peuvent-ils réserver plusieurs choses à la fois ?', a: 'Oui. Un forfait peut utiliser plusieurs types de ressources à des horaires différents, par exemple une table de fête pour trois heures et deux pistes de bowling pendant deux d’entre elles. Il se réserve en une fois, avec une seule confirmation.' },
@@ -527,6 +532,23 @@ export default {
         { h: 'Ligues et clubs', p: 'Réservez toute la saison en série. Chaque date est vérifiée avant d’être réservée.' },
         { h: 'Clients sans réservation', p: 'Un groupe à l’accueil va sur la piste libre à l’instant, en deux clics. Pas d’attente, pas de recherche dans un cahier.' },
       ],
+      more: {
+        h: "À quoi ressemble vraiment une réservation de bowling",
+        p: [
+          "Une réservation de bowling est rarement « une piste, une heure ». Un anniversaire de neuf enfants demande deux pistes et une table. Un événement d’équipe demande quatre pistes côte à côte. Un club veut la même piste chaque mardi pendant toute la saison. Si le formulaire ne connaît qu’une piste pour une heure, les clients doivent découper leur projet en plusieurs réservations, ou ils téléphonent.",
+          "En parcourant en décembre 2026 des formulaires de réservation publics de lieux de loisirs, nous avons trouvé des mentions demandant aux groupes de plus de quatre personnes de réserver eux-mêmes une deuxième piste, et à ceux qui veulent jouer plus longtemps de refaire la réservation. Chaque mention est un travail que le logiciel laisse au client. Ici, les clients indiquent combien ils sont et combien de temps ils veulent jouer ; le système calcule les pistes, les place côte à côte quand c’est possible et ajoute la table si le forfait en comprend une.",
+        ],
+      },
+      facts: [
+        { n: "62 %", p: "des clients de restaurants en Allemagne réservent avec des outils en ligne comme Google ou OpenTable ; chez les 18-29 ans, 71 % préfèrent réserver en ligne.", src: "Lightspeed et YouGov, enquête auprès de 1 056 clients de restaurants en Allemagne, septembre 2024 (rapporté par HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+        { n: "44 %", p: "de la génération Z et 37 % des millennials en Allemagne souhaitent plus d’offres pour les groupes et les événements privés.", src: "OpenTable « Restauranttrends 2027 », enquête Ripple Research auprès de 2 001 personnes en Allemagne, septembre 2026 (rapporté par HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/gastronomie/so-isst-deutschland-2027/" },
+        { n: "54 329", p: "membres de la Fédération allemande de quilles et de bowling (DKB) au 1er janvier 2025.", src: "Registre des lobbys du Bundestag allemand, entrée R004567 (DKB)", url: "https://www.lobbyregister.bundestag.de/suche/R004567/57171" },
+      ],
+      faq: [
+        { q: "Les clients peuvent-ils réserver plusieurs pistes en une seule réservation ?", a: "Oui. Les clients indiquent combien ils sont ; le système calcule le nombre de pistes nécessaires et les réserve ensemble, côte à côte quand c’est possible." },
+        { q: "Peut-on réserver une ligue pour toute la saison ?", a: "Oui, en série, par exemple chaque mardi à 19:00. Chaque date est vérifiée avant d’être réservée, et vous voyez tout de suite les dates qui ne sont pas libres." },
+        { q: "Y a-t-il des frais par réservation ?", a: "Non. Vous payez un abonnement mensuel, sans frais par réservation." },
+      ],
     },
     'for-minigolf': {
       title: `Réservation pour minigolf et minigolf fluo | ${B}`,
@@ -538,6 +560,23 @@ export default {
         { h: 'Départs tous les quarts d’heure', p: 'Chaque ressource a sa propre grille de départs : le minigolf peut démarrer à 14:15 pendant que les pistes démarrent à l’heure, ou selon le rythme que vous définissez.' },
         { h: 'Combiné avec d’autres activités', p: 'Minigolf puis une table, ou avec du bowling : un forfait, réservé en une fois. Plus de chiffre d’affaires par groupe.' },
         { h: 'Enfants et adultes', p: 'Des prix différents par catégorie de personnes, et des suppléments comme une boisson.' },
+      ],
+      more: {
+        h: "Pourquoi le minigolf demande sa propre façon de réserver",
+        p: [
+          "Sur un parcours de minigolf, plusieurs groupes jouent en même temps et avancent de trou en trou. Ce qui manque, ce n’est pas une piste mais de la place sur le parcours : combien de personnes peuvent jouer en même temps sans longue attente. Un outil de réservation de tables qui réserve « une table pour quatre » ne sait pas l’exprimer ; les lieux limitent alors les départs à la main ou prennent les réservations au téléphone.",
+          "Le minigolf fluo et 3D se joue en intérieur, par tous les temps, et de nombreux lieux proposent des forfaits pour les anniversaires, les classes et d’autres groupes, qui réservent à l’avance. Ici, vous fixez combien de personnes peuvent être sur le parcours et à quel rythme les groupes démarrent ; les clients voient les horaires où il reste de la place, réservent pour tout le groupe et peuvent ajouter une table ou une formule boissons dans la même réservation.",
+        ],
+      },
+      facts: [
+        { n: "≈ 2 500", p: "parcours de minigolf en Allemagne vendent environ 20 millions d’entrées par an.", src: "Fédération allemande de minigolf (DMV), citée par Jungle World 15/2024", url: "https://jungle.world/artikel/2024/15/minigolf-wachsende-beliebtheit-schwarz-rot-golf" },
+        { n: "≈ 5 €", p: "coûte une partie sur de nombreux parcours.", src: "Fédération allemande de minigolf (DMV), citée par Jungle World 15/2024", url: "https://jungle.world/artikel/2024/15/minigolf-wachsende-beliebtheit-schwarz-rot-golf" },
+        { n: "180 000", p: "avis Google sur plus de 1 200 parcours de minigolf en Allemagne ont été analysés pour un classement de popularité ; la première place est revenue à un minigolf fluo.", src: "Classement de tripz.de, rapporté par TRAVELBOOK le 6 mai 2026", url: "https://www.travelbook.de/attraktionen/die-beliebtesten-minigolfanlagen-in-deutschland" },
+      ],
+      faq: [
+        { q: "Plusieurs groupes peuvent-ils jouer en même temps sur le parcours ?", a: "Oui. Vous fixez combien de personnes peuvent être sur le parcours en même temps ; les réservations sont prises jusqu’à ce nombre, quelle que soit la composition des groupes." },
+        { q: "Le minigolf peut-il démarrer toutes les 15 minutes pendant que les pistes démarrent à l’heure pile ?", a: "Oui. Chaque type de ressource a sa propre grille de départs : minigolf, pistes et salles ont chacun leur rythme." },
+        { q: "Les clients peuvent-ils réserver minigolf et table ensemble ?", a: "Oui, en forfait : minigolf puis une table, ou minigolf avec bowling, en une seule réservation avec une seule confirmation." },
       ],
     },
     'for-activities': {
@@ -551,6 +590,23 @@ export default {
         { h: 'Demandes pour les grands groupes', p: 'Les événements d’entreprise peuvent arriver sous forme de demandes que votre équipe confirme.' },
         { h: 'Forfaits', p: 'Partie plus salle de fête, réservées ensemble.' },
       ],
+      more: {
+        h: "Salles et arènes suivent un planning",
+        p: [
+          "Une salle d’escape game ou une arène de laser game se réserve par partie, pas à l’heure : un départ fixe, une durée fixe, puis une remise en place avant le groupe suivant. Les groupes ont une taille minimale et maximale, et les événements d’entreprise veulent parfois plusieurs salles ou arènes à la fois. C’est un planning par salle, et c’est la seule chose que les clients devraient pouvoir réserver.",
+          "Ici, chaque salle ou arène a sa propre grille de départs et sa propre capacité, chaque offre son nombre minimal et maximal de joueurs, et les clients ne voient que des horaires qui fonctionnent vraiment. Les grands groupes peuvent envoyer une demande que votre équipe confirme. Une partie suivie d’une table de fête ou d’un repas reste une seule réservation, avec un prix et une confirmation.",
+        ],
+      },
+      facts: [
+        { n: "≈ 400", p: "entreprises proposent des escape games en Allemagne.", src: "Président de l’association professionnelle Live Escape & Adventure Games (LEAG), cité par hessenschau.de le 4 mai 2025", url: "https://www.hessenschau.de/freizeit/mit-escape-rooms-dem-alltag-entfliehen-es-darf-gern-gruselig-sein-v1,besuch-in-escape-room-100.html" },
+        { n: "60-90 min", p: "dure en général une partie d’escape game.", src: "hessenschau.de, 4 mai 2025", url: "https://www.hessenschau.de/freizeit/mit-escape-rooms-dem-alltag-entfliehen-es-darf-gern-gruselig-sein-v1,besuch-in-escape-room-100.html" },
+        { n: "44 %", p: "de la génération Z et 37 % des millennials en Allemagne souhaitent plus d’offres pour les groupes et les événements privés.", src: "OpenTable « Restauranttrends 2027 », enquête Ripple Research auprès de 2 001 personnes en Allemagne, septembre 2026 (rapporté par HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/gastronomie/so-isst-deutschland-2027/" },
+      ],
+      faq: [
+        { q: "Chaque salle ou arène peut-elle avoir ses propres horaires de départ ?", a: "Oui. Vous définissez une grille de départs par salle ou arène, par exemple toutes les 30 minutes pour une salle et toutes les 90 minutes pour une autre." },
+        { q: "Peut-on fixer un nombre minimal et maximal de joueurs ?", a: "Oui, par offre, avec une capacité par salle ou arène." },
+        { q: "Les grands groupes peuvent-ils envoyer une demande au lieu de réserver directement ?", a: "Oui. Les offres pour grands groupes ou événements d’entreprise peuvent arriver sous forme de demande que votre équipe confirme." },
+      ],
     },
     'for-party': {
       title: `Réservation pour salles de fête et anniversaires d’enfants | ${B}`,
@@ -562,6 +618,23 @@ export default {
         { h: 'Enfants et adultes', p: 'Prix par enfant, prix par adulte, suppléments comme un gâteau.' },
         { h: 'Acomptes', p: 'Un acompte à la réservation : par virement sur votre compte, ou avec Pro payé en ligne directement sur votre propre compte Mollie.' },
         { h: 'Rappels', p: 'Un e-mail de rappel avant la fête, en français, en anglais ou en allemand.' },
+      ],
+      more: {
+        h: "Les anniversaires ont quitté le salon",
+        p: [
+          "Un anniversaire d’enfant dans une aire de jeux couverte, un trampoline park ou un bowling était autrefois exceptionnel ; aujourd’hui c’est la norme, et chez certains, les créneaux du week-end partent des semaines à l’avance. Quand les parents s’organisent le soir, personne ne répond au téléphone du lieu, et ils veulent connaître le prix, l’horaire et le contenu avant de s’engager.",
+          "Ici, un forfait anniversaire est une seule offre : la salle de fête ou la table pour trois heures, l’activité au milieu, à manger et à boire, un prix par enfant et par adulte. Les parents voient les créneaux libres, réservent toute la fête en une fois et peuvent verser un acompte tout de suite. Vous recevez une seule réservation qui contient tout, et l’e-mail de rappel part tout seul avant la fête.",
+        ],
+      },
+      facts: [
+        { n: "33,90 €", p: "par enfant : c’est le prix du forfait anniversaire de base d’une chaîne de trampoline parks, boissons et pizza ou muffins compris ; selon son porte-parole, les créneaux du week-end sont souvent complets des semaines à l’avance.", src: "Dépêche dpa, 2024 (publiée par WEB.DE)", url: "https://web.de/magazine/ratgeber/kind-familie/kindergeburtstag-event-eltern-39174134" },
+        { n: "100 € et plus", p: "De nombreux parents dépensent aujourd’hui des sommes à trois chiffres pour un anniversaire d’enfant ; les fêtes en aire de jeux couverte, trampoline park ou bowling sont devenues la norme.", src: "Dépêche dpa, 2024 (publiée par WEB.DE)", url: "https://web.de/magazine/ratgeber/kind-familie/kindergeburtstag-event-eltern-39174134" },
+        { n: "62 %", p: "des clients de restaurants en Allemagne réservent avec des outils en ligne comme Google ou OpenTable ; chez les 18-29 ans, 71 % préfèrent réserver en ligne.", src: "Lightspeed et YouGov, enquête auprès de 1 056 clients de restaurants en Allemagne, septembre 2024 (rapporté par HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Les parents peuvent-ils verser un acompte en réservant ?", a: "Oui. Par virement sur votre compte ou, avec Pro, payé en ligne directement sur votre propre compte Mollie." },
+        { q: "Peut-on fixer des prix différents pour les enfants et les adultes ?", a: "Oui. Chaque offre peut avoir un prix par catégorie de clients, par exemple par enfant et par adulte, plus des extras comme un gâteau." },
+        { q: "Les clients reçoivent-ils un rappel avant la fête ?", a: "Oui. Un e-mail de rappel part automatiquement avant la fête." },
       ],
     },
     blog: {

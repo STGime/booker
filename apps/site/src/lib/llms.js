@@ -89,7 +89,12 @@ export function llmsFull() {
     out.push('', `### ${p[k].h1}`, '', p[k].lead, '', ...p[k].them.map((t) => `- ${t}`), '', `What ${BRAND.name} adds:`, ...p[k].us.map((t) => `- ${t}`));
     if (p[k].example) out.push('', p[k].example);
   }
-  for (const k of ['for-bowling', 'for-minigolf', 'for-activities', 'for-party']) out.push('', `## ${p[k].h1}`, '', p[k].lead, '', ...items(p[k].points));
+  for (const k of ['for-bowling', 'for-minigolf', 'for-activities', 'for-party']) {
+    const f = p[k];
+    out.push('', `## ${f.h1}`, '', f.lead, '', ...items(f.points), '', `### ${f.more.h}`, '', ...f.more.p.flatMap((x) => [x, '']));
+    out.push(`### ${en.common.factsTitle}`, '', ...f.facts.map((x) => `- **${x.n}** ${x.p} Source: [${x.src}](${x.url})`), '');
+    out.push(`### ${en.faqTitle}`, '', ...f.faq.flatMap((x) => [`**${x.q}**`, x.a, '']));
+  }
   const post = p['blog-party'];
   out.push('', `## ${post.h1}`, '', `*${post.author}*`, '', post.lead);
   for (const sec of post.sections) out.push('', `### ${sec.h}`, '', ...sec.p.flatMap((x) => [x, '']));
