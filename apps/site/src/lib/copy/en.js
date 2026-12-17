@@ -44,6 +44,9 @@ export default {
     no: 'No',
     perMonth: 'per month',
     exVat: 'excl. VAT',
+    source: "Source",
+    factsTitle: "In numbers",
+    factsNote: "Published figures, each with its source.",
   },
   widget: {
     label: 'This is how it looks for your guests',
@@ -258,6 +261,8 @@ export default {
       pricingLink: 'See the plans',
       compareTitle: 'Coming from another system?',
       compareText: 'What you get with us that typical reservation and booking systems don’t give you.',
+      venuesTitle: "For your kind of venue",
+      venuesText: "Lanes, courses, rooms and party tables each book differently. Here is how it works for yours.",
       faq: [
         { q: `What is ${B}?`, a: `${B} is a booking system for leisure venues: an online booking widget for your website and a day plan for your team. It is made for bowling centres, minigolf and blacklight venues, laser tag, escape rooms and party venues, and handles restaurant tables as well.` },
         { q: 'Can guests book several things at once?', a: 'Yes. A package can use several kinds of resources at different times, for example a party table for three hours and two bowling lanes for two of them. It is booked all at once, with one confirmation.' },
@@ -527,6 +532,23 @@ export default {
         { h: 'Leagues and clubs', p: 'Book the whole season as a series. Every date is checked before it is reserved.' },
         { h: 'Walk-ins', p: 'A group at the counter goes onto the lane that is free right now, in two clicks. No waiting, no searching through a book.' },
       ],
+      more: {
+        h: "What a bowling booking really looks like",
+        p: [
+          "A bowling booking is rarely “one lane, one hour”. A birthday with nine children needs two lanes and a table. A team event needs four lanes side by side. A club wants the same lane every Tuesday for a whole season. If the booking form only knows one lane for one hour, guests have to split their plans into several bookings, or they pick up the phone.",
+          "When we went through public booking forms of leisure venues in December 2026, we found notes asking groups of more than four to book a second lane themselves, and players who want longer to make the booking again. Each of these notes is work the software leaves to the guest. Here, guests enter how many people they are and how long they want to play; the system works out the lanes, keeps them side by side where it can, and adds the table when the package includes one.",
+        ],
+      },
+      facts: [
+        { n: "62 %", p: "of restaurant guests in Germany reserve with online tools such as Google or OpenTable; among 18 to 29-year-olds, 71 % prefer to book digitally.", src: "Lightspeed and YouGov, survey of 1,056 restaurant guests in Germany, September 2024 (reported by HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+        { n: "44 %", p: "of Gen Z and 37 % of millennials in Germany want more options for groups and private events.", src: "OpenTable “Restaurant trends 2027”, Ripple Research survey of 2,001 people in Germany, September 2026 (reported by HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/gastronomie/so-isst-deutschland-2027/" },
+        { n: "54,329", p: "members in the German Ninepin and Bowling Federation (DKB) on 1 January 2025.", src: "Lobby register of the German Bundestag, entry R004567 (DKB)", url: "https://www.lobbyregister.bundestag.de/suche/R004567/57171" },
+      ],
+      faq: [
+        { q: "Can guests book several lanes in one booking?", a: "Yes. Guests enter how many people they are; the system works out how many lanes that takes and books them together, side by side where possible." },
+        { q: "Can we book a league for the whole season?", a: "Yes, as a series, for example every Tuesday at 19:00. Every date is checked before it is reserved, and you see straight away which dates are not free." },
+        { q: "Is there a fee per booking?", a: "No. You pay a monthly plan, with no fee per booking." },
+      ],
     },
     'for-minigolf': {
       title: `Minigolf and blacklight minigolf booking system | ${B}`,
@@ -538,6 +560,23 @@ export default {
         { h: 'Starts every 15 minutes', p: 'Each resource has its own start grid, so minigolf can start at 14:15 while lanes start on the hour, or in whatever rhythm you set.' },
         { h: 'Combined with other things', p: 'Minigolf plus a table afterwards, or plus bowling: one package, booked at once. More revenue per group.' },
         { h: 'Children and adults', p: 'Different prices per guest category, and extras like a drink.' },
+      ],
+      more: {
+        h: "Why minigolf needs its own kind of booking",
+        p: [
+          "On a minigolf course, several groups play at once and move from hole to hole. What runs out is not a lane but room on the course: how many people can play at the same time without long waits. A table-reservation tool that books “one table for four” cannot express that, so venues end up limiting starts by hand or taking bookings by phone.",
+          "Blacklight and 3D minigolf are played indoors, whatever the weather, and many venues offer packages for birthdays, school classes and other groups, who book ahead. Here, you set how many people may be on the course and how often groups may start; guests see the times that still have room, book for the whole group, and can add a table or a drink package in the same booking.",
+        ],
+      },
+      facts: [
+        { n: "≈ 2,500", p: "minigolf courses in Germany sell about 20 million tickets a year.", src: "German Minigolf Sport Association (DMV), quoted in Jungle World 15/2024", url: "https://jungle.world/artikel/2024/15/minigolf-wachsende-beliebtheit-schwarz-rot-golf" },
+        { n: "≈ 5 €", p: "is what a game costs at many courses.", src: "German Minigolf Sport Association (DMV), quoted in Jungle World 15/2024", url: "https://jungle.world/artikel/2024/15/minigolf-wachsende-beliebtheit-schwarz-rot-golf" },
+        { n: "180,000", p: "Google reviews of more than 1,200 minigolf courses in Germany were analysed for a popularity ranking; first place went to a blacklight minigolf.", src: "tripz.de ranking, reported by TRAVELBOOK on 6 May 2026", url: "https://www.travelbook.de/attraktionen/die-beliebtesten-minigolfanlagen-in-deutschland" },
+      ],
+      faq: [
+        { q: "Can several groups play on the course at the same time?", a: "Yes. You set how many people may be on the course at once; bookings are taken until that number is reached, whatever the mix of groups." },
+        { q: "Can minigolf start every 15 minutes while lanes start on the hour?", a: "Yes. Every resource type has its own start grid, so minigolf, lanes and rooms each run in their own rhythm." },
+        { q: "Can guests book minigolf and a table together?", a: "Yes, as a package: minigolf followed by a table, or minigolf with bowling, in one booking with one confirmation." },
       ],
     },
     'for-activities': {
@@ -551,6 +590,23 @@ export default {
         { h: 'Requests for big groups', p: 'Company events can come in as requests that your team confirms.' },
         { h: 'Packages', p: 'Game plus party room, booked together.' },
       ],
+      more: {
+        h: "Rooms and arenas run on a timetable",
+        p: [
+          "An escape room or a laser tag arena is booked by the game, not by the hour: a fixed start, a fixed length, a reset before the next group. Groups have a minimum and a maximum size, and company events may want several rooms or arenas at once. That is a timetable per room, and it should be the only thing guests can book.",
+          "Here, every room or arena has its own start grid and its own capacity, each offer has its minimum and maximum number of players, and guests only see start times that really work. Bigger groups can send a request your team confirms. A game followed by a party table or a meal stays one booking, with one price and one confirmation.",
+        ],
+      },
+      facts: [
+        { n: "≈ 400", p: "escape room providers operate in Germany.", src: "Chair of the trade association Live Escape & Adventure Games (LEAG), quoted by hessenschau.de on 4 May 2025", url: "https://www.hessenschau.de/freizeit/mit-escape-rooms-dem-alltag-entfliehen-es-darf-gern-gruselig-sein-v1,besuch-in-escape-room-100.html" },
+        { n: "60–90 min", p: "is how long an escape game usually lasts.", src: "hessenschau.de, 4 May 2025", url: "https://www.hessenschau.de/freizeit/mit-escape-rooms-dem-alltag-entfliehen-es-darf-gern-gruselig-sein-v1,besuch-in-escape-room-100.html" },
+        { n: "44 %", p: "of Gen Z and 37 % of millennials in Germany want more options for groups and private events.", src: "OpenTable “Restaurant trends 2027”, Ripple Research survey of 2,001 people in Germany, September 2026 (reported by HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/gastronomie/so-isst-deutschland-2027/" },
+      ],
+      faq: [
+        { q: "Can every room or arena have its own start times?", a: "Yes. You set a start grid per room or arena, for example every 30 minutes for one room and every 90 minutes for another." },
+        { q: "Can we set a minimum and maximum number of players?", a: "Yes, per offer, together with a capacity per room or arena." },
+        { q: "Can large groups send a request instead of booking straight away?", a: "Yes. Offers for large groups or company events can come in as requests that your team confirms." },
+      ],
     },
     'for-party': {
       title: `Booking system for party venues and children’s birthdays | ${B}`,
@@ -562,6 +618,23 @@ export default {
         { h: 'Children and adults', p: 'Price per child, price per adult, extras like a cake.' },
         { h: 'Deposits', p: 'A deposit at booking: by bank transfer to your account, or with Pro paid online straight into your own Mollie account.' },
         { h: 'Reminders', p: 'A reminder email before the party, in English or German.' },
+      ],
+      more: {
+        h: "Birthdays have moved out of the living room",
+        p: [
+          "Children’s birthdays at an indoor playground, a trampoline park or a bowling alley used to be special; today they are standard, and at some venues the weekend slots are gone weeks in advance. When parents plan in the evening, nobody answers the phone at the venue, and they want to know the price, the time and what is included before they commit.",
+          "Here, a birthday package is one offer: the party room or table for three hours, the activity in the middle, food and drinks, a price per child and per adult. Parents see the free slots, book the whole party at once and can pay a deposit straight away. You get one booking with everything in it, and the reminder email goes out by itself before the party.",
+        ],
+      },
+      facts: [
+        { n: "33.90 €", p: "per child is the basic birthday package at a trampoline park chain, drinks and pizza or muffins included; weekend slots are often booked weeks ahead, its spokesperson says.", src: "dpa report, 2024 (published by WEB.DE)", url: "https://web.de/magazine/ratgeber/kind-familie/kindergeburtstag-event-eltern-39174134" },
+        { n: "100 €+", p: "Many parents now spend three-figure sums on a child’s birthday event; parties at indoor playgrounds, trampoline parks or bowling alleys have become standard.", src: "dpa report, 2024 (published by WEB.DE)", url: "https://web.de/magazine/ratgeber/kind-familie/kindergeburtstag-event-eltern-39174134" },
+        { n: "62 %", p: "of restaurant guests in Germany reserve with online tools such as Google or OpenTable; among 18 to 29-year-olds, 71 % prefer to book digitally.", src: "Lightspeed and YouGov, survey of 1,056 restaurant guests in Germany, September 2024 (reported by HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Can parents pay a deposit when they book?", a: "Yes. By bank transfer to your account, or, with Pro, paid online straight into your own Mollie account." },
+        { q: "Can we price children and adults differently?", a: "Yes. Every offer can have a price per guest category, for example per child and per adult, plus extras such as a cake." },
+        { q: "Do guests get a reminder before the party?", a: "Yes. A reminder email goes out automatically before the party." },
       ],
     },
     blog: {

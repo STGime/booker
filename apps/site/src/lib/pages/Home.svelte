@@ -150,6 +150,17 @@
 </section>
 
 <section class="block">
+  <div class="wrap split">
+    <div><h2>{h.venuesTitle}</h2><p class="muted">{h.venuesText}</p></div>
+    <ul class="plain venues">
+      {#each ['for-bowling', 'for-minigolf', 'for-activities', 'for-party'] as k (k)}
+        <li><a href={p(k)}>{c.pages[k].h1}</a><br /><span class="muted">{c.pages[k].description}</span></li>
+      {/each}
+    </ul>
+  </div>
+</section>
+
+<section class="block">
   <div class="wrap two">
     <div>
       <h2>{h.pricingTitle}</h2>
@@ -224,6 +235,7 @@
   .eu { background: var(--paper-2); }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
   .plain { padding-left: 1.1em; }
+  .venues li { margin-bottom: 14px; }
   .signup { background: #fff; }
   @media (max-width: 560px) { .benefits dl { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 960px) {

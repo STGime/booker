@@ -155,3 +155,32 @@ describe('widget looks carousel', () => {
     }
   });
 });
+
+describe('pages for kinds of venue', () => {
+  const FOR = ['for-bowling', 'for-minigolf', 'for-activities', 'for-party'];
+  it('carry more text, sourced figures and questions in every language', () => {
+    for (const c of [en, de, fr]) for (const k of FOR) {
+      const p = c.pages[k];
+      expect(p.more.h).toBeTruthy();
+      expect(p.more.p.length).toBeGreaterThanOrEqual(2);
+      expect(p.facts.length).toBeGreaterThanOrEqual(3);
+      for (const f of p.facts) {
+        expect(f.n && f.p && f.src).toBeTruthy();
+        expect(f.url).toMatch(/^https:\/\//);
+      }
+      expect(p.faq.length).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it('the same figures and sources in every language', () => {
+    for (const k of FOR) for (const c of [de, fr]) expect(c.pages[k].facts.map((f) => f.url)).toEqual(en.pages[k].facts.map((f) => f.url));
+  });
+  it('are linked from the home page and listed with figures and sources for agents', () => {
+    expect(en.pages.home.venuesTitle).toBeTruthy();
+    const full = llmsFull();
+    for (const k of FOR) for (const f of en.pages[k].facts) expect(full).toContain(f.url);
+    for (const k of FOR) expect(full).toContain(en.pages[k].faq[0].q);
+  });
+  it('French questions keep the space before the question mark', () => {
+    for (const k of FOR) for (const q of fr.pages[k].faq) expect(q.q).toMatch(/\u00a0\?$/);
+  });
+});

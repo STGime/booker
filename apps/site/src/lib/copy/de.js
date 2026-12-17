@@ -44,6 +44,9 @@ export default {
     no: 'Nein',
     perMonth: 'pro Monat',
     exVat: 'zzgl. MwSt.',
+    source: "Quelle",
+    factsTitle: "In Zahlen",
+    factsNote: "Veröffentlichte Zahlen, jeweils mit Quelle.",
   },
   widget: {
     label: 'So sieht es für Ihre Gäste aus',
@@ -258,6 +261,8 @@ export default {
       pricingLink: 'Zu den Tarifen',
       compareTitle: 'Sie nutzen schon ein anderes System?',
       compareText: 'Was Sie bei uns anders bekommen als bei typischen Reservierungs- und Buchungssystemen.',
+      venuesTitle: "Für Ihre Art von Anlage",
+      venuesText: "Bahnen, Parcours, Räume und Partytische werden jeweils anders gebucht. So funktioniert es bei Ihnen.",
       faq: [
         { q: `Was ist ${B}?`, a: `${B} ist ein Buchungssystem für Freizeitbetriebe: ein Buchungs-Widget für Ihre Website und ein Tagesplan für Ihr Team. Gemacht für Bowlingcenter, Minigolf- und Schwarzlicht-Anlagen, Lasertag, Escape Rooms und Partylocations. Restauranttische verwaltet es auch.` },
         { q: 'Können Gäste mehrere Dinge auf einmal buchen?', a: 'Ja. Ein Paket kann mehrere Arten von Ressourcen zu verschiedenen Zeiten nutzen, zum Beispiel einen Partytisch für drei Stunden und zwei Bowlingbahnen für zwei davon. Es wird auf einmal gebucht, mit einer Bestätigung.' },
@@ -527,6 +532,23 @@ export default {
         { h: 'Ligen und Vereine', p: 'Die ganze Saison als Serie buchen. Jeder Termin wird vor dem Reservieren geprüft.' },
         { h: 'Laufkundschaft', p: 'Eine Gruppe an der Theke kommt mit zwei Klicks auf die Bahn, die gerade frei ist. Keine Wartezeit, kein Suchen im Buch.' },
       ],
+      more: {
+        h: "Wie eine Bowlingbuchung wirklich aussieht",
+        p: [
+          "Eine Bowlingbuchung ist selten „eine Bahn, eine Stunde“. Ein Geburtstag mit neun Kindern braucht zwei Bahnen und einen Tisch. Ein Teamevent braucht vier Bahnen nebeneinander. Ein Verein möchte jeden Dienstag dieselbe Bahn, die ganze Saison lang. Kennt das Buchungsformular nur eine Bahn für eine Stunde, müssen Gäste ihren Plan auf mehrere Buchungen verteilen, oder sie greifen zum Telefon.",
+          "Als wir im Dezember 2026 öffentliche Buchungsformulare von Freizeitanlagen durchgesehen haben, fanden wir Hinweise, nach denen Gruppen ab fünf Personen selbst eine zweite Bahn buchen sollen und wer länger spielen will, die Buchung wiederholen soll. Jeder dieser Hinweise ist Arbeit, die die Software dem Gast überlässt. Hier geben Gäste an, wie viele sie sind und wie lange sie spielen möchten; das System ermittelt die Bahnen, legt sie nebeneinander, wo es geht, und fügt den Tisch hinzu, wenn das Paket einen enthält.",
+        ],
+      },
+      facts: [
+        { n: "62 %", p: "der Restaurantgäste in Deutschland reservieren mit Onlinetools wie Google oder OpenTable; bei den 18- bis 29-Jährigen bevorzugen 71 % die digitale Reservierung.", src: "Lightspeed und YouGov, Befragung von 1.056 Restaurantgästen in Deutschland, September 2024 (laut HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+        { n: "44 %", p: "der Gen Z und 37 % der Millennials in Deutschland wünschen sich mehr Möglichkeiten für Gruppen und private Veranstaltungen.", src: "OpenTable „Restauranttrends 2027“, Befragung von 2.001 Personen in Deutschland durch Ripple Research, September 2026 (laut HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/gastronomie/so-isst-deutschland-2027/" },
+        { n: "54.329", p: "Mitglieder im Deutschen Kegler- und Bowlingbund (DKB) am 1. Januar 2025.", src: "Lobbyregister des Deutschen Bundestages, Eintrag R004567 (DKB)", url: "https://www.lobbyregister.bundestag.de/suche/R004567/57171" },
+      ],
+      faq: [
+        { q: "Können Gäste mehrere Bahnen in einer Buchung buchen?", a: "Ja. Gäste geben an, wie viele sie sind; das System ermittelt, wie viele Bahnen dafür nötig sind, und bucht sie zusammen, nebeneinander, wo es geht." },
+        { q: "Können wir eine Liga für die ganze Saison buchen?", a: "Ja, als Serie, zum Beispiel jeden Dienstag um 19:00. Jeder Termin wird vor dem Reservieren geprüft, und Sie sehen sofort, welche Termine nicht frei sind." },
+        { q: "Gibt es eine Gebühr pro Buchung?", a: "Nein. Sie zahlen einen monatlichen Tarif, ohne Gebühr pro Buchung." },
+      ],
     },
     'for-minigolf': {
       title: `Buchungssystem für Minigolf und Schwarzlicht-Minigolf | ${B}`,
@@ -538,6 +560,23 @@ export default {
         { h: 'Start alle 15 Minuten', p: 'Jede Ressource hat ihr eigenes Startraster, Minigolf kann also um 14:15 beginnen, während Bahnen zur vollen Stunde starten, oder in welchem Takt Sie es wollen.' },
         { h: 'Mit anderem kombinieren', p: 'Minigolf und danach ein Tisch, oder dazu Bowling: ein Paket, auf einmal gebucht. Mehr Umsatz pro Gruppe.' },
         { h: 'Kinder und Erwachsene', p: 'Verschiedene Preise pro Gästekategorie und Extras wie ein Getränk.' },
+      ],
+      more: {
+        h: "Warum Minigolf eine eigene Art Buchung braucht",
+        p: [
+          "Auf einem Minigolfparcours spielen mehrere Gruppen gleichzeitig und ziehen von Bahn zu Bahn. Knapp wird nicht eine Bahn, sondern Platz auf dem Parcours: wie viele Personen gleichzeitig spielen können, ohne lange zu warten. Ein Tool für Tischreservierungen, das „einen Tisch für vier“ bucht, kann das nicht abbilden. Anlagen begrenzen die Starts dann von Hand oder nehmen Buchungen am Telefon an.",
+          "Schwarzlicht- und 3D-Minigolf wird drinnen gespielt, bei jedem Wetter, und viele Anlagen bieten Pakete für Geburtstage, Schulklassen und andere Gruppen an, die im Voraus buchen. Hier legen Sie fest, wie viele Personen auf den Parcours dürfen und wie oft Gruppen starten; Gäste sehen die Zeiten, in denen noch Platz ist, buchen für die ganze Gruppe und können in derselben Buchung einen Tisch oder ein Getränkepaket dazunehmen.",
+        ],
+      },
+      facts: [
+        { n: "≈ 2.500", p: "Minigolfanlagen in Deutschland verkaufen rund 20 Millionen Eintrittskarten im Jahr.", src: "Deutscher Minigolfsport Verband (DMV), zitiert in Jungle World 15/2024", url: "https://jungle.world/artikel/2024/15/minigolf-wachsende-beliebtheit-schwarz-rot-golf" },
+        { n: "≈ 5 €", p: "kostet ein Spiel auf vielen Anlagen.", src: "Deutscher Minigolfsport Verband (DMV), zitiert in Jungle World 15/2024", url: "https://jungle.world/artikel/2024/15/minigolf-wachsende-beliebtheit-schwarz-rot-golf" },
+        { n: "180.000", p: "Google-Bewertungen zu mehr als 1.200 Minigolfanlagen in Deutschland wurden für ein Beliebtheitsranking ausgewertet; Platz eins ging an ein Schwarzlicht-Minigolf.", src: "Ranking von tripz.de, laut TRAVELBOOK vom 6. Mai 2026", url: "https://www.travelbook.de/attraktionen/die-beliebtesten-minigolfanlagen-in-deutschland" },
+      ],
+      faq: [
+        { q: "Können mehrere Gruppen gleichzeitig auf dem Parcours spielen?", a: "Ja. Sie legen fest, wie viele Personen gleichzeitig auf den Parcours dürfen; gebucht wird, bis diese Zahl erreicht ist, egal wie sich die Gruppen mischen." },
+        { q: "Kann Minigolf alle 15 Minuten starten, während Bahnen zur vollen Stunde starten?", a: "Ja. Jede Art von Ressource hat ihr eigenes Startraster, Minigolf, Bahnen und Räume laufen also jeweils in ihrem eigenen Takt." },
+        { q: "Können Gäste Minigolf und einen Tisch zusammen buchen?", a: "Ja, als Paket: Minigolf und danach ein Tisch, oder Minigolf mit Bowling, in einer Buchung mit einer Bestätigung." },
       ],
     },
     'for-activities': {
@@ -551,6 +590,23 @@ export default {
         { h: 'Anfragen für große Gruppen', p: 'Firmenevents können als Anfrage kommen, die Ihr Team bestätigt.' },
         { h: 'Pakete', p: 'Spiel plus Partyraum, zusammen gebucht.' },
       ],
+      more: {
+        h: "Räume und Arenen laufen nach Fahrplan",
+        p: [
+          "Ein Escape Room oder eine Lasertag-Arena wird pro Spiel gebucht, nicht pro Stunde: fester Start, feste Dauer, danach wird für die nächste Gruppe vorbereitet. Gruppen haben eine Mindest- und eine Höchstgröße, und Firmenevents wollen manchmal mehrere Räume oder Arenen auf einmal. Das ist ein Fahrplan pro Raum, und genau der sollte für Gäste buchbar sein, nichts anderes.",
+          "Hier hat jeder Raum und jede Arena ein eigenes Startraster und eine eigene Kapazität, jedes Angebot seine Mindest- und Höchstzahl an Spielenden, und Gäste sehen nur Startzeiten, die wirklich gehen. Größere Gruppen können eine Anfrage schicken, die Ihr Team bestätigt. Ein Spiel mit anschließendem Partytisch oder Essen bleibt eine Buchung, mit einem Preis und einer Bestätigung.",
+        ],
+      },
+      facts: [
+        { n: "≈ 400", p: "Anbieter von Escape Rooms gibt es in Deutschland.", src: "Vorsitzender des Fachverbands Live Escape & Adventure Games (LEAG), zitiert von hessenschau.de am 4. Mai 2025", url: "https://www.hessenschau.de/freizeit/mit-escape-rooms-dem-alltag-entfliehen-es-darf-gern-gruselig-sein-v1,besuch-in-escape-room-100.html" },
+        { n: "60–90 Min.", p: "dauert ein Escape-Spiel meist.", src: "hessenschau.de, 4. Mai 2025", url: "https://www.hessenschau.de/freizeit/mit-escape-rooms-dem-alltag-entfliehen-es-darf-gern-gruselig-sein-v1,besuch-in-escape-room-100.html" },
+        { n: "44 %", p: "der Gen Z und 37 % der Millennials in Deutschland wünschen sich mehr Möglichkeiten für Gruppen und private Veranstaltungen.", src: "OpenTable „Restauranttrends 2027“, Befragung von 2.001 Personen in Deutschland durch Ripple Research, September 2026 (laut HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/gastronomie/so-isst-deutschland-2027/" },
+      ],
+      faq: [
+        { q: "Kann jeder Raum und jede Arena eigene Startzeiten haben?", a: "Ja. Sie legen ein Startraster pro Raum oder Arena fest, zum Beispiel alle 30 Minuten für den einen Raum und alle 90 Minuten für den anderen." },
+        { q: "Können wir eine Mindest- und Höchstzahl an Spielenden festlegen?", a: "Ja, pro Angebot, zusammen mit einer Kapazität pro Raum oder Arena." },
+        { q: "Können große Gruppen eine Anfrage schicken, statt sofort zu buchen?", a: "Ja. Angebote für große Gruppen oder Firmenevents können als Anfrage kommen, die Ihr Team bestätigt." },
+      ],
     },
     'for-party': {
       title: `Buchungssystem für Partylocations und Kindergeburtstage | ${B}`,
@@ -562,6 +618,23 @@ export default {
         { h: 'Kinder und Erwachsene', p: 'Preis pro Kind, Preis pro Erwachsenem, Extras wie ein Kuchen.' },
         { h: 'Anzahlungen', p: 'Eine Anzahlung bei der Buchung: per Überweisung auf Ihr Konto oder mit Pro online direkt auf Ihr eigenes Mollie-Konto.' },
         { h: 'Erinnerungen', p: 'Eine Erinnerungs-E-Mail vor der Feier, auf Deutsch oder Englisch.' },
+      ],
+      more: {
+        h: "Der Geburtstag ist aus dem Wohnzimmer ausgezogen",
+        p: [
+          "Kindergeburtstage im Indoorspielplatz, im Trampolinpark oder auf der Bowlingbahn waren früher etwas Besonderes; heute sind sie Standard, und bei manchen Anbietern sind die Wochenendtermine Wochen im Voraus weg. Wenn Eltern abends planen, geht bei der Anlage niemand ans Telefon, und sie wollen Preis, Uhrzeit und Leistungen kennen, bevor sie sich festlegen.",
+          "Hier ist ein Geburtstagspaket ein Angebot: Partyraum oder Tisch für drei Stunden, die Aktivität in der Mitte, Essen und Getränke, ein Preis pro Kind und pro Erwachsenem. Eltern sehen die freien Termine, buchen die ganze Feier auf einmal und können gleich eine Anzahlung leisten. Sie bekommen eine Buchung, in der alles steht, und die Erinnerung geht vor der Feier von selbst raus.",
+        ],
+      },
+      facts: [
+        { n: "33,90 €", p: "pro Kind kostet das Basis-Geburtstagspaket einer Trampolinhallen-Kette, mit Getränken und Pizza oder Muffins; Wochenendtermine sind laut Unternehmenssprecher oft Wochen im Voraus ausgebucht.", src: "dpa-Bericht, 2024 (veröffentlicht bei WEB.DE)", url: "https://web.de/magazine/ratgeber/kind-familie/kindergeburtstag-event-eltern-39174134" },
+        { n: "100 €+", p: "Viele Eltern geben heute dreistellige Beträge für ein Geburtstagsevent aus; Feiern im Indoorspielplatz, Trampolinpark oder auf der Bowlingbahn sind Standard geworden.", src: "dpa-Bericht, 2024 (veröffentlicht bei WEB.DE)", url: "https://web.de/magazine/ratgeber/kind-familie/kindergeburtstag-event-eltern-39174134" },
+        { n: "62 %", p: "der Restaurantgäste in Deutschland reservieren mit Onlinetools wie Google oder OpenTable; bei den 18- bis 29-Jährigen bevorzugen 71 % die digitale Reservierung.", src: "Lightspeed und YouGov, Befragung von 1.056 Restaurantgästen in Deutschland, September 2024 (laut HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Können Eltern beim Buchen eine Anzahlung leisten?", a: "Ja. Per Überweisung auf Ihr Konto oder, mit Pro, online bezahlt direkt auf Ihr eigenes Mollie-Konto." },
+        { q: "Können wir Kinder und Erwachsene unterschiedlich bepreisen?", a: "Ja. Jedes Angebot kann einen Preis pro Gästekategorie haben, zum Beispiel pro Kind und pro Erwachsenem, dazu Extras wie einen Kuchen." },
+        { q: "Bekommen Gäste vor der Feier eine Erinnerung?", a: "Ja. Vor der Feier geht automatisch eine Erinnerung per E-Mail raus." },
       ],
     },
     blog: {

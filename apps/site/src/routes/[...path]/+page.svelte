@@ -62,6 +62,7 @@
     if (key === 'pricing') return [org, app, faq(c.pages.pricing.faq), crumbs(['home', 'pricing'])];
     if (key === 'features') return [org, app, crumbs(['home', 'features'])];
     if (key.startsWith('vs-')) return [org, crumbs(['home', 'compare', key])];
+    if (key.startsWith('for-')) return [org, app, faq(c.pages[key].faq), crumbs(['home', key])];
     if (key === 'confirm') return [];
     if (key === 'blog') return [org, crumbs(['home', 'blog'])];
     if (key === 'help') return [org, crumbs(['home', 'help'])];
