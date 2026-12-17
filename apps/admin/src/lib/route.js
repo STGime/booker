@@ -52,6 +52,21 @@ export function onRouteBack(fn, win = globalThis, loc = globalThis.location) {
   return () => win.removeEventListener('popstate', h);
 }
 
+// rememberOpen keeps an open booking ({id, date}) on the current history
+// entry before leaving it (e.g. for the guest's history); takeOpen reads it
+// once when the browser comes back to that entry, so Back reopens it.
+export function rememberOpen(open, loc = globalThis.location, hist = globalThis.history) {
+  try { hist.replaceState({ ...(hist.state || {}), open }, '', loc.pathname + loc.search + loc.hash); } catch {}
+}
+export function takeOpen(loc = globalThis.location, hist = globalThis.history) {
+  const open = hist.state?.open || null;
+  if (open) {
+    const { open: _, ...rest } = hist.state;
+    try { hist.replaceState(rest, '', loc.pathname + loc.search + loc.hash); } catch {}
+  }
+  return open;
+}
+
 // landingURL: where signing out leads. The admin app lives under the
 // website (/app/), so back to the website's start page in the admin's
 // language; on its own (served at /) it stays on the sign-in.

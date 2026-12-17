@@ -34,7 +34,7 @@
   import { formatMinutes } from './lib/time.js';
   import { freshOnline, soundOn, chime } from './lib/alerts.js';
   import { weekdayName, shownStatus, normRole, roleLevel } from './lib/config.js';
-  import { parseRoute, showRoute, onRouteBack, startRoute, landingURL } from './lib/route.js';
+  import { parseRoute, showRoute, onRouteBack, rememberOpen, takeOpen, startRoute, landingURL } from './lib/route.js';
   // phones and tablets: bookings are moved by tapping, not dragging
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
@@ -243,13 +243,22 @@
   $effect(() => {
     if (me && tab !== 'settings' && tab !== 'platform') showRoute({ tab });
   });
-  // browser back/forward: show the view in the address (an open booking closes)
+  // browser back/forward: show the view in the address; a booking that was
+  // open when we left this view (e.g. for the guest's history) opens again
   $effect(() => onRouteBack((r) => {
     if (!me) return;
     panel = null;
     if (r.tab === 'platform') platformSub = r.sub;
     tab = r.tab;
+    const open = takeOpen();
+    if (open && r.tab === 'day') reopen(open);
   }));
+  async function reopen({ id, date: d }) {
+    if (date !== d) { date = d; await load(); }
+    await tick();
+    const bar = barList.find((x) => x.kind === 'booking' && x.booking.id === id);
+    if (bar) openBar(bar);
+  }
   const venue = $derived(day?.venue);
   // the shown day is over: no new bookings or blocks (checked when it is shown)
   const pastDay = $derived(!!(day && rng) && earliestStart(date, tz, 1) >= rng.to);
@@ -1347,7 +1356,7 @@
             <button onclick={() => (panel = null)}>{t('close')}</button>
             {#if canBook}
             {#if bk.status !== 'cancelled'}<button disabled={busy} onclick={() => openChange(bk)}>{t('changeBooking')}</button>{/if}
-            {#if bk.email || bk.phone || bk.name}<button disabled={busy} onclick={() => { guestQuery = bk.email || bk.phone || bk.name; panel = null; tab = 'guests'; }}>{t('guestHistory')}</button>{/if}
+            {#if bk.email || bk.phone || bk.name}<button disabled={busy} onclick={() => { rememberOpen({ id: bk.id, date }); guestQuery = bk.email || bk.phone || bk.name; panel = null; tab = 'guests'; }}>{t('guestHistory')}</button>{/if}
             {#if bk.status === 'pending_payment' && bk.pay_method === 'transfer'}
               <button class="primary" disabled={busy} onclick={() => act(() => c.transferReceived(bk.id, panel.notify))}>{t('transferReceived')}</button>
             {/if}
