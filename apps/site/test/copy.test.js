@@ -106,6 +106,11 @@ describe('site', () => {
     expect(robots(true)).toContain('Sitemap: https://site.invalid/sitemap.xml');
     expect(robots(true)).toContain('Disallow: /v1/');
   });
+  it('opens the public API docs (linked in the footer) and the spec they load', () => {
+    const txt = robots(true);
+    expect(txt).toContain('Allow: /v1/docs');
+    expect(txt).toContain('Allow: /v1/openapi.json');
+  });
   it('lets crawlers reach noindex pages so Google sees the noindex', () => {
     // A Disallow hides the noindex header/meta: Google then reports "Blocked by robots.txt"
     // and may still index the bare URL. The app and the waitlist pages carry noindex.

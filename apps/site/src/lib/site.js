@@ -122,9 +122,11 @@ export function sitemap() {
 /** robots.txt: open (production) or closed (staging). AI crawlers are welcome. */
 export function robots(open) {
   if (!open) return 'User-agent: *\nDisallow: /\n';
-  // Only the JSON API is closed. The app (/app/) and the waitlist pages send noindex,
-  // which Google can only see when it may crawl them, so they are not disallowed here.
-  return ['User-agent: *', 'Allow: /', 'Disallow: /v1/', '', `Sitemap: ${SITE_URL}/sitemap.xml`, ''].join('\n');
+  // Only the JSON API is closed, except the public API docs (linked in the footer) and the
+  // OpenAPI file they load: the longer Allow rule wins over Disallow: /v1/.
+  // The app (/app/) and the waitlist pages send noindex, which Google can only see
+  // when it may crawl them, so they are not disallowed here.
+  return ['User-agent: *', 'Allow: /', 'Allow: /v1/docs', 'Allow: /v1/openapi.json', 'Disallow: /v1/', '', `Sitemap: ${SITE_URL}/sitemap.xml`, ''].join('\n');
 }
 
 /** A value for <script type="application/ld+json">. */
