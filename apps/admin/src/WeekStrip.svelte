@@ -51,6 +51,8 @@
   });
 
   const week = $derived(Array.from({ length: 7 }, (_, i) => add(start, i)));
+  // the arrows left the shown day's week: offer the way back to it
+  const away = $derived(!week.includes(date));
   const info = (s) => days.find((d) => d.date === s);
   const pct = (r) => Math.round(r * 100);
   const nameOf = (n) => (n && (n[lang] || n.en || Object.values(n)[0])) || '';
@@ -77,10 +79,11 @@
     </button>
   {/each}
   <button class="arrow" onclick={() => (start = add(start, 7))} aria-label={t('nextWeek')}>›</button>
-  <div class="legend" aria-hidden="true">
-    <span><i class="free"></i>{t('loadFree')}</span>
-    <span><i class="medium"></i>{t('loadMedium')}</span>
-    <span><i class="busy"></i>{t('loadBusy')}</span>
+  <div class="legend">
+    {#if away}<button class="back" onclick={() => (start = monday(date))}>{t('weekBackTo', { day: `${wd(date)} ${dm(date)}` })}</button>{/if}
+    <span aria-hidden="true"><i class="free"></i>{t('loadFree')}</span>
+    <span aria-hidden="true"><i class="medium"></i>{t('loadMedium')}</span>
+    <span aria-hidden="true"><i class="busy"></i>{t('loadBusy')}</span>
     {#if err}<span class="err">{t('error')}</span>{/if}
   </div>
 </nav>
@@ -108,6 +111,7 @@
   .legend i.medium { background: #e0a800; }
   .legend i.busy { background: #d33b30; }
   .err { color: var(--bad); }
+  .back { margin-right: auto; background: none; border: 0; padding: 0; font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--primary-ink); text-decoration: underline; cursor: pointer; }
   .dd { display: none; font-size: 0.8rem; color: var(--muted); }
   @media (max-width: 640px) {
     .strip { flex-wrap: wrap; gap: 4px; }

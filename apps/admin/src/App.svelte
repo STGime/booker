@@ -4,7 +4,7 @@
   import { ask } from './lib/dialog.svelte.js';
   import { reference } from './lib/reference.js';
   import { depositState } from './lib/deposit.js';
-  import { locale, numDate, browserLang, sitePath, helpPath } from './lib/lang.js';
+  import { locale, numDate, browserLang, sitePath, helpPath, dayTitle } from './lib/lang.js';
   import { adminClient, ApiError } from './lib/api.js';
   import { t as translate, languages } from './lib/i18n.js';
   import { range, rows, bars, hoursLabels, isoAt, minuteOf, moveTarget, todayIn, earliestStart, freeByHour } from './lib/timeline.js';
@@ -965,6 +965,7 @@
   {:else if tab === 'team' && isAdmin && !demo}
     {#key venueId}<Team client={c} {t} {lang} tz={venue?.timeZone} me={me.user.id} features={myVenue?.features} />{/key}
   {:else if day && rng}
+    <h2 class="daytitle">{dayTitle(date, lang)}</h2>
     <p class="meta">{venue.name} · {t('bookings', totals)} {#if rng.closed}· <strong>{t('closed')}</strong>{/if} <span class="hint">{canBook ? t(touch ? 'hintTouch' : 'hint') : t('viewOnlyHint')}</span></p>
     {#if status}<p class="status">{status}</p>{/if}
     {#if day.over?.length}<p class="overlimit" role="status">⚠ {t('overLimit', { limit: day.venue.maxGuestsAtOnce, times: day.over.map((o) => t('overLimitAt', { from: tf(minuteOf(o.start, tz, day.date)), to: tf(minuteOf(o.end, tz, day.date)), guests: o.guests })).join(', ') })}</p>{/if}
@@ -1425,6 +1426,7 @@
   .connect { max-width: 400px; margin: 64px auto 0; display: flex; flex-direction: column; gap: 10px; background: var(--card); border: 1px solid var(--line); padding: 26px 28px; border-radius: 14px; }
   .connect label, .panel label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
   .meta { color: var(--muted); font-size: 0.9rem; }
+  .daytitle { margin: 0 0 2px; font-size: 1.25rem; }
   .hint { margin-left: 8px; font-size: 0.8rem; }
   .status { color: var(--muted); }
   .error { color: var(--bad); }
