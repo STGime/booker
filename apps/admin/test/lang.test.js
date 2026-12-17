@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { locale, numDate, browserLang, sitePath } from '../src/lib/lang.js';
+import { locale, numDate, browserLang, sitePath, dayTitle } from '../src/lib/lang.js';
 
 describe('languages', () => {
   it('formats per language', () => {
@@ -38,5 +38,13 @@ describe('French switched off (VITE_LANG_FR unset)', () => {
       vi.unstubAllEnvs();
       vi.resetModules();
     }
+  });
+});
+
+describe('the day plan title', () => {
+  it('names the weekday and the full date', () => {
+    expect(dayTitle('2026-12-17', 'en')).toBe('Thursday, 17 December 2026');
+    expect(dayTitle('2026-12-17', 'de')).toBe('Donnerstag, 17. Dezember 2026');
+    expect(dayTitle('2026-12-17', 'fr')).toBe('jeudi 17 décembre 2026');
   });
 });

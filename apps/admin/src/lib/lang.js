@@ -31,3 +31,8 @@ export const pricingPath = (lang) => ({ de: '/de/preise', fr: '/fr/tarifs' })[LA
 
 // helpPath: the website's help guides in a language (apps/site site.js).
 export const helpPath = (lang) => ({ de: '/de/hilfe', fr: '/fr/aide' })[LANGS.includes(lang) ? lang : 'en'] || '/help';
+
+// dayTitle names a day (YYYY-MM-DD) in full for the day plan, e.g.
+// "Thursday, 17 December 2026" / "Donnerstag, 17. Dezember 2026".
+export const dayTitle = (iso, lang) =>
+  new Intl.DateTimeFormat(locale(lang), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));

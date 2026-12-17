@@ -933,6 +933,7 @@
   "weekStrip": "Vue de la semaine",
   "prevWeek": "Semaine précédente",
   "nextWeek": "Semaine suivante",
+  "weekBackTo": "← Revenir au {day}",
   "loadFree": "plutôt libre",
   "loadMedium": "moyen",
   "loadBusy": "chargé",

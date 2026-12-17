@@ -25,4 +25,19 @@ describe('week strip', () => {
     props.date = '2027-01-05'; flushSync();
     expect(shown()[0]).toBe('4');
   });
+
+  it('offers a way back to the shown day once the arrows leave its week', () => {
+    const picked = [];
+    const client = { load: async () => ({ days: [] }) };
+    const props = $state({ client, date: '2026-12-17', lang: 'en', t: (k, v) => (v ? `${k}:${v.day}` : k), onpick: (d) => picked.push(d) });
+    mount(WeekStrip, { target: document.body, props });
+    flushSync();
+    expect(document.querySelector('.back')).toBeNull();
+    document.querySelectorAll('.arrow')[1].click(); flushSync();
+    const back = document.querySelector('.back');
+    expect(back.textContent).toBe('weekBackTo:Thu 17 Dec');
+    back.click(); flushSync();
+    expect(shown()).toEqual(['14', '15', '16', '17', '18', '19', '20']);
+    expect(document.querySelector('.back')).toBeNull();
+  });
 });
