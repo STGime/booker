@@ -33,6 +33,7 @@ export function llmsTxt() {
     link('vs-a', p['vs-a'].h1, p['vs-a'].description),
     link('vs-b', p['vs-b'].h1, p['vs-b'].description),
     link('vs-c', p['vs-c'].h1, p['vs-c'].description),
+    link('switch', p.switch.h1, p.switch.description),
     '',
     '## For kinds of venue',
     '',
@@ -95,6 +96,14 @@ export function llmsFull() {
     out.push(`### ${en.common.factsTitle}`, '', ...f.facts.map((x) => `- **${x.n}** ${x.p} Source: [${x.src}](${x.url})`), '');
     out.push(`### ${en.faqTitle}`, '', ...f.faq.flatMap((x) => [`**${x.q}**`, x.a, '']));
   }
+  const sw = p.switch;
+  out.push('', `## ${sw.h1}`, '', sw.lead, '', ...items(sw.comes.points), '', `### ${sw.sample.h}`, '', sw.sample.p, '', ...sw.files.map((f) => `- [${f.label}](${pageURL('home', 'en').replace(/\/$/, '')}${f.href})`));
+  for (const part of ['contacts', 'bookings', 'status']) {
+    const m = sw.map[part];
+    out.push('', `### ${sw.map.h}: ${m.h}`, '', `| ${sw.map.head.join(' | ')} |`, '|---|---|', ...m.rows.map((r) => `| ${r.join(' | ')} |`));
+    if (m.unused) out.push('', m.unused);
+  }
+  out.push('', `### ${sw.rules.h}`, '', ...sw.rules.items.map((t) => `- ${t}`), '', `### ${en.faqTitle}`, '', ...sw.faq.flatMap((x) => [`**${x.q}**`, x.a, '']));
   const post = p['blog-party'];
   out.push('', `## ${post.h1}`, '', `*${post.author}*`, '', post.lead);
   for (const sec of post.sections) out.push('', `### ${sec.h}`, '', ...sec.p.flatMap((x) => [x, '']));

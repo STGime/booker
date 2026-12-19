@@ -82,6 +82,7 @@
           <div class="text">
             <span class="num" aria-hidden="true">0{i + 1}</span><h3>{s.h}</h3><p class="muted">{s.p}</p>
             {#if s.steps}<ol class="mini">{#each s.steps as st (st)}<li>{st}</li>{/each}</ol>{/if}
+            {#if s.link}<p><a class="btn" href={p(s.link.key)}>{s.link.t}&nbsp;→</a></p>{/if}
           </div>
           {#if s.img === 'widget'}
             <figure class="frame widget looks"><WidgetLooks looks={h.looks} lang={shotLang()} sizes={lookSize} /></figure>

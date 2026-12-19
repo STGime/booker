@@ -1086,7 +1086,7 @@
   "bookImportCancelled": "cancelled bookings",
   "bookImportExisting": "imported before",
   "bookImportSkipped": "skipped (deleted, or area not imported)",
-  "bookImportFailedN": "{n} bookings can't be imported",
+  "bookImportFailedN": "Can’t be imported: {n}",
   "importRowCol": "Row",
   "time": "Time",
   "bookImportReason": "Reason",

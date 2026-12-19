@@ -19,6 +19,7 @@
   import Help from '#lib/pages/Help.svelte';
   import { parts } from '#lib/help.js';
   import Guide from '#lib/pages/Guide.svelte';
+  import Switch from '#lib/pages/Switch.svelte';
 
   let { data } = $props();
   const key = $derived(data.key);
@@ -63,6 +64,7 @@
     if (key === 'features') return [org, app, crumbs(['home', 'features'])];
     if (key.startsWith('vs-')) return [org, crumbs(['home', 'compare', key])];
     if (key.startsWith('for-')) return [org, app, faq(c.pages[key].faq), crumbs(['home', key])];
+    if (key === 'switch') return [org, app, faq(c.pages.switch.faq), crumbs(['home', 'switch'])];
     if (key === 'confirm') return [];
     if (key === 'blog') return [org, crumbs(['home', 'blog'])];
     if (key === 'help') return [org, crumbs(['home', 'help'])];
@@ -100,6 +102,8 @@
     <Versus {lang} {c} page={c.pages[key]} them={rivals[key]} />
   {:else if key.startsWith('for-')}
     <For {lang} {c} page={c.pages[key]} />
+  {:else if key === 'switch'}
+    <Switch {lang} {c} />
   {:else if key === 'contact'}
     <Contact {c} />
   {:else if key === 'confirm'}

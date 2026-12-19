@@ -191,3 +191,29 @@ describe('pages for kinds of venue', () => {
     for (const k of FOR) for (const q of fr.pages[k].faq) expect(q.q).toMatch(/\u00a0\?$/);
   });
 });
+
+describe('the switch-from-CentralPlanner page', () => {
+  it('exists in every language and is linked from home and the import guide', () => {
+    expect(PAGES.find((x) => x.key === 'switch')).toBeTruthy();
+    for (const c of [en, de, fr]) {
+      const s = c.pages.switch;
+      expect(s.h1 && s.lead).toBeTruthy();
+      expect(c.pages.home.see.find((x) => x.img === 'import').link.key).toBe('switch');
+      expect(s.faq.length).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it('maps CentralPlanner’s own column names, the same in every language', async () => {
+    const { readFileSync, existsSync } = await import('node:fs');
+    const sample = JSON.parse(readFileSync(new URL('../src/lib/switch-sample.json', import.meta.url), 'utf8'));
+    for (const part of ['contacts', 'bookings']) {
+      const cols = en.pages.switch.map[part].rows.map((r) => r[0]);
+      for (const col of cols) expect(sample[part].head, `${part}: ${col}`).toContain(col);
+      for (const c of [de, fr]) expect(c.pages.switch.map[part].rows.map((r) => r[0])).toEqual(cols);
+    }
+    for (const f of en.pages.switch.files) expect(existsSync(new URL(`../static${f.href}`, import.meta.url)), f.href).toBe(true);
+  });
+  it('is described for agents, and French questions keep the space before the question mark', () => {
+    expect(llmsFull()).toContain(en.pages.switch.h1);
+    for (const q of fr.pages.switch.faq) expect(q.q).toMatch(/\u00a0\?$/);
+  });
+});
