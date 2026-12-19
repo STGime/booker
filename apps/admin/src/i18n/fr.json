@@ -1086,7 +1086,7 @@
   "bookImportCancelled": "réservations annulées",
   "bookImportExisting": "déjà importées",
   "bookImportSkipped": "ignorées (supprimées, ou zone non importée)",
-  "bookImportFailedN": "{n} réservations ne peuvent pas être importées",
+  "bookImportFailedN": "Non importables : {n}",
   "importRowCol": "Ligne",
   "time": "Heure",
   "bookImportReason": "Motif",

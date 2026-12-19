@@ -235,3 +235,32 @@ func TestImportBookingsClockChangeAndRunning(t *testing.T) {
 		t.Fatal("lane 1 booked twice")
 	}
 }
+
+// "Bahn 3" is lane 3, "Tisch 3" is party table T3: the word picks the
+// kind of resource when the number alone matches several.
+func TestScanSuggestsTablesByWordAndNumber(t *testing.T) {
+	s, _, _ := setup(t)
+	rows := [][]string{cpBookHead,
+		cpBook(map[string]string{"ID": "1", "Datum": "12.12.2026", "Uhrzeit": "18:00", "Anzahl Gäste": "4", "Raum": "Bowling", "Tisch": "Bahn 3, Bahn 4", "Status": "akzeptiert"}),
+		cpBook(map[string]string{"ID": "2", "Datum": "12.12.2026", "Uhrzeit": "18:00", "Anzahl Gäste": "8", "Raum": "Partyraum", "Tisch": "Tisch 3", "Status": "akzeptiert"}),
+		cpBook(map[string]string{"ID": "3", "Datum": "12.12.2026", "Uhrzeit": "18:00", "Anzahl Gäste": "8", "Raum": "Partyraum", "Tisch": "Tisch 7", "Status": "akzeptiert"}),
+		cpBook(map[string]string{"ID": "4", "Datum": "12.12.2026", "Uhrzeit": "18:00", "Anzahl Gäste": "8", "Raum": "Bowling", "Tisch": "Bahn 7", "Status": "akzeptiert"}), // no lane 7
+		cpBook(map[string]string{"ID": "5", "Datum": "12.12.2026", "Uhrzeit": "18:00", "Anzahl Gäste": "8", "Raum": "Bowling", "Tisch": "5", "Status": "akzeptiert"}),      // the lane named "5"
+	}
+	bs, _, err := booking.ParseCentralPlannerBookings(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scan, err := s.ScanBookingImport(ctx, venue, bs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, x := range scan.Tables {
+		got[x.Name] = x.Suggest
+	}
+	want := map[string]string{"Bahn 3": "lane-3", "Bahn 4": "lane-4", "Tisch 3": "table-3", "Tisch 7": "table-7", "Bahn 7": "", "5": "lane-5"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("suggestions: %v, want %v", got, want)
+	}
+}

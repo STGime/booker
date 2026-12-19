@@ -67,6 +67,7 @@
         <li><a href={p('vs-a')}>{c.pages['vs-a'].h1}</a></li>
         <li><a href={p('vs-b')}>{c.pages['vs-b'].h1}</a></li>
         <li><a href={p('vs-c')}>{c.pages['vs-c'].h1}</a></li>
+        <li><a href={p('switch')}>{c.pages.switch.h1}</a></li>
       </ul>
       <p class="label">{c.footer.company}</p>
       <ul>

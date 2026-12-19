@@ -1086,7 +1086,7 @@
   "bookImportCancelled": "stornierte Buchungen",
   "bookImportExisting": "schon früher importiert",
   "bookImportSkipped": "übersprungen (gelöscht oder Raum nicht importiert)",
-  "bookImportFailedN": "{n} Buchungen lassen sich nicht importieren",
+  "bookImportFailedN": "Nicht importierbar: {n}",
   "importRowCol": "Zeile",
   "time": "Uhrzeit",
   "bookImportReason": "Grund",

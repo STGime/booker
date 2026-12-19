@@ -23,6 +23,7 @@
       <h1>{g.h1}</h1>
       <p class="lead">{g.intro}</p>
       <p class="where"><span class="lbl">{h.where}</span> <HelpText s={g.where} {lang} /></p>
+      {#if id === 'import'}<p class="also"><a href={path('switch', lang)}>{c.pages.switch.h1}&nbsp;→</a></p>{/if}
     </div>
   </header>
   <div class="wrap narrow body">

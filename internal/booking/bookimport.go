@@ -342,6 +342,30 @@ func ImportContactsFromBookings(rows [][]string) []ImportContact {
 // norm: a name for matching ("Bahn 3" = "bahn 3").
 func norm(s string) string { return strings.Join(strings.Fields(strings.ToLower(s)), " ") }
 
+// kindsNamed: the resource types whose name contains a word of name
+// (letters only, three or more), e.g. "Bahn 3" → the type "Bowlingbahn".
+func kindsNamed(v engine.Venue, name string) map[string]bool {
+	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) })
+	out := map[string]bool{}
+	for _, t := range v.ResourceTypes {
+		names := []string{strings.ToLower(t.ID)}
+		for _, x := range t.Name {
+			names = append(names, strings.ToLower(x))
+		}
+		for _, w := range words {
+			if len([]rune(w)) < 3 {
+				continue
+			}
+			for _, n := range names {
+				if strings.Contains(n, w) {
+					out[t.ID] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
 func digits(s string) string {
 	var b strings.Builder
 	for _, r := range s {
@@ -389,6 +413,23 @@ func (s *Service) ScanBookingImport(ctx context.Context, venueID string, bs []Im
 		for _, r := range v.Resources {
 			if norm(r.Name) == n || norm(r.ID) == n {
 				return r.ID
+			}
+		}
+		// "Bahn 3" = lane 3 when the word names a kind of resource
+		// ("Bahn" in "Bowlingbahn", "Tisch" in "Partytisch"): only
+		// resources of that kind count, and none if it has no number 3
+		if d := digits(name); d != "" {
+			if kinds := kindsNamed(v, name); len(kinds) > 0 {
+				found := ""
+				for _, r := range v.Resources {
+					if kinds[r.TypeID] && digits(r.Name) == d {
+						if found != "" {
+							return ""
+						}
+						found = r.ID
+					}
+				}
+				return found
 			}
 		}
 		// "3" = "Bahn 3", when exactly one resource has that number

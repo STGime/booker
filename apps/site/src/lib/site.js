@@ -45,6 +45,7 @@ export const PAGES = [
   { key: 'for-karting', en: '/for/karting', de: '/de/fuer/kartbahn', fr: '/fr/pour/karting', priority: 0.7 },
   { key: 'for-water-sports', en: '/for/water-sports', de: '/de/fuer/wassersport', fr: '/fr/pour/sports-nautiques', priority: 0.7 },
   { key: 'for-tours', en: '/for/tours', de: '/de/fuer/fuehrungen-touren', fr: '/fr/pour/visites-guidees', priority: 0.7 },
+  { key: 'switch', en: '/switch-from-centralplanner', de: '/de/wechsel-von-centralplanner', fr: '/fr/passer-de-centralplanner', priority: 0.8 },
   { key: 'blog', en: '/blog', de: '/de/blog', fr: '/fr/blog', priority: 0.6 },
   { key: 'blog-party', en: '/blog/kids-party-five-bookings', de: '/de/blog/kindergeburtstag-fuenf-buchungen', fr: '/fr/blog/anniversaire-cinq-reservations', priority: 0.6 },
   { key: 'contact', en: '/contact', de: '/de/kontakt', fr: '/fr/contact', priority: 0.4 },

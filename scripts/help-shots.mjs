@@ -337,9 +337,46 @@ async function main() {
     await shot('team', 3, { hl: inv.locator('select, [role=radiogroup], fieldset').first(), area: inv });
 
     // import
-    await settings('import');
-    await shot('import', 3, { hl: text(T('importGuests')), area: up(text(T('importGuests')), 'section') });
-    await shot('import', 4, { hl: text(T('bookImportTitle')), area: up(text(T('bookImportTitle')), 'section') });
+    // with the example exports from the switch page (scripts/cp-demo-data.py).
+    // Run one language at a time, on a fresh API: a second run finds
+    // everything already imported.
+    if (!process.env.ONLY || process.env.ONLY.split(',').includes('import')) {
+      const sample = (f) => join(repo, 'apps/site/static/switch', f);
+      await p.setViewportSize({ width: 960, height: 1400 });
+      await app('guests');
+      await shot('import', 3, { hl: btn(T('importGuests')), area: [btn(T('importGuests')), p.locator('table').first()], maxH: 360 });
+      await btn(T('importGuests')).click();
+      const side = p.locator('aside.detail');
+      await side.locator('input[type=file]').setInputFiles(sample('centralplanner-kontakte-beispiel.xlsx'));
+      await side.locator('button.primary:not([disabled])').waitFor();
+      await shot('import', 4, { hl: side.locator('ul').first(), area: side, maxH: 1300 });
+      await side.locator('button.primary').click();
+      await side.locator('.msg').waitFor();
+      await shot('import', 5, { hl: side.locator('.msg'), area: side, maxH: 400 });
+      await side.locator('button.primary').click();
+      await p.waitForTimeout(800);
+      await shot('import', 6, { area: p.locator('table').first(), maxH: 900 });
+
+      await settings('import');
+      const sec = up(p.locator('h3', { hasText: T('bookImportTitle') }), 'section');
+      await sec.locator('input[type=file]').setInputFiles(sample('centralplanner-buchungen-beispiel.xlsx'));
+      await sec.locator('table.map').first().waitFor();
+      await shot('import', 7, { hl: sec.locator('input[type=file]'), area: [sec.locator('h3'), sec.locator('table.map').first()], maxH: 600 });
+      const party = p.getByLabel(T('offerFor', { name: 'Partyraum' }));
+      await party.selectOption('kids-party');
+      await sec.locator('table.map').first().evaluate((e) => e.scrollIntoView({ block: 'start' }));
+      await shot('import', 8, { hl: [party, sec.locator('table.map').nth(1)], area: [sec.locator('table.map').first(), sec.locator('table.map').nth(1)], maxH: 1300 });
+      await btn(T('bookImportCheck'), sec).click();
+      await sec.locator('ul.sum').waitFor();
+      await sec.locator('ul.sum').evaluate((e) => e.scrollIntoView({ block: 'start' }));
+      await shot('import', 9, { hl: sec.locator('ul.sum'), area: [sec.locator('ul.sum'), sec.locator('.buttons').last()], top: sec.locator('ul.sum'), maxH: 1300 });
+      await sec.locator('button.primary').click();
+      await sec.locator('.msg').waitFor();
+      await shot('import', 10, { hl: sec.locator('.msg'), area: sec.locator('.msg'), pad: 40, maxH: 300 });
+      await app('day');
+      await shot('import', 11, { area: p.locator('.timeline').first(), pad: 10, maxH: 1300 });
+      await p.setViewportSize({ width: 960, height: 1000 });
+    }
 
     await ctx.close();
   }
@@ -351,7 +388,7 @@ async function main() {
     const old = JSON.parse(readFileSync(mf, 'utf8'));
     const only = process.env.ONLY.split(',');
     for (const l of Object.keys(old)) {
-      for (const g of Object.keys(old[l])) if (!only.includes(g)) (manifest[l] ||= {})[g] = old[l][g];
+      for (const g of Object.keys(old[l])) if (!only.includes(g) || !LANGS.includes(l)) (manifest[l] ||= {})[g] = old[l][g];
     }
   }
   writeFileSync(mf, JSON.stringify(manifest, null, 1) + '\n');
