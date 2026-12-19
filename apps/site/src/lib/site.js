@@ -38,6 +38,13 @@ export const PAGES = [
   { key: 'for-minigolf', en: '/for/minigolf', de: '/de/fuer/minigolf', fr: '/fr/pour/minigolf', priority: 0.8 },
   { key: 'for-activities', en: '/for/laser-tag-escape-rooms', de: '/de/fuer/lasertag-escape-rooms', fr: '/fr/pour/laser-game-escape-game', priority: 0.8 },
   { key: 'for-party', en: '/for/party-venues', de: '/de/fuer/partyraeume', fr: '/fr/pour/salles-de-fete', priority: 0.8 },
+  { key: 'for-escape-rooms', en: '/for/escape-rooms', de: '/de/fuer/escape-rooms', fr: '/fr/pour/escape-game', priority: 0.7 },
+  { key: 'for-indoor-playgrounds', en: '/for/indoor-playgrounds-trampoline-parks', de: '/de/fuer/indoorspielplatz-trampolinpark', fr: '/fr/pour/aire-de-jeux-trampoline-park', priority: 0.7 },
+  { key: 'for-climbing', en: '/for/climbing-bouldering', de: '/de/fuer/klettern-bouldern', fr: '/fr/pour/escalade-bloc', priority: 0.7 },
+  { key: 'for-courts', en: '/for/tennis-padel-squash', de: '/de/fuer/tennis-padel-squash', fr: '/fr/pour/tennis-padel-squash', priority: 0.7 },
+  { key: 'for-karting', en: '/for/karting', de: '/de/fuer/kartbahn', fr: '/fr/pour/karting', priority: 0.7 },
+  { key: 'for-water-sports', en: '/for/water-sports', de: '/de/fuer/wassersport', fr: '/fr/pour/sports-nautiques', priority: 0.7 },
+  { key: 'for-tours', en: '/for/tours', de: '/de/fuer/fuehrungen-touren', fr: '/fr/pour/visites-guidees', priority: 0.7 },
   { key: 'blog', en: '/blog', de: '/de/blog', fr: '/fr/blog', priority: 0.6 },
   { key: 'blog-party', en: '/blog/kids-party-five-bookings', de: '/de/blog/kindergeburtstag-fuenf-buchungen', fr: '/fr/blog/anniversaire-cinq-reservations', priority: 0.6 },
   { key: 'contact', en: '/contact', de: '/de/kontakt', fr: '/fr/contact', priority: 0.4 },
@@ -146,3 +153,7 @@ export const OTHER_SYSTEMS = [
   { name: 'ROLLER', url: 'https://www.roller.software' },
   { name: 'Anolla', url: 'https://anolla.com' },
 ];
+
+// Pages for kinds of venue, the four core ones first.
+export const FOR_CORE = ['for-bowling', 'for-minigolf', 'for-activities', 'for-party'];
+export const FOR_PAGES = [...FOR_CORE, 'for-escape-rooms', 'for-indoor-playgrounds', 'for-climbing', 'for-courts', 'for-karting', 'for-water-sports', 'for-tours'];

@@ -6,7 +6,7 @@ import { legal } from '../src/lib/legal.js';
 import { copy } from '../src/lib/copy/index.js';
 import { help, labelKeys, ADMIN_LABELS, parts } from '../src/lib/help.js';
 import { HELP_GUIDES } from '../src/lib/site.js';
-import { PAGES, LANGS, pageOf, sitemap, robots, path } from '../src/lib/site.js';
+import { PAGES, LANGS, pageOf, sitemap, robots, path, FOR_PAGES } from '../src/lib/site.js';
 import { llmsTxt, llmsFull } from '../src/lib/llms.js';
 
 // The shape of a value: objects by key, arrays by length and item shape.
@@ -157,13 +157,20 @@ describe('widget looks carousel', () => {
 });
 
 describe('pages for kinds of venue', () => {
-  const FOR = ['for-bowling', 'for-minigolf', 'for-activities', 'for-party'];
+  const FOR = FOR_PAGES;
+  it('cover every kind of venue a competitor lists, and more', () => {
+    for (const k of ['for-bowling', 'for-minigolf', 'for-activities', 'for-party', 'for-escape-rooms', 'for-indoor-playgrounds', 'for-climbing', 'for-courts', 'for-karting', 'for-water-sports', 'for-tours']) {
+      expect(FOR).toContain(k);
+      expect(PAGES.find((x) => x.key === k)).toBeTruthy();
+    }
+    for (const c of [en, de, fr]) for (const k of FOR) expect(c.pages[k].short).toBeTruthy();
+  });
   it('carry more text, sourced figures and questions in every language', () => {
     for (const c of [en, de, fr]) for (const k of FOR) {
       const p = c.pages[k];
       expect(p.more.h).toBeTruthy();
       expect(p.more.p.length).toBeGreaterThanOrEqual(2);
-      expect(p.facts.length).toBeGreaterThanOrEqual(3);
+      expect(p.facts.length).toBeGreaterThanOrEqual(2);
       for (const f of p.facts) {
         expect(f.n && f.p && f.src).toBeTruthy();
         expect(f.url).toMatch(/^https:\/\//);

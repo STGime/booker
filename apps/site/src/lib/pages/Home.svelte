@@ -1,5 +1,5 @@
 <script>
-  import { path } from '#lib/site.js';
+  import { path, FOR_CORE, FOR_PAGES } from '#lib/site.js';
   import WidgetDemo from '../components/WidgetDemo.svelte';
   import WaitlistForm from '../components/WaitlistForm.svelte';
   import Faq from '../components/Faq.svelte';
@@ -153,9 +153,10 @@
   <div class="wrap split">
     <div><h2>{h.venuesTitle}</h2><p class="muted">{h.venuesText}</p></div>
     <ul class="plain venues">
-      {#each ['for-bowling', 'for-minigolf', 'for-activities', 'for-party'] as k (k)}
+      {#each FOR_CORE as k (k)}
         <li><a href={p(k)}>{c.pages[k].h1}</a><br /><span class="muted">{c.pages[k].description}</span></li>
       {/each}
+      <li>{h.venuesMore} {#each FOR_PAGES.filter((k) => !FOR_CORE.includes(k)) as k, i (k)}{i ? ' · ' : ''}<a href={p(k)}>{c.pages[k].short}</a>{/each}</li>
     </ul>
   </div>
 </section>
