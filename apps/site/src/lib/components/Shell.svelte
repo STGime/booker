@@ -82,6 +82,9 @@
       </ul>
     </div>
   </div>
+  <div class="wrap powered">
+    <a href="https://eurobase.app" rel="noopener" target="_blank"><img src="/eurobase-mark.svg" alt="" width="22" height="22" />{c.footer.poweredBy}</a>
+  </div>
   <!-- a quiet landscape to end the page on (generated artwork, art/prompts.json) -->
   <div class="art" aria-hidden="true"><p class="big"><span class="mark"></span>{BRAND.name}</p></div>
 </footer>
@@ -92,6 +95,10 @@
 <style>
   .skip { position: absolute; left: -999px; top: 8px; background: #fff; padding: 8px 12px; z-index: 10; }
   .skip:focus { left: 8px; }
+  .powered { margin-top: 24px; font-size: 0.85rem; }
+  .powered a { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); text-decoration: none; }
+  .powered a:hover { text-decoration: underline; }
+  .powered img { display: block; }
   .top { border-bottom: 1px solid var(--line); background: var(--paper); }
   .bar { display: flex; align-items: center; gap: 24px; min-height: 80px; }
   .logo { display: inline-flex; align-items: center; gap: 14px; font-weight: 700; font-size: 1.6rem; letter-spacing: -0.02em; color: var(--ink); text-decoration: none; margin: 0; }

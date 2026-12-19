@@ -21,6 +21,7 @@ export default {
     home: `${B} home`,
   },
   footer: {
+    poweredBy: 'Powered by Eurobase',
     tagline: 'Online booking and a day plan for bowling, minigolf, activity and party venues. Run from the EU.',
     product: 'Product',
     forVenues: 'For venues',
