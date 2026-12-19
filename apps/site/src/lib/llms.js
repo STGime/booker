@@ -2,7 +2,7 @@
 // and agents, built from the same words as the pages.
 import en from './copy/en.js';
 import { legal, COMPANY } from './legal.js';
-import { BRAND, pageURL, PAGES, HELP_GUIDES } from './site.js';
+import { BRAND, pageURL, PAGES, HELP_GUIDES, FOR_PAGES } from './site.js';
 import { help, parts } from './help.js';
 
 // a help text without its [[label]] markers: labels in quotes
@@ -36,7 +36,7 @@ export function llmsTxt() {
     '',
     '## For kinds of venue',
     '',
-    ...['for-bowling', 'for-minigolf', 'for-activities', 'for-party'].map((k) => link(k, p[k].h1, p[k].description)),
+    ...FOR_PAGES.map((k) => link(k, p[k].h1, p[k].description)),
     '',
     '## Blog',
     '',
@@ -89,7 +89,7 @@ export function llmsFull() {
     out.push('', `### ${p[k].h1}`, '', p[k].lead, '', ...p[k].them.map((t) => `- ${t}`), '', `What ${BRAND.name} adds:`, ...p[k].us.map((t) => `- ${t}`));
     if (p[k].example) out.push('', p[k].example);
   }
-  for (const k of ['for-bowling', 'for-minigolf', 'for-activities', 'for-party']) {
+  for (const k of FOR_PAGES) {
     const f = p[k];
     out.push('', `## ${f.h1}`, '', f.lead, '', ...items(f.points), '', `### ${f.more.h}`, '', ...f.more.p.flatMap((x) => [x, '']));
     out.push(`### ${en.common.factsTitle}`, '', ...f.facts.map((x) => `- **${x.n}** ${x.p} Source: [${x.src}](${x.url})`), '');

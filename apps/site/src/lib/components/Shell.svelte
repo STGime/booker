@@ -1,6 +1,6 @@
 <!-- Header, footer and the log-in dialog around every page. -->
 <script>
-  import { path, BRAND, LANGS, LANG_SWITCH, OTHER_SYSTEMS } from '#lib/site.js';
+  import { path, BRAND, LANGS, LANG_SWITCH, OTHER_SYSTEMS, FOR_PAGES } from '#lib/site.js';
   import LoginModal from './LoginModal.svelte';
   import AskUs from './AskUs.svelte';
 
@@ -58,10 +58,7 @@
     <div>
       <p class="label">{c.footer.forVenues}</p>
       <ul>
-        <li><a href={p('for-bowling')}>{c.pages['for-bowling'].h1}</a></li>
-        <li><a href={p('for-minigolf')}>{c.pages['for-minigolf'].h1}</a></li>
-        <li><a href={p('for-activities')}>{c.pages['for-activities'].h1}</a></li>
-        <li><a href={p('for-party')}>{c.pages['for-party'].h1}</a></li>
+        {#each FOR_PAGES as k (k)}<li><a href={p(k)}>{c.pages[k].short}</a></li>{/each}
       </ul>
     </div>
     <div>

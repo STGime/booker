@@ -265,6 +265,7 @@ export default {
       compareText: 'Was Sie bei uns anders bekommen als bei typischen Reservierungs- und Buchungssystemen.',
       venuesTitle: "Für Ihre Art von Anlage",
       venuesText: "Bahnen, Parcours, Räume und Partytische werden jeweils anders gebucht. So funktioniert es bei Ihnen.",
+      venuesMore: 'Außerdem für:',
       faq: [
         { q: `Was ist ${B}?`, a: `${B} ist ein Buchungssystem für Freizeitbetriebe: ein Buchungs-Widget für Ihre Website und ein Tagesplan für Ihr Team. Gemacht für Bowlingcenter, Minigolf- und Schwarzlicht-Anlagen, Lasertag, Escape Rooms und Partylocations. Restauranttische verwaltet es auch.` },
         { q: 'Können Gäste mehrere Dinge auf einmal buchen?', a: 'Ja. Ein Paket kann mehrere Arten von Ressourcen zu verschiedenen Zeiten nutzen, zum Beispiel einen Partytisch für drei Stunden und zwei Bowlingbahnen für zwei davon. Es wird auf einmal gebucht, mit einer Bestätigung.' },
@@ -524,6 +525,7 @@ export default {
       switchText: 'Tragen Sie sich in die Warteliste ein und erzählen Sie uns von Ihrem Betrieb. Wir helfen beim Einrichten von Tischen, Räumen und Angeboten.',
     },
     'for-bowling': {
+      short: "Bowling und Kegeln",
       title: `Buchungssystem für Bowling: Bahnen, Feiern und Ligen online | ${B}`,
       description: `Onlinebuchung für Bowlingcenter: Bahnen in Ihrem Zeitraster, Geburtstagspakete mit Tisch und Bahnen, Ligen als Serie und ein Tagesplan für die Theke.`,
       h1: 'Buchungssoftware für Bowlingcenter',
@@ -553,6 +555,7 @@ export default {
       ],
     },
     'for-minigolf': {
+      short: "Minigolf und Schwarzlicht-Minigolf",
       title: `Buchungssystem für Minigolf und Schwarzlicht-Minigolf | ${B}`,
       description: `Onlinebuchung für Minigolf und Schwarzlicht-Minigolf: Start alle 15 Minuten, ein Parcours für mehrere Gruppen, kombiniert mit Bowling oder Feiern.`,
       h1: 'Buchungssoftware für Minigolf und Schwarzlicht-Minigolf',
@@ -582,6 +585,7 @@ export default {
       ],
     },
     'for-activities': {
+      short: "Lasertag, Paintball und Aktivitäten",
       title: `Buchungssystem für Lasertag, Escape Rooms und Aktivitäten | ${B}`,
       description: `Onlinebuchung für Lasertag, Escape Rooms und andere Aktivitäten: feste Startzeiten, Räume oder Arenen, Gruppengrößen, Pakete mit Partytisch.`,
       h1: 'Buchungssoftware für Lasertag, Escape Rooms und Aktivitäten',
@@ -611,6 +615,7 @@ export default {
       ],
     },
     'for-party': {
+      short: "Partyräume und Kindergeburtstage",
       title: `Buchungssystem für Partylocations und Kindergeburtstage | ${B}`,
       description: `Onlinebuchung für Partyräume und Kindergeburtstags-Pakete: Räume stundenweise, Pakete mit Aktivitäten, Anzahlungen auf Ihr eigenes Konto.`,
       h1: 'Buchungssoftware für Partylocations und Kindergeburtstage',
@@ -637,6 +642,214 @@ export default {
         { q: "Können Eltern beim Buchen eine Anzahlung leisten?", a: "Ja. Per Überweisung auf Ihr Konto oder, mit Pro, online bezahlt direkt auf Ihr eigenes Mollie-Konto." },
         { q: "Können wir Kinder und Erwachsene unterschiedlich bepreisen?", a: "Ja. Jedes Angebot kann einen Preis pro Gästekategorie haben, zum Beispiel pro Kind und pro Erwachsenem, dazu Extras wie einen Kuchen." },
         { q: "Bekommen Gäste vor der Feier eine Erinnerung?", a: "Ja. Vor der Feier geht automatisch eine Erinnerung per E-Mail raus." },
+      ],
+    },
+    'for-escape-rooms': {
+      short: "Escape Rooms",
+      title: `Buchungssystem für Escape Rooms | ${B}`,
+      description: "Onlinebuchung für Escape Rooms: ein Fahrplan pro Raum, Zeit zum Zurücksetzen, Gruppengrößen, mehrere Räume für Firmenevents, danach ein Tisch.",
+      h1: "Buchungssoftware für Escape Rooms",
+      lead: "Jeder Raum hat seine Spieldauer, seine Zeit zum Zurücksetzen und seine Gruppengröße. Gäste sehen nur Startzeiten, die wirklich gehen, und ein Teamevent bucht mehrere Räume auf einmal.",
+      points: [
+        { h: "Ein Fahrplan pro Raum", p: "Starts alle 60, 75 oder 90 Minuten, die Zeit zum Zurücksetzen ist eingeplant." },
+        { h: "Gruppengrößen", p: "Mindest- und Höchstzahl an Spielenden pro Raum, damit kein Raum halb leer läuft." },
+        { h: "Mehrere Räume auf einmal", p: "Ein Firmenevent spielt zwei Räume nebeneinander: eine Buchung, eine Bestätigung." },
+        { h: "Spiel und Tisch", p: "Die Nachbesprechung mit Getränken oder Essen gehört zur selben Buchung." },
+      ],
+      more: {
+        h: "Ein Escape Room ist ein Fahrplan, kein Tisch",
+        p: [
+          "Ein Escape-Spiel hat eine feste Dauer, und der Raum muss vor der nächsten Gruppe zurückgesetzt werden. Kennt das Buchungstool nur Tische oder Stunden, blockiert das Team Zeiten von Hand, und Gäste sehen Startzeiten, die es nicht gibt.",
+          "Hier hat jeder Raum sein eigenes Startraster mit eingeplanter Zeit zum Zurücksetzen, seine Mindest- und Höchstzahl an Spielenden und seinen Preis pro Person oder pro Gruppe. Gäste sehen die freien Starts jedes Raums, Gruppen, die für einen Raum zu groß sind, buchen zwei Räume zur gleichen Zeit, und große Firmenevents kommen als Anfrage, die Ihr Team bestätigt.",
+        ],
+      },
+      facts: [
+        { n: "≈ 400", p: "escape room providers operate in Germany.", src: "Vorsitzender des Fachverbands Live Escape & Adventure Games (LEAG), zitiert von hessenschau.de am 4. Mai 2025", url: "https://www.hessenschau.de/freizeit/mit-escape-rooms-dem-alltag-entfliehen-es-darf-gern-gruselig-sein-v1,besuch-in-escape-room-100.html" },
+        { n: "60–90 min", p: "is how long an escape game usually lasts.", src: "hessenschau.de, 4. Mai 2025", url: "https://www.hessenschau.de/freizeit/mit-escape-rooms-dem-alltag-entfliehen-es-darf-gern-gruselig-sein-v1,besuch-in-escape-room-100.html" },
+        { n: "44 %", p: "der Gen Z und 37 % der Millennials in Deutschland wünschen sich mehr Möglichkeiten für Gruppen und private Veranstaltungen.", src: "OpenTable „Restauranttrends 2027“, Befragung von 2.001 Personen in Deutschland durch Ripple Research, September 2026 (laut HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/gastronomie/so-isst-deutschland-2027/" },
+      ],
+      faq: [
+        { q: "Lässt sich die Zeit zum Zurücksetzen zwischen zwei Spielen einplanen?", a: "Ja. Sie legen das Startraster pro Raum fest, zum Beispiel alle 75 Minuten für ein 60-Minuten-Spiel, so startet die nächste Gruppe nie, bevor der Raum bereit ist." },
+        { q: "Kann eine große Gruppe zwei Räume zur gleichen Zeit buchen?", a: "Ja. Ein Angebot kann mehrere Räume zusammen belegen, auf einmal gebucht, mit einer Bestätigung." },
+        { q: "Können wir pro Person oder pro Gruppe abrechnen?", a: "Beides. Jedes Angebot hat sein eigenes Preismodell, Extras wie Getränke kommen dazu." },
+      ],
+    },
+    'for-indoor-playgrounds': {
+      short: "Indoorspielplätze und Trampolinparks",
+      title: `Buchungssystem für Indoorspielplätze und Trampolinparks | ${B}`,
+      description: "Onlinebuchung für Indoorspielplätze und Trampolinparks: Besucher pro Zeitfenster, Geburtstagspakete mit Tisch, Preise pro Kind und Erwachsenem, Anzahlungen.",
+      h1: "Buchungssoftware für Indoorspielplätze und Trampolinparks",
+      lead: "Wie viele Kinder gleichzeitig in die Halle dürfen, welche Zeitfenster noch frei sind und der Geburtstagstisch dazu: Gäste sehen es und buchen selbst.",
+      points: [
+        { h: "Besucher pro Zeitfenster", p: "Legen Sie fest, wie viele Gäste die Halle pro Zeitfenster aufnimmt; ist sie voll, endet die Buchung." },
+        { h: "Geburtstagspakete", p: "Spring- oder Spielzeit, Partytisch, Essen und Getränke: ein Angebot, ein Preis pro Kind." },
+        { h: "Kinder und Erwachsene", p: "Eigene Preise pro Gästekategorie, Extras wie Stoppersocken oder ein Kuchen." },
+        { h: "Anzahlungen", p: "Per Überweisung auf Ihr Konto oder online mit Pro." },
+      ],
+      more: {
+        h: "Sonntags voll, dienstags ruhig",
+        p: [
+          "Indoorspielplätze und Trampolinparks leben von Wochenenden, Ferien und Regentagen, und von Geburtstagen. Die Halle hat eine Obergrenze, die Partytische feste Zeiten, und Eltern wollen vor der Abfahrt wissen, ob noch Platz ist.",
+          "Hier legen Sie fest, wie viele Besucher die Halle pro Zeitfenster aufnimmt und welche Partytische es gibt. Eltern sehen die freien Zeitfenster, buchen Eintritt oder den ganzen Geburtstag auf einmal, leisten eine Anzahlung, wenn Sie eine verlangen, und bekommen vorher die Erinnerung. Ihr Team sieht im Tagesplan, wie voll jedes Zeitfenster ist.",
+        ],
+      },
+      facts: [
+        { n: "33,90 €", p: "pro Kind kostet das Basis-Geburtstagspaket einer Trampolinhallen-Kette, mit Getränken und Pizza oder Muffins; Wochenendtermine sind laut Unternehmenssprecher oft Wochen im Voraus ausgebucht.", src: "dpa-Bericht, 2024 (veröffentlicht bei WEB.DE)", url: "https://web.de/magazine/ratgeber/kind-familie/kindergeburtstag-event-eltern-39174134" },
+        { n: "62 %", p: "der Restaurantgäste in Deutschland reservieren mit Onlinetools wie Google oder OpenTable; bei den 18- bis 29-Jährigen bevorzugen 71 % die digitale Reservierung.", src: "Lightspeed und YouGov, Befragung von 1.056 Restaurantgästen in Deutschland, September 2024 (laut HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Können wir begrenzen, wie viele Besucher gleichzeitig in der Halle sind?", a: "Ja. Sie legen eine Kapazität pro Zeitfenster fest; ist sie erreicht, endet die Onlinebuchung, und Gäste an der Kasse tragen Sie im Tagesplan ein." },
+        { q: "Können Eltern einen ganzen Geburtstag online buchen?", a: "Ja. Ein Geburtstagspaket verbindet Spielzeit, Partytisch und Essen zu einem Preis pro Kind, auf einmal gebucht." },
+        { q: "Können wir für Geburtstage eine Anzahlung verlangen?", a: "Ja. Per Überweisung auf Ihr Konto oder, mit Pro, online bezahlt direkt auf Ihr eigenes Mollie-Konto." },
+      ],
+    },
+    'for-climbing': {
+      short: "Klettern und Bouldern",
+      title: `Buchungssystem für Kletterhallen, Boulderhallen, Hochseilgärten | ${B}`,
+      description: "Onlinebuchung für Kletter- und Boulderhallen, Hochseilgärten und Kletterwälder: Besucher pro Zeitfenster, Kurse, Kindergeburtstage, Gruppen und Schulklassen.",
+      h1: "Buchungssoftware für Klettern, Bouldern und Hochseilgärten",
+      lead: "Zeitfenster mit Besucherlimit für volle Abende, Schnupperkurse mit fester Platzzahl, und Geburtstage und Schulklassen, die im Voraus buchen.",
+      points: [
+        { h: "Besucher pro Zeitfenster", p: "Volle Abende bleiben angenehm: Sie legen fest, wie viele pro Zeitfenster klettern dürfen." },
+        { h: "Kurse mit Plätzen", p: "Schnupper- und Einsteigerkurse mit Mindest- und Höchstzahl an Teilnehmenden." },
+        { h: "Geburtstage und Klassen", p: "Klettern mit Tisch oder eine Schulklasse am Vormittag: als Paket oder Anfrage." },
+        { h: "Serien", p: "Eine wöchentliche Trainingsgruppe bucht das ganze Halbjahr auf einmal." },
+      ],
+      more: {
+        h: "Volle Hallen brauchen ein Limit, Gruppen einen Plan",
+        p: [
+          "Klettern und Bouldern sind zum Breitensport geworden, und die Hallen sind an Wochentagabenden und Wochenenden am vollsten. Gruppen, Kurse und Kindergeburtstage wollen eine feste Zeit und einen sicheren Platz, Stammgäste wollen nur wissen, ob es sich jetzt lohnt zu kommen.",
+          "Hier bekommt eine Halle oder ein Hochseilgarten ein Besucherlimit pro Zeitfenster, Kurse ihre Platzzahl, und Gruppen buchen ein Paket oder schicken eine Anfrage. Wöchentliche Gruppen buchen ihr Halbjahr als Serie. Besucher sehen, was frei ist; Ihr Team sieht im Tagesplan, wer wann kommt.",
+        ],
+      },
+      facts: [
+        { n: "≈ 570", p: "öffentlich zugängliche Kletter- und Boulderanlagen gibt es in Deutschland, 222 davon betreibt der DAV.", src: "Deutscher Alpenverein (DAV), Zahlen und Fakten zum Klettersport, Stand Juli 2026", url: "https://www.alpenverein.de/verband/presse/hintergrundinfos/zahlen-und-fakten-zum-klettersport-in-deutschland" },
+        { n: "1 Mio.+", p: "Menschen klettern in Deutschland, 1990 waren es geschätzt 70.000; mehr als 500.000 bouldern.", src: "Deutscher Alpenverein (DAV), Zahlen und Fakten zum Klettersport, Stand Juli 2026", url: "https://www.alpenverein.de/verband/presse/hintergrundinfos/zahlen-und-fakten-zum-klettersport-in-deutschland" },
+        { n: "67 %", p: "der Hallenbesucher verbringen dort 1 bis 3 Stunden pro Woche; die meisten sind zwischen 18 und 49 Jahre alt.", src: "Deutscher Alpenverein (DAV), Zahlen und Fakten zum Klettersport, Stand Juli 2026", url: "https://www.alpenverein.de/verband/presse/hintergrundinfos/zahlen-und-fakten-zum-klettersport-in-deutschland" },
+      ],
+      faq: [
+        { q: "Können wir begrenzen, wie viele gleichzeitig klettern?", a: "Ja. Sie legen ein Besucherlimit pro Zeitfenster fest; ist eines voll, sehen Gäste das nächste freie." },
+        { q: "Können wir Kurse mit fester Platzzahl verkaufen?", a: "Ja. Ein Kurs ist ein Angebot mit Termin, Mindest- und Höchstzahl an Teilnehmenden und Preis." },
+        { q: "Können Schulklassen und Gruppen buchen?", a: "Ja, als Paket oder als Anfrage, die Ihr Team bestätigt, zum Beispiel für eine Klasse am Vormittag." },
+      ],
+    },
+    'for-courts': {
+      short: "Tennis, Padel, Squash und Plätze",
+      title: `Platzbuchung für Tennis, Padel, Squash und Badminton | ${B}`,
+      description: "Online-Platzbuchung für Padel, Tennis, Squash, Badminton und Soccer: Plätze pro Stunde oder halbe Stunde, feste Termine als Serie, Spiele zu zweit oder viert.",
+      h1: "Platzbuchungssoftware für Padel, Tennis, Squash und Badminton",
+      lead: "Jeder Platz mit eigenen Zeiten: 60 oder 90 Minuten, zur vollen oder halben Stunde. Stammspieler buchen ihren Wochentermin für die ganze Saison.",
+      points: [
+        { h: "Plätze als Ressourcen", p: "Padel, Tennis, Squash, Badminton oder Soccer: jeder Platz im Tagesplan." },
+        { h: "Spieldauer nach Wahl", p: "60, 90 oder 120 Minuten, Start zur vollen oder halben Stunde." },
+        { h: "Feste Wochentermine", p: "Das Dienstagsdoppel bucht die ganze Saison als Serie, jeder Termin geprüft." },
+        { h: "Mehrere Plätze auf einmal", p: "Firmenturniere und Kurse buchen mehrere Plätze in einer Buchung." },
+      ],
+      more: {
+        h: "Padel hat die Plätze gefüllt",
+        p: [
+          "Padel ist in Deutschland schneller gewachsen als jeder andere Rückschlagsport, und viele Hallen haben Tennis- oder Squashplätze in Padelcourts umgebaut. Plätze werden in festen Blöcken gebucht, die Spielenden teilen den Preis durch vier, und die Abendtermine sind zuerst weg.",
+          "Hier ist jeder Platz eine Ressource mit eigenem Startraster und eigenen Spieldauern. Spielende sehen die freien Plätze, buchen zu zweit oder zu viert, und Stammspieler sichern sich ihren Wochentermin für die ganze Saison als Serie. Turniere und Firmenevents buchen mehrere Plätze zusammen, und Ihr Team sieht jeden Platz im Tagesplan.",
+        ],
+      },
+      facts: [
+        { n: "≈ 2.400", p: "Padelcourts an rund 430 Standorten gibt es in Deutschland.", src: "heidelberg24.de, 18. Dezember 2026 (eigene Recherche, Deutscher Padel Verband, dpa)", url: "https://www.heidelberg24.de/sport/padel-boomt-in-deutschland-zr-94644427.html" },
+        { n: "150.000", p: "Menschen spielen laut Deutschem Padel Verband mindestens einmal pro Woche Padel; die Zahl der Aktiven hat sich in den letzten Jahren verdreifacht.", src: "Deutscher Padel Verband (DPV), laut heidelberg24.de vom 18. Dezember 2026", url: "https://www.heidelberg24.de/sport/padel-boomt-in-deutschland-zr-94644427.html" },
+        { n: "40.000+", p: "Tennisplätze gibt es in Deutschland.", src: "Statista-Infografik zu Padelcourts in Deutschland, 2023", url: "https://de.statista.com/infografik/amp/36601/anzahl-der-padelcourts-in-deutschland/" },
+      ],
+      faq: [
+        { q: "Können Spielende 60 oder 90 Minuten wählen?", a: "Ja. Jedes Angebot hat die Spieldauern, die Sie zulassen, und das Startraster pro Platz, zum Beispiel zur vollen und zur halben Stunde." },
+        { q: "Können Stammspieler jede Woche denselben Platz buchen?", a: "Ja, als Serie für die ganze Saison. Jeder Termin wird vor dem Reservieren geprüft, und Sie sehen sofort, welche Termine nicht frei sind." },
+        { q: "Kann ein Turnier mehrere Plätze auf einmal buchen?", a: "Ja. Ein Angebot kann mehrere Plätze zusammen belegen, auf einmal gebucht, mit einer Bestätigung." },
+      ],
+    },
+    'for-karting': {
+      short: "Kartbahnen",
+      title: `Buchungssystem für Kartbahnen | ${B}`,
+      description: "Onlinebuchung für Indoor- und Outdoor-Kartbahnen: Turns mit fester Zahl an Karts, Gruppenrennen und Firmenevents, Pakete mit Tisch danach.",
+      h1: "Buchungssoftware für Kartbahnen",
+      lead: "Turns nach festem Fahrplan, eine feste Zahl an Karts pro Turn und Gruppen, die die Bahn für sich wollen: online buchbar, mit dem Tisch für die Siegerehrung in derselben Buchung.",
+      points: [
+        { h: "Turns nach Fahrplan", p: "Starts alle 10, 15 oder 20 Minuten, so wie Ihre Bahn läuft." },
+        { h: "Karts pro Turn", p: "Legen Sie fest, wie viele Fahrende ein Turn aufnimmt; ist er voll, wird der nächste angeboten." },
+        { h: "Gruppenrennen", p: "Training, Qualifying und Rennen für eine Firma oder einen JGA, als Paket oder Anfrage." },
+        { h: "Bahn und Tisch", p: "Siegerehrung, Essen und Getränke danach: eine Buchung, ein Preis." },
+      ],
+      more: {
+        h: "Einzelne Fahrende und ganze Gruppen",
+        p: [
+          "Eine Kartbahn verkauft einzelne Turns an Fahrende, die spontan kommen, und ganze Events an Gruppen: Betriebsausflug, Geburtstag, Junggesellenabschied. Turns haben eine feste Zahl an Karts, und Gruppen wollen Training, Rennen und Essen in fester Reihenfolge.",
+          "Hier sind Turns Zeitfenster mit einer Kapazität an Fahrenden, und Gruppenevents sind Pakete, die Bahn und Tisch nacheinander belegen. Fahrende sehen die Turns mit freien Karts; Gruppen buchen ihr Paket oder schicken eine Anfrage, die Ihr Team bestätigt.",
+        ],
+      },
+      facts: [
+        { n: "44 %", p: "der Gen Z und 37 % der Millennials in Deutschland wünschen sich mehr Möglichkeiten für Gruppen und private Veranstaltungen.", src: "OpenTable „Restauranttrends 2027“, Befragung von 2.001 Personen in Deutschland durch Ripple Research, September 2026 (laut HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/gastronomie/so-isst-deutschland-2027/" },
+        { n: "62 %", p: "der Restaurantgäste in Deutschland reservieren mit Onlinetools wie Google oder OpenTable; bei den 18- bis 29-Jährigen bevorzugen 71 % die digitale Reservierung.", src: "Lightspeed und YouGov, Befragung von 1.056 Restaurantgästen in Deutschland, September 2024 (laut HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Kann jeder Turn eine feste Zahl an Fahrenden aufnehmen?", a: "Ja. Ein Turn ist ein Zeitfenster mit Kapazität; ist er voll, sehen Gäste den nächsten Turn mit freien Karts." },
+        { q: "Kann eine Gruppe Training, Rennen und Essen zusammen buchen?", a: "Ja, als Paket, das erst die Bahn und dann den Tisch belegt, auf einmal gebucht, mit einem Preis." },
+        { q: "Können Firmenevents zuerst eine Anfrage schicken?", a: "Ja. Angebote für große Gruppen können als Anfrage kommen, die Ihr Team bestätigt." },
+      ],
+    },
+    'for-water-sports': {
+      short: "Wassersport und Verleih",
+      title: `Buchungssystem für Wassersport und Verleih | ${B}`,
+      description: "Onlinebuchung für Wasserski- und Wakeboardanlagen, SUP-, Kanu- und Bootsverleih: Zeiten pro Stunde, Material als Ressource, Kurse und Anzahlungen.",
+      h1: "Buchungssoftware für Wassersport und Verleih",
+      lead: "Liftzeit pro Stunde, Boards und Boote als Ressourcen, Kurse mit Plätzen: Gäste buchen das Sommerwochenende, bevor sie losfahren.",
+      points: [
+        { h: "Zeit am Lift", p: "Eine oder zwei Stunden oder ein Tag: mit Fahrerlimit pro Zeitfenster." },
+        { h: "Boote und Boards", p: "Jedes SUP, Kanu oder Tretboot als Ressource, stundenweise vermietet." },
+        { h: "Kurse", p: "Einsteigerkurse mit fester Platzzahl und Mindestteilnehmerzahl." },
+        { h: "Gruppen und Anzahlungen", p: "Klassenfahrten und Betriebsausflüge als Paket, mit Anzahlung, wenn Sie wollen." },
+      ],
+      more: {
+        h: "Die Saison ist kurz, die Wochenenden sind voll",
+        p: [
+          "Wassersport lebt von Sommerwochenenden und Ferien, wenn die Nachfrage am höchsten ist und jede Stunde auf dem Wasser zählt. Gäste wollen vor der Anfahrt wissen, ob ein Board, ein Boot oder ein Platz am Lift noch frei ist.",
+          "Hier ist Liftzeit ein Zeitfenster mit Fahrerlimit, jedes Board und Boot eine Ressource, die stundenweise vermietet wird, und Kurse haben ihre Platzzahl. Gäste sehen, was frei ist, und buchen; Gruppen buchen ein Paket mit Essen danach, und eine Anzahlung sorgt dafür, dass Nichterscheinen Sie nicht die besten Stunden kostet.",
+        ],
+      },
+      facts: [
+        { n: "59,4 Mio.", p: "Übernachtungen im August 2025, der stärkste Monat des Jahres.", src: "Destatis-Zahlen für 2025, laut HOGAPAGE", url: "https://www.hogapage.de/nachrichten/wirtschaft/tourismus/erneutes-rekordjahr-f%C3%BCr-den-deutschlandtourismus/" },
+        { n: "497,5 Mio.", p: "Übernachtungen in Deutschland im Jahr 2025, ein neuer Rekord.", src: "Statistisches Bundesamt (Destatis), Pressemitteilung, Februar 2026", url: "https://www.destatis.de/DE/Presse/Pressemitteilungen/2026/02/PD26%5F046%5F45412.html" },
+        { n: "62 %", p: "der Restaurantgäste in Deutschland reservieren mit Onlinetools wie Google oder OpenTable; bei den 18- bis 29-Jährigen bevorzugen 71 % die digitale Reservierung.", src: "Lightspeed und YouGov, Befragung von 1.056 Restaurantgästen in Deutschland, September 2024 (laut HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Können wir jedes Boot oder Board stundenweise vermieten?", a: "Ja. Jedes Boot und Board ist eine Ressource mit eigenem Startraster und den Mietdauern, die Sie zulassen." },
+        { q: "Können wir begrenzen, wie viele gleichzeitig am Lift fahren?", a: "Ja. Ein Zeitfenster am Lift hat eine Kapazität; ist es voll, sehen Gäste das nächste freie." },
+        { q: "Können Gruppen mit Essen danach buchen?", a: "Ja, als Paket: Zeit auf dem Wasser und danach ein Tisch, in einer Buchung mit einem Preis." },
+      ],
+    },
+    'for-tours': {
+      short: "Führungen und Touren",
+      title: `Buchungssystem für Führungen und Touren | ${B}`,
+      description: "Onlinebuchung für Stadtführungen, Führungen und Rundfahrten: feste Startzeiten, Plätze pro Tour, private Gruppen, Tickets pro Person.",
+      h1: "Buchungssoftware für Führungen und Touren",
+      lead: "Feste Startzeiten mit Platzzahl, öffentliche Touren und private Gruppen, Gäste aus dem Ausland: online buchbar auf Deutsch, Englisch und Französisch.",
+      points: [
+        { h: "Startzeiten mit Plätzen", p: "Jede Tour mit ihren Terminen, Startzeiten und ihrer Platzzahl." },
+        { h: "Private Gruppen", p: "Schulklassen, Firmen oder eine Familie: als eigenes Angebot oder Anfrage." },
+        { h: "Preise pro Person", p: "Erwachsene, Kinder und Ermäßigte, mit Extras wie einem Getränk an Bord." },
+        { h: "Sprachen", p: "Buchungsseite und E-Mails auf Deutsch und Englisch; Französisch kommt." },
+      ],
+      more: {
+        h: "Touristen buchen unterwegs, Gruppen im Voraus",
+        p: [
+          "Der Tourismus in Deutschland stellt einen Rekord nach dem anderen auf, und Besucher suchen Touren auf dem Handy, oft am Vortag oder am selben Tag. Öffentliche Touren brauchen eine Platzzahl pro Startzeit; private Gruppen wollen ihren eigenen Termin und Preis.",
+          "Hier hat jede Tour ihre Startzeiten und Plätze, Gäste buchen Plätze pro Person mit der passenden Preiskategorie, und private Gruppen buchen ein eigenes Angebot oder schicken eine Anfrage. Bestätigungen und Erinnerungen gehen in der Sprache des Gastes raus.",
+        ],
+      },
+      facts: [
+        { n: "497,5 Mio.", p: "Übernachtungen in Deutschland im Jahr 2025, ein neuer Rekord.", src: "Statistisches Bundesamt (Destatis), Pressemitteilung, Februar 2026", url: "https://www.destatis.de/DE/Presse/Pressemitteilungen/2026/02/PD26%5F046%5F45412.html" },
+        { n: "59,4 Mio.", p: "Übernachtungen im August 2025, der stärkste Monat des Jahres.", src: "Destatis-Zahlen für 2025, laut HOGAPAGE", url: "https://www.hogapage.de/nachrichten/wirtschaft/tourismus/erneutes-rekordjahr-f%C3%BCr-den-deutschlandtourismus/" },
+        { n: "62 %", p: "der Restaurantgäste in Deutschland reservieren mit Onlinetools wie Google oder OpenTable; bei den 18- bis 29-Jährigen bevorzugen 71 % die digitale Reservierung.", src: "Lightspeed und YouGov, Befragung von 1.056 Restaurantgästen in Deutschland, September 2024 (laut HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Kann jede Tour eine feste Platzzahl haben?", a: "Ja. Jede Startzeit hat ihre Kapazität; ist sie voll, sehen Gäste die nächste." },
+        { q: "Können private Gruppen einen eigenen Termin buchen?", a: "Ja, als eigenes Angebot oder als Anfrage, die Ihr Team bestätigt." },
+        { q: "In welchen Sprachen können Gäste buchen?", a: "Buchungsseite und E-Mails gibt es auf Deutsch und Englisch, und die Anlage wählt ihre Standardsprache. Französisch kommt." },
       ],
     },
     blog: {

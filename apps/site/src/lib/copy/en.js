@@ -265,6 +265,7 @@ export default {
       compareText: 'What you get with us that typical reservation and booking systems don’t give you.',
       venuesTitle: "For your kind of venue",
       venuesText: "Lanes, courses, rooms and party tables each book differently. Here is how it works for yours.",
+      venuesMore: 'Also for:',
       faq: [
         { q: `What is ${B}?`, a: `${B} is a booking system for leisure venues: an online booking widget for your website and a day plan for your team. It is made for bowling centres, minigolf and blacklight venues, laser tag, escape rooms and party venues, and handles restaurant tables as well.` },
         { q: 'Can guests book several things at once?', a: 'Yes. A package can use several kinds of resources at different times, for example a party table for three hours and two bowling lanes for two of them. It is booked all at once, with one confirmation.' },
@@ -524,6 +525,7 @@ export default {
       switchText: 'Join the waiting list and tell us about your venue. We help you set up your tables, rooms and offers.',
     },
     'for-bowling': {
+      short: "Bowling & ninepin",
       title: `Bowling booking system: lanes, parties and leagues online | ${B}`,
       description: `Online booking for bowling centres: lanes on your schedule, birthday packages with table and lanes, league series and a day plan. No fee per booking.`,
       h1: 'Booking software for bowling centres',
@@ -553,6 +555,7 @@ export default {
       ],
     },
     'for-minigolf': {
+      short: "Minigolf & blacklight minigolf",
       title: `Minigolf and blacklight minigolf booking system | ${B}`,
       description: `Online booking for minigolf and blacklight minigolf: starts every 15 minutes, a course shared by several groups, combined with bowling or parties.`,
       h1: 'Booking software for minigolf and blacklight minigolf',
@@ -582,6 +585,7 @@ export default {
       ],
     },
     'for-activities': {
+      short: "Laser tag, paintball & activities",
       title: `Booking system for laser tag, escape rooms and activities | ${B}`,
       description: `Online booking for laser tag, escape rooms and other activities: slots with buffer, rooms or arenas, group sizes, packages with a party table.`,
       h1: 'Booking software for laser tag, escape rooms and activities',
@@ -611,6 +615,7 @@ export default {
       ],
     },
     'for-party': {
+      short: "Party venues & children’s birthdays",
       title: `Booking system for party venues and children’s birthdays | ${B}`,
       description: `Online booking for party rooms and children’s birthday packages: rooms by the hour, packages with activities, deposits to your own account.`,
       h1: 'Booking software for party venues and children’s birthdays',
@@ -637,6 +642,214 @@ export default {
         { q: "Can parents pay a deposit when they book?", a: "Yes. By bank transfer to your account, or, with Pro, paid online straight into your own Mollie account." },
         { q: "Can we price children and adults differently?", a: "Yes. Every offer can have a price per guest category, for example per child and per adult, plus extras such as a cake." },
         { q: "Do guests get a reminder before the party?", a: "Yes. A reminder email goes out automatically before the party." },
+      ],
+    },
+    'for-escape-rooms': {
+      short: "Escape rooms",
+      title: `Booking system for escape rooms | ${B}`,
+      description: "Online booking for escape rooms: one timetable per room, reset time between games, group sizes, several rooms for company events, a party table afterwards.",
+      h1: "Booking software for escape rooms",
+      lead: "Every room has its game length, its reset time and its group size. Guests only see the starts that really work, and a team event books several rooms in one go.",
+      points: [
+        { h: "A timetable per room", p: "Starts every 60, 75 or 90 minutes, with the reset time built in." },
+        { h: "Group sizes", p: "Minimum and maximum players per room, so no room runs half empty." },
+        { h: "Several rooms at once", p: "A company event plays two rooms side by side: one booking, one confirmation." },
+        { h: "Game plus table", p: "The debrief with drinks or a meal afterwards is part of the same booking." },
+      ],
+      more: {
+        h: "An escape room is a timetable, not a table",
+        p: [
+          "An escape game has a fixed length, and the room needs time to be reset before the next group. If the booking tool only knows tables or hours, staff end up blocking times by hand and guests see starts that do not exist.",
+          "Here, each room has its own start grid with the reset time included, its minimum and maximum number of players, and its price per person or per group. Guests see the free starts of every room, groups larger than one room can book two rooms at the same time, and big company events can come in as a request your team confirms.",
+        ],
+      },
+      facts: [
+        { n: "≈ 400", p: "escape room providers operate in Germany.", src: "Chair of the trade association Live Escape & Adventure Games (LEAG), quoted by hessenschau.de on 4 May 2025", url: "https://www.hessenschau.de/freizeit/mit-escape-rooms-dem-alltag-entfliehen-es-darf-gern-gruselig-sein-v1,besuch-in-escape-room-100.html" },
+        { n: "60–90 min", p: "is how long an escape game usually lasts.", src: "hessenschau.de, 4 May 2025", url: "https://www.hessenschau.de/freizeit/mit-escape-rooms-dem-alltag-entfliehen-es-darf-gern-gruselig-sein-v1,besuch-in-escape-room-100.html" },
+        { n: "44 %", p: "of Gen Z and 37 % of millennials in Germany want more options for groups and private events.", src: "OpenTable “Restaurant trends 2027”, Ripple Research survey of 2,001 people in Germany, September 2026 (reported by HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/gastronomie/so-isst-deutschland-2027/" },
+      ],
+      faq: [
+        { q: "Can the reset time between two games be built in?", a: "Yes. You set the start grid per room, for example every 75 minutes for a 60-minute game, so the next group never starts before the room is ready." },
+        { q: "Can a large group book two rooms at the same time?", a: "Yes. An offer can take several rooms together, booked all at once with one confirmation." },
+        { q: "Can we charge per person or per group?", a: "Both. Each offer has its own price model, and extras such as drinks can be added." },
+      ],
+    },
+    'for-indoor-playgrounds': {
+      short: "Indoor playgrounds & trampoline parks",
+      title: `Booking system for indoor playgrounds and trampoline parks | ${B}`,
+      description: "Online booking for indoor playgrounds and trampoline parks: visitors per time slot, birthday packages with table, prices per child and adult, deposits.",
+      h1: "Booking software for indoor playgrounds and trampoline parks",
+      lead: "How many children may be in the hall at once, which slots are still free, and the birthday table that comes with it: guests see it and book it themselves.",
+      points: [
+        { h: "Visitors per time slot", p: "Set how many guests the hall takes per slot; bookings stop when it is full." },
+        { h: "Birthday packages", p: "Jump or play time, party table, food and drinks: one offer, one price per child." },
+        { h: "Children and adults", p: "Different prices per guest category, extras such as grip socks or a cake." },
+        { h: "Deposits", p: "By bank transfer to your account, or online with Pro." },
+      ],
+      more: {
+        h: "Full on Sunday, quiet on Tuesday",
+        p: [
+          "Indoor playgrounds and trampoline parks live from weekends, holidays and rainy days, and from birthdays. The hall has a limit, the party tables have fixed times, and parents want to know before they set off whether there is still room.",
+          "Here, you set how many visitors the hall takes per time slot and which party tables exist. Parents see the free slots, book entry or a whole birthday at once, pay a deposit if you ask for one and get the reminder before the day. Your team sees on the day plan how full each slot is.",
+        ],
+      },
+      facts: [
+        { n: "33.90 €", p: "per child is the basic birthday package at a trampoline park chain, drinks and pizza or muffins included; weekend slots are often booked weeks ahead, its spokesperson says.", src: "dpa report, 2024 (published by WEB.DE)", url: "https://web.de/magazine/ratgeber/kind-familie/kindergeburtstag-event-eltern-39174134" },
+        { n: "62 %", p: "of restaurant guests in Germany reserve with online tools such as Google or OpenTable; among 18 to 29-year-olds, 71 % prefer to book digitally.", src: "Lightspeed and YouGov, survey of 1,056 restaurant guests in Germany, September 2024 (reported by HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Can we limit how many visitors are in the hall at the same time?", a: "Yes. You set a capacity per time slot; online bookings stop when it is reached, and walk-ins can be added on the day plan." },
+        { q: "Can parents book a whole birthday online?", a: "Yes. A birthday package combines play time, a party table and food at one price per child, booked in one go." },
+        { q: "Can we ask for a deposit for birthdays?", a: "Yes. By bank transfer to your account, or, with Pro, paid online straight into your own Mollie account." },
+      ],
+    },
+    'for-climbing': {
+      short: "Climbing & bouldering",
+      title: `Booking system for climbing, bouldering and high ropes | ${B}`,
+      description: "Online booking for climbing and bouldering halls, high ropes and climbing parks: visitors per time slot, courses, kids’ birthdays, groups and school classes.",
+      h1: "Booking software for climbing, bouldering and high ropes parks",
+      lead: "Slots with a visitor limit for busy evenings, taster courses with a fixed number of places, and birthdays and school classes that book ahead.",
+      points: [
+        { h: "Visitors per time slot", p: "Busy evenings stay pleasant: you set how many people may climb per slot." },
+        { h: "Courses with places", p: "Taster and beginner courses with a minimum and a maximum number of participants." },
+        { h: "Birthdays and classes", p: "Climbing plus a table, or a school class in the morning: as packages or requests." },
+        { h: "Series", p: "A weekly training group books the whole term at once." },
+      ],
+      more: {
+        h: "Busy halls need a limit, groups need a plan",
+        p: [
+          "Climbing and bouldering have grown into a mass sport, and halls are fullest on weekday evenings and weekends. Groups, courses and children’s birthdays want a fixed time and a guaranteed place, while regulars just want to know whether it is worth coming now.",
+          "Here, a hall or a high ropes park gets a visitor limit per time slot, courses get their number of places, and groups book a package or send a request. Weekly groups book their term as a series. Visitors see what is free; your team sees on the day plan who comes when.",
+        ],
+      },
+      facts: [
+        { n: "≈ 570", p: "publicly accessible climbing and bouldering facilities in Germany, 222 of them run by the DAV.", src: "German Alpine Club (DAV), facts on climbing in Germany, as of July 2026", url: "https://www.alpenverein.de/verband/presse/hintergrundinfos/zahlen-und-fakten-zum-klettersport-in-deutschland" },
+        { n: "1 m +", p: "people climb in Germany, up from an estimated 70,000 in 1990; more than 500,000 boulder.", src: "German Alpine Club (DAV), facts on climbing in Germany, as of July 2026", url: "https://www.alpenverein.de/verband/presse/hintergrundinfos/zahlen-und-fakten-zum-klettersport-in-deutschland" },
+        { n: "67 %", p: "of hall visitors spend 1 to 3 hours a week there; most are between 18 and 49 years old.", src: "German Alpine Club (DAV), facts on climbing in Germany, as of July 2026", url: "https://www.alpenverein.de/verband/presse/hintergrundinfos/zahlen-und-fakten-zum-klettersport-in-deutschland" },
+      ],
+      faq: [
+        { q: "Can we limit how many people climb at the same time?", a: "Yes. You set a visitor limit per time slot; when a slot is full, guests see the next free one." },
+        { q: "Can we sell courses with a fixed number of places?", a: "Yes. A course is an offer with its date, its minimum and maximum number of participants and its price." },
+        { q: "Can school classes and groups book?", a: "Yes, as a package or as a request your team confirms, for example for a class in the morning." },
+      ],
+    },
+    'for-courts': {
+      short: "Tennis, padel, squash & courts",
+      title: `Court booking system for tennis, padel, squash and badminton | ${B}`,
+      description: "Online court booking for padel, tennis, squash, badminton and street soccer: courts by the hour or half hour, regular slots as series, matches for two or four.",
+      h1: "Court booking software for padel, tennis, squash and badminton",
+      lead: "Every court with its own times: 60 or 90 minutes, on the hour or the half hour. Regular players book their weekly slot for the whole season.",
+      points: [
+        { h: "Courts as resources", p: "Padel, tennis, squash, badminton or street soccer: each court on the day plan." },
+        { h: "Durations you choose", p: "60, 90 or 120 minutes, starting on the hour or on the half hour." },
+        { h: "Weekly slots", p: "The Tuesday double books the whole season as a series, every date checked." },
+        { h: "Several courts at once", p: "Company tournaments and courses book several courts in one booking." },
+      ],
+      more: {
+        h: "Padel has filled the courts",
+        p: [
+          "Padel has grown faster than any other racket sport in Germany, and many halls have turned tennis or squash courts into padel courts. Courts are booked in fixed blocks, players split the price four ways, and the evening slots go first.",
+          "Here, every court is a resource with its own start grid and durations. Players see the free courts, book for two or four, and regulars take their weekly slot for the whole season as a series. Tournaments and company events book several courts together, and your team sees every court on the day plan.",
+        ],
+      },
+      facts: [
+        { n: "≈ 2,400", p: "padel courts at about 430 locations in Germany.", src: "heidelberg24.de, 18 December 2026 (own research, German Padel Association DPV, dpa)", url: "https://www.heidelberg24.de/sport/padel-boomt-in-deutschland-zr-94644427.html" },
+        { n: "150,000", p: "people play padel at least once a week, according to the German Padel Association; the number of active players has tripled in recent years.", src: "German Padel Association (DPV), reported by heidelberg24.de on 18 December 2026", url: "https://www.heidelberg24.de/sport/padel-boomt-in-deutschland-zr-94644427.html" },
+        { n: "40,000 +", p: "tennis courts in Germany.", src: "Statista infographic on padel courts in Germany, 2023", url: "https://de.statista.com/infografik/amp/36601/anzahl-der-padelcourts-in-deutschland/" },
+      ],
+      faq: [
+        { q: "Can players choose 60 or 90 minutes?", a: "Yes. Each offer has the durations you allow, and the start grid per court, for example on the hour and the half hour." },
+        { q: "Can regulars book the same court every week?", a: "Yes, as a series for the whole season. Each date is checked before it is reserved, and you see at once which dates are not free." },
+        { q: "Can a tournament book several courts at once?", a: "Yes. An offer can take several courts together, booked all at once with one confirmation." },
+      ],
+    },
+    'for-karting': {
+      short: "Karting",
+      title: `Booking system for kart tracks | ${B}`,
+      description: "Online booking for indoor and outdoor kart tracks: heats with a fixed number of karts, group races and company events, packages with a table afterwards.",
+      h1: "Booking software for kart tracks",
+      lead: "Heats on a fixed timetable, a fixed number of karts per heat, and groups that want the track to themselves: bookable online, with the table for the award ceremony in the same booking.",
+      points: [
+        { h: "Heats on a timetable", p: "Starts every 10, 15 or 20 minutes, as your track runs." },
+        { h: "Karts per heat", p: "Set how many drivers a heat takes; when it is full, the next one is offered." },
+        { h: "Group races", p: "Practice, qualifying and race for a company or a stag party, as one package or a request." },
+        { h: "Track plus table", p: "Award ceremony, food and drinks afterwards: one booking, one price." },
+      ],
+      more: {
+        h: "Single drivers and whole groups",
+        p: [
+          "A kart track sells single heats to walk-in drivers and whole events to groups: a company outing, a birthday, a stag party. Heats have a fixed number of karts, and groups want practice, race and food in a fixed order.",
+          "Here, heats are time slots with a capacity in drivers, and group events are packages that take the track and the table in sequence. Drivers see the heats with free karts; groups book their package or send a request your team confirms.",
+        ],
+      },
+      facts: [
+        { n: "44 %", p: "of Gen Z and 37 % of millennials in Germany want more options for groups and private events.", src: "OpenTable “Restaurant trends 2027”, Ripple Research survey of 2,001 people in Germany, September 2026 (reported by HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/gastronomie/so-isst-deutschland-2027/" },
+        { n: "62 %", p: "of restaurant guests in Germany reserve with online tools such as Google or OpenTable; among 18 to 29-year-olds, 71 % prefer to book digitally.", src: "Lightspeed and YouGov, survey of 1,056 restaurant guests in Germany, September 2024 (reported by HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Can each heat take a fixed number of drivers?", a: "Yes. A heat is a time slot with a capacity; when it is full, guests see the next heat with free karts." },
+        { q: "Can a group book practice, race and food together?", a: "Yes, as a package that takes the track and then the table, booked in one go with one price." },
+        { q: "Can company events send a request first?", a: "Yes. Offers for large groups can come in as requests that your team confirms." },
+      ],
+    },
+    'for-water-sports': {
+      short: "Water sports & rentals",
+      title: `Booking system for water sports and rentals | ${B}`,
+      description: "Online booking for wakeboard and water ski cable parks, SUP, canoe and boat rental: slots per hour, equipment as resources, courses, groups, deposits.",
+      h1: "Booking software for water sports and rentals",
+      lead: "Cable time by the hour, boards and boats as resources, courses with places: guests book the summer weekend before they set off.",
+      points: [
+        { h: "Time on the cable", p: "One or two hours, or a day: with a rider limit per slot." },
+        { h: "Boats and boards", p: "Every SUP, canoe or pedal boat as a resource, rented by the hour." },
+        { h: "Courses", p: "Beginner courses with a fixed number of places and a minimum to run." },
+        { h: "Groups and deposits", p: "Class trips and company outings as packages, with a deposit if you want one." },
+      ],
+      more: {
+        h: "The season is short, the weekends are full",
+        p: [
+          "Water sports live from summer weekends and holidays, when demand peaks and every hour on the water counts. Guests want to know before they drive out whether a board, a boat or a slot on the cable is still free.",
+          "Here, cable time is a slot with a rider limit, each board or boat is a resource rented by the hour, and courses have their number of places. Guests see what is free and book it; groups book a package with a meal afterwards, and a deposit keeps no-shows from costing you the best hours.",
+        ],
+      },
+      facts: [
+        { n: "59.4 m", p: "overnight stays in August 2025, the strongest month of the year.", src: "Destatis figures for 2025, reported by HOGAPAGE", url: "https://www.hogapage.de/nachrichten/wirtschaft/tourismus/erneutes-rekordjahr-f%C3%BCr-den-deutschlandtourismus/" },
+        { n: "497.5 m", p: "overnight stays in Germany in 2025, a new record.", src: "Federal Statistical Office (Destatis), press release, February 2026", url: "https://www.destatis.de/DE/Presse/Pressemitteilungen/2026/02/PD26%5F046%5F45412.html" },
+        { n: "62 %", p: "of restaurant guests in Germany reserve with online tools such as Google or OpenTable; among 18 to 29-year-olds, 71 % prefer to book digitally.", src: "Lightspeed and YouGov, survey of 1,056 restaurant guests in Germany, September 2024 (reported by HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Can we rent each boat or board by the hour?", a: "Yes. Every boat or board is a resource with its own start grid and the durations you allow." },
+        { q: "Can we limit how many riders are on the cable at once?", a: "Yes. A slot on the cable has a capacity; when it is full, guests see the next free one." },
+        { q: "Can groups book with a meal afterwards?", a: "Yes, as a package: time on the water and then a table, in one booking with one price." },
+      ],
+    },
+    'for-tours': {
+      short: "Tours & guided visits",
+      title: `Booking system for tours and guided visits | ${B}`,
+      description: "Online booking for city tours, guided visits and boat trips: fixed start times, places per tour, private groups, tickets per person.",
+      h1: "Booking software for tours and guided visits",
+      lead: "Fixed start times with a number of places, public tours and private groups, guests from abroad: bookable online in English, German and French.",
+      points: [
+        { h: "Start times with places", p: "Every tour with its dates, its start times and its number of places." },
+        { h: "Private groups", p: "School classes, companies or a family: as an offer of its own or a request." },
+        { h: "Prices per person", p: "Adults, children and concessions, with extras such as a drink on board." },
+        { h: "Languages", p: "Booking page and emails in English and German; French is coming." },
+      ],
+      more: {
+        h: "Tourists book on the way, groups book ahead",
+        p: [
+          "Tourism in Germany keeps setting records, and visitors look for tours on their phone, often the day before or on the day. Public tours need a place count per start time; private groups want their own date and price.",
+          "Here, each tour has its start times and places, guests book places per person with the right price category, and private groups book an offer of their own or send a request. Confirmations and reminders go out in the guest’s language.",
+        ],
+      },
+      facts: [
+        { n: "497.5 m", p: "overnight stays in Germany in 2025, a new record.", src: "Federal Statistical Office (Destatis), press release, February 2026", url: "https://www.destatis.de/DE/Presse/Pressemitteilungen/2026/02/PD26%5F046%5F45412.html" },
+        { n: "59.4 m", p: "overnight stays in August 2025, the strongest month of the year.", src: "Destatis figures for 2025, reported by HOGAPAGE", url: "https://www.hogapage.de/nachrichten/wirtschaft/tourismus/erneutes-rekordjahr-f%C3%BCr-den-deutschlandtourismus/" },
+        { n: "62 %", p: "of restaurant guests in Germany reserve with online tools such as Google or OpenTable; among 18 to 29-year-olds, 71 % prefer to book digitally.", src: "Lightspeed and YouGov, survey of 1,056 restaurant guests in Germany, September 2024 (reported by HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Can each tour have a fixed number of places?", a: "Yes. Each start time has its capacity; when it is full, guests see the next one." },
+        { q: "Can private groups book their own date?", a: "Yes, as an offer of its own or as a request your team confirms." },
+        { q: "In which languages can guests book?", a: "The booking page and emails are in English and German, and the venue chooses its default language. French is coming." },
       ],
     },
     blog: {

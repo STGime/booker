@@ -265,6 +265,7 @@ export default {
       compareText: 'Ce que vous obtenez chez nous et pas avec les systèmes de réservation habituels.',
       venuesTitle: "Pour votre type de lieu",
       venuesText: "Pistes, parcours, salles et tables de fête se réservent chacun différemment. Voici comment cela fonctionne chez vous.",
+      venuesMore: 'Aussi pour :',
       faq: [
         { q: `Qu’est-ce que ${B} ?`, a: `${B} est un système de réservation pour les établissements de loisirs : un widget de réservation en ligne pour votre site et un planning du jour pour votre équipe. Il est conçu pour les bowlings, les minigolfs (y compris fluo), le laser game, les escape games et les salles de fête, et gère aussi les tables de restaurant.` },
         { q: 'Les clients peuvent-ils réserver plusieurs choses à la fois ?', a: 'Oui. Un forfait peut utiliser plusieurs types de ressources à des horaires différents, par exemple une table de fête pour trois heures et deux pistes de bowling pendant deux d’entre elles. Il se réserve en une fois, avec une seule confirmation.' },
@@ -524,6 +525,7 @@ export default {
       switchText: 'Rejoignez la liste d’attente et parlez-nous de votre établissement. Nous vous aidons à configurer vos tables, vos salles et vos formules.',
     },
     'for-bowling': {
+      short: "Bowling et quilles",
       title: `Réservation pour bowling : pistes, fêtes et ligues en ligne | ${B}`,
       description: `Réservation en ligne pour les bowlings : pistes selon votre grille, forfaits anniversaire table et pistes, ligues et planning. Sans frais par réservation.`,
       h1: 'Logiciel de réservation pour bowlings',
@@ -553,6 +555,7 @@ export default {
       ],
     },
     'for-minigolf': {
+      short: "Minigolf et minigolf fluo",
       title: `Réservation pour minigolf et minigolf fluo | ${B}`,
       description: `Réservation en ligne pour minigolf et minigolf fluo : départs tous les quarts d’heure, parcours partagé, combinable avec bowling ou anniversaires.`,
       h1: 'Logiciel de réservation pour minigolf et minigolf fluo',
@@ -582,6 +585,7 @@ export default {
       ],
     },
     'for-activities': {
+      short: "Laser game, paintball et activités",
       title: `Réservation pour laser game, escape game et activités | ${B}`,
       description: `Réservation en ligne pour laser game, escape game et autres activités : créneaux avec marge, salles ou arènes, taille des groupes, forfaits avec table.`,
       h1: 'Logiciel de réservation pour laser game, escape game et activités',
@@ -611,6 +615,7 @@ export default {
       ],
     },
     'for-party': {
+      short: "Salles de fête et anniversaires",
       title: `Réservation pour salles de fête et anniversaires d’enfants | ${B}`,
       description: `Réservation en ligne de salles de fête et de forfaits anniversaire : salles à l’heure, forfaits avec activités, acomptes sur votre compte.`,
       h1: 'Logiciel de réservation pour salles de fête et anniversaires d’enfants',
@@ -637,6 +642,214 @@ export default {
         { q: "Les parents peuvent-ils verser un acompte en réservant ?", a: "Oui. Par virement sur votre compte ou, avec Pro, payé en ligne directement sur votre propre compte Mollie." },
         { q: "Peut-on fixer des prix différents pour les enfants et les adultes ?", a: "Oui. Chaque offre peut avoir un prix par catégorie de clients, par exemple par enfant et par adulte, plus des extras comme un gâteau." },
         { q: "Les clients reçoivent-ils un rappel avant la fête ?", a: "Oui. Un e-mail de rappel part automatiquement avant la fête." },
+      ],
+    },
+    'for-escape-rooms': {
+      short: "Escape games",
+      title: `Système de réservation pour escape games | ${B}`,
+      description: "Réservation en ligne pour escape games : un planning par salle, la remise en place, la taille des groupes, plusieurs salles pour les entreprises.",
+      h1: "Logiciel de réservation pour escape games",
+      lead: "Chaque salle a sa durée de jeu, son temps de remise en place et sa taille de groupe. Les clients ne voient que les départs qui fonctionnent, et un événement d’équipe réserve plusieurs salles d’un coup.",
+      points: [
+        { h: "Un planning par salle", p: "Des départs toutes les 60, 75 ou 90 minutes, remise en place comprise." },
+        { h: "Taille des groupes", p: "Nombre minimal et maximal de joueurs par salle, pour qu’aucune salle ne tourne à moitié vide." },
+        { h: "Plusieurs salles à la fois", p: "Un événement d’entreprise joue deux salles côte à côte : une réservation, une confirmation." },
+        { h: "Partie et table", p: "Le débriefing autour d’un verre ou d’un repas fait partie de la même réservation." },
+      ],
+      more: {
+        h: "Un escape game est un planning, pas une table",
+        p: [
+          "Une partie d’escape game a une durée fixe, et la salle doit être remise en place avant le groupe suivant. Si l’outil de réservation ne connaît que des tables ou des heures, l’équipe bloque des créneaux à la main et les clients voient des départs qui n’existent pas.",
+          "Ici, chaque salle a sa propre grille de départs, remise en place comprise, son nombre minimal et maximal de joueurs et son prix par personne ou par groupe. Les clients voient les départs libres de chaque salle, les groupes trop grands pour une salle réservent deux salles en même temps, et les grands événements d’entreprise arrivent sous forme de demande que votre équipe confirme.",
+        ],
+      },
+      facts: [
+        { n: "≈ 400", p: "escape room providers operate in Germany.", src: "Président de l’association professionnelle Live Escape & Adventure Games (LEAG), cité par hessenschau.de le 4 mai 2025", url: "https://www.hessenschau.de/freizeit/mit-escape-rooms-dem-alltag-entfliehen-es-darf-gern-gruselig-sein-v1,besuch-in-escape-room-100.html" },
+        { n: "60–90 min", p: "is how long an escape game usually lasts.", src: "hessenschau.de, 4 mai 2025", url: "https://www.hessenschau.de/freizeit/mit-escape-rooms-dem-alltag-entfliehen-es-darf-gern-gruselig-sein-v1,besuch-in-escape-room-100.html" },
+        { n: "44 %", p: "de la génération Z et 37 % des millennials en Allemagne souhaitent plus d’offres pour les groupes et les événements privés.", src: "OpenTable « Restauranttrends 2027 », enquête Ripple Research auprès de 2 001 personnes en Allemagne, septembre 2026 (rapporté par HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/gastronomie/so-isst-deutschland-2027/" },
+      ],
+      faq: [
+        { q: "Peut-on prévoir le temps de remise en place entre deux parties ?", a: "Oui. Vous définissez la grille de départs par salle, par exemple toutes les 75 minutes pour une partie de 60 minutes : le groupe suivant ne commence jamais avant que la salle soit prête." },
+        { q: "Un grand groupe peut-il réserver deux salles en même temps ?", a: "Oui. Une offre peut occuper plusieurs salles ensemble, réservées en une fois, avec une seule confirmation." },
+        { q: "Peut-on facturer par personne ou par groupe ?", a: "Les deux. Chaque offre a son propre modèle de prix, et des extras comme les boissons peuvent s’ajouter." },
+      ],
+    },
+    'for-indoor-playgrounds': {
+      short: "Aires de jeux couvertes et trampoline parks",
+      title: `Réservation pour aires de jeux couvertes et trampoline parks | ${B}`,
+      description: "Réservation pour aires de jeux couvertes et trampoline parks : visiteurs par créneau, forfaits anniversaire, prix par enfant et adulte, acomptes.",
+      h1: "Logiciel de réservation pour aires de jeux couvertes et trampoline parks",
+      lead: "Combien d’enfants peuvent être dans la salle en même temps, quels créneaux sont encore libres, et la table d’anniversaire qui va avec : les clients le voient et réservent eux-mêmes.",
+      points: [
+        { h: "Visiteurs par créneau", p: "Fixez combien de clients la salle accueille par créneau ; une fois pleine, la réservation s’arrête." },
+        { h: "Forfaits anniversaire", p: "Temps de saut ou de jeu, table de fête, à manger et à boire : une offre, un prix par enfant." },
+        { h: "Enfants et adultes", p: "Des prix par catégorie de clients, des extras comme des chaussettes antidérapantes ou un gâteau." },
+        { h: "Acomptes", p: "Par virement sur votre compte, ou en ligne avec Pro." },
+      ],
+      more: {
+        h: "Plein le dimanche, calme le mardi",
+        p: [
+          "Les aires de jeux couvertes et les trampoline parks vivent des week-ends, des vacances et des jours de pluie, et des anniversaires. La salle a une limite, les tables de fête ont des horaires fixes, et les parents veulent savoir avant de partir s’il reste de la place.",
+          "Ici, vous fixez combien de visiteurs la salle accueille par créneau et quelles tables de fête existent. Les parents voient les créneaux libres, réservent l’entrée ou tout l’anniversaire en une fois, versent un acompte si vous en demandez un et reçoivent le rappel avant le jour J. Votre équipe voit sur le planning du jour le remplissage de chaque créneau.",
+        ],
+      },
+      facts: [
+        { n: "33,90 €", p: "par enfant : c’est le prix du forfait anniversaire de base d’une chaîne de trampoline parks, boissons et pizza ou muffins compris ; selon son porte-parole, les créneaux du week-end sont souvent complets des semaines à l’avance.", src: "Dépêche dpa, 2024 (publiée par WEB.DE)", url: "https://web.de/magazine/ratgeber/kind-familie/kindergeburtstag-event-eltern-39174134" },
+        { n: "62 %", p: "des clients de restaurants en Allemagne réservent avec des outils en ligne comme Google ou OpenTable ; chez les 18-29 ans, 71 % préfèrent réserver en ligne.", src: "Lightspeed et YouGov, enquête auprès de 1 056 clients de restaurants en Allemagne, septembre 2024 (rapporté par HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Peut-on limiter le nombre de visiteurs présents en même temps ?", a: "Oui. Vous fixez une capacité par créneau ; une fois atteinte, la réservation en ligne s’arrête, et les clients au comptoir s’ajoutent sur le planning du jour." },
+        { q: "Les parents peuvent-ils réserver tout un anniversaire en ligne ?", a: "Oui. Un forfait anniversaire réunit temps de jeu, table de fête et repas pour un prix par enfant, réservé en une fois." },
+        { q: "Peut-on demander un acompte pour les anniversaires ?", a: "Oui. Par virement sur votre compte ou, avec Pro, payé en ligne directement sur votre propre compte Mollie." },
+      ],
+    },
+    'for-climbing': {
+      short: "Escalade et bloc",
+      title: `Réservation pour escalade, bloc et accrobranche | ${B}`,
+      description: "Réservation en ligne pour salles d’escalade et de bloc, parcs accrobranche : visiteurs par créneau, cours, anniversaires d’enfants, groupes et classes.",
+      h1: "Logiciel de réservation pour l’escalade, le bloc et l’accrobranche",
+      lead: "Des créneaux avec une limite de visiteurs pour les soirs chargés, des cours d’initiation avec un nombre de places fixe, et des anniversaires et des classes qui réservent à l’avance.",
+      points: [
+        { h: "Visiteurs par créneau", p: "Les soirs chargés restent agréables : vous fixez combien de personnes peuvent grimper par créneau." },
+        { h: "Cours avec places", p: "Cours d’initiation et de débutants avec un nombre minimal et maximal de participants." },
+        { h: "Anniversaires et classes", p: "Escalade avec une table, ou une classe le matin : en forfait ou sur demande." },
+        { h: "Séries", p: "Un groupe d’entraînement hebdomadaire réserve tout le semestre en une fois." },
+      ],
+      more: {
+        h: "Les salles pleines ont besoin d’une limite, les groupes d’un plan",
+        p: [
+          "L’escalade et le bloc sont devenus des sports de masse, et les salles sont les plus pleines en soirée en semaine et le week-end. Les groupes, les cours et les anniversaires d’enfants veulent un horaire fixe et une place garantie, les habitués veulent seulement savoir si cela vaut la peine de venir maintenant.",
+          "Ici, une salle ou un parc accrobranche a une limite de visiteurs par créneau, les cours leur nombre de places, et les groupes réservent un forfait ou envoient une demande. Les groupes hebdomadaires réservent leur semestre en série. Les visiteurs voient ce qui est libre ; votre équipe voit sur le planning du jour qui vient quand.",
+        ],
+      },
+      facts: [
+        { n: "≈ 570", p: "sites d’escalade et de bloc ouverts au public en Allemagne, dont 222 gérés par le DAV.", src: "Club alpin allemand (DAV), chiffres sur l’escalade en Allemagne, juillet 2026", url: "https://www.alpenverein.de/verband/presse/hintergrundinfos/zahlen-und-fakten-zum-klettersport-in-deutschland" },
+        { n: "1 million +", p: "de personnes grimpent en Allemagne, contre environ 70 000 en 1990 ; plus de 500 000 pratiquent le bloc.", src: "Club alpin allemand (DAV), chiffres sur l’escalade en Allemagne, juillet 2026", url: "https://www.alpenverein.de/verband/presse/hintergrundinfos/zahlen-und-fakten-zum-klettersport-in-deutschland" },
+        { n: "67 %", p: "des visiteurs y passent 1 à 3 heures par semaine ; la plupart ont entre 18 et 49 ans.", src: "Club alpin allemand (DAV), chiffres sur l’escalade en Allemagne, juillet 2026", url: "https://www.alpenverein.de/verband/presse/hintergrundinfos/zahlen-und-fakten-zum-klettersport-in-deutschland" },
+      ],
+      faq: [
+        { q: "Peut-on limiter le nombre de personnes qui grimpent en même temps ?", a: "Oui. Vous fixez une limite de visiteurs par créneau ; quand un créneau est plein, les clients voient le suivant." },
+        { q: "Peut-on vendre des cours avec un nombre de places fixe ?", a: "Oui. Un cours est une offre avec sa date, son nombre minimal et maximal de participants et son prix." },
+        { q: "Les classes et les groupes peuvent-ils réserver ?", a: "Oui, en forfait ou sur demande confirmée par votre équipe, par exemple pour une classe le matin." },
+      ],
+    },
+    'for-courts': {
+      short: "Tennis, padel, squash et terrains",
+      title: `Réservation de terrains de tennis, padel et squash | ${B}`,
+      description: "Réservation de terrains de padel, tennis, squash, badminton et foot à cinq : à l’heure ou à la demi-heure, créneaux fixes en série.",
+      h1: "Logiciel de réservation de terrains de padel, tennis, squash et badminton",
+      lead: "Chaque terrain avec ses horaires : 60 ou 90 minutes, à l’heure pile ou à la demie. Les habitués réservent leur créneau hebdomadaire pour toute la saison.",
+      points: [
+        { h: "Les terrains comme ressources", p: "Padel, tennis, squash, badminton ou foot à cinq : chaque terrain sur le planning du jour." },
+        { h: "Durées au choix", p: "60, 90 ou 120 minutes, départ à l’heure pile ou à la demie." },
+        { h: "Créneaux hebdomadaires", p: "Le double du mardi réserve toute la saison en série, chaque date vérifiée." },
+        { h: "Plusieurs terrains à la fois", p: "Tournois d’entreprise et cours réservent plusieurs terrains en une réservation." },
+      ],
+      more: {
+        h: "Le padel a rempli les terrains",
+        p: [
+          "Le padel a progressé en Allemagne plus vite que tout autre sport de raquette, et de nombreuses salles ont transformé des courts de tennis ou de squash en terrains de padel. Les terrains se réservent par blocs fixes, les joueurs partagent le prix à quatre, et les créneaux du soir partent en premier.",
+          "Ici, chaque terrain est une ressource avec sa grille de départs et ses durées. Les joueurs voient les terrains libres, réservent à deux ou à quatre, et les habitués prennent leur créneau hebdomadaire pour toute la saison en série. Tournois et événements d’entreprise réservent plusieurs terrains ensemble, et votre équipe voit chaque terrain sur le planning du jour.",
+        ],
+      },
+      facts: [
+        { n: "≈ 2 400", p: "terrains de padel sur environ 430 sites en Allemagne.", src: "heidelberg24.de, 18 décembre 2026 (recherche propre, Fédération allemande de padel DPV, dpa)", url: "https://www.heidelberg24.de/sport/padel-boomt-in-deutschland-zr-94644427.html" },
+        { n: "150 000", p: "personnes jouent au padel au moins une fois par semaine, selon la fédération allemande de padel ; le nombre de joueurs actifs a triplé ces dernières années.", src: "Fédération allemande de padel (DPV), rapporté par heidelberg24.de le 18 décembre 2026", url: "https://www.heidelberg24.de/sport/padel-boomt-in-deutschland-zr-94644427.html" },
+        { n: "40 000 +", p: "courts de tennis en Allemagne.", src: "Infographie Statista sur les terrains de padel en Allemagne, 2023", url: "https://de.statista.com/infografik/amp/36601/anzahl-der-padelcourts-in-deutschland/" },
+      ],
+      faq: [
+        { q: "Les joueurs peuvent-ils choisir 60 ou 90 minutes ?", a: "Oui. Chaque offre a les durées que vous autorisez et la grille de départs par terrain, par exemple à l’heure pile et à la demie." },
+        { q: "Les habitués peuvent-ils réserver le même terrain chaque semaine ?", a: "Oui, en série pour toute la saison. Chaque date est vérifiée avant d’être réservée, et vous voyez tout de suite les dates qui ne sont pas libres." },
+        { q: "Un tournoi peut-il réserver plusieurs terrains à la fois ?", a: "Oui. Une offre peut occuper plusieurs terrains ensemble, réservés en une fois, avec une seule confirmation." },
+      ],
+    },
+    'for-karting': {
+      short: "Karting",
+      title: `Système de réservation pour pistes de karting | ${B}`,
+      description: "Réservation en ligne pour karting : sessions avec un nombre fixe de karts, courses de groupe, événements d’entreprise, forfaits avec une table.",
+      h1: "Logiciel de réservation pour pistes de karting",
+      lead: "Des sessions selon un planning fixe, un nombre fixe de karts par session, et des groupes qui veulent la piste pour eux : réservable en ligne, avec la table pour la remise des prix dans la même réservation.",
+      points: [
+        { h: "Sessions planifiées", p: "Des départs toutes les 10, 15 ou 20 minutes, au rythme de votre piste." },
+        { h: "Karts par session", p: "Fixez combien de pilotes une session accueille ; une fois pleine, la suivante est proposée." },
+        { h: "Courses de groupe", p: "Essais, qualifications et course pour une entreprise ou un enterrement de vie de garçon, en forfait ou sur demande." },
+        { h: "Piste et table", p: "Remise des prix, repas et boissons ensuite : une réservation, un prix." },
+      ],
+      more: {
+        h: "Pilotes seuls et groupes entiers",
+        p: [
+          "Une piste de karting vend des sessions à des pilotes qui passent et des événements entiers à des groupes : sortie d’entreprise, anniversaire, enterrement de vie de garçon. Les sessions ont un nombre fixe de karts, et les groupes veulent essais, course et repas dans un ordre fixe.",
+          "Ici, les sessions sont des créneaux avec une capacité en pilotes, et les événements de groupe sont des forfaits qui occupent la piste puis la table. Les pilotes voient les sessions avec des karts libres ; les groupes réservent leur forfait ou envoient une demande que votre équipe confirme.",
+        ],
+      },
+      facts: [
+        { n: "44 %", p: "de la génération Z et 37 % des millennials en Allemagne souhaitent plus d’offres pour les groupes et les événements privés.", src: "OpenTable « Restauranttrends 2027 », enquête Ripple Research auprès de 2 001 personnes en Allemagne, septembre 2026 (rapporté par HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/gastronomie/so-isst-deutschland-2027/" },
+        { n: "62 %", p: "des clients de restaurants en Allemagne réservent avec des outils en ligne comme Google ou OpenTable ; chez les 18-29 ans, 71 % préfèrent réserver en ligne.", src: "Lightspeed et YouGov, enquête auprès de 1 056 clients de restaurants en Allemagne, septembre 2024 (rapporté par HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Chaque session peut-elle accueillir un nombre fixe de pilotes ?", a: "Oui. Une session est un créneau avec une capacité ; quand elle est pleine, les clients voient la suivante avec des karts libres." },
+        { q: "Un groupe peut-il réserver essais, course et repas ensemble ?", a: "Oui, en forfait qui occupe d’abord la piste puis la table, réservé en une fois avec un seul prix." },
+        { q: "Les événements d’entreprise peuvent-ils d’abord envoyer une demande ?", a: "Oui. Les offres pour grands groupes peuvent arriver sous forme de demande que votre équipe confirme." },
+      ],
+    },
+    'for-water-sports': {
+      short: "Sports nautiques et location",
+      title: `Réservation pour sports nautiques et location | ${B}`,
+      description: "Réservation pour téléskis nautiques, location de paddles, canoës et bateaux : créneaux à l’heure, matériel, cours, groupes et acomptes.",
+      h1: "Logiciel de réservation pour sports nautiques et location",
+      lead: "Du temps au téléski à l’heure, planches et bateaux comme ressources, des cours avec places : les clients réservent le week-end d’été avant de partir.",
+      points: [
+        { h: "Temps au téléski", p: "Une ou deux heures, ou une journée : avec une limite de riders par créneau." },
+        { h: "Bateaux et planches", p: "Chaque paddle, canoë ou pédalo comme ressource, loué à l’heure." },
+        { h: "Cours", p: "Cours de débutants avec un nombre de places fixe et un minimum pour avoir lieu." },
+        { h: "Groupes et acomptes", p: "Sorties scolaires et d’entreprise en forfait, avec acompte si vous le souhaitez." },
+      ],
+      more: {
+        h: "La saison est courte, les week-ends sont pleins",
+        p: [
+          "Les sports nautiques vivent des week-ends d’été et des vacances, quand la demande est au plus haut et que chaque heure sur l’eau compte. Les clients veulent savoir avant de prendre la route si une planche, un bateau ou une place au téléski est encore libre.",
+          "Ici, le temps au téléski est un créneau avec une limite de riders, chaque planche ou bateau une ressource louée à l’heure, et les cours ont leur nombre de places. Les clients voient ce qui est libre et réservent ; les groupes réservent un forfait avec un repas ensuite, et un acompte évite que les absences vous coûtent les meilleures heures.",
+        ],
+      },
+      facts: [
+        { n: "59,4 millions", p: "de nuitées en août 2025, le mois le plus fort de l’année.", src: "Chiffres Destatis pour 2025, rapportés par HOGAPAGE", url: "https://www.hogapage.de/nachrichten/wirtschaft/tourismus/erneutes-rekordjahr-f%C3%BCr-den-deutschlandtourismus/" },
+        { n: "497,5 millions", p: "de nuitées en Allemagne en 2025, un nouveau record.", src: "Office fédéral de la statistique (Destatis), communiqué, février 2026", url: "https://www.destatis.de/DE/Presse/Pressemitteilungen/2026/02/PD26%5F046%5F45412.html" },
+        { n: "62 %", p: "des clients de restaurants en Allemagne réservent avec des outils en ligne comme Google ou OpenTable ; chez les 18-29 ans, 71 % préfèrent réserver en ligne.", src: "Lightspeed et YouGov, enquête auprès de 1 056 clients de restaurants en Allemagne, septembre 2024 (rapporté par HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Peut-on louer chaque bateau ou planche à l’heure ?", a: "Oui. Chaque bateau ou planche est une ressource avec sa grille de départs et les durées que vous autorisez." },
+        { q: "Peut-on limiter le nombre de riders au téléski en même temps ?", a: "Oui. Un créneau au téléski a une capacité ; quand il est plein, les clients voient le suivant." },
+        { q: "Les groupes peuvent-ils réserver avec un repas ensuite ?", a: "Oui, en forfait : du temps sur l’eau puis une table, en une réservation avec un seul prix." },
+      ],
+    },
+    'for-tours': {
+      short: "Visites guidées et excursions",
+      title: `Système de réservation pour visites guidées et excursions | ${B}`,
+      description: "Réservation en ligne pour visites guidées et balades en bateau : horaires fixes, places par visite, groupes privés, billets par personne.",
+      h1: "Logiciel de réservation pour visites guidées et excursions",
+      lead: "Des horaires fixes avec un nombre de places, des visites publiques et des groupes privés, des visiteurs étrangers : réservable en ligne en français, en allemand et en anglais.",
+      points: [
+        { h: "Horaires avec places", p: "Chaque visite avec ses dates, ses horaires de départ et son nombre de places." },
+        { h: "Groupes privés", p: "Classes, entreprises ou une famille : en offre dédiée ou sur demande." },
+        { h: "Prix par personne", p: "Adultes, enfants et tarifs réduits, avec des extras comme une boisson à bord." },
+        { h: "Langues", p: "Page de réservation et e-mails en anglais et en allemand ; le français arrive." },
+      ],
+      more: {
+        h: "Les touristes réservent en route, les groupes à l’avance",
+        p: [
+          "Le tourisme en Allemagne enchaîne les records, et les visiteurs cherchent des visites sur leur téléphone, souvent la veille ou le jour même. Les visites publiques ont besoin d’un nombre de places par horaire ; les groupes privés veulent leur propre date et leur prix.",
+          "Ici, chaque visite a ses horaires et ses places, les clients réservent des places par personne avec la bonne catégorie de prix, et les groupes privés réservent une offre dédiée ou envoient une demande. Confirmations et rappels partent dans la langue du client.",
+        ],
+      },
+      facts: [
+        { n: "497,5 millions", p: "de nuitées en Allemagne en 2025, un nouveau record.", src: "Office fédéral de la statistique (Destatis), communiqué, février 2026", url: "https://www.destatis.de/DE/Presse/Pressemitteilungen/2026/02/PD26%5F046%5F45412.html" },
+        { n: "59,4 millions", p: "de nuitées en août 2025, le mois le plus fort de l’année.", src: "Chiffres Destatis pour 2025, rapportés par HOGAPAGE", url: "https://www.hogapage.de/nachrichten/wirtschaft/tourismus/erneutes-rekordjahr-f%C3%BCr-den-deutschlandtourismus/" },
+        { n: "62 %", p: "des clients de restaurants en Allemagne réservent avec des outils en ligne comme Google ou OpenTable ; chez les 18-29 ans, 71 % préfèrent réserver en ligne.", src: "Lightspeed et YouGov, enquête auprès de 1 056 clients de restaurants en Allemagne, septembre 2024 (rapporté par HOGAPAGE)", url: "https://www.hogapage.de/nachrichten/wirtschaft/hotellerie/digitale-tools-spielen-in-der-gastronomie-eine-immer-wichtigere-rolle/" },
+      ],
+      faq: [
+        { q: "Chaque visite peut-elle avoir un nombre de places fixe ?", a: "Oui. Chaque horaire a sa capacité ; quand il est plein, les clients voient le suivant." },
+        { q: "Les groupes privés peuvent-ils réserver leur propre date ?", a: "Oui, en offre dédiée ou sur demande confirmée par votre équipe." },
+        { q: "Dans quelles langues les clients peuvent-ils réserver ?", a: "La page de réservation et les e-mails sont en anglais et en allemand, et le lieu choisit sa langue par défaut. Le français arrive." },
       ],
     },
     blog: {
