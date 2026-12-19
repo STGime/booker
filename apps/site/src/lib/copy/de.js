@@ -441,7 +441,7 @@ export default {
       },
       sample: {
         h: 'Mit Beispieldateien ausprobieren',
-        p: 'Zwei erfundene Exporte im Spaltenaufbau von CentralPlanner: 21 Kontakte und 23 Buchungen eines Bowling- und Minigolf-Betriebs im Januar 2027. Alle Namen, Telefonnummern und Adressen sind ausgedacht, die E-Mails laufen auf example.com. Ein paar Zeilen sind absichtlich fehlerhaft (eine ungültige E-Mail-Adresse, ein leerer Kontakt, eine Buchung vor der Öffnungszeit, eine gelöschte), damit Sie sehen, wie der Import damit umgeht.',
+        p: 'Zwei erfundene Exporte im Spaltenaufbau von CentralPlanner: 20 Kontakte und 23 Buchungen eines Bowling- und Minigolf-Betriebs im Januar 2027. Alle Namen, Telefonnummern und Adressen sind ausgedacht, die E-Mails laufen auf example.com. Ein paar Zeilen sind absichtlich fehlerhaft (eine ungültige E-Mail-Adresse, eine Buchung vor der Öffnungszeit, eine gelöschte), damit Sie sehen, wie der Import damit umgeht.',
         contactsH: 'Kontakte-Export (erste Zeilen, einige Spalten)',
         bookingsH: 'Buchungs-Export (einige Zeilen und Spalten)',
         rows: 'Zeilen in der Datei',
@@ -513,7 +513,7 @@ export default {
         h: 'Der Import in Bildern',
         p: `Echte Bildschirmfotos aus ${B}, beim Import der beiden Beispieldateien.`,
         items: [
-          { n: 4, h: 'Kontakte: vor dem Import prüfen', p: 'Wie viele Kontakte neu sind, die ersten Namen, die übernommenen Newsletter-Anmeldungen und zwei Hinweise zu einzelnen Zeilen.' },
+          { n: 4, h: 'Kontakte: vor dem Import prüfen', p: 'Wie viele Kontakte neu sind, die ersten Namen, die übernommenen Newsletter-Anmeldungen und ein Hinweis zur Zeile mit der ungültigen E-Mail-Adresse.' },
           { n: 6, h: 'Ihre Gäste mit ihren Tags', p: 'Firma, Notizen und Schlagworte aus CentralPlanner, bereit zum Suchen und Filtern.' },
           { n: 8, h: 'Buchungen: Räume und Tische zuordnen', p: 'Für jeden CentralPlanner-Raum Ihr Angebot wählen. Bahn 1 bis 6 und Tisch 1 und 2 wurden per Name zugeordnet.' },
           { n: 9, h: 'Prüfen, was übernommen wird', p: '15 kommende, 5 vergangene und 1 stornierte Buchung. Eine passt nicht: Sie beginnt um 10:00, vor der Öffnung. Diese Liste können Sie herunterladen und von Hand erledigen.' },

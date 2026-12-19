@@ -358,7 +358,7 @@
   "importCompleted": "known guests completed",
   "importUnchanged": "already up to date",
   "importNewsletter": "{n} newsletter subscriptions confirmed in CentralPlanner are taken over as confirmed (marked as taken over). Guests who unsubscribed here or already have a consent here keep theirs.",
-  "importProblems": "{n} notes on single rows",
+  "importProblems": "Notes on single rows: {n}",
   "importRow": "Row {row}",
   "importProblem_invalid_email": "email address not valid, left out",
   "importProblem_invalid_phone": "phone number not valid, left out",

@@ -358,7 +358,7 @@
   "importCompleted": "bekannte Gäste ergänzt",
   "importUnchanged": "schon aktuell",
   "importNewsletter": "{n} in CentralPlanner bestätigte Newsletter-Anmeldungen werden als bestätigt übernommen (als übernommen gekennzeichnet). Wer sich hier abgemeldet hat oder hier schon eine Einwilligung hat, behält seine.",
-  "importProblems": "{n} Hinweise zu einzelnen Zeilen",
+  "importProblems": "Hinweise zu einzelnen Zeilen: {n}",
   "importRow": "Zeile {row}",
   "importProblem_invalid_email": "E-Mail-Adresse ungültig, weggelassen",
   "importProblem_invalid_phone": "Telefonnummer ungültig, weggelassen",
