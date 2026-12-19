@@ -251,7 +251,7 @@
   "guestDetails": "Guest details",
   "upcomingN": "{n} upcoming",
   "upcomingHint": "Visits so far · bookings still ahead",
-  "guestStats": "{visits} visits · {upcoming} upcoming · {cancelled} cancelled · {spent} spent",
+  "guestStats": "Visits: {visits} · upcoming: {upcoming} · cancelled: {cancelled} · spent: {spent}",
   "guestNote": "Note for staff",
   "guestNoteHint": "e.g. regular, prefers lane 6, allergic to nuts",
   "noteSaved": "Note saved.",

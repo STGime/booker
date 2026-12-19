@@ -229,3 +229,26 @@ describe('home page title', () => {
     }
   });
 });
+
+describe('features page pictures', () => {
+  it('every group of the features page has one or two screenshots that exist, with a caption in every language', async () => {
+    const { readFileSync, existsSync } = await import('node:fs');
+    const made = JSON.parse(readFileSync(new URL('../src/lib/feature-shots.json', import.meta.url), 'utf8'));
+    for (const g of en.pages.features.groups) {
+      expect(g.shots?.length, g.h).toBeGreaterThanOrEqual(1);
+      expect(g.shots.length, g.h).toBeLessThanOrEqual(2);
+      for (const s of g.shots) {
+        for (const l of ['en', 'de']) {
+          expect(made[l], `${l} ${s.id}`).toContain(s.id);
+          expect(existsSync(new URL(`../static/features/${l}/${s.id}.webp`, import.meta.url)), `${l} ${s.id}`).toBe(true);
+        }
+      }
+    }
+    for (const c of [de, fr]) {
+      c.pages.features.groups.forEach((g, i) => {
+        expect(g.shots.map((s) => s.id)).toEqual(en.pages.features.groups[i].shots.map((s) => s.id));
+        for (const s of g.shots) expect(s.cap.length).toBeGreaterThan(20);
+      });
+    }
+  });
+});

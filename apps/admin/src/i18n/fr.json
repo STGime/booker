@@ -251,7 +251,7 @@
   "guestDetails": "Fiche client",
   "upcomingN": "{n} à venir",
   "upcomingHint": "Visites jusqu'ici · réservations à venir",
-  "guestStats": "{visits} visites · {upcoming} à venir · {cancelled} annulées · {spent} dépensés",
+  "guestStats": "Visites\u00a0: {visits} · à venir\u00a0: {upcoming} · annulées\u00a0: {cancelled} · dépensé\u00a0: {spent}",
   "guestNote": "Note pour l'équipe",
   "guestNoteHint": "p. ex. habitué, préfère la piste 6, allergique aux fruits à coque",
   "noteSaved": "Note enregistrée.",
