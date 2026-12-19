@@ -133,7 +133,7 @@ export default {
   faqTitle: 'Fragen und Antworten',
   pages: {
     home: {
-      title: `${B}: Buchungssystem für Bowling, Minigolf und Partylocations`,
+      title: `Buchungssystem für Bowling, Minigolf und Partylocations | ${B}`,
       description: `Gäste buchen Bahnen, Minigolf und Partypakete rund um die Uhr online. Weniger Telefon, keine Doppelbuchungen, keine Gebühr pro Buchung.`,
       eyebrow: 'Für Bowling, Minigolf, Freizeit- und Partylocations',
       h1: 'Online-Buchungen rund um die Uhr. Weniger Telefon, mehr Umsatz.',

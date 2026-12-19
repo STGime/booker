@@ -133,7 +133,7 @@ export default {
   faqTitle: 'Questions and answers',
   pages: {
     home: {
-      title: `${B}: booking system for bowling, minigolf and party venues`,
+      title: `Booking system for bowling, minigolf and party venues | ${B}`,
       description: `Guests book lanes, minigolf and party packages online, day and night. Fewer phone calls, no double bookings, no fee per booking, data in the EU.`,
       eyebrow: 'For bowling, minigolf, activity and party venues',
       h1: 'Online bookings around the clock. Fewer calls, more revenue.',
