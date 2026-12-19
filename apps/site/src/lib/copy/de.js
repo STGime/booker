@@ -21,6 +21,7 @@ export default {
     home: `${B} Startseite`,
   },
   footer: {
+    others: 'Andere Buchungssysteme:',
     poweredBy: 'Powered by Eurobase',
     tagline: 'Onlinebuchung und Tagesplan für Bowling, Minigolf, Freizeit- und Partylocations. Betrieben aus der EU.',
     product: 'Produkt',

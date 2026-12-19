@@ -136,3 +136,13 @@ export const BRAND = brand;
 
 /** The demo venue the live widget books on (DEMO_VENUE of the API). */
 export const DEMO_VENUE = 'demo';
+
+// Other booking systems for leisure venues, linked small in the footer
+// (rel="nofollow"). Names are their own brands, not translated.
+export const OTHER_SYSTEMS = [
+  { name: 'CentralPlanner', url: 'https://centralplanner.de' },
+  { name: 'bookingkit', url: 'https://www.bookingkit.com' },
+  { name: 'Regiondo', url: 'https://www.regiondo.com' },
+  { name: 'ROLLER', url: 'https://www.roller.software' },
+  { name: 'Anolla', url: 'https://anolla.com' },
+];
