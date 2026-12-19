@@ -7,6 +7,8 @@ import { copy } from '../src/lib/copy/index.js';
 import { help, labelKeys, ADMIN_LABELS, parts } from '../src/lib/help.js';
 import { HELP_GUIDES } from '../src/lib/site.js';
 import { PAGES, LANGS, pageOf, sitemap, robots, path, FOR_PAGES } from '../src/lib/site.js';
+import brandJson from '../../../packages/brand/brand.json' with { type: 'json' };
+const BRAND_NAME = brandJson.name;
 import { llmsTxt, llmsFull } from '../src/lib/llms.js';
 
 // The shape of a value: objects by key, arrays by length and item shape.
@@ -215,5 +217,15 @@ describe('the switch-from-CentralPlanner page', () => {
   it('is described for agents, and French questions keep the space before the question mark', () => {
     expect(llmsFull()).toContain(en.pages.switch.h1);
     for (const q of fr.pages.switch.faq) expect(q.q).toMatch(/\u00a0\?$/);
+  });
+});
+
+describe('home page title', () => {
+  it('leads with what the product is, the name last', () => {
+    for (const c of [en, de, fr]) {
+      const t = c.pages.home.title;
+      expect(t.startsWith(BRAND_NAME), t).toBe(false);
+      expect(t.endsWith(`| ${BRAND_NAME}`), t).toBe(true);
+    }
   });
 });

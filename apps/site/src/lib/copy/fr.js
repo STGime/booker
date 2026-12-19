@@ -133,7 +133,7 @@ export default {
   faqTitle: 'Questions et réponses',
   pages: {
     home: {
-      title: `${B} : réservation pour bowling, minigolf et salles de fête`,
+      title: `Réservation en ligne pour bowling, minigolf et salles de fête | ${B}`,
       description: `Vos clients réservent pistes, minigolf et forfaits en ligne, jour et nuit. Moins d’appels, aucune double réservation, aucun frais par réservation.`,
       eyebrow: 'Pour bowlings, minigolfs, centres d’activités et salles de fête',
       h1: 'Des réservations en ligne 24 h/24. Moins d’appels, plus de chiffre d’affaires.',
