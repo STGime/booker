@@ -1,6 +1,6 @@
 <!-- Header, footer and the log-in dialog around every page. -->
 <script>
-  import { path, BRAND, LANGS, LANG_SWITCH } from '#lib/site.js';
+  import { path, BRAND, LANGS, LANG_SWITCH, OTHER_SYSTEMS } from '#lib/site.js';
   import LoginModal from './LoginModal.svelte';
   import AskUs from './AskUs.svelte';
 
@@ -85,6 +85,10 @@
   <div class="wrap powered">
     <a href="https://eurobase.app" rel="noopener" target="_blank"><img src="/eurobase-mark.svg" alt="" width="22" height="22" />{c.footer.poweredBy}</a>
   </div>
+  <p class="wrap others">
+    <span>{c.footer.others}</span>
+    {#each OTHER_SYSTEMS as o (o.url)}<a href={o.url} rel="nofollow noopener" target="_blank">{o.name}</a>{/each}
+  </p>
   <!-- a quiet landscape to end the page on (generated artwork, art/prompts.json) -->
   <div class="art" aria-hidden="true"><p class="big"><span class="mark"></span>{BRAND.name}</p></div>
 </footer>
@@ -95,6 +99,8 @@
 <style>
   .skip { position: absolute; left: -999px; top: 8px; background: #fff; padding: 8px 12px; z-index: 10; }
   .skip:focus { left: 8px; }
+  .others { margin-top: 10px; font-size: 0.75rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .others a { color: var(--muted); }
   .powered { margin-top: 24px; font-size: 0.85rem; }
   .powered a { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); text-decoration: none; }
   .powered a:hover { text-decoration: underline; }

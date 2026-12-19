@@ -21,6 +21,7 @@ export default {
     home: `Accueil ${B}`,
   },
   footer: {
+    others: 'Autres systèmes de réservation :',
     poweredBy: 'Propulsé par Eurobase',
     tagline: 'Réservation en ligne et planning du jour pour bowlings, minigolfs, centres d’activités et salles de fête. Opéré depuis l’UE.',
     product: 'Produit',
