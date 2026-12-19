@@ -441,7 +441,7 @@ export default {
       },
       sample: {
         h: 'Try it with example files',
-        p: 'Two made-up exports in CentralPlanner’s column layout: 21 contacts and 23 bookings at a bowling and minigolf venue in January 2027. All names, phone numbers and addresses are invented; the emails use example.com. A few rows are wrong on purpose (a broken email address, an empty contact, a booking before opening time, a deleted one) so you see how the import deals with them.',
+        p: 'Two made-up exports in CentralPlanner’s column layout: 20 contacts and 23 bookings at a bowling and minigolf venue in January 2027. All names, phone numbers and addresses are invented; the emails use example.com. A few rows are wrong on purpose (a broken email address, a booking before opening time, a deleted one) so you see how the import deals with them.',
         contactsH: 'Contacts export (first rows, some columns)',
         bookingsH: 'Bookings export (some rows and columns)',
         rows: 'rows in the file',
@@ -513,7 +513,7 @@ export default {
         h: 'The import in pictures',
         p: `Real screenshots from ${B}, importing the two example files.`,
         items: [
-          { n: 4, h: 'Contacts: check before importing', p: 'How many contacts are new, the first names, the newsletter subscriptions taken over, and two notes on single rows.' },
+          { n: 4, h: 'Contacts: check before importing', p: 'How many contacts are new, the first names, the newsletter subscriptions taken over, and a note on the row with a broken email address.' },
           { n: 6, h: 'Your guests with their tags', p: 'Company, notes and Schlagworte from CentralPlanner, ready to search and filter.' },
           { n: 8, h: 'Bookings: match areas and tables', p: 'Choose your offer for each CentralPlanner area. Bahn 1 to 6 and Tisch 1 and 2 were matched by name.' },
           { n: 9, h: 'Check what comes over', p: '15 upcoming, 5 past and 1 cancelled booking. One doesn’t fit: it starts at 10:00, before opening. Download that list to handle by hand.' },

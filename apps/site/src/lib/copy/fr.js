@@ -441,7 +441,7 @@ export default {
       },
       sample: {
         h: 'Essayez avec des fichiers d’exemple',
-        p: 'Deux exports inventés, avec les colonnes de CentralPlanner : 21 contacts et 23 réservations d’un bowling avec minigolf en janvier 2027. Noms, téléphones et adresses sont fictifs, les e-mails utilisent example.com. Quelques lignes sont fausses exprès (une adresse e-mail invalide, un contact vide, une réservation avant l’ouverture, une supprimée) pour montrer comment l’import les traite.',
+        p: 'Deux exports inventés, avec les colonnes de CentralPlanner : 20 contacts et 23 réservations d’un bowling avec minigolf en janvier 2027. Noms, téléphones et adresses sont fictifs, les e-mails utilisent example.com. Quelques lignes sont fausses exprès (une adresse e-mail invalide, une réservation avant l’ouverture, une supprimée) pour montrer comment l’import les traite.',
         contactsH: 'Export des contacts (premières lignes, quelques colonnes)',
         bookingsH: 'Export des réservations (quelques lignes et colonnes)',
         rows: 'lignes dans le fichier',
@@ -513,7 +513,7 @@ export default {
         h: 'L’import en images',
         p: `De vraies captures d’écran de ${B}, pendant l’import des deux fichiers d’exemple.`,
         items: [
-          { n: 4, h: 'Contacts : vérifier avant d’importer', p: 'Combien de contacts sont nouveaux, les premiers noms, les inscriptions à la newsletter reprises et deux remarques sur des lignes.' },
+          { n: 4, h: 'Contacts : vérifier avant d’importer', p: 'Combien de contacts sont nouveaux, les premiers noms, les inscriptions à la newsletter reprises et une remarque sur la ligne à l’adresse e-mail invalide.' },
           { n: 6, h: 'Vos clients avec leurs étiquettes', p: 'Société, notes et Schlagworte de CentralPlanner, prêts à chercher et filtrer.' },
           { n: 8, h: 'Réservations : associer salles et tables', p: 'Choisissez votre offre pour chaque salle CentralPlanner. Bahn 1 à 6 et Tisch 1 et 2 ont été associés par leur nom.' },
           { n: 9, h: 'Vérifier ce qui est repris', p: '15 réservations à venir, 5 passées et 1 annulée. Une ne tient pas : elle commence à 10:00, avant l’ouverture. Téléchargez cette liste pour la traiter à la main.' },

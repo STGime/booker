@@ -68,8 +68,6 @@ for i, (anr, tit, fn, ln, comp, street, zip_, city, note, gender, tags, nl) in e
         'Anzahl der Buchungen': str(1 + i % 6), 'Erstellzeitpunkt': f'{(i % 27) + 1:02d}.0{(i % 9) + 1}.2025 10:{i:02d}',
         'Letzte Reservierung': '',
     })
-# one contact without a name or company: skipped
-contacts.append({**{h: '' for h in CONTACT_HEAD}, 'CentralPlanner Kontakt ID': '810099', 'Stadt': 'Berlin', 'Land': 'Deutschland'})
 
 # bookings: (date, time, guests, minutes, area, table, note, person index, status, web form, deleted)
 B = [

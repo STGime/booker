@@ -358,7 +358,7 @@
   "importCompleted": "clients connus complétés",
   "importUnchanged": "déjà à jour",
   "importNewsletter": "{n} inscriptions à la newsletter confirmées dans CentralPlanner sont reprises comme confirmées (marquées comme reprises). Les clients qui se sont désinscrits ici ou qui ont déjà un consentement ici conservent le leur.",
-  "importProblems": "{n} remarques sur certaines lignes",
+  "importProblems": "Remarques sur certaines lignes\u00a0: {n}",
   "importRow": "Ligne {row}",
   "importProblem_invalid_email": "adresse e-mail non valide, ignorée",
   "importProblem_invalid_phone": "numéro de téléphone non valide, ignoré",
