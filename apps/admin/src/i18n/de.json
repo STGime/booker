@@ -251,7 +251,7 @@
   "guestDetails": "Gast-Details",
   "upcomingN": "{n} anstehend",
   "upcomingHint": "Bisherige Besuche · noch anstehende Buchungen",
-  "guestStats": "{visits} Besuche · {upcoming} anstehend · {cancelled} storniert · {spent} Umsatz",
+  "guestStats": "Besuche: {visits} · anstehend: {upcoming} · storniert: {cancelled} · Umsatz: {spent}",
   "guestNote": "Notiz fürs Team",
   "guestNoteHint": "z. B. Stammgast, mag Bahn 6, Nussallergie",
   "noteSaved": "Notiz gespeichert.",

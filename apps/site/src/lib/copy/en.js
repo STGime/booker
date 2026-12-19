@@ -284,6 +284,7 @@ export default {
       groups: [
         {
           h: 'Online booking',
+          shots: [{ id: 'booking-1', cap: 'A kids’ party: children and adults at their own prices, a snack platter as an extra, and the total before booking.' }, { id: 'booking-2', cap: 'Minigolf every 15 minutes, in dark mode. 14:00 to 14:30 are missing: two big groups already fill the course.' }],
           items: [
             { h: 'A widget for your website', p: 'Paste a short code snippet and you are done. Set colours, corners, font, logo and wording, light or dark, or show it as a “Book now” button. Guests book with you, not on someone else’s portal.' },
             { h: 'Only times that work', p: 'Start times come from each resource’s grid, with opening hours and everything the booking needs. What is offered really works: no rebooking on the phone.' },
@@ -295,6 +296,7 @@ export default {
         },
         {
           h: 'For your team',
+          shots: [{ id: 'team-1', wide: true, cap: 'A Saturday in the day plan: lanes, party tables, minigolf and laser, with lane 6 blocked for maintenance.' }, { id: 'team-2', wide: true, cap: 'On the phone: 18 people at 19:00 don’t fit, so the quick check offers other times that day and the same time on other days.' }],
           items: [
             { h: 'Day plan', p: 'Every resource as a row, every booking as a bar. Click to book, drag to move, block a lane for maintenance. Everything at a glance instead of in a paper book.' },
             { h: 'Phone bookings in seconds', p: 'The same rules as online, plus a free choice of lane or table. The quick check shows at once whether the group fits, and suggests other times if not.' },
@@ -306,6 +308,7 @@ export default {
         },
         {
           h: 'Guests and data',
+          shots: [{ id: 'guests-1', cap: 'A regular’s record, taken over from CentralPlanner: tags, a note for the team, company and address.' }, { id: 'guests-2', wide: true, cap: 'Emails in your colours, with a live preview of the confirmation.' }],
           items: [
             { h: 'Guest records', p: 'All visits of a guest, notes, labels like VIP or league, and a company name. Duplicates can be merged. Your team recognises regulars at once.' },
             { h: 'GDPR requests', p: 'Export or erase everything about a guest in one click, including merged duplicates. Data requests are done in minutes.' },
@@ -316,6 +319,7 @@ export default {
         },
         {
           h: 'AI and integrations, from the EU',
+          shots: [{ id: 'ai-1', cap: 'A guest describes what they want; the widget shows free packages with times and prices from your real availability.' }, { id: 'ai-2', wide: true, cap: 'The interactive API documentation: every endpoint can be tried out in the browser.' }],
           items: [
             { h: 'Free-text search', p: 'Guests describe what they want in their own words. A Mistral model, run by Scaleway in the EU, reads the text. Times and prices always come from your real availability, never from the AI.' },
             { h: 'Open API', p: 'REST API with keys per venue, booking lists, availability for up to 14 days, and interactive documentation. Connect your till, website or your own reports.' },

@@ -284,6 +284,7 @@ export default {
       groups: [
         {
           h: 'Réservation en ligne',
+          shots: [{ id: 'booking-1', cap: 'Un anniversaire d’enfant : enfants et adultes à leur propre prix, une assiette de snacks en extra et le total avant de réserver.' }, { id: 'booking-2', cap: 'Minigolf toutes les 15 minutes, en thème sombre. 14:00 à 14:30 manquent : deux grands groupes remplissent déjà le parcours.' }],
           items: [
             { h: 'Un widget pour votre site', p: 'Un court extrait de code à coller, et c’est prêt. Couleurs, angles, police, logo et textes à votre image, en clair ou en sombre, ou sous forme de bouton « Réserver ». Vos clients réservent chez vous, pas sur le portail d’un autre.' },
             { h: 'Uniquement des horaires possibles', p: 'Les heures de début viennent de la grille de chaque ressource, horaires d’ouverture et besoins de la réservation compris. Ce qui est proposé fonctionne vraiment : pas de déplacement à faire par téléphone.' },
@@ -295,6 +296,7 @@ export default {
         },
         {
           h: 'Pour votre équipe',
+          shots: [{ id: 'team-1', wide: true, cap: 'Un samedi dans le planning : pistes, tables, minigolf et laser, la piste 6 bloquée pour maintenance.' }, { id: 'team-2', wide: true, cap: 'Au téléphone : 18 personnes à 19:00 ne tiennent pas, alors la vérification rapide propose d’autres heures ce jour-là et la même heure d’autres jours.' }],
           items: [
             { h: 'Planning du jour', p: 'Chaque ressource sur une ligne, chaque réservation en barre. Cliquez pour réserver, faites glisser pour déplacer, bloquez une piste pour maintenance. Tout d’un coup d’œil, sans cahier papier.' },
             { h: 'Réservations téléphoniques en quelques secondes', p: 'Les mêmes règles qu’en ligne, avec le libre choix de la piste ou de la table. La vérification rapide montre aussitôt si le groupe a de la place, et propose sinon d’autres horaires.' },
@@ -306,6 +308,7 @@ export default {
         },
         {
           h: 'Clients et données',
+          shots: [{ id: 'guests-1', cap: 'La fiche d’un habitué, reprise de CentralPlanner : étiquettes, note pour l’équipe, société et adresse.' }, { id: 'guests-2', wide: true, cap: 'Des e-mails à vos couleurs, avec un aperçu en direct de la confirmation.' }],
           items: [
             { h: 'Fiches clients', p: 'Toutes les visites d’un client, des notes, des étiquettes comme VIP ou ligue, et un nom d’entreprise. Les doublons peuvent être fusionnés. Votre équipe reconnaît aussitôt les habitués.' },
             { h: 'Demandes RGPD', p: 'Exportez ou effacez en un clic tout ce qui concerne un client, doublons fusionnés compris. Une demande d’accès est traitée en quelques minutes.' },
@@ -316,6 +319,7 @@ export default {
         },
         {
           h: 'IA et intégrations, depuis l’UE',
+          shots: [{ id: 'ai-1', cap: 'Un client décrit ce qu’il cherche ; le widget montre des formules libres avec heures et prix tirés de vos vraies disponibilités.' }, { id: 'ai-2', wide: true, cap: 'La documentation interactive de l’API : chaque point d’accès peut être essayé dans le navigateur.' }],
           items: [
             { h: 'Recherche en texte libre', p: 'Les clients décrivent ce qu’ils veulent avec leurs propres mots. Un modèle Mistral, exécuté par Scaleway dans l’UE, lit le texte. Les horaires et les prix viennent toujours de vos disponibilités réelles, jamais de l’IA.' },
             { h: 'API ouverte', p: 'API REST avec clés par établissement, listes de réservations, disponibilités jusqu’à 14 jours et documentation interactive. Connectez votre caisse, votre site ou vos propres tableaux de bord.' },

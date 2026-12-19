@@ -284,6 +284,7 @@ export default {
       groups: [
         {
           h: 'Onlinebuchung',
+          shots: [{ id: 'booking-1', cap: 'Ein Kindergeburtstag: Kinder und Erwachsene zu eigenen Preisen, ein Snackteller als Extra und der Gesamtpreis vor dem Buchen.' }, { id: 'booking-2', cap: 'Minigolf alle 15 Minuten, im dunklen Design. 14:00 bis 14:30 fehlen: Zwei große Gruppen füllen den Parcours schon.' }],
           items: [
             { h: 'Ein Widget für Ihre Website', p: 'Ein kurzer Code-Schnipsel, fertig. Farben, Ecken, Schrift, Logo und Texte passen Sie an, hell oder dunkel, auch als „Jetzt buchen“-Knopf. Gäste buchen bei Ihnen, nicht auf einem fremden Portal.' },
             { h: 'Nur Zeiten, die gehen', p: 'Startzeiten kommen aus dem Raster jeder Ressource, mit Öffnungszeiten und allem, was die Buchung braucht. Was angeboten wird, klappt auch: kein Umbuchen am Telefon.' },
@@ -295,6 +296,7 @@ export default {
         },
         {
           h: 'Für Ihr Team',
+          shots: [{ id: 'team-1', wide: true, cap: 'Ein Samstag im Tagesplan: Bahnen, Partytische, Minigolf und Laser, Bahn 6 wegen Wartung gesperrt.' }, { id: 'team-2', wide: true, cap: 'Am Telefon: 18 Personen um 19:00 passen nicht, also zeigt der Schnellcheck andere Zeiten am selben Tag und dieselbe Zeit an anderen Tagen.' }],
           items: [
             { h: 'Tagesplan', p: 'Jede Ressource als Zeile, jede Buchung als Balken. Anklicken zum Buchen, Ziehen zum Verschieben, eine Bahn für die Wartung sperren. Alles auf einen Blick statt im Papierbuch.' },
             { h: 'Telefonbuchungen in Sekunden', p: 'Dieselben Regeln wie online, dazu die freie Wahl von Bahn oder Tisch. Die Schnellprüfung zeigt sofort, ob die Gruppe passt, und schlägt sonst andere Zeiten vor.' },
@@ -306,6 +308,7 @@ export default {
         },
         {
           h: 'Gäste und Daten',
+          shots: [{ id: 'guests-1', cap: 'Der Eintrag eines Stammgasts, aus CentralPlanner übernommen: Tags, eine Notiz fürs Team, Firma und Adresse.' }, { id: 'guests-2', wide: true, cap: 'E-Mails in Ihren Farben, mit Live-Vorschau der Bestätigung.' }],
           items: [
             { h: 'Gästekartei', p: 'Alle Besuche eines Gastes, Notizen, Merkmale wie VIP oder Liga und ein Firmenname. Doppelte lassen sich zusammenführen. Ihr Team erkennt Stammgäste sofort.' },
             { h: 'DSGVO-Anfragen', p: 'Alles über einen Gast mit einem Klick exportieren oder löschen, auch zusammengeführte Doppelte. Auskunftsanfragen sind in Minuten erledigt.' },
@@ -316,6 +319,7 @@ export default {
         },
         {
           h: 'KI und Schnittstellen, aus der EU',
+          shots: [{ id: 'ai-1', cap: 'Ein Gast beschreibt, was er sucht; das Widget zeigt freie Pakete mit Zeiten und Preisen aus Ihrer echten Verfügbarkeit.' }, { id: 'ai-2', wide: true, cap: 'Die interaktive API-Dokumentation: Jeder Endpunkt lässt sich im Browser ausprobieren.' }],
           items: [
             { h: 'Freitextsuche', p: 'Gäste beschreiben ihren Wunsch in eigenen Worten. Ein Mistral-Modell, betrieben von Scaleway in der EU, liest den Text. Zeiten und Preise kommen immer aus Ihrer echten Verfügbarkeit, nie aus der KI.' },
             { h: 'Offene API', p: 'REST-API mit Schlüsseln pro Betrieb, Buchungslisten, Verfügbarkeit für bis zu 14 Tage und interaktiver Dokumentation. Kasse, Website oder eigene Auswertungen anbinden.' },
