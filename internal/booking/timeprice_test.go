@@ -82,3 +82,62 @@ func TestBookingsArePricedByTheirStartTime(t *testing.T) {
 		}
 	}
 }
+
+// Discounts on open slots, from the day plan: added and removed on their
+// own (a config saved from the settings doesn't drop them), priced into
+// bookings in that window, gone a week after their day.
+func TestSlotDiscountsFromTheDayPlan(t *testing.T) {
+	s, _, c := setup(t)
+	ctx := context.Background()
+	mon := func(h int) time.Time { return time.Date(2026, 12, 7, h, 0, 0, 0, berlin) }
+	sd, err := s.AddSlotDiscount(ctx, "schwarzlicht-insel", engine.SlotDiscount{Name: engine.I18n{"de": "Lückenrabatt"}, Date: "2026-12-07", From: 15 * 60, To: 16 * 60, Offers: []string{"bowling"}, Percent: -50})
+	if err != nil || sd.ID == "" {
+		t.Fatalf("%+v %v", sd, err)
+	}
+	if _, err := s.AddSlotDiscount(ctx, "schwarzlicht-insel", engine.SlotDiscount{Date: "2026-12-07", From: 16 * 60, To: 15 * 60, Percent: -10}); err == nil {
+		t.Fatal("a backwards window was accepted")
+	}
+	full, _ := s.Quote(ctx, "schwarzlicht-insel", "bowling", 4, 60, engine.Selection{})
+	b, err := s.Book(ctx, "schwarzlicht-insel", booking.Request{OfferID: "bowling", Guests: 4, Date: "2026-12-07", Duration: 60, Start: mon(15), Name: "Lena", Email: "lena@example.com", Channel: engine.Staff})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Price != full.Total-(full.Total*50+50)/100 || timeLine(b.Lines) == 0 {
+		t.Fatalf("booked in the gap: %d %+v", b.Price, b.Lines)
+	}
+	// a config saved from the settings (loaded before) keeps the discount
+	v, _ := s.Store.GetVenue(ctx, "schwarzlicht-insel")
+	v.SlotDiscounts = nil
+	if _, err := s.UpdateVenue(ctx, v, false); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := s.Store.GetVenue(ctx, "schwarzlicht-insel"); len(v.SlotDiscounts) != 1 {
+		t.Fatalf("the settings dropped the discount: %+v", v.SlotDiscounts)
+	}
+	// a week after its day it is cleaned up when the next one is added
+	c.set(time.Date(2026, 12, 15, 10, 0, 0, 0, berlin))
+	if _, err := s.AddSlotDiscount(ctx, "schwarzlicht-insel", engine.SlotDiscount{Date: "2026-12-16", From: 14 * 60, To: 15 * 60, Percent: -20}); err != nil {
+		t.Fatal(err)
+	}
+	v, _ = s.Store.GetVenue(ctx, "schwarzlicht-insel")
+	if len(v.SlotDiscounts) != 1 || v.SlotDiscounts[0].Date != "2026-12-16" {
+		t.Fatalf("old discount not cleaned up: %+v", v.SlotDiscounts)
+	}
+	if err := s.RemoveSlotDiscount(ctx, "schwarzlicht-insel", v.SlotDiscounts[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := s.Store.GetVenue(ctx, "schwarzlicht-insel"); len(v.SlotDiscounts) != 0 {
+		t.Fatal("not removed")
+	}
+	// nor does a stale config bring a removed one back
+	stale := v
+	if _, err := s.UpdateVenue(ctx, stale, false); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := s.Store.GetVenue(ctx, "schwarzlicht-insel"); len(v.SlotDiscounts) != 0 {
+		t.Fatal("a stale config brought the discount back")
+	}
+	if err := s.RemoveSlotDiscount(ctx, "schwarzlicht-insel", "nope"); err == nil {
+		t.Fatal("removing an unknown discount succeeded")
+	}
+}

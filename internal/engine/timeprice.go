@@ -63,21 +63,99 @@ func (o Offer) QuoteAt(date string, m Minutes, guests int, d Minutes, sel Select
 	if err != nil {
 		return q, err
 	}
-	return o.withTimePrice(q, date, m, guests), nil
+	if tp, ok := o.TimePriceAt(date, m); ok {
+		return withRule(q, tp, guests), nil
+	}
+	return q, nil
 }
 
-// QuoteAt prices a booking like QuoteBooked, with the time price of its
-// start on the business day date. A zero start means no time price.
+// SlotDiscount: a price change for one date's window of start times, for
+// some offers (none named: all), e.g. 50 % off a gap at 15:00 on Monday.
+type SlotDiscount struct {
+	ID        string   `json:"id"`
+	Name      I18n     `json:"name,omitempty"`
+	Date      string   `json:"date"` // the business day, YYYY-MM-DD
+	From      Minutes  `json:"from"`
+	To        Minutes  `json:"to"`
+	Offers    []string `json:"offers,omitempty"`
+	Percent   int      `json:"percent,omitempty"`
+	PerPerson int64    `json:"perPerson,omitempty"`
+}
+
+func (sd SlotDiscount) rule() TimePrice {
+	return TimePrice{ID: sd.ID, Name: sd.Name, From: sd.From, To: sd.To, DateFrom: sd.Date, DateTo: sd.Date, Percent: sd.Percent, PerPerson: sd.PerPerson}
+}
+
+func (sd SlotDiscount) covers(offer string) bool {
+	if len(sd.Offers) == 0 {
+		return true
+	}
+	for _, id := range sd.Offers {
+		if id == offer {
+			return true
+		}
+	}
+	return false
+}
+
+// PriceRuleAt: the rule that prices offer o for a start m minutes after
+// the business day date's midnight: a slot discount, else the offer's
+// first matching time price.
+func (e *Engine) PriceRuleAt(o Offer, date string, m Minutes) (TimePrice, bool) {
+	d, err := time.Parse("2006-01-02", date)
+	if err != nil {
+		return TimePrice{}, false
+	}
+	for _, sd := range e.v.SlotDiscounts {
+		if r := sd.rule(); sd.covers(o.ID) && r.matches(date, d.Weekday(), m) {
+			return r, true
+		}
+	}
+	return o.TimePriceAt(date, m)
+}
+
+func (v *Venue) validateSlotDiscounts() error {
+	offers := map[string]bool{}
+	for _, o := range v.Offers {
+		offers[o.ID] = true
+	}
+	seen := map[string]bool{}
+	for _, sd := range v.SlotDiscounts {
+		bad := cfgErr("slot_discount", A{"discount": sd.ID, "date": sd.Date})
+		if seen[sd.ID] || sd.To <= sd.From {
+			return bad
+		}
+		seen[sd.ID] = true
+		if _, err := time.Parse("2006-01-02", sd.Date); err != nil {
+			return bad
+		}
+		for _, id := range sd.Offers {
+			if !offers[id] {
+				return bad
+			}
+		}
+		if ValidateTimePrices("", []TimePrice{sd.rule()}) != nil {
+			return bad
+		}
+	}
+	return nil
+}
+
+// QuoteAt prices a booking like QuoteBooked, with the price rule of its
+// start on the business day date (PriceRuleAt). A zero start means none.
 func (e *Engine) QuoteAt(o Offer, date string, start time.Time, guests int, d Minutes, sel Selection, exact []string, booked []Allocation) (Quote, error) {
 	q, err := e.QuoteBooked(o, guests, d, sel, exact, booked)
-	if err != nil || start.IsZero() || len(o.TimePrices) == 0 {
+	if err != nil || start.IsZero() || len(o.TimePrices) == 0 && len(e.v.SlotDiscounts) == 0 {
 		return q, err
 	}
 	day, err := time.Parse("2006-01-02", date)
 	if err != nil {
 		return q, nil
 	}
-	return o.withTimePrice(q, date, clockAfter(day, start.In(e.loc)), guests), nil
+	if tp, ok := e.PriceRuleAt(o, date, clockAfter(day, start.In(e.loc))); ok {
+		return withRule(q, tp, guests), nil
+	}
+	return q, nil
 }
 
 // clockAfter: the wall-clock minutes of t after the midnight of day (past
@@ -88,12 +166,8 @@ func clockAfter(day, t time.Time) Minutes {
 	return Minutes(days*24*60 + t.Hour()*60 + t.Minute())
 }
 
-// withTimePrice adds the line of the time price that applies, if any.
-func (o Offer) withTimePrice(q Quote, date string, m Minutes, guests int) Quote {
-	tp, ok := o.TimePriceAt(date, m)
-	if !ok {
-		return q
-	}
+// withRule adds the line of a price rule.
+func withRule(q Quote, tp TimePrice, guests int) Quote {
 	var base int64 // the offer's own price, without add-ons
 	for _, l := range q.Lines {
 		if l.Kind != "addon" {

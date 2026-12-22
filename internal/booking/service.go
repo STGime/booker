@@ -214,7 +214,69 @@ func (s *Service) UpdateVenue(ctx context.Context, v engine.Venue, force bool) (
 	if len(orphans) > 0 && !force {
 		return orphans, ErrConfigConflict
 	}
+	// slot discounts change only through Add/RemoveSlotDiscount: a config
+	// loaded in the settings before one was added must not drop it
+	if old, err := s.Store.GetVenue(ctx, v.ID); err == nil {
+		v.SlotDiscounts = old.SlotDiscounts
+	}
 	return orphans, s.SetVenue(ctx, v)
+}
+
+// AddSlotDiscount adds a discount on one date's start window (from the day
+// plan). Discounts more than a week past their day are dropped on the way.
+func (s *Service) AddSlotDiscount(ctx context.Context, venueID string, sd engine.SlotDiscount) (engine.SlotDiscount, error) {
+	sd.ID = "d-" + newID()[:12]
+	err := s.editSlotDiscounts(ctx, venueID, func(e *engine.Engine, ds []engine.SlotDiscount) ([]engine.SlotDiscount, error) {
+		cut := s.Now().In(e.Location()).AddDate(0, 0, -7).Format("2006-01-02")
+		kept := []engine.SlotDiscount{}
+		for _, d := range ds {
+			if d.Date >= cut {
+				kept = append(kept, d)
+			}
+		}
+		if len(kept) >= MaxSlotDiscounts {
+			return nil, fmt.Errorf("%w: at most %d discounts", ErrInvalid, MaxSlotDiscounts)
+		}
+		return append(kept, sd), nil
+	})
+	return sd, err
+}
+
+// MaxSlotDiscounts: discounts a venue can have at once.
+const MaxSlotDiscounts = 200
+
+// RemoveSlotDiscount removes one.
+func (s *Service) RemoveSlotDiscount(ctx context.Context, venueID, id string) error {
+	return s.editSlotDiscounts(ctx, venueID, func(_ *engine.Engine, ds []engine.SlotDiscount) ([]engine.SlotDiscount, error) {
+		for i, d := range ds {
+			if d.ID == id {
+				return append(ds[:i:i], ds[i+1:]...), nil
+			}
+		}
+		return nil, store.ErrNotFound
+	})
+}
+
+func (s *Service) editSlotDiscounts(ctx context.Context, venueID string, edit func(*engine.Engine, []engine.SlotDiscount) ([]engine.SlotDiscount, error)) error {
+	endWrite, err := s.beginWrite(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	defer endWrite()
+	unlock := s.lock(venueID)
+	defer unlock()
+	e, err := s.Engine(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	v, err := s.Store.GetVenue(ctx, venueID)
+	if err != nil {
+		return err
+	}
+	if v.SlotDiscounts, err = edit(e, v.SlotDiscounts); err != nil {
+		return err
+	}
+	return s.SetVenue(ctx, v)
 }
 
 // ValidateVenue checks a configuration without storing it.

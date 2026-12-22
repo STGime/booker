@@ -527,6 +527,24 @@
   const occDate = (d) => new Intl.DateTimeFormat(locale(lang), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
   const occTime = (o) => tf(minuteOf(o.start, tz, o.date));
 
+  // ---- discount on an open slot (prices by time) ----
+  function newDiscount(start, offerId) {
+    const from = start ?? (rng.from + 360 >= rng.to ? rng.from : rng.from + 360);
+    panel = { kind: 'discount', from, to: Math.min(from + 60, rng.to), offers: offerId ? [offerId] : venue.offers.map((o) => o.id), percent: 20, name: t('discountName'), error: '' };
+  }
+  function saveDiscount(e) {
+    e.preventDefault();
+    const n = panel.name.trim() || t('discountName');
+    act(() => c.addSlotDiscount({ date, from: panel.from, to: panel.to, percent: -Math.min(100, Math.abs(Math.round(Number(panel.percent) || 0))),
+      offers: panel.offers.length === venue.offers.length ? [] : panel.offers, name: { en: n, de: n, fr: n } }));
+  }
+  const dayDiscounts = $derived((venue?.slotDiscounts || []).filter((d) => d.date === date));
+  const discountOffers = (d) => (d.offers?.length ? d.offers.map((id) => name(venue.offers.find((o) => o.id === id)?.name)).filter(Boolean).join(', ') : t('discountAllOffers'));
+  async function removeDiscount(id) {
+    busy = true;
+    try { await c.removeSlotDiscount(id); await load(); } catch (err) { status = errText(err); } finally { busy = false; }
+  }
+
   // ---- block ----
   function newBlock(resourceId) {
     panel = { kind: 'block', resources: resourceId ? [resourceId] : [], from: rng.from + 360 >= rng.to ? rng.from : rng.from + 360, to: Math.min(rng.from + 420, rng.to), reason: '', conflicts: [], error: '' };
@@ -889,6 +907,7 @@
         <div class="actions">
           <button class="primary" disabled={pastDay} title={pastDay ? t('pastDay') : null} onclick={() => newBooking(null, null)}>{t('newBooking')}</button>
           <button disabled={pastDay} title={pastDay ? t('pastDay') : null} onclick={() => newBlock(null)}>{t('block')}</button>
+          {#if isAdmin}<button disabled={pastDay} title={pastDay ? t('pastDay') : t('discountHint')} onclick={() => newDiscount(null, null)}>{t('discount')}</button>{/if}
         </div>
       {:else}
         <p class="viewonly" title={t('viewOnlyHint')}>{t('viewOnly')}</p>
@@ -970,6 +989,13 @@
     {#if status}<p class="status">{status}</p>{/if}
     {#if day.over?.length}<p class="overlimit" role="status">⚠ {t('overLimit', { limit: day.venue.maxGuestsAtOnce, times: day.over.map((o) => t('overLimitAt', { from: tf(minuteOf(o.start, tz, day.date)), to: tf(minuteOf(o.end, tz, day.date)), guests: o.guests })).join(', ') })}</p>{/if}
     {#if qcMarks.length}<p class="qcnote"><span class="fitmark inline" aria-hidden="true"></span> {t('qcMarksNote', { n: qc.q.guests, offer: name(venue.offers.find((o) => o.id === qc.q.offer)?.name) })}</p>{/if}
+    {#if dayDiscounts.length}
+      <p class="discounts" role="status"><span class="lbl">{t('discountsToday')}:</span>
+        {#each dayDiscounts as d (d.id)}
+          <span class="dchip">{tf(d.from)}–{tf(d.to)} · −{Math.abs(d.percent)}&nbsp;% · {discountOffers(d)}{#if isAdmin}<button type="button" class="x" disabled={busy} onclick={() => removeDiscount(d.id)} aria-label={t('removeDiscount')}>×</button>{/if}</span>
+        {/each}
+      </p>
+    {/if}
     <div class="timeline" class:movable={canBook} role="grid">
       <div class="head" role="row">
         <div class="label"></div>
@@ -1036,6 +1062,7 @@
             </label>
           </div>
           <label>{t('start')} <TimeInput bind:value={panel.start} {fmt} label={t('start')} invalidText={t('invalidTime')} /></label>
+          {#if isAdmin && !panel.repeat}<button type="button" class="linkish" onclick={() => newDiscount(panel.start, panel.offer)}>{t('discountHere')}</button>{/if}
           {#if liveQuery}
             <div class="live" role="status" aria-live="polite">
               {#if !live || live.key !== JSON.stringify(liveQuery)}
@@ -1156,6 +1183,28 @@
           {/each}
         </ul>
         <div class="buttons"><button class="primary" onclick={() => (panel = null)}>{t('close')}</button></div>
+      {:else if panel.kind === 'discount'}
+        <form onsubmit={saveDiscount}>
+          <h2>{t('discountTitle')}</h2>
+          <p class="hint">{t('discountHint')}</p>
+          <div class="two">
+            <label>{t('discountFrom')} <TimeInput bind:value={panel.from} {fmt} label={t('discountFrom')} invalidText={t('invalidTime')} /></label>
+            <label>{t('discountTo')} <TimeInput bind:value={panel.to} {fmt} label={t('discountTo')} invalidText={t('invalidTime')} /></label>
+          </div>
+          <label>{t('discountPercent')} <input type="number" min="1" max="100" step="1" bind:value={panel.percent} /></label>
+          <fieldset>
+            <legend>{t('discountOffers')}</legend>
+            <div class="checks">
+              {#each venue.offers as o (o.id)}<label class="check"><input type="checkbox" value={o.id} bind:group={panel.offers} /> {name(o.name)}</label>{/each}
+            </div>
+          </fieldset>
+          <label>{t('discountLabel')} <input bind:value={panel.name} maxlength="80" /></label>
+          {#if panel.error}<p class="error" role="alert">{panel.error}</p>{/if}
+          <div class="buttons">
+            <button type="button" onclick={() => (panel = null)}>{t('cancel')}</button>
+            <button class="primary" disabled={busy || !panel.offers.length || !(panel.percent > 0) || panel.to <= panel.from}>{t('save')}</button>
+          </div>
+        </form>
       {:else if panel.kind === 'block'}
         <form onsubmit={(e) => saveBlock(e)}>
           <h2>{t('block')}</h2>
@@ -1552,4 +1601,9 @@
   .testing { max-width: 560px; margin: 48px auto; display: flex; flex-direction: column; gap: 12px; }
   .testing .row { display: flex; gap: 10px; flex-wrap: wrap; }
   dd.ref { font-family: var(--mono); letter-spacing: 0.04em; user-select: all; }
+  .linkish { align-self: flex-start; border: 0; background: none; padding: 0; color: var(--primary, #4f46e5); cursor: pointer; font: inherit; font-size: 0.9rem; }
+  .discounts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 10px; font-size: 0.9rem; }
+  .discounts .lbl { color: var(--muted, #666); }
+  .dchip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: #eef7ee; border: 1px solid #bfe0bf; color: #1f5a1f; font-variant-numeric: tabular-nums; }
+  .dchip .x { border: 0; background: none; cursor: pointer; color: inherit; font-size: 1rem; line-height: 1; padding: 0 6px; }
 </style>
