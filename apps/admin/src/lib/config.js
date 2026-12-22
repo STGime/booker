@@ -143,12 +143,35 @@ export function fillOffer(o) {
     a.perPerson ??= false;
     a.max ??= 0;
   }
+  o.timePrices ??= [];
+  for (const tp of o.timePrices) {
+    tp.days ??= [];
+    tp.from ??= 0;
+    tp.to ??= 0;
+    tp.dateFrom ??= '';
+    tp.dateTo ??= '';
+    tp.percent ??= 0;
+    tp.perPerson ??= 0;
+  }
   for (const rq of o.requirements) {
     rq.offset ??= 0;
     rq.duration ??= 0;
     rq.count ??= { fixed: 1 };
   }
   return o;
+}
+
+// Prices by time (engine.TimePrice): a new one is Monday to Thursday
+// afternoons, 10 % off; the change is either percent or an amount per person.
+export function newTimePrice(name, ids) {
+  return { id: uniqueId(name, ids), name: { en: name, de: name, fr: name }, days: [1, 2, 3, 4], from: 14 * 60, to: 17 * 60, dateFrom: '', dateTo: '', percent: -10, perPerson: 0 };
+}
+export const timePriceKind = (tp) => (tp.perPerson && !tp.percent ? 'perPerson' : 'percent');
+export function setTimePriceKind(tp, kind) {
+  if (kind === 'perPerson') { tp.percent = 0; tp.perPerson ||= -200; } else { tp.perPerson = 0; tp.percent ||= -10; }
+}
+export function toggleDay(tp, d) {
+  tp.days = tp.days.includes(d) ? tp.days.filter((x) => x !== d) : [...tp.days, d].sort((a, b) => a - b);
 }
 
 // A CSV file for spreadsheets (Excel in Germany too): UTF-8 with BOM, ";"

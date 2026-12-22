@@ -45,6 +45,7 @@
   "fromPerPerson": "à partir de {price} par personne",
   "line_person": "Personnes",
   "line_booking": "Par réservation",
+  "timeOff": "{n} % de réduction",
   "priceUnavailable": "Le prix n'a pas pu être calculé. Veuillez réessayer.",
   "yourBooking": "Votre réservation",
   "manageBooking": "Modifier ou annuler la réservation",

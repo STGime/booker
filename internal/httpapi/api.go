@@ -925,6 +925,9 @@ type quoteRequest struct {
 	Guests    int              `json:"guests"`
 	Duration  engine.Minutes   `json:"duration"`
 	Selection engine.Selection `json:"selection"`
+	// Date and Start (optional): the chosen time, for its price by time
+	Date  string    `json:"date"`
+	Start time.Time `json:"start"`
 }
 
 func (a *API) quote(w http.ResponseWriter, r *http.Request) {
@@ -933,7 +936,7 @@ func (a *API) quote(w http.ResponseWriter, r *http.Request) {
 		bad(w, "invalid JSON: "+err.Error())
 		return
 	}
-	q, err := a.svc.Quote(r.Context(), r.PathValue("venue"), req.OfferID, req.Guests, req.Duration, req.Selection)
+	q, err := a.svc.QuoteAt(r.Context(), r.PathValue("venue"), req.OfferID, req.Guests, req.Duration, req.Selection, req.Date, req.Start)
 	if err != nil {
 		fail(w, err)
 		return
