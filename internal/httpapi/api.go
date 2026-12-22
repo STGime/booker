@@ -336,6 +336,8 @@ func New(svc *booking.Service, cfg Config) *API {
 	m.HandleFunc("DELETE /v1/admin/bookings/{id}/attachments/{att}", a.book(a.deleteAttachment))
 	m.HandleFunc("POST /v1/admin/venues/{venue}/blocks", a.book(a.addBlock))
 	m.HandleFunc("DELETE /v1/admin/venues/{venue}/blocks/{id}", a.book(a.removeBlock))
+	m.HandleFunc("POST /v1/admin/venues/{venue}/slot-discounts", a.admin(a.addSlotDiscount))
+	m.HandleFunc("DELETE /v1/admin/venues/{venue}/slot-discounts/{id}", a.admin(a.removeSlotDiscount))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/cancel", a.book(a.adminCancel))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/confirm", a.book(a.adminConfirm))
 	m.HandleFunc("POST /v1/admin/bookings/{id}/transfer-received", a.book(a.transferReceived))
@@ -1165,6 +1167,29 @@ func (a *API) addBlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 201, map[string]any{"block": bl, "conflicts": conflicts})
+}
+
+// addSlotDiscount: a discount on one date's start window (day plan).
+func (a *API) addSlotDiscount(w http.ResponseWriter, r *http.Request) {
+	var req engine.SlotDiscount
+	if err := decode(r, &req); err != nil {
+		bad(w, "invalid JSON: "+err.Error())
+		return
+	}
+	sd, err := a.svc.AddSlotDiscount(r.Context(), r.PathValue("venue"), req)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, 201, map[string]any{"discount": sd})
+}
+
+func (a *API) removeSlotDiscount(w http.ResponseWriter, r *http.Request) {
+	if err := a.svc.RemoveSlotDiscount(r.Context(), r.PathValue("venue"), r.PathValue("id")); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(204)
 }
 
 func (a *API) removeBlock(w http.ResponseWriter, r *http.Request) {

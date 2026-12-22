@@ -197,3 +197,97 @@ func TestEngineQuoteAtWallClock(t *testing.T) {
 		t.Fatalf("expected both prices among the options: %v", seen)
 	}
 }
+
+// A discount on one open slot (set from the day plan): one date, a window
+// of start times, some offers or all. It wins over the offer's own time
+// prices; one rule per booking.
+func TestSlotDiscounts(t *testing.T) {
+	loc, _ := time.LoadLocation("Europe/Berlin")
+	v := fixture.Schwarzlicht()
+	for i := range v.Offers {
+		if v.Offers[i].ID == "bowling" {
+			v.Offers[i].TimePrices = []engine.TimePrice{afternoon}
+		}
+	}
+	v.SlotDiscounts = []engine.SlotDiscount{{ID: "gap-1", Name: engine.I18n{"de": "Rabatt für diese Zeit"}, Date: "2027-01-11", From: 15 * 60, To: 16 * 60, Offers: []string{"bowling"}, Percent: -50}}
+	e, err := engine.New(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bowling, _ := e.Offer("bowling")
+	minigolf, _ := e.Offer("minigolf")
+	plain, _ := e.Quote(bowling, 4, 60, engine.Selection{}, nil)
+	half, cheap := plain.Total-(plain.Total*50+50)/100, plain.Total-(plain.Total*20+50)/100
+	golf, _ := e.Quote(minigolf, 4, 45, engine.Selection{}, nil)
+	at := func(d, h, m int) time.Time { return time.Date(2027, 1, d, h, m, 0, 0, loc) }
+	for _, c := range []struct {
+		name  string
+		o     engine.Offer
+		date  string
+		start time.Time
+		d     engine.Minutes
+		want  int64
+		rule  string
+	}{
+		{"in the gap: the slot discount, not the afternoon price", bowling, "2027-01-11", at(11, 15, 0), 60, half, "gap-1"},
+		{"next to the gap: the afternoon price", bowling, "2027-01-11", at(11, 16, 0), 60, cheap, "afternoon"},
+		{"another Monday: the afternoon price", bowling, "2027-01-18", at(18, 15, 0), 60, cheap, "afternoon"},
+		{"an offer it isn't for", minigolf, "2027-01-11", at(11, 15, 0), 45, golf.Total, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			q, err := e.QuoteAt(c.o, c.date, c.start, 4, c.d, engine.Selection{}, nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rule := ""
+			for _, l := range q.Lines {
+				if l.Kind == "time" {
+					rule = l.ID
+				}
+			}
+			if q.Total != c.want || rule != c.rule {
+				t.Fatalf("total %d rule %q, want %d %q", q.Total, rule, c.want, c.rule)
+			}
+		})
+	}
+	// for every offer when none are named
+	v.SlotDiscounts[0].Offers = nil
+	e, _ = engine.New(v)
+	q, _ := e.QuoteAt(minigolf, "2027-01-11", at(11, 15, 15), 4, 45, engine.Selection{}, nil, nil)
+	if q.Total != golf.Total-(golf.Total*50+50)/100 {
+		t.Fatalf("minigolf in the gap: %d", q.Total)
+	}
+}
+
+func TestValidateSlotDiscounts(t *testing.T) {
+	ok := engine.SlotDiscount{ID: "gap", Date: "2027-01-11", From: 15 * 60, To: 16 * 60, Percent: -20}
+	for _, c := range []struct {
+		name string
+		mut  func(*engine.SlotDiscount)
+	}{
+		{"no date", func(s *engine.SlotDiscount) { s.Date = "" }},
+		{"no window", func(s *engine.SlotDiscount) { s.To = s.From }},
+		{"no change", func(s *engine.SlotDiscount) { s.Percent = 0 }},
+		{"unknown offer", func(s *engine.SlotDiscount) { s.Offers = []string{"nope"} }},
+		{"bad id", func(s *engine.SlotDiscount) { s.ID = "a b" }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			v := fixture.Schwarzlicht()
+			sd := ok
+			c.mut(&sd)
+			v.SlotDiscounts = []engine.SlotDiscount{sd}
+			if _, err := engine.New(v); !cfgCode(err, "slot_discount") {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
+	v := fixture.Schwarzlicht()
+	v.SlotDiscounts = []engine.SlotDiscount{ok, ok}
+	if _, err := engine.New(v); !cfgCode(err, "slot_discount") {
+		t.Fatalf("duplicate: %v", err)
+	}
+	v.SlotDiscounts = []engine.SlotDiscount{ok}
+	if _, err := engine.New(v); err != nil {
+		t.Fatal(err)
+	}
+}
