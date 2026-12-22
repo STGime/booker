@@ -1610,6 +1610,15 @@
          },
          "selection": {
           "$ref": "#/components/schemas/Selection"
+         },
+         "date": {
+          "type": "string",
+          "format": "date",
+          "description": "with start: the price of that time"
+         },
+         "start": {
+          "type": "string",
+          "format": "date-time"
          }
         },
         "required": [
@@ -10753,6 +10762,116 @@
      }
     ]
    }
+  },
+  "/v1/admin/venues/{venue}/slot-discounts": {
+   "post": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Discount on an open slot (one date, a window of start times)",
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "discount": {
+           "$ref": "#/components/schemas/SlotDiscount"
+          }
+         }
+        }
+       }
+      }
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SlotDiscount"
+       }
+      }
+     }
+    },
+    "description": "Access: admin. A lower (or higher) price for bookings that start in the window on that date, for some offers or all; it wins over the offers' prices by time. Removed a week after its day.",
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin"
+   }
+  },
+  "/v1/admin/venues/{venue}/slot-discounts/{id}": {
+   "delete": {
+    "tags": [
+     "admin"
+    ],
+    "summary": "Remove a discount",
+    "responses": {
+     "204": {
+      "description": "done"
+     },
+     "default": {
+      "description": "error (401 unauthorized, 429 rate_limited, 4xx/5xx with a code)",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "name": "venue",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "security": [
+     {
+      "admin": []
+     }
+    ],
+    "x-access": "admin",
+    "description": "Access: admin."
+   }
   }
  },
  "components": {
@@ -11255,6 +11374,12 @@
        }
       },
       "description": "minutes before the start until which guests may change / cancel / get the deposit back"
+     },
+     "timePrices": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TimePrice"
+      }
      }
     }
    },
@@ -11555,6 +11680,12 @@
          "$ref": "#/components/schemas/OnlineOff"
         }
        }
+      }
+     },
+     "slotDiscounts": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SlotDiscount"
       }
      }
     }
@@ -13052,6 +13183,104 @@
       "$ref": "#/components/schemas/GuestProfile"
      }
     }
+   },
+   "TimePrice": {
+    "type": "object",
+    "description": "A price change by the booking's start time (the first that matches applies). Changes the offer's price, not the add-ons, never below zero.",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "days": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 6
+      },
+      "description": "weekdays of the business day (0 = Sunday); empty = every day"
+     },
+     "from": {
+      "type": "integer",
+      "description": "earliest start, minutes after midnight"
+     },
+     "to": {
+      "type": "integer",
+      "description": "start before, minutes after midnight (past 1440 after midnight); 0 = end of day"
+     },
+     "dateFrom": {
+      "type": "string",
+      "format": "date"
+     },
+     "dateTo": {
+      "type": "string",
+      "format": "date"
+     },
+     "percent": {
+      "type": "integer",
+      "minimum": -100,
+      "maximum": 200
+     },
+     "perPerson": {
+      "type": "integer",
+      "description": "cents per guest, negative = off"
+     }
+    },
+    "required": [
+     "id"
+    ]
+   },
+   "SlotDiscount": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "readOnly": true
+     },
+     "name": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     },
+     "date": {
+      "type": "string",
+      "format": "date",
+      "description": "the business day"
+     },
+     "from": {
+      "type": "integer"
+     },
+     "to": {
+      "type": "integer"
+     },
+     "offers": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "offer ids; empty = all"
+     },
+     "percent": {
+      "type": "integer",
+      "minimum": -100,
+      "maximum": 200
+     },
+     "perPerson": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "date",
+     "from",
+     "to"
+    ]
    }
   },
   "securitySchemes": {
