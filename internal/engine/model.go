@@ -185,6 +185,8 @@ type Offer struct {
 	// OnlineOff takes the offer out of online booking (open-ended or until
 	// a date); staff can still book it.
 	OnlineOff *OnlineOff `json:"onlineOff,omitempty"`
+	// TimePrices: price changes by start time (the first that matches).
+	TimePrices []TimePrice `json:"timePrices,omitempty"`
 }
 
 // Price of an offer. Amounts in euro cents.
@@ -640,7 +642,7 @@ var ConfigErrorCodes = []string{"time_zone", "assistant_max", "time_format", "in
 	"duplicate_resource", "resource_unknown_type", "pool_capacity", "duplicate_offer", "no_durations", "bad_duration",
 	"guest_range", "no_requirements", "requirement_unknown_type", "no_resources_of_type", "negative_offset",
 	"pool_too_small", "too_few_resources", "count_max_too_low", "duration_unit", "offsets_never_align",
-	"negative_price", "unit_type", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy", "policy_fixed",
+	"negative_price", "time_price", "duplicate_time_price", "unit_type", "category_id", "duplicate_category", "addon_id", "duplicate_addon", "price_too_high", "negative_policy", "policy_fixed",
 	"theme_mode", "theme_color", "theme_radius", "theme_font", "widget_text", "widget_text_long", "picture",
 	"email_address", "email_look", "manage_url", "reminder_hours", "email_kind", "email_template",
 	"thank_you_hours", "summary_hour", "review_url", "contact", "website",

@@ -45,6 +45,7 @@
   "fromPerPerson": "from {price} per person",
   "line_person": "Guests",
   "line_booking": "Per booking",
+  "timeOff": "{n} % off",
   "priceUnavailable": "Price could not be calculated. Please try again.",
   "yourBooking": "Your booking",
   "manageBooking": "Change or cancel booking",

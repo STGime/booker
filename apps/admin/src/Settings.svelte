@@ -29,6 +29,7 @@
   import {
     windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError,
     weekdayName, isDirty, fillOffer, setChangeable, CHANGE_PARTS, DURATION_CHOICES, STEP_CHOICES, WEEK,
+    newTimePrice, timePriceKind, setTimePriceKind, toggleDay,
   } from './lib/config.js';
 
   let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null, demo = false, testing = false, onGuests = () => {}, features = null, onDpa = () => {} } = $props();
@@ -923,6 +924,45 @@
             <button class="link" onclick={() => addAddOn(o)}>+ {t('addAddOn')}</button>
           </div>
           <div class="field">
+            <span class="label">{t('timePrices')}</span>
+            <p class="hint">{t('timePricesHint')}</p>
+            {#each o.timePrices as tp, i (tp.id)}
+              <div class="part timeprice">
+                <input class="mid" bind:value={tp.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} />
+                <input class="mid" bind:value={tp.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} />
+                {#if FRENCH}<input class="mid" bind:value={tp.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} />{/if}
+                <span class="days" role="group" aria-label={t('timePriceDays')}>
+                  {#each WEEK as d}
+                    <label class="check"><input type="checkbox" checked={tp.days.includes(d)} onchange={() => toggleDay(tp, d)} /> {weekdayName(d, lang).slice(0, 2)}</label>
+                  {/each}
+                </span>
+                <span class="window">
+                  {t('timePriceStarts')}
+                  <TimeInput value={tp.from} {fmt} label={t('start')} invalidText={t('invalidTime')} onchange={(v) => { const w = windowFromMinutes(v, tp.to || v + 60); tp.from = w.from; tp.to = w.to; }} />
+                  –
+                  <TimeInput value={tp.to % 1440} {fmt} label={t('end')} invalidText={t('invalidTime')} onchange={(v) => { const w = windowFromMinutes(tp.from, v); tp.to = w.to; }} />
+                </span>
+                <span class="inline">
+                  <select value={timePriceKind(tp)} onchange={(e) => setTimePriceKind(tp, e.currentTarget.value)} aria-label={t('timePriceKind')}>
+                    <option value="percent">{t('timePricePercent')}</option>
+                    <option value="perPerson">{t('timePricePerPerson')}</option>
+                  </select>
+                  {#if timePriceKind(tp) === 'percent'}
+                    <input class="num" type="number" min="-100" max="200" step="1" bind:value={tp.percent} aria-label={t('timePricePercent')} />&nbsp;%
+                  {:else}
+                    <input class="num" inputmode="decimal" value={centsToEuros(tp.perPerson)} onchange={(e) => (tp.perPerson = eurosToCents(e.currentTarget.value))} aria-label={t('timePricePerPerson')} />
+                  {/if}
+                </span>
+                <span class="dates">
+                  <span class="label">{t('timePriceFrom')}</span><DateInput bind:value={tp.dateFrom} label={t('timePriceFrom')} {lang} today={todayLocal} labels={{ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') }} />
+                  <span class="label">{t('timePriceTo')}</span><DateInput bind:value={tp.dateTo} label={t('timePriceTo')} {lang} today={todayLocal} labels={{ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') }} />
+                </span>
+                <button class="x" onclick={() => (o.timePrices = o.timePrices.filter((_, j) => j !== i))} aria-label={t('remove')}>×</button>
+              </div>
+            {/each}
+            <button class="link" onclick={() => o.timePrices.push(newTimePrice(t('newTimePrice'), o.timePrices.map((x) => x.id)))}>+ {t('addTimePrice')}</button>
+          </div>
+          <div class="field">
             <span class="label">{t('policy')}</span>
             <p class="hint">{t('policyHint')}</p>
             <div class="part">
@@ -1166,4 +1206,6 @@
   .langtabs button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 3px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }
   .langtabs button.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-ink); }
   .owntexts .where { font-size: 0.78rem; color: var(--muted); font-weight: 400; margin-top: -2px; }
+  .timeprice { flex-wrap: wrap; row-gap: 8px; }
+  .timeprice .days, .timeprice .dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 </style>

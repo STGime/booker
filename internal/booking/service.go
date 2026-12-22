@@ -249,12 +249,18 @@ func (s *Service) occupancy(ctx context.Context, venueID string, from, to time.T
 
 // Quote prices an offer for a party and selection without booking it.
 func (s *Service) Quote(ctx context.Context, venueID, offerID string, guests int, d engine.Minutes, sel engine.Selection) (engine.Quote, error) {
-	return s.quoteFor(ctx, venueID, offerID, guests, d, sel, engine.Online)
+	return s.quoteFor(ctx, venueID, offerID, guests, d, sel, engine.Online, "", time.Time{})
+}
+
+// QuoteAt prices like Quote for a start on the business day date, with the
+// offer's price for that time (engine.TimePrice).
+func (s *Service) QuoteAt(ctx context.Context, venueID, offerID string, guests int, d engine.Minutes, sel engine.Selection, date string, start time.Time) (engine.Quote, error) {
+	return s.quoteFor(ctx, venueID, offerID, guests, d, sel, engine.Online, date, start)
 }
 
 // quoteFor prices for a channel (staff may book other lengths, see
 // engine.DurationOK).
-func (s *Service) quoteFor(ctx context.Context, venueID, offerID string, guests int, d engine.Minutes, sel engine.Selection, ch engine.Channel) (engine.Quote, error) {
+func (s *Service) quoteFor(ctx context.Context, venueID, offerID string, guests int, d engine.Minutes, sel engine.Selection, ch engine.Channel, date string, start time.Time) (engine.Quote, error) {
 	e, err := s.Engine(ctx, venueID)
 	if err != nil {
 		return engine.Quote{}, err
@@ -269,7 +275,7 @@ func (s *Service) quoteFor(ctx context.Context, venueID, offerID string, guests 
 	if !e.DurationOK(o, d, ch) {
 		return engine.Quote{}, engine.ErrDuration
 	}
-	return e.Quote(o, guests, d, sel, nil)
+	return e.QuoteAt(o, date, start, guests, d, sel, nil, nil)
 }
 
 // Availability lists bookable starts for a query.
@@ -451,7 +457,7 @@ func (s *Service) Book(ctx context.Context, venueID string, r Request) (store.Bo
 	if r.Channel != engine.Staff && len(offer.Price.Categories) > 0 && len(r.Selection.Categories) == 0 {
 		return store.Booking{}, fmt.Errorf("%w: %w: say how many guests are in each category", ErrInvalid, engine.ErrSelection)
 	}
-	quote, err := e.QuoteBooked(offer, r.Guests, r.Duration, r.Selection, r.Resources, opt.Allocations)
+	quote, err := e.QuoteAt(offer, r.Date, opt.Start, r.Guests, r.Duration, r.Selection, r.Resources, opt.Allocations)
 	if err != nil {
 		return store.Booking{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
@@ -1035,7 +1041,7 @@ func (s *Service) Change(ctx context.Context, bookingID string, r ChangeRequest)
 	if err := hasResources(opt, r.Resources); err != nil { // staff asked for these exact resources
 		return b, err
 	}
-	if quote, err = e.QuoteBooked(offer, guests, dur, sel, r.Resources, opt.Allocations); err != nil {
+	if quote, err = e.QuoteAt(offer, date, opt.Start, guests, dur, sel, r.Resources, opt.Allocations); err != nil {
 		return b, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 

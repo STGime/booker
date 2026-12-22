@@ -154,6 +154,7 @@
     "line_category_one": "person",
     "line_addon_one": "extra",
     "line_booking": "Per booking",
+  "line_time": "Price by time",
     "line_unit": "units",
     "line_category": "people",
     "line_addon": "extras",

@@ -226,6 +226,9 @@ func (o Offer) quote(guests int, d Minutes, sel Selection, units int, unitName I
 }
 
 func validatePrices(o Offer) error {
+	if err := ValidateTimePrices(o.ID, o.TimePrices); err != nil {
+		return err
+	}
 	p := o.Price
 	if p.PerPerson < 0 || p.PerBooking < 0 || p.PerUnit < 0 || p.Deposit < 0 {
 		return cfgErr("negative_price", A{"offer": o.ID})

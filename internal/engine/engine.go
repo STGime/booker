@@ -394,7 +394,7 @@ func (e *Engine) try(o Offer, q Query, day time.Time, s Minutes, occ []Allocatio
 		end = bookingEnd
 	}
 	// base price: no add-ons, all guests in the first category
-	base, _ := e.QuoteBooked(o, q.Guests, q.Duration, Selection{}, q.Exact, allocs)
+	base, _ := e.QuoteAt(o, day.Format("2006-01-02"), start, q.Guests, q.Duration, Selection{}, q.Exact, allocs)
 	return Option{
 		Start: start, End: end, Allocations: allocs,
 		Price: base.Total, Deposit: o.Price.Deposit,

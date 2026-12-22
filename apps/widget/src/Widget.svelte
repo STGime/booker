@@ -1,5 +1,6 @@
 <script>
   import { tick } from 'svelte';
+  import { timeOff } from './lib/price.js';
   import { client, ApiError } from './lib/api.js';
   import { pickLang, t as translate, languages, ownText } from './lib/i18n.js';
   import { themeStyle } from './lib/theme.js';
@@ -239,7 +240,7 @@
     mChosen = sl;
     mQuote = null;
     try {
-      mQuote = await c.quote({ offer: mb.offerId, guests: hasCategories ? mb.guests : mGuests, duration: mDuration, selection: mb.selection || {} });
+      mQuote = await c.quote({ offer: mb.offerId, guests: hasCategories ? mb.guests : mGuests, duration: mDuration, selection: mb.selection || {}, date: mDate, start: sl.start });
     } catch {}
   }
 
@@ -318,7 +319,8 @@
     const my = ++quoteSeq;
     quotePending = true;
     try {
-      const q = await c.quote({ offer: offerId, guests, duration, selection: selection() });
+      // with a chosen time, its price by time
+      const q = await c.quote({ offer: offerId, guests, duration, selection: selection(), ...(chosen ? { date, start: chosen.start } : {}) });
       if (my === quoteSeq) { quote = q; quoteError = false; }
     } catch {
       if (my === quoteSeq) { quote = null; quoteError = true; }
@@ -377,6 +379,7 @@
     chosen = slot;
     takenNotice = false;
     step = 'details';
+    requote(); // the price of this time (prices by time)
   }
 
   const emailOk = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
@@ -837,7 +840,7 @@
         {:else if slots.length}
           <div class="slots" bind:this={grid}>
             {#each slots.slice(0, shown) as s}
-              <button type="button" class="slot" disabled={!priceReady} title={span(s)} aria-label={span(s)} onclick={() => choose(s)}>{time(s.start, v.timeZone, currentLang, v.timeFormat)}</button>
+              <button type="button" class="slot" disabled={!priceReady} title={span(s)} aria-label={span(s)} onclick={() => choose(s)}>{time(s.start, v.timeZone, currentLang, v.timeFormat)}{#if timeOff(quote, s)}<span class="off" aria-label={t('timeOff', { n: timeOff(quote, s) })}>−{timeOff(quote, s)}&nbsp;%</span>{/if}</button>
             {/each}
           </div>
           {#if slots.length > shown}
@@ -886,7 +889,7 @@
           <table class="lines" aria-label={t('priceDetails')}>
             <tbody>
               {#each quote.lines as l}
-                <tr><td>{l.quantity} × {l.name ? name(l.name) : t(`line_${l.kind}`)}</td><td class="num">{money(l.amount, currentLang)}</td></tr>
+                <tr><td>{l.kind === 'time' ? '' : `${l.quantity} × `}{l.name ? name(l.name) : t(`line_${l.kind}`)}</td><td class="num">{money(l.amount, currentLang)}</td></tr>
               {/each}
             </tbody>
           </table>
@@ -1171,6 +1174,7 @@
   .slot { border: 1px solid var(--_line); background: var(--_bg); border-radius: var(--_radius); padding: 10px 0; font-variant-numeric: tabular-nums; font-weight: 600; }
   .slot:hover:not(:disabled) { border-color: var(--_primary); }
   .slot.wide { grid-column: span 2; }
+  .slot .off { display: block; font-size: 0.72em; font-weight: 600; color: var(--_primary); }
   .dur { font-weight: 400; }
   .more-times { display: block; width: 100%; margin-top: 6px; padding: 10px 0; border: 1px dashed var(--_line); border-radius: var(--_radius); background: none; color: var(--_primary); font: inherit; font-weight: 600; cursor: pointer; }
   .more-times:hover { border-style: solid; }

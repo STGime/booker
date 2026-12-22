@@ -711,7 +711,7 @@ func (s *Service) ImportBookings(ctx context.Context, venueID string, bs []Impor
 		kind := "history"
 		if future {
 			kind = "upcoming"
-			quote, err := e.QuoteBooked(o, ib.Guests, d, engine.Selection{}, exact, opt.Allocations)
+			quote, err := e.QuoteAt(o, ib.Date, opt.Start, ib.Guests, d, engine.Selection{}, exact, opt.Allocations)
 			if err == nil {
 				b.Price, b.Lines, b.Selection = quote.Total, quote.Lines, quote.Selection
 			}
