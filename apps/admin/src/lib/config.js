@@ -164,8 +164,13 @@ export function fillOffer(o) {
 
 // Prices by time (engine.TimePrice): a new one is Monday to Thursday
 // afternoons, 10 % off; the change is either percent or an amount per person.
-export function newTimePrice(name, ids) {
-  return { id: uniqueId(name, ids), name: { en: name, de: name, fr: name }, days: [1, 2, 3, 4], from: 14 * 60, to: 17 * 60, dateFrom: '', dateTo: '', percent: -10, perPerson: 0, off: true };
+// A new thing's name in every language, each from that language's texts
+// (English where one is missing).
+export function namesFor(key, messages) {
+  return Object.fromEntries(Object.keys(messages).map((l) => [l, messages[l][key] || messages.en[key] || key]));
+}
+export function newTimePrice(names, ids) {
+  return { id: uniqueId(names.en, ids), name: { ...names }, days: [1, 2, 3, 4], from: 14 * 60, to: 17 * 60, dateFrom: '', dateTo: '', percent: -10, perPerson: 0, off: true };
 }
 // One line on what a time price does, e.g. "Mo–Th · 14:00–17:00 · −10 %".
 export function timePriceSummary(tp, lang, fmt, t) {

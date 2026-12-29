@@ -7,6 +7,7 @@
   import widgetDe from '../../widget/src/i18n/de.json';
   import widgetFr from '../../widget/src/i18n/fr.json';
   import { locale, LANGS, langName, FRENCH } from './lib/lang.js';
+  import { messages } from './lib/i18n.js';
   import OnlineSwitch from './OnlineSwitch.svelte';
   import { ApiError } from './lib/api.js';
   import TimeInput from './TimeInput.svelte';
@@ -29,7 +30,7 @@
   import {
     windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError,
     weekdayName, isDirty, fillOffer, setChangeable, CHANGE_PARTS, DURATION_CHOICES, STEP_CHOICES, WEEK,
-    newTimePrice, timePriceKind, setTimePriceKind, toggleDay, timePriceSummary,
+    newTimePrice, timePriceKind, setTimePriceKind, toggleDay, timePriceSummary, namesFor,
   } from './lib/config.js';
 
   let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null, demo = false, testing = false, onGuests = () => {}, features = null, onDpa = () => {} } = $props();
@@ -362,11 +363,11 @@
 
   function addCategory(o) {
     const id = uniqueId(t('newCategory'), o.price.categories.map((c) => c.id));
-    o.price.categories.push({ id, name: { en: t('newCategory'), de: t('newCategory'), fr: t('newCategory') }, perPerson: o.price.perPerson || 0 });
+    o.price.categories.push({ id, name: namesFor('newCategory', messages), perPerson: o.price.perPerson || 0 });
   }
   function addAddOn(o) {
     const id = uniqueId(t('newAddOn'), o.addOns.map((a) => a.id));
-    o.addOns.push({ id, name: { en: t('newAddOn'), de: t('newAddOn'), fr: t('newAddOn') }, price: 0, perPerson: false, max: 0 });
+    o.addOns.push({ id, name: namesFor('newAddOn', messages), price: 0, perPerson: false, max: 0 });
   }
   function addPart(o) {
     o.requirements.push({ typeId: cfg.resourceTypes[0].id, count: { fixed: 1 }, offset: 0, duration: 0 });
@@ -899,9 +900,9 @@
             {#if o.price.categories.length}<p class="hint">{t('categoryHint')}</p>{/if}
             {#each o.price.categories as cat, i (cat.id)}
               <div class="part">
-                <input class="mid" bind:value={cat.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} />
-                <input class="mid" bind:value={cat.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} />
-                {#if FRENCH}<input class="mid" bind:value={cat.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} />{/if}
+                <label class="lname"><span class="tag" title={t('nameEn')}>EN</span><input class="mid" bind:value={cat.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} /></label>
+                <label class="lname"><span class="tag" title={t('nameDe')}>DE</span><input class="mid" bind:value={cat.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} /></label>
+                {#if FRENCH}<label class="lname"><span class="tag" title={t('nameFr')}>FR</span><input class="mid" bind:value={cat.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} /></label>{/if}
                 <label class="inline">{t('pricePerPerson')} <input class="num" inputmode="decimal" value={centsToEuros(cat.perPerson)} onchange={(e) => (cat.perPerson = eurosToCents(e.currentTarget.value))} /></label>
                 <button class="x" onclick={() => (o.price.categories = o.price.categories.filter((_, j) => j !== i))} aria-label={t('remove')}>×</button>
               </div>
@@ -912,9 +913,9 @@
             <span class="label">{t('addOns')}</span>
             {#each o.addOns as a, i (a.id)}
               <div class="part">
-                <input class="mid" bind:value={a.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} />
-                <input class="mid" bind:value={a.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} />
-                {#if FRENCH}<input class="mid" bind:value={a.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} />{/if}
+                <label class="lname"><span class="tag" title={t('nameEn')}>EN</span><input class="mid" bind:value={a.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} /></label>
+                <label class="lname"><span class="tag" title={t('nameDe')}>DE</span><input class="mid" bind:value={a.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} /></label>
+                {#if FRENCH}<label class="lname"><span class="tag" title={t('nameFr')}>FR</span><input class="mid" bind:value={a.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} /></label>{/if}
                 <label class="inline">{t('addOnPrice')} <input class="num" inputmode="decimal" value={centsToEuros(a.price)} onchange={(e) => (a.price = eurosToCents(e.currentTarget.value))} /></label>
                 <label class="check"><input type="checkbox" bind:checked={a.perPerson} /> {t('perPersonAddOn')}</label>
                 {#if !a.perPerson}<label class="inline">{t('maxQty')} <input class="num" type="number" min="0" bind:value={a.max} /></label>{/if}
@@ -929,9 +930,9 @@
             {#each o.timePrices as tp, i (tp.id)}
               <div class="part timeprice" class:off={tp.off}>
                 <label class="check active"><input type="checkbox" checked={!tp.off} onchange={(e) => (tp.off = !e.currentTarget.checked || undefined)} /> {t('timePriceActive')}</label>
-                <input class="mid" bind:value={tp.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} />
-                <input class="mid" bind:value={tp.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} />
-                {#if FRENCH}<input class="mid" bind:value={tp.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} />{/if}
+                <label class="lname"><span class="tag" title={t('nameEn')}>EN</span><input class="mid" bind:value={tp.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} /></label>
+                <label class="lname"><span class="tag" title={t('nameDe')}>DE</span><input class="mid" bind:value={tp.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} /></label>
+                {#if FRENCH}<label class="lname"><span class="tag" title={t('nameFr')}>FR</span><input class="mid" bind:value={tp.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} /></label>{/if}
                 <span class="days" role="group" aria-label={t('timePriceDays')}>
                   {#each WEEK as d}
                     <label class="check"><input type="checkbox" checked={tp.days.includes(d)} onchange={() => toggleDay(tp, d)} /> {weekdayName(d, lang).slice(0, 2)}</label>
@@ -962,7 +963,7 @@
                 <p class="summary" class:muted={tp.off}>{t(tp.off ? 'timePriceOffNote' : 'timePriceOn', { summary: timePriceSummary(tp, lang, fmt, t) })}</p>
               </div>
             {/each}
-            <button class="link" onclick={() => o.timePrices.push(newTimePrice(t('newTimePrice'), o.timePrices.map((x) => x.id)))}>+ {t('addTimePrice')}</button>
+            <button class="link" onclick={() => o.timePrices.push(newTimePrice(namesFor('newTimePrice', messages), o.timePrices.map((x) => x.id)))}>+ {t('addTimePrice')}</button>
           </div>
           <div class="field">
             <span class="label">{t('policy')}</span>
@@ -1209,6 +1210,8 @@
   .langtabs button.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-ink); }
   .owntexts .where { font-size: 0.78rem; color: var(--muted); font-weight: 400; margin-top: -2px; }
   .timeprice { flex-wrap: wrap; row-gap: 8px; }
+  .part .lname { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; margin: 0; }
+  .lname .tag { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.03em; color: var(--muted); }
   .timeprice .active { font-weight: 600; }
   .timeprice.off input:not([type='checkbox']), .timeprice.off select { opacity: 0.6; }
   .timeprice .summary { flex-basis: 100%; margin: 0; font-size: 0.92em; color: var(--ok); }
