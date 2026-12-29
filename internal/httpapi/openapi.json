@@ -13230,6 +13230,10 @@
      "perPerson": {
       "type": "integer",
       "description": "cents per guest, negative = off"
+     },
+     "off": {
+      "type": "boolean",
+      "description": "switched off by staff: kept, never applies"
      }
     },
     "required": [
