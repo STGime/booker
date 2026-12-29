@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { minToTime, timeToMin, windowFromTimes, windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError, weekdayName, isDirty, fillOffer, setChangeable, toCSV, newTimePrice, setTimePriceKind, timePriceKind, toggleDay, timePriceSummary } from '../src/lib/config.js';
+import { minToTime, timeToMin, windowFromTimes, windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError, weekdayName, isDirty, fillOffer, setChangeable, toCSV, newTimePrice, setTimePriceKind, timePriceKind, toggleDay, timePriceSummary, namesFor } from '../src/lib/config.js';
 import { t } from '../src/lib/i18n.js';
 
 describe('config helpers', () => {
@@ -110,11 +110,12 @@ describe('prices by time in the offer editor', () => {
     expect(fillOffer({ requirements: [] }).timePrices).toEqual([]);
   });
   it('a new one: Monday to Thursday afternoons, 10 % off', () => {
-    const tp = newTimePrice('Afternoon price', ['afternoon-price']);
+    const tp = newTimePrice({ en: 'Afternoon price', de: 'Nachmittagspreis', fr: 'Prix après-midi' }, ['afternoon-price']);
     expect(tp).toMatchObject({ id: 'afternoon-price-2', days: [1, 2, 3, 4], from: 14 * 60, to: 17 * 60, percent: -10, perPerson: 0 });
     // not active until staff confirm it
     expect(tp.off).toBe(true);
-    expect(tp.name).toEqual({ en: 'Afternoon price', de: 'Afternoon price', fr: 'Afternoon price' });
+    // each language gets its own name, not the English one three times
+    expect(tp.name).toEqual({ en: 'Afternoon price', de: 'Nachmittagspreis', fr: 'Prix après-midi' });
   });
   it('switching between percent and an amount per person keeps one of them', () => {
     const tp = { percent: -20, perPerson: 0 };
@@ -124,6 +125,10 @@ describe('prices by time in the offer editor', () => {
     expect(tp).toEqual({ percent: -10, perPerson: 0 });
     expect(timePriceKind({ percent: 0, perPerson: 500 })).toBe('perPerson');
     expect(timePriceKind({ percent: -5, perPerson: 0 })).toBe('percent');
+  });
+  it('a new name in every language, from each language\'s own texts', () => {
+    const messages = { en: { newAddOn: 'Add-on' }, de: { newAddOn: 'Extra' }, fr: {} };
+    expect(namesFor('newAddOn', messages)).toEqual({ en: 'Add-on', de: 'Extra', fr: 'Add-on' });
   });
   it('a summary says when it applies and what it does', () => {
     const t = (k, a = {}) => ({ timePriceEveryDay: 'every day', timePriceFromTime: `from ${a.time}`, timePricePerPersonAmount: `${a.amount} € per person`, timePriceDates: `${a.from} to ${a.to}` })[k];
