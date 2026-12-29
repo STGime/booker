@@ -24,9 +24,14 @@ type TimePrice struct {
 	Percent int `json:"percent,omitempty"`
 	// PerPerson: cents added per guest (negative = off).
 	PerPerson int64 `json:"perPerson,omitempty"`
+	// Off: switched off by staff (kept, never applies).
+	Off bool `json:"off,omitempty"`
 }
 
 func (tp TimePrice) matches(date string, day time.Weekday, m Minutes) bool {
+	if tp.Off {
+		return false
+	}
 	if len(tp.Days) > 0 {
 		ok := false
 		for _, d := range tp.Days {

@@ -291,3 +291,28 @@ func TestValidateSlotDiscounts(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A time price can be switched off without deleting it: it never applies,
+// and the next one that matches prices the booking.
+func TestTimePriceOff(t *testing.T) {
+	paused := afternoon
+	paused.Off = true
+	o := lanesOffer(paused, weekendEvening)
+	if tp, ok := o.TimePriceAt("2027-01-11", 15*60); ok {
+		t.Fatalf("a switched-off price applied: %s", tp.ID)
+	}
+	q, err := o.QuoteAt("2027-01-11", 15*60, 4, 60, engine.Selection{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want, _ := o.Quote(4, 60, engine.Selection{}); q.Total != want.Total {
+		t.Fatalf("total %d, want the normal price %d", q.Total, want.Total)
+	}
+	if err := engine.ValidateTimePrices("bowling", []engine.TimePrice{paused}); err != nil {
+		t.Fatalf("a switched-off price is still valid: %v", err)
+	}
+	both := lanesOffer(paused, holidays)
+	if tp, _ := both.TimePriceAt("2027-02-01", 15*60); tp.ID != "holidays" {
+		t.Fatalf("got %q, want the next rule that matches", tp.ID)
+	}
+}

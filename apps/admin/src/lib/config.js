@@ -1,5 +1,6 @@
 import { locale } from './lang.js';
 import { formatMinutes } from './time.js';
+import { format as formatDate } from '../../../../packages/dateinput/date.js';
 
 // Helpers for the venue settings screen (tested in test/config.test.js).
 
@@ -164,7 +165,29 @@ export function fillOffer(o) {
 // Prices by time (engine.TimePrice): a new one is Monday to Thursday
 // afternoons, 10 % off; the change is either percent or an amount per person.
 export function newTimePrice(name, ids) {
-  return { id: uniqueId(name, ids), name: { en: name, de: name, fr: name }, days: [1, 2, 3, 4], from: 14 * 60, to: 17 * 60, dateFrom: '', dateTo: '', percent: -10, perPerson: 0 };
+  return { id: uniqueId(name, ids), name: { en: name, de: name, fr: name }, days: [1, 2, 3, 4], from: 14 * 60, to: 17 * 60, dateFrom: '', dateTo: '', percent: -10, perPerson: 0, off: true };
+}
+// One line on what a time price does, e.g. "Mo–Th · 14:00–17:00 · −10 %".
+export function timePriceSummary(tp, lang, fmt, t) {
+  const order = WEEK.filter((d) => tp.days.includes(d));
+  const short = (d) => weekdayName(d, lang).slice(0, 2).replace(/^./, (c) => c.toUpperCase());
+  let days = t('timePriceEveryDay');
+  if (order.length && order.length < 7) {
+    const runs = [];
+    for (const d of order) {
+      const last = runs.at(-1);
+      if (last && WEEK.indexOf(d) === WEEK.indexOf(last.at(-1)) + 1) last.push(d); else runs.push([d]);
+    }
+    days = runs.flatMap((r) => (r.length >= 3 ? [`${short(r[0])}–${short(r.at(-1))}`] : r.map(short))).join(', ');
+  }
+  const time = tp.to ? `${formatMinutes(tp.from, fmt)}–${formatMinutes(tp.to, fmt)}` : t('timePriceFromTime', { time: formatMinutes(tp.from, fmt) });
+  const sign = (n) => (n < 0 ? '−' : '+');
+  const change = tp.percent
+    ? `${sign(tp.percent)}${Math.abs(tp.percent)}\u00a0%`
+    : t('timePricePerPersonAmount', { amount: sign(tp.perPerson) + new Intl.NumberFormat(locale(lang), { minimumFractionDigits: 2 }).format(Math.abs(tp.perPerson) / 100) });
+  const parts = [days, time, change];
+  if (tp.dateFrom || tp.dateTo) parts.push(t('timePriceDates', { from: tp.dateFrom ? formatDate(tp.dateFrom, lang) : '…', to: tp.dateTo ? formatDate(tp.dateTo, lang) : '…' }));
+  return parts.join(' · ');
 }
 export const timePriceKind = (tp) => (tp.perPerson && !tp.percent ? 'perPerson' : 'percent');
 export function setTimePriceKind(tp, kind) {

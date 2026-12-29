@@ -29,7 +29,7 @@
   import {
     windowFromMinutes, eurosToCents, centsToEuros, uniqueId, describeError,
     weekdayName, isDirty, fillOffer, setChangeable, CHANGE_PARTS, DURATION_CHOICES, STEP_CHOICES, WEEK,
-    newTimePrice, timePriceKind, setTimePriceKind, toggleDay,
+    newTimePrice, timePriceKind, setTimePriceKind, toggleDay, timePriceSummary,
   } from './lib/config.js';
 
   let { client, lang, t, onSaved = () => {}, api = '', venueId = '', plan = 'paid', trialEnds = null, demo = false, testing = false, onGuests = () => {}, features = null, onDpa = () => {} } = $props();
@@ -927,7 +927,8 @@
             <span class="label">{t('timePrices')}</span>
             <p class="hint">{t('timePricesHint')}</p>
             {#each o.timePrices as tp, i (tp.id)}
-              <div class="part timeprice">
+              <div class="part timeprice" class:off={tp.off}>
+                <label class="check active"><input type="checkbox" checked={!tp.off} onchange={(e) => (tp.off = !e.currentTarget.checked || undefined)} /> {t('timePriceActive')}</label>
                 <input class="mid" bind:value={tp.name.en} aria-label={t('nameEn')} placeholder={t('nameEn')} />
                 <input class="mid" bind:value={tp.name.de} aria-label={t('nameDe')} placeholder={t('nameDe')} />
                 {#if FRENCH}<input class="mid" bind:value={tp.name.fr} aria-label={t('nameFr')} placeholder={t('nameFr')} />{/if}
@@ -958,6 +959,7 @@
                   <span class="label">{t('timePriceTo')}</span><DateInput bind:value={tp.dateTo} label={t('timePriceTo')} {lang} today={todayLocal} labels={{ open: t('chooseDate'), prev: t('prevMonth'), next: t('nextMonth'), invalid: t('invalidDate') }} />
                 </span>
                 <button class="x" onclick={() => (o.timePrices = o.timePrices.filter((_, j) => j !== i))} aria-label={t('remove')}>×</button>
+                <p class="summary" class:muted={tp.off}>{t(tp.off ? 'timePriceOffNote' : 'timePriceOn', { summary: timePriceSummary(tp, lang, fmt, t) })}</p>
               </div>
             {/each}
             <button class="link" onclick={() => o.timePrices.push(newTimePrice(t('newTimePrice'), o.timePrices.map((x) => x.id)))}>+ {t('addTimePrice')}</button>
@@ -1207,5 +1209,9 @@
   .langtabs button.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-ink); }
   .owntexts .where { font-size: 0.78rem; color: var(--muted); font-weight: 400; margin-top: -2px; }
   .timeprice { flex-wrap: wrap; row-gap: 8px; }
+  .timeprice .active { font-weight: 600; }
+  .timeprice.off input:not([type='checkbox']), .timeprice.off select { opacity: 0.6; }
+  .timeprice .summary { flex-basis: 100%; margin: 0; font-size: 0.92em; color: var(--ok); }
+  .timeprice .summary.muted { color: var(--muted); }
   .timeprice .days, .timeprice .dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 </style>
