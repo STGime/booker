@@ -269,3 +269,50 @@ func TestSiteQuestions(t *testing.T) {
 		t.Fatalf("questions before the brake: %d", n)
 	}
 }
+
+// A demo session reaches its own copy only: not a real venue, not another
+// visitor's copy, and not their bookings by id.
+func TestDemoSessionReachesNoOtherVenue(t *testing.T) {
+	ts, svc, pw := demoSetup(t)
+	ctx := context.Background()
+	real, err := svc.CreateVenue(ctx, "owner-1", "owner@venue.test", "Real Bowling", "Europe/Berlin", "de")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := svc.CreateSandbox(ctx, "demo", svc.Now().Add(booking.SandboxTTL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s struct{ Token, Venue string }
+	if code := call(t, "POST", ts.URL+"/v1/demo/login", "", map[string]string{"email": "anna@example.com", "password": pw}, &s); code != 200 {
+		t.Fatalf("login: %d", code)
+	}
+	if s.Venue == other {
+		t.Fatal("got the other visitor's copy")
+	}
+	for _, v := range []string{real.ID, other} {
+		for _, path := range []string{"/config", "/bookings?from=2026-12-01&to=2026-12-31", "/guests", "/access-log"} {
+			url := ts.URL + "/v1/admin/venues/" + v + path
+			if code := call(t, "GET", url, s.Token, nil, nil); code != 403 {
+				t.Errorf("GET %s: %d, want 403", url, code)
+			}
+		}
+		if code := call(t, "POST", ts.URL+"/v1/platform/venues/"+v+"/access", s.Token, map[string]string{"reason": "just looking around"}, nil); code != 403 {
+			t.Errorf("opening %s with a reason: %d, want 403", v, code)
+		}
+	}
+	// another copy's bookings, by id: as if they did not exist
+	bs, err := svc.Store.Bookings(ctx, other, svc.Now().AddDate(0, -1, 0), svc.Now().AddDate(0, 2, 0))
+	if err != nil || len(bs) == 0 {
+		t.Fatalf("the other copy has no bookings to try: %v", err)
+	}
+	if code := call(t, "GET", ts.URL+"/v1/admin/bookings/"+bs[0].ID+"/attachments", s.Token, nil, nil); code != 404 {
+		t.Errorf("another copy's booking: %d, want 404", code)
+	}
+	// and the session's own list has its copy only
+	var me struct{ Venues []booking.MyVenue }
+	call(t, "GET", ts.URL+"/v1/me", s.Token, nil, &me)
+	if len(me.Venues) != 1 || me.Venues[0].ID != s.Venue {
+		t.Fatalf("me: %+v", me.Venues)
+	}
+}
