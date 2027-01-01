@@ -290,7 +290,7 @@ const pageSize = 500
 // paging is stable, and it stops only when `count` rows were read (or an
 // empty page arrives), so a server-side limit cap cannot silently truncate.
 func list[T any](ctx context.Context, s *Eurobase, table string, q url.Values) ([]T, error) {
-	var out []T
+	out := []T{}
 	order := "id.asc"
 	if o := q.Get("order"); o != "" {
 		order = o + ",id.asc"
