@@ -192,7 +192,7 @@
   async function loadQuestions() {
     questionsMsg = '';
     try {
-      questions = await client.platformQuestions();
+      questions = (await client.platformQuestions()) ?? [];
     } catch (e) {
       questions = [];
       questionsMsg = errText(e);

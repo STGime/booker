@@ -218,6 +218,11 @@ func TestPlatformQuestions(t *testing.T) {
 	if qs, _ := mem.Questions(ctx); len(qs) != 0 {
 		t.Fatal("not deleted")
 	}
+	// none: an empty list, not null (the admin shows null as still loading)
+	var raw map[string]any
+	if call(t, "GET", ts.URL+"/v1/platform/questions", "secret", nil, &raw); raw["questions"] == nil {
+		t.Fatalf("no questions: %v, want []", raw)
+	}
 }
 
 // "Ask us!" on the website: no account, an email address to answer to.
