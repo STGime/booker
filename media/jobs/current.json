@@ -1,27 +1,35 @@
 {
  "jobs": [
   {
-   "id": "s5-counter-b",
-   "endpoint": "fal-ai/nano-banana-2/edit",
+   "id": "clip-s3",
+   "endpoint": "fal-ai/kling-video/v3/standard/image-to-video",
    "args": {
-    "prompt": "Behind the reception counter of a cosy bowling alley. Exactly ONE person in the whole image: a friendly young staff member (woman, dark hair in a ponytail, plain purple polo shirt without any text) standing behind the counter, looking puzzled at five loose paper printouts spread on the counter in front of her, one hand raised in confusion. A desk phone on the counter is ringing (small ring lines). No customers, no other people, no man in a yellow sweater. Bowling lanes with pins softly visible in the background, warm lighting. Keep exactly the same flat 2D illustration style, colour palette (cream, peach, warm orange, deep navy, purple #5B3DF5 accent) and paper grain as the reference image. No logos, no brand names, no readable text. Wide 16:9.",
-    "image_urls": [
-     "https://v3b.fal.media/files/b/0ab8ef85/VIS6xlHjnhMKtzwCDKcAX_8c1e9ef390cc44a89e864c01bdb8e477.png"
-    ],
-    "aspect_ratio": "16:9",
-    "resolution": "1K",
-    "num_images": 2,
-    "output_format": "png"
+    "start_image_url": "https://v3b.fal.media/files/b/0ab8efa2/fWqTYnfHGPlunlqSjWYoa_f9b150ffd3514d539e536e7255cf4540.png",
+    "prompt": "Flat 2D animated explainer style. The father slowly rubs his forehead, sighs and lowers his hand, looking tired at the laptop. Camera is still, very slight slow zoom. Keep the exact flat 2D illustration style and colours; no new objects, no new people, no text, no camera cuts.",
+    "negative_prompt": "3D, photorealistic, morphing, distorted face, extra fingers, extra people, text distortion, flicker, blur, camera cut",
+    "duration": "6",
+    "generate_audio": false
    }
   },
   {
-   "id": "clip-s1",
+   "id": "clip-s5",
    "endpoint": "fal-ai/kling-video/v3/standard/image-to-video",
    "args": {
-    "start_image_url": "https://v3b.fal.media/files/b/0ab8ef85/VIS6xlHjnhMKtzwCDKcAX_8c1e9ef390cc44a89e864c01bdb8e477.png",
-    "prompt": "Flat 2D animated explainer style. Very slow, smooth camera push-in toward the laptop. The father types briefly on the laptop and smiles hopefully, then glances at the birthday invitation. The balloons sway gently. Keep the exact flat illustration style and colours; no new objects, no text changes, no camera cuts.",
-    "negative_prompt": "3D, photorealistic, morphing, distorted face, extra fingers, text distortion, flicker, blur, camera cut",
+    "start_image_url": "https://v3b.fal.media/files/b/0ab8efae/IMioF6s5Uw28At-9QYnRf_2b62ead98d74493db4c692d4a5b4b251.png",
+    "prompt": "Flat 2D animated explainer style. The staff member scratches her head and shuffles the paper printouts, looking confused. The desk phone vibrates with small ring lines. Slow sideways camera pan along the counter. Keep the exact flat 2D illustration style and colours; no new objects, no new people, no text, no camera cuts.",
+    "negative_prompt": "3D, photorealistic, morphing, distorted face, extra fingers, extra people, text distortion, flicker, blur, camera cut",
     "duration": "7",
+    "generate_audio": false
+   }
+  },
+  {
+   "id": "clip-s6",
+   "endpoint": "fal-ai/kling-video/v3/standard/image-to-video",
+   "args": {
+    "start_image_url": "https://v3b.fal.media/files/b/0ab8efa5/RfJhS0gKhy7ztnwVsXsTU_2172eca1721c4add984d585fe415f48d.png",
+    "prompt": "Flat 2D animated explainer style. The father slowly closes the laptop lid completely and leans back, disappointed. The balloons droop slightly. Camera still. Keep the exact flat 2D illustration style and colours; no new objects, no new people, no text, no camera cuts.",
+    "negative_prompt": "3D, photorealistic, morphing, distorted face, extra fingers, extra people, text distortion, flicker, blur, camera cut",
+    "duration": "5",
     "generate_audio": false
    }
   }
