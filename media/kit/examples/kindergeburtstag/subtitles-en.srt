@@ -1,0 +1,92 @@
+1
+00:00:00,000 --> 00:00:02,320
+Nine kids, one birthday.
+
+2
+00:00:02,640 --> 00:00:06,187
+Two bowling lanes and a table for cake.
+
+3
+00:00:06,267 --> 00:00:07,248
+Sounds simple.
+
+4
+00:00:07,328 --> 00:00:11,170
+But the bowling alley's booking
+form knows only one thing:
+
+5
+00:00:11,250 --> 00:00:13,520
+one lane for one hour.
+
+6
+00:00:13,733 --> 00:00:16,640
+No table, no party package.
+
+7
+00:00:16,880 --> 00:00:21,760
+So: four reservations for the lanes,
+one hour each.
+
+8
+00:00:21,920 --> 00:00:24,320
+And a fifth one for the party table.
+
+9
+00:00:24,680 --> 00:00:27,120
+Five bookings for one afternoon.
+
+10
+00:00:27,380 --> 00:00:29,410
+And every step can go wrong:
+
+11
+00:00:29,490 --> 00:00:33,440
+an hour is gone, the table
+doesn't match the lanes.
+
+12
+00:00:33,760 --> 00:00:37,600
+At the counter, nobody knows
+the five belong together.
+
+13
+00:00:37,960 --> 00:00:41,040
+Many parents give up
+and celebrate elsewhere.
+
+14
+00:00:41,140 --> 00:00:43,080
+The venue never finds out.
+
+15
+00:00:43,360 --> 00:00:47,040
+With Tobelo, the whole party
+is booked in one step.
+
+16
+00:00:47,340 --> 00:00:51,680
+Pick the package,
+the number of kids, a day.
+
+17
+00:00:51,792 --> 00:00:56,760
+It only shows start times when
+both lanes and the table are free.
+
+18
+00:00:56,928 --> 00:00:59,760
+One booking, one confirmation.
+
+19
+00:00:59,840 --> 00:01:02,960
+And the team sees
+the whole party at a glance.
+
+20
+00:01:03,240 --> 00:01:04,320
+Tobelo.
+
+21
+00:01:04,453 --> 00:01:09,800
+Try it free at tobelo.app.

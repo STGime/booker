@@ -1,0 +1,14 @@
+{
+ "jobs": [
+  {
+   "id": "music",
+   "endpoint": "fal-ai/elevenlabs/music",
+   "args": {
+    "prompt": "Warm, light background music for a short animated explainer video, instrumental only, no vocals. Soft plucked acoustic guitar and light piano, gentle brushed percussion, about 100 bpm, quiet enough to sit under a voice-over. The first 43 seconds are calm and slightly pensive, a little hesitant. At 43 seconds it brightens: fuller, upbeat and hopeful until the end, with a clean, gentle ending at 72 seconds.",
+    "music_length_ms": 72000,
+    "force_instrumental": true
+   }
+  }
+ ],
+ "schemas": []
+}

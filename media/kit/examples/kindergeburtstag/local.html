@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<style>
+  html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#fbf3e4;font-family:Inter,sans-serif}
+  .scene{position:absolute;inset:0;display:none;overflow:hidden}
+  .abs{position:absolute}
+  /* S2-S4: laptop screen */
+  #zoom{position:absolute;inset:0;transform-origin:1068px 534px}
+  #bg{position:absolute;left:-7.5px;top:0;width:1935px;height:1080px}
+  #screen{position:absolute;left:704px;top:300px;width:728px;height:468px;overflow:hidden;background:#fef6e3}
+  .form{position:absolute;left:40px;top:34px;right:40px;bottom:30px;background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(30,30,60,.12);padding:26px 30px;box-sizing:border-box}
+  .form h3{margin:0 0 18px;font-size:26px;color:#1d2340;font-weight:700}
+  .row{display:flex;gap:14px;margin-bottom:14px}
+  .fld{flex:1;border:2px solid #e3ddd0;border-radius:10px;padding:10px 14px;font-size:20px;color:#1d2340;background:#faf7f1}
+  .fld small{display:block;font-size:14px;color:#8a8577;margin-bottom:2px}
+  .btn{display:inline-block;background:#1d2340;color:#fff;border-radius:10px;padding:12px 24px;font-size:20px;font-weight:600;margin-top:6px}
+  .q{position:absolute;font-size:64px;font-weight:800;color:#5b3df5}
+  .cursor{position:absolute;width:26px;height:26px}
+  .card{position:absolute;left:36px;width:560px;height:62px;background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(30,30,60,.14);display:flex;align-items:center;padding:0 20px;box-sizing:border-box;font-size:21px;color:#1d2340;gap:14px;border-left:8px solid #5b3df5}
+  .card b{font-weight:700;min-width:32px}
+  .card .st{margin-left:auto;font-size:16px;font-weight:600;color:#1f8a4c}
+  .card.bad{border-left-color:#e0453a;background:#fff1ef}
+  .card.bad .st{color:#e0453a}
+  .card.warn{border-left-color:#f08a24}
+  .card.warn .st{color:#c8650b}
+  .count{position:absolute;right:30px;top:22px;width:64px;height:64px;border-radius:32px;background:#5b3df5;color:#fff;font-size:34px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  /* S7 */
+  #s7{background:#fbf3e4}
+  #wipe{position:absolute;inset:0;background:#5b3df5}
+  .logo{position:absolute;display:flex;align-items:center;gap:26px;color:#fff;font-weight:800;font-size:120px;letter-spacing:-2px}
+  .logo img{width:120px;height:120px}
+  /* S8-S9 */
+  #s8,#s9{background:#f6f2ea}
+  .shot{position:absolute;border-radius:22px;box-shadow:0 18px 50px rgba(40,30,80,.18);background:#fff;overflow:hidden}
+  .shot img{display:block;width:100%;height:100%}
+  .ring{position:absolute;border:6px solid #5b3df5;border-radius:16px;box-shadow:0 0 0 9999px rgba(20,16,50,0);transition:none}
+  /* S10 */
+  #s10{background:#5b3df5;color:#fff}
+  .cta{position:absolute;left:0;right:0;text-align:center}
+</style></head>
+<body>
+<div class="scene" id="sA">
+  <div id="zoom">
+    <img id="bg" src="assets/s2-screen.png">
+    <div id="screen">
+      <div id="form" class="form">
+        <h3>Bahn reservieren</h3>
+        <div class="row"><div class="fld"><small>Bahn</small>1 Bahn</div><div class="fld"><small>Dauer</small>1 Stunde</div></div>
+        <div class="row"><div class="fld"><small>Datum</small>Samstag</div><div class="fld"><small>Uhrzeit</small>14:00</div></div>
+        <div class="btn">Reservieren</div>
+      </div>
+      <div id="q" class="q">?</div>
+      <svg id="cur" class="cursor" viewBox="0 0 24 24"><path d="M3 2l7 19 2.5-7.5L20 11z" fill="#1d2340" stroke="#fff" stroke-width="1.5"/></svg>
+      <div id="cards"></div>
+      <div id="count" class="count">1</div>
+    </div>
+  </div>
+</div>
+<div class="scene" id="sL"><img id="lanes" class="abs" src="assets/s6-lanes-1.png" style="left:0;top:0;width:1920px;height:1080px"><div id="dim" class="abs" style="inset:0;background:#0c0a24"></div></div>
+<div class="scene" id="s7"><div id="wipe"></div><div id="logo" class="logo"><img src="assets/mark-light.svg"><span id="brandname"></span></div></div>
+<div class="scene" id="s8"><div id="cam8" class="abs" style="left:0;top:0;width:1920px;height:1080px;transform-origin:0 0">
+  <div id="wshot" class="shot"><img id="wimg" src="assets/w1.png"><img id="wimg2" class="abs" src="assets/w2.png" style="left:0;top:0;width:100%;height:100%"></div>
+  <div id="ring" class="ring"></div>
+</div></div>
+<div class="scene" id="s9">
+  <div id="cshot" class="shot"><img src="assets/w4.png"></div>
+  <div id="dshot" class="shot"><img src="assets/dp-crop.png"></div>
+  <div id="ring9a" class="ring"></div><div id="ring9b" class="ring"></div><div id="ring9c" class="ring"></div>
+</div>
+<div class="scene" id="s10">
+  <div class="logo" id="logo10" style="left:0;right:0;justify-content:center;top:330px"><img src="assets/mark-light.svg"><span class="bn"></span></div>
+  <div class="cta" style="top:560px;font-size:64px;font-weight:700">Jetzt kostenlos testen</div>
+  <div class="cta" style="top:660px;font-size:56px;font-weight:500;opacity:.9">tobelo.app</div>
+</div>
+<script>
+const BRAND = new URLSearchParams(location.search).get('brand') || '';
+document.getElementById('brandname').textContent = BRAND;
+document.querySelector('#logo10 .bn').textContent = BRAND;
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (x) => { x = clamp(x); return x < .5 ? 2*x*x : 1 - Math.pow(-2*x+2, 2)/2; };
+const ramp = (t, a, b) => ease((t - a) / (b - a));
+const show = (id) => { for (const s of document.querySelectorAll('.scene')) s.style.display = s.id === id ? 'block' : 'none'; };
+
+const CARDS = [
+  { at: 17.78, n: 1, t: 'Bahn 1 · 14–15 Uhr' },
+  { at: 18.55, n: 2, t: 'Bahn 2 · 14–15 Uhr' },
+  { at: 19.35, n: 3, t: 'Bahn 1 · 15–16 Uhr' },
+  { at: 20.48, n: 4, t: 'Bahn 2 · 15–16 Uhr' },
+  { at: 22.70, n: 5, t: 'Partytisch · 14–17 Uhr' },
+];
+const cardsEl = $('cards');
+for (const c of CARDS) {
+  const d = document.createElement('div'); d.className = 'card'; d.id = 'card' + c.n;
+  d.innerHTML = `<b>#${c.n}</b><span class="tx">${c.t}</span><span class="st">reserviert</span>`;
+  cardsEl.appendChild(d);
+}
+
+function sceneA(t) { // 7.2–16.8 form, 16.8–22.9 cards, 27.3–33.6 problems
+  show('sA');
+  // zoom: in S2 slowly toward the screen; keep zoomed for the cards
+  const z = t < 16.8 ? 1 + 0.32 * ramp(t, 7.2, 10.5) : 1.32;
+  $('zoom').style.transform = `scale(${z})`;
+  const formOn = t < 16.8;
+  $('form').style.display = formOn ? 'block' : 'none';
+  // cursor wanders over the form looking for more options
+  const path = [[560, 300], [420, 150], [600, 150], [420, 230], [600, 230], [560, 390]];
+  const u = clamp((t - 8.5) / 7) * (path.length - 1); const i = Math.min(path.length - 2, Math.floor(u)); const f = ease(u - i);
+  const cx = path[i][0] + (path[i + 1][0] - path[i][0]) * f, cy = path[i][1] + (path[i + 1][1] - path[i][1]) * f;
+  $('cur').style.display = formOn && t > 8.3 ? 'block' : 'none';
+  $('cur').style.left = cx + 'px'; $('cur').style.top = cy + 'px';
+  const qa = ramp(t, 13.8, 14.3);
+  $('q').style.display = formOn && qa > 0 ? 'block' : 'none';
+  $('q').style.opacity = qa; $('q').style.left = '640px'; $('q').style.top = (40 - 12 * qa) + 'px';
+  // cards
+  let shown = 0;
+  for (const c of CARDS) {
+    const el = $('card' + c.n); const a = ramp(t, c.at, c.at + 0.35);
+    el.style.display = !formOn && a > 0 ? 'flex' : 'none';
+    el.style.opacity = a;
+    let y = 24 + (c.n - 1) * 80 - 30 * (1 - a), x = 36;
+    el.classList.remove('bad', 'warn');
+    el.querySelector('.st').textContent = 'reserviert';
+    if (t >= 29.62 && c.n === 3) { el.classList.add('bad'); el.querySelector('.st').textContent = 'nicht mehr frei'; x += Math.sin((t - 29.62) * 40) * 8 * clamp(1 - (t - 29.62) / 0.8); }
+    if (t >= 31.62 && c.n === 5) { el.classList.add('warn'); el.querySelector('.tx').textContent = 'Partytisch · 16–19 Uhr'; el.querySelector('.st').textContent = 'passt nicht'; x += 90 * ramp(t, 31.62, 32.2); }
+    else if (c.n === 5) el.querySelector('.tx').textContent = CARDS[4].t;
+    el.style.transform = `translate(${x - 36}px, 0)`; el.style.top = y + 'px';
+    if (!formOn && a > 0) shown = c.n;
+  }
+  $('count').style.display = !formOn && shown ? 'flex' : 'none';
+  $('count').textContent = shown;
+}
+function sceneLanes(t) { // 41.0–43.3
+  show('sL');
+  const z = 1 + 0.06 * ramp(t, 41.0, 43.4);
+  $('lanes').style.transform = `scale(${z})`;
+  $('dim').style.opacity = 0.05 + 0.4 * ramp(t, 41.2, 43.3);
+}
+function scene7(t) { // 43.3–47.2
+  show('s7');
+  const w = ramp(t, 43.3, 43.9);
+  $('wipe').style.clipPath = `circle(${w * 130}% at 50% 50%)`;
+  const l = ramp(t, 43.8, 44.4);
+  const logo = $('logo'); logo.style.opacity = l;
+  logo.style.left = '0'; logo.style.right = '0'; logo.style.justifyContent = 'center';
+  logo.style.top = (470 + 20 * (1 - l)) + 'px';
+}
+// widget image 1120x1488 shown at height 960
+const WS = 960 / 1488, WW = 1120 * WS, WX = (1920 - WW) / 2, WY = 60;
+const R = { pkg: [41, 200, 551, 416], kids: [41, 495, 271, 575], date: [41, 672, 560, 750], times: [41, 1195, 905, 1284], t14: [567, 1195, 728, 1284], total: [30, 1370, 700, 1440] };
+function ring(el, r, a, sx, sy, s) {
+  el.style.display = a > 0 ? 'block' : 'none'; el.style.opacity = a;
+  const pad = 10;
+  el.style.left = (sx + r[0] * s - pad) + 'px'; el.style.top = (sy + r[1] * s - pad) + 'px';
+  el.style.width = ((r[2] - r[0]) * s + 2 * pad - 12) + 'px'; el.style.height = ((r[3] - r[1]) * s + 2 * pad - 12) + 'px';
+}
+function scene8(t) { // 47.2–56.9
+  show('s8');
+  const a = ramp(t, 47.2, 47.6);
+  const sh = $('wshot'); sh.style.opacity = a;
+  sh.style.left = WX + 'px'; sh.style.top = (WY + 30 * (1 - a)) + 'px'; sh.style.width = WW + 'px'; sh.style.height = (1488 * WS) + 'px';
+  $('wimg2').style.opacity = ramp(t, 49.3, 49.6);
+  let r = R.pkg;
+  if (t >= 48.78) r = R.kids;
+  if (t >= 50.34) r = R.date;
+  if (t >= 51.79) r = R.times;
+  if (t >= 55.2) r = R.total;
+  ring($('ring'), r, ramp(t, 47.5, 47.8), WX, WY, WS);
+  // camera: zoom 1.55 toward the highlighted part, moving smoothly between parts
+  const keys = [[47.2, R.pkg], [48.78, R.kids], [50.34, R.date], [51.79, R.times], [55.2, R.total]];
+  const ctr = (r) => [WX + (r[0] + r[2]) / 2 * WS, WY + (r[1] + r[3]) / 2 * WS];
+  let cx = ctr(keys[0][1]), k = 0;
+  for (let j = 1; j < keys.length; j++) if (t >= keys[j][0]) k = j;
+  const prev = ctr(keys[Math.max(0, k - 1)][1]), cur = ctr(keys[k][1]), m = k ? ramp(t, keys[k][0], keys[k][0] + 0.6) : 1;
+  cx = [prev[0] + (cur[0] - prev[0]) * m, prev[1] + (cur[1] - prev[1]) * m];
+  const z = 1 + 0.55 * ramp(t, 47.4, 48.3);
+  // keep the widget's horizontal centre, follow vertically
+  const fx = 960, fy = cx[1];
+  const tx = 960 - fx * z, ty = 540 - fy * z;
+  $('cam8').style.transform = `translate(${tx}px, ${Math.min(0, Math.max(925 - 1020 * z, ty))}px) scale(${z})`;
+}
+function scene9(t) { // 56.9–63.2
+  show('s9');
+  const c = $('cshot'), d = $('dshot');
+  // confirmation: 1120x796 at width 760
+  const cs = 760 / 1120, cw = 760, ch = 796 * cs;
+  const out = ramp(t, 59.6, 60.1);
+  c.style.opacity = ramp(t, 56.9, 57.3) * (1 - out);
+  c.style.left = ((1920 - cw) / 2 - 300 * out) + 'px'; c.style.top = ((1080 - ch) / 2) + 'px'; c.style.width = cw + 'px'; c.style.height = ch + 'px';
+  // day plan crop 2496x875 at width 1760
+  const ds = 1760 / 2496, dw = 1760, dh = 875 * ds, dx = 80, dy = (1080 - dh) / 2;
+  const ina = ramp(t, 59.7, 60.2);
+  d.style.opacity = ina; d.style.left = (dx + 200 * (1 - ina)) + 'px'; d.style.top = dy + 'px'; d.style.width = dw + 'px'; d.style.height = dh + 'px';
+  const ra = ramp(t, 60.6, 61.0);
+  ring($('ring9a'), [775, 320, 1112, 375], ra, dx, dy, ds);
+  ring($('ring9b'), [775, 390, 1112, 445], ra, dx, dy, ds);
+  ring($('ring9c'), [775, 812, 1112, 866], ra, dx, dy, ds);
+}
+function scene10(t) { show('s10'); document.querySelector('#s10').style.opacity = ramp(t, 63.1, 63.5); }
+
+window.render = (t) => {
+  if (t < 41.0 && t >= 7.0) return sceneA(t);
+  if (t >= 41.0 && t < 43.3) return sceneLanes(t);
+  if (t >= 43.3 && t < 47.2) return scene7(t);
+  if (t >= 47.2 && t < 56.9) return scene8(t);
+  if (t >= 56.9 && t < 63.1) return scene9(t);
+  return scene10(t);
+};
+</script></body></html>
