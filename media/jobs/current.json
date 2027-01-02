@@ -1,49 +1,10 @@
 {
  "jobs": [
   {
-   "id": "vo-full",
-   "endpoint": "fal-ai/elevenlabs/tts/eleven-v3",
-   "args": {
-    "text": "Neun Kinder, ein Geburtstag. Zwei Bowlingbahnen und ein Tisch für Kuchen. Klingt einfach.\n\nDoch das Buchungsformular der Bowlinghalle kennt nur eins: eine Bahn für eine Stunde. Kein Tisch, kein Partypaket.\n\nAlso: vier Reservierungen für die Bahnen, je eine Stunde. Und eine fünfte für den Partytisch. Fünf Buchungen für einen Nachmittag.\n\nUnd jeder Schritt kann schiefgehen: Eine Stunde ist weg, der Tisch passt nicht zu den Bahnen.\n\nAn der Theke weiß niemand, dass die fünf zusammengehören.\n\nViele Eltern geben auf und feiern woanders. Der Betrieb erfährt es nie.\n\nMit Tobelo geht die ganze Feier in einem Schritt.\n\nPaket wählen, Zahl der Kinder, Tag. Angezeigt werden nur Startzeiten, zu denen beide Bahnen und der Tisch frei sind.\n\nEine Buchung, eine Bestätigung. Und das Team sieht die ganze Feier auf einen Blick.\n\nTobelo. Jetzt kostenlos testen auf tobelo punkt app.",
-    "voice": "Daniel",
-    "language_code": "de",
-    "stability": 0.5,
-    "timestamps": true
-   }
-  },
-  {
-   "id": "s2-screen",
+   "id": "s5-counter-b",
    "endpoint": "fal-ai/nano-banana-2/edit",
    "args": {
-    "prompt": "Close-up over the father's shoulder of the open laptop in the same kitchen at night. The laptop screen is a plain empty cream-coloured rectangle with nothing on it (it will be filled later), filling most of the frame, slightly angled. His hand rests near the trackpad. Keep exactly the same flat 2D illustration style, colour palette (cream, peach, warm orange, deep navy, purple #5B3DF5 accent), paper grain and character design as the reference image. The father must look identical: short brown hair, light stubble, mustard-yellow sweater. No logos, no brand names, no readable text unless stated. Wide 16:9.",
-    "image_urls": [
-     "https://v3b.fal.media/files/b/0ab8ef85/VIS6xlHjnhMKtzwCDKcAX_8c1e9ef390cc44a89e864c01bdb8e477.png"
-    ],
-    "aspect_ratio": "16:9",
-    "resolution": "1K",
-    "num_images": 1,
-    "output_format": "png"
-   }
-  },
-  {
-   "id": "s3-father",
-   "endpoint": "fal-ai/nano-banana-2/edit",
-   "args": {
-    "prompt": "Same kitchen and table as the reference. The father sits back from the laptop and rubs his forehead with one hand, tired and a bit frustrated, the birthday invitation still on the table. The right half of the image is calm empty wall space. Keep exactly the same flat 2D illustration style, colour palette (cream, peach, warm orange, deep navy, purple #5B3DF5 accent), paper grain and character design as the reference image. The father must look identical: short brown hair, light stubble, mustard-yellow sweater. No logos, no brand names, no readable text unless stated. Wide 16:9.",
-    "image_urls": [
-     "https://v3b.fal.media/files/b/0ab8ef85/VIS6xlHjnhMKtzwCDKcAX_8c1e9ef390cc44a89e864c01bdb8e477.png"
-    ],
-    "aspect_ratio": "16:9",
-    "resolution": "1K",
-    "num_images": 1,
-    "output_format": "png"
-   }
-  },
-  {
-   "id": "s5-counter",
-   "endpoint": "fal-ai/nano-banana-2/edit",
-   "args": {
-    "prompt": "Behind the counter of a cosy bowling alley reception in the same style. A friendly young staff member (woman, dark hair in a ponytail, purple staff polo shirt) looks puzzled at five loose paper printouts spread on the counter while a desk phone rings (small ring lines). Bowling lanes and pins softly visible in the background, warm lighting. Keep exactly the same flat 2D illustration style, colour palette (cream, peach, warm orange, deep navy, purple #5B3DF5 accent), paper grain and character design as the reference image. The father must look identical: short brown hair, light stubble, mustard-yellow sweater. No logos, no brand names, no readable text unless stated. Wide 16:9.",
+    "prompt": "Behind the reception counter of a cosy bowling alley. Exactly ONE person in the whole image: a friendly young staff member (woman, dark hair in a ponytail, plain purple polo shirt without any text) standing behind the counter, looking puzzled at five loose paper printouts spread on the counter in front of her, one hand raised in confusion. A desk phone on the counter is ringing (small ring lines). No customers, no other people, no man in a yellow sweater. Bowling lanes with pins softly visible in the background, warm lighting. Keep exactly the same flat 2D illustration style, colour palette (cream, peach, warm orange, deep navy, purple #5B3DF5 accent) and paper grain as the reference image. No logos, no brand names, no readable text. Wide 16:9.",
     "image_urls": [
      "https://v3b.fal.media/files/b/0ab8ef85/VIS6xlHjnhMKtzwCDKcAX_8c1e9ef390cc44a89e864c01bdb8e477.png"
     ],
@@ -54,31 +15,14 @@
    }
   },
   {
-   "id": "s6-close",
-   "endpoint": "fal-ai/nano-banana-2/edit",
+   "id": "clip-s1",
+   "endpoint": "fal-ai/kling-video/v3/standard/image-to-video",
    "args": {
-    "prompt": "Same kitchen as the reference. The father closes the laptop lid halfway, shoulders dropped, a little disappointed. The balloons hang a bit lower. Evening, warm lamp light. Keep exactly the same flat 2D illustration style, colour palette (cream, peach, warm orange, deep navy, purple #5B3DF5 accent), paper grain and character design as the reference image. The father must look identical: short brown hair, light stubble, mustard-yellow sweater. No logos, no brand names, no readable text unless stated. Wide 16:9.",
-    "image_urls": [
-     "https://v3b.fal.media/files/b/0ab8ef85/VIS6xlHjnhMKtzwCDKcAX_8c1e9ef390cc44a89e864c01bdb8e477.png"
-    ],
-    "aspect_ratio": "16:9",
-    "resolution": "1K",
-    "num_images": 1,
-    "output_format": "png"
-   }
-  },
-  {
-   "id": "s6-lanes",
-   "endpoint": "fal-ai/nano-banana-2/edit",
-   "args": {
-    "prompt": "Wide view of an empty bowling alley in the same style: several lanes with pins at the end, no people, the lights slightly dimmed, a quiet and slightly melancholic mood, deep navy and purple tones with warm highlights. Keep exactly the same flat 2D illustration style, colour palette (cream, peach, warm orange, deep navy, purple #5B3DF5 accent), paper grain and character design as the reference image. The father must look identical: short brown hair, light stubble, mustard-yellow sweater. No logos, no brand names, no readable text unless stated. Wide 16:9.",
-    "image_urls": [
-     "https://v3b.fal.media/files/b/0ab8ef85/VIS6xlHjnhMKtzwCDKcAX_8c1e9ef390cc44a89e864c01bdb8e477.png"
-    ],
-    "aspect_ratio": "16:9",
-    "resolution": "1K",
-    "num_images": 2,
-    "output_format": "png"
+    "start_image_url": "https://v3b.fal.media/files/b/0ab8ef85/VIS6xlHjnhMKtzwCDKcAX_8c1e9ef390cc44a89e864c01bdb8e477.png",
+    "prompt": "Flat 2D animated explainer style. Very slow, smooth camera push-in toward the laptop. The father types briefly on the laptop and smiles hopefully, then glances at the birthday invitation. The balloons sway gently. Keep the exact flat illustration style and colours; no new objects, no text changes, no camera cuts.",
+    "negative_prompt": "3D, photorealistic, morphing, distorted face, extra fingers, text distortion, flicker, blur, camera cut",
+    "duration": "7",
+    "generate_audio": false
    }
   }
  ],
