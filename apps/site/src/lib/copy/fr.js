@@ -138,6 +138,7 @@ export default {
       eyebrow: 'Pour bowlings, minigolfs, centres d’activités et salles de fête',
       h1: 'Des réservations en ligne 24 h/24. Moins d’appels, plus de chiffre d’affaires.',
       lead: 'Vos clients réservent eux-mêmes pistes, minigolf et forfaits anniversaire complets, y compris le soir et le week-end, et ne voient que les horaires vraiment libres. Votre équipe a toute la journée sur un seul écran, saisit les réservations téléphoniques en quelques secondes et déplace tout d’un glisser-déposer.',
+      video: { id: 'f7BzhzlUKFI', play: 'Lire la vidéo : un anniversaire d’enfant, cinq réservations (1 min, en allemand, sous-titres en anglais)', note: 'La vidéo n’est chargée depuis YouTube que lorsque vous la lancez ; YouTube (Google) reçoit alors votre adresse IP et peut déposer des cookies.', privacy: 'Confidentialité' },
       points: ['Pas de frais par réservation', 'En français, anglais et allemand', 'Données sur des serveurs dans l’UE, opérés par une entreprise européenne'],
       benefitsTitle: 'Ce que vous y gagnez',
       benefits: [

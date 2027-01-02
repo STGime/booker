@@ -4,6 +4,7 @@
   import WaitlistForm from '../components/WaitlistForm.svelte';
   import Faq from '../components/Faq.svelte';
   import WidgetLooks from '../components/WidgetLooks.svelte';
+  import VideoEmbed from '../components/VideoEmbed.svelte';
 
   let { lang, c } = $props();
   const h = $derived(c.pages.home);
@@ -38,6 +39,7 @@
     <div class="text">
       <p class="audience">{h.eyebrow}</p>
       <h1>{h.h1}</h1>
+      <VideoEmbed video={h.video} {lang} poster="/video/kindergeburtstag.webp" />
       <p class="lead">{h.lead}</p>
       <ul class="points">
         {#each h.points as pt (pt)}<li>{pt}</li>{/each}

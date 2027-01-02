@@ -138,6 +138,7 @@ export default {
       eyebrow: 'For bowling, minigolf, activity and party venues',
       h1: 'Online bookings around the clock. Fewer calls, more revenue.',
       lead: 'Guests book lanes, minigolf and complete party packages themselves, also in the evening and at weekends, and only see times that are really free. Your team has the whole day on one screen, enters phone bookings in seconds and moves things with a drag.',
+      video: { id: 'f7BzhzlUKFI', play: 'Play the video: one kids’ party, five bookings (1 min, German with English subtitles)', note: 'The video is loaded from YouTube only when you play it; YouTube (Google) then receives your IP address and may set cookies.', privacy: 'Privacy' },
       points: ['No fee per booking', 'English and German', 'Data on EU servers, run by an EU company'],
       benefitsTitle: 'What it does for you',
       benefits: [
