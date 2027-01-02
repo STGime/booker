@@ -1,0 +1,56 @@
+{
+ "jobs": [
+  {
+   "id": "voice-daniel",
+   "endpoint": "fal-ai/elevenlabs/tts/eleven-v3",
+   "args": {
+    "text": "Neun Kinder, ein Geburtstag. Zwei Bowlingbahnen und ein Tisch für Kuchen. Klingt einfach. Doch das Buchungsformular der Bowlinghalle kennt nur eins: eine Bahn für eine Stunde. Kein Tisch, kein Partypaket.",
+    "voice": "Daniel",
+    "language_code": "de",
+    "stability": 0.5
+   }
+  },
+  {
+   "id": "voice-george",
+   "endpoint": "fal-ai/elevenlabs/tts/eleven-v3",
+   "args": {
+    "text": "Neun Kinder, ein Geburtstag. Zwei Bowlingbahnen und ein Tisch für Kuchen. Klingt einfach. Doch das Buchungsformular der Bowlinghalle kennt nur eins: eine Bahn für eine Stunde. Kein Tisch, kein Partypaket.",
+    "voice": "George",
+    "language_code": "de",
+    "stability": 0.5
+   }
+  },
+  {
+   "id": "voice-brian",
+   "endpoint": "fal-ai/elevenlabs/tts/eleven-v3",
+   "args": {
+    "text": "Neun Kinder, ein Geburtstag. Zwei Bowlingbahnen und ein Tisch für Kuchen. Klingt einfach. Doch das Buchungsformular der Bowlinghalle kennt nur eins: eine Bahn für eine Stunde. Kein Tisch, kein Partypaket.",
+    "voice": "Brian",
+    "language_code": "de",
+    "stability": 0.5
+   }
+  },
+  {
+   "id": "style-s1",
+   "endpoint": "fal-ai/nano-banana-2",
+   "args": {
+    "prompt": "Flat 2D vector illustration in a modern editorial explainer-video style, clean geometric shapes, no outlines, subtle paper grain. Limited warm palette: cream, soft peach, warm orange, deep navy, with a vivid purple (#5B3DF5) as the accent colour. Scene: evening in a cosy home kitchen. A friendly father in his late thirties (short brown hair, light stubble, mustard-yellow sweater) sits at a wooden kitchen table, looking at an open laptop with a slightly puzzled but hopeful expression. Next to the laptop lies a hand-drawn children's birthday invitation card with big crayon letters 'Leo wird 8!' and a small drawing of a bowling pin and ball. Three balloons (purple, orange, cream) float in the background, a window shows a dark blue evening sky. Wide 16:9 composition with the laptop slightly left of centre and space on the right. No logos, no brand names, no real people, not photorealistic, not 3D.",
+    "aspect_ratio": "16:9",
+    "resolution": "1K",
+    "num_images": 2,
+    "output_format": "png"
+   }
+  }
+ ],
+ "schemas": [
+  "fal-ai/nano-banana-2/edit",
+  "fal-ai/kling-video/v3/standard/image-to-video",
+  "fal-ai/kling-video/v3/pro/image-to-video",
+  "bytedance/seedance-2.0/image-to-video",
+  "bytedance/seedance-2.0/fast/image-to-video",
+  "fal-ai/veo3.1/fast/image-to-video",
+  "fal-ai/ltx-2.3/image-to-video",
+  "fal-ai/wan/v2.7/image-to-video",
+  "fal-ai/elevenlabs/tts/eleven-v3"
+ ]
+}

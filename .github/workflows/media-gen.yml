@@ -1,0 +1,20 @@
+name: media-gen
+# Marketing media generation on fal.ai. Runs only on the media/* branches.
+on:
+  push:
+    branches: ["media/**"]
+    paths: ["media/jobs/**"]
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 media/gen.py
+        env:
+          FAL_KEY: ${{ secrets.FAL_AI_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media-out
+          path: out/
+          retention-days: 14
