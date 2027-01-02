@@ -138,6 +138,7 @@ export default {
       eyebrow: 'Für Bowling, Minigolf, Freizeit- und Partylocations',
       h1: 'Online-Buchungen rund um die Uhr. Weniger Telefon, mehr Umsatz.',
       lead: 'Gäste buchen Bahnen, Minigolf und komplette Partypakete selbst, auch abends und am Wochenende, und sehen nur Zeiten, die wirklich frei sind. Ihr Team hat den ganzen Tag auf einem Bildschirm, trägt Telefonbuchungen in Sekunden ein und verschiebt per Ziehen.',
+      video: { id: 'f7BzhzlUKFI', play: 'Video abspielen: ein Kindergeburtstag, fünf Buchungen (1 Min.)', note: 'Das Video wird erst beim Abspielen von YouTube geladen; YouTube (Google) erhält dann Ihre IP-Adresse und kann Cookies setzen.', privacy: 'Datenschutz' },
       points: ['Keine Gebühr pro Buchung', 'Deutsch und Englisch', 'Daten auf Servern in der EU, Betreiber aus der EU'],
       benefitsTitle: 'Was Ihnen das bringt',
       benefits: [

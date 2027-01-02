@@ -252,3 +252,24 @@ describe('features page pictures', () => {
     }
   });
 });
+
+describe('home video', () => {
+  it('has a play label and a privacy note in every language', () => {
+    for (const lang of LANGS) {
+      const v = copy[lang].pages.home.video;
+      expect(v.id).toBe('f7BzhzlUKFI');
+      expect(v.play.length, lang).toBeGreaterThan(10);
+      expect(v.note, lang).toMatch(/YouTube/);
+      expect(v.note, lang).toMatch(/Google/);
+    }
+  });
+  it('the privacy policy explains the YouTube player before it is used', () => {
+    for (const lang of ['en', 'de', 'fr']) {
+      const visit = legal[lang].privacy.sections[1].blocks.join(' ');
+      expect(visit, lang).toMatch(/youtube-nocookie\.com/);
+      expect(visit, lang).toMatch(/Google Ireland/);
+      const transfers = legal[lang].privacy.sections.find((s) => s.h.startsWith('7.')).blocks.join(' ');
+      expect(transfers, lang).toMatch(/Google/);
+    }
+  });
+});

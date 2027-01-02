@@ -30,6 +30,8 @@ export default defineConfig({
           'style-src': ['self', 'unsafe-inline'],
           'img-src': ['self', 'data:'],
           'font-src': ['self'],
+          // the home page video, loaded only after a click (privacy-enhanced mode)
+          'frame-src': ['https://www.youtube-nocookie.com'],
           // sign-in talks to the Eurobase project directly
           'connect-src': ['self', 'https://*.eurobase.app'],
           'base-uri': ['self'],

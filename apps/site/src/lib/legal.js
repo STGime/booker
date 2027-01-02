@@ -74,7 +74,7 @@ const en = {
   },
   privacy: {
     h1: 'Privacy policy',
-    updated: 'Last updated: 10 December 2026',
+    updated: 'Last updated: 2 January 2027',
     sections: [
       {
         h: '1. Who is responsible',
@@ -88,6 +88,7 @@ const en = {
           'When you open a page, our servers receive your IP address, your browser type, the page you asked for and the time. We use this to deliver the page and to protect the service against misuse (Art. 6(1)(f) GDPR, legitimate interest). Server logs are kept for at most 30 days.',
           'This website sets no cookies and uses no analytics, advertising or social media trackers. Fonts and scripts come from our own servers. The live demo of the booking widget runs on test data: what you type in there is deleted within about an hour; copies in our backups are deleted when those backups expire. Before a question to the free-text search, your browser solves a small computing task from our server (a robot check); no third party is involved and nothing about you is stored for it.',
           'If you log in, your browser keeps your sign-in in its local storage until you log out. That is needed for the login to work (Art. 6(1)(b) GDPR).',
+          'The home page shows a video hosted on YouTube (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland). Until you click play, nothing is loaded from YouTube. When you click play, your browser loads the video from youtube-nocookie.com; Google then receives at least your IP address and which video you watch, may store information on your device and may process data in the USA. The legal basis is your consent, given by clicking play (Art. 6(1)(a) GDPR); you give it again each time. See Google’s privacy policy at https://policies.google.com/privacy.',
         ],
       },
       {
@@ -140,7 +141,7 @@ const en = {
       {
         h: '7. Transfers outside the EU',
         blocks: [
-          'All data is stored in the EU (France). Two providers are outside the EU, both in the USA: Resend, for sending emails, and fal.ai, for the free-text search. Transfers rely on the EU standard contractual clauses and, where the provider is certified, the EU-US Data Privacy Framework.',
+          'All data is stored in the EU (France). Two providers are outside the EU, both in the USA: Resend, for sending emails, and fal.ai, for the free-text search. Transfers rely on the EU standard contractual clauses and, where the provider is certified, the EU-US Data Privacy Framework. If you play the video on the home page, Google may also process data in the USA (see section 2).',
         ],
       },
       {
@@ -413,7 +414,7 @@ const de = {
   },
   privacy: {
     h1: 'Datenschutzerklärung',
-    updated: 'Stand: 10. Dezember 2026',
+    updated: 'Stand: 2. Januar 2027',
     sections: [
       {
         h: '1. Wer verantwortlich ist',
@@ -427,6 +428,7 @@ const de = {
           'Wenn Sie eine Seite öffnen, erhalten unsere Server Ihre IP-Adresse, Ihren Browsertyp, die aufgerufene Seite und die Uhrzeit. Wir nutzen das, um die Seite auszuliefern und den Dienst vor Missbrauch zu schützen (Art. 6 Abs. 1 lit. f DSGVO, berechtigtes Interesse). Server-Logs werden höchstens 30 Tage aufbewahrt.',
           'Diese Website setzt keine Cookies und nutzt keine Analyse-, Werbe- oder Social-Media-Tracker. Schriften und Skripte kommen von unseren eigenen Servern. Die Live-Demo des Buchungs-Widgets läuft mit Testdaten: Was Sie dort eingeben, wird nach etwa einer Stunde gelöscht; Kopien in unseren Sicherungen werden gelöscht, wenn diese ablaufen. Vor einer Frage an die Freitext-Suche löst Ihr Browser eine kleine Rechenaufgabe unseres Servers (Roboter-Prüfung); dabei ist kein Dritter beteiligt und es wird nichts über Sie gespeichert.',
           'Wenn Sie sich anmelden, speichert Ihr Browser Ihre Anmeldung im lokalen Speicher, bis Sie sich abmelden. Das ist für die Anmeldung nötig (Art. 6 Abs. 1 lit. b DSGVO).',
+          'Die Startseite zeigt ein Video, das bei YouTube liegt (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland). Bevor Sie auf Abspielen klicken, wird nichts von YouTube geladen. Wenn Sie auf Abspielen klicken, lädt Ihr Browser das Video von youtube-nocookie.com; Google erhält dann mindestens Ihre IP-Adresse und welches Video Sie ansehen, kann Informationen auf Ihrem Gerät speichern und Daten in den USA verarbeiten. Rechtsgrundlage ist Ihre Einwilligung durch den Klick auf Abspielen (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG); Sie erteilen sie bei jedem Abspielen neu. Mehr dazu in der Datenschutzerklärung von Google: https://policies.google.com/privacy.',
         ],
       },
       {
@@ -479,7 +481,7 @@ const de = {
       {
         h: '7. Übermittlung außerhalb der EU',
         blocks: [
-          'Alle Daten werden in der EU (Frankreich) gespeichert. Zwei Dienstleister sitzen außerhalb der EU, beide in den USA: Resend für den E-Mail-Versand und fal.ai für die Freitextsuche. Die Übermittlung stützt sich auf die EU-Standardvertragsklauseln und, wo der Anbieter zertifiziert ist, auf das EU-US Data Privacy Framework.',
+          'Alle Daten werden in der EU (Frankreich) gespeichert. Zwei Dienstleister sitzen außerhalb der EU, beide in den USA: Resend für den E-Mail-Versand und fal.ai für die Freitextsuche. Die Übermittlung stützt sich auf die EU-Standardvertragsklauseln und, wo der Anbieter zertifiziert ist, auf das EU-US Data Privacy Framework. Wenn Sie das Video auf der Startseite abspielen, kann auch Google Daten in den USA verarbeiten (siehe Abschnitt 2).',
         ],
       },
       {
@@ -756,7 +758,7 @@ const fr = {
   },
   privacy: {
     h1: 'Politique de confidentialité',
-    updated: `Dernière mise à jour : 10 décembre 2026${NOTE_FR}`,
+    updated: `Dernière mise à jour : 2 janvier 2027${NOTE_FR}`,
     sections: [
       {
         h: '1. Qui est responsable',
@@ -770,6 +772,7 @@ const fr = {
           'Lorsque vous ouvrez une page, nos serveurs reçoivent votre adresse IP, le type de votre navigateur, la page demandée et l’heure. Nous les utilisons pour afficher la page et protéger le service contre les abus (art. 6, paragraphe 1, point f) du RGPD, intérêt légitime). Les journaux de serveur sont conservés 30 jours au maximum.',
           'Ce site ne dépose aucun cookie et n’utilise aucun outil d’analyse, de publicité ou de suivi des réseaux sociaux. Les polices et les scripts proviennent de nos propres serveurs. La démo en direct du widget de réservation fonctionne avec des données de test : ce que vous y saisissez est supprimé en une heure environ ; les copies dans nos sauvegardes sont supprimées à l’expiration de ces sauvegardes. Avant une question à la recherche en texte libre, votre navigateur résout un petit calcul envoyé par notre serveur (une vérification anti-robot) ; aucun tiers n’intervient et rien vous concernant n’est conservé à cette fin.',
           'Si vous vous connectez, votre navigateur conserve votre connexion dans son stockage local jusqu’à votre déconnexion. C’est nécessaire au fonctionnement de la connexion (art. 6, paragraphe 1, point b) du RGPD).',
+          'La page d’accueil affiche une vidéo hébergée sur YouTube (Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irlande). Tant que vous ne cliquez pas sur lecture, rien n’est chargé depuis YouTube. Lorsque vous cliquez sur lecture, votre navigateur charge la vidéo depuis youtube-nocookie.com ; Google reçoit alors au moins votre adresse IP et la vidéo que vous regardez, peut enregistrer des informations sur votre appareil et traiter des données aux États-Unis. La base juridique est votre consentement, donné en cliquant sur lecture (art. 6, paragraphe 1, point a) du RGPD) ; vous le donnez à nouveau à chaque lecture. Voir la politique de confidentialité de Google : https://policies.google.com/privacy.',
         ],
       },
       {
@@ -822,7 +825,7 @@ const fr = {
       {
         h: '7. Transferts hors de l’UE',
         blocks: [
-          'Toutes les données sont stockées dans l’UE (France). Deux prestataires se trouvent hors de l’UE, tous deux aux États-Unis : Resend, pour l’envoi des e-mails, et fal.ai, pour la recherche en texte libre. Les transferts reposent sur les clauses contractuelles types de l’UE et, lorsque le prestataire est certifié, sur le cadre de protection des données UE–États-Unis (Data Privacy Framework).',
+          'Toutes les données sont stockées dans l’UE (France). Deux prestataires se trouvent hors de l’UE, tous deux aux États-Unis : Resend, pour l’envoi des e-mails, et fal.ai, pour la recherche en texte libre. Les transferts reposent sur les clauses contractuelles types de l’UE et, lorsque le prestataire est certifié, sur le cadre de protection des données UE–États-Unis (Data Privacy Framework). Si vous lancez la vidéo de la page d’accueil, Google peut également traiter des données aux États-Unis (voir section 2).',
         ],
       },
       {
